@@ -18,10 +18,19 @@ from the environment. The smoke test defaults to readiness HTTP 503. Set
 The Angular admin shell is in `apps/web`. Use the Node version from `.nvmrc`
 and run `npm ci` followed by `npm run build` in the workspace.
 
-The Flutter customer and business shells are in `apps/mobile/apps`. Each has a
-Persian RTL widget smoke test and uses the shared `pertime_design_system` package.
-The Flutter manifests pin 3.44.0. Android and iOS runner scaffolding remains
-pending. Android builds need the Android SDK, and iOS builds need macOS and Xcode.
+The active client delivery path is Angular PWA. Native Flutter work is paused.
+
+To preview the installable build on this computer, run these commands from
+`apps/web` and open `http://127.0.0.1:4173/`.
+
+```sh
+npm ci
+npm run build
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/admin/browser
+```
+
+The service worker prefetches the app shell. API data is outside its cache.
+The standard Angular development server uses the development configuration.
 
 Run the full backend integration check after `dotnet build` with
 `bash apps/backend/tests/integration.sh`. It uses Docker Compose and a temporary

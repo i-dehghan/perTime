@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "پنل مدیریت پرتایم",
+  "short_name": "پرتایم",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1C263E",
+  "icons": [
+    {"src": "icons/pertime-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/pertime-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

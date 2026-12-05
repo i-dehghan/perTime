@@ -1,9 +1,21 @@
 body {
   margin: 0;
+  background: #fff;
   font-family: system-ui, sans-serif;
 }
 
 main {
+  display: grid;
+  min-height: 100svh;
+  box-sizing: border-box;
+  place-content: center;
+  justify-items: center;
   padding: 1.5rem;
   color: var(--brand-text);
+  text-align: center;
+}
+
+h1 {
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.5rem, 5vw, 2rem);
 }
