@@ -1,0 +1,13 @@
+name: pertime_customer
+publish_to: none
+environment:
+  sdk: ^3.12.0
+  flutter: 3.44.0
+dependencies:
+  flutter:
+    sdk: flutter
+  pertime_design_system:
+    path: ../../packages/design_system
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

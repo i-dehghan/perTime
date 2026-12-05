@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.angular/
+**/dist/
+**/.dart_tool/
+**/build/
+**/.env
+**/.env.*
+!**/.env.example
+*.pfx
+*.pem
+**/.flutter-plugins-dependencies
+docs/prd/originals/
+design/assets/originals/
+.tooling/

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/apps/" />
+  <Folder Name="/apps/backend/" />
+  <Folder Name="/apps/backend/src/" />
+  <Folder Name="/apps/backend/src/Hosts/">
+    <Project Path="apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj" />
+  </Folder>
+</Solution>

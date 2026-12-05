@@ -1,0 +1,66 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - name: Smoke test
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          PERTIME_TEST_URL: http://127.0.0.1:5080
+        run: |
+          dotnet run --no-build --project apps/backend/src/Hosts/PerTime.Api --urls "$PERTIME_TEST_URL" &
+          api_pid=$!
+          trap 'kill "$api_pid"' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS "$PERTIME_TEST_URL/health/live"; then break; fi
+            sleep 1
+          done
+          bash apps/backend/tests/smoke.sh
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact /repo
+  mobile:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [customer, business]
+    defaults:
+      run:
+        working-directory: apps/mobile/apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.44.0 https://github.com/flutter/flutter.git "$RUNNER_TEMP/pertime-flutter"
+          echo "$RUNNER_TEMP/pertime-flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
