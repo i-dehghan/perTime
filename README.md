@@ -22,3 +22,8 @@ The Flutter customer and business shells are in `apps/mobile/apps`. Each has a
 Persian RTL widget smoke test and uses the shared `pertime_design_system` package.
 The Flutter manifests pin 3.44.0. Android and iOS runner scaffolding remains
 pending. Android builds need the Android SDK, and iOS builds need macOS and Xcode.
+
+Run the full backend integration check after `dotnet build` with
+`bash apps/backend/tests/integration.sh`. It uses Docker Compose and a temporary
+PostgreSQL database, checks readiness before and after stopping PostgreSQL,
+and removes the isolated test environment.
