@@ -20,17 +20,20 @@ and run `npm ci` followed by `npm run build` in the workspace.
 
 The active client delivery path is Angular PWA. Native Flutter work is paused.
 
-To preview the installable build on this computer, run these commands from
-`apps/web` and open `http://127.0.0.1:4173/`.
+To preview the installable build with the API, build Angular with `npm run build`
+from `apps/web`. Then run the combined preview from the repository root and open
+`http://127.0.0.1:5080/`.
 
 ```sh
-npm ci
-npm run build
-python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/admin/browser
+ASPNETCORE_ENVIRONMENT=Development \
+  Preview__WebRoot="$PWD/apps/web/dist/admin/browser" \
+  dotnet run --project apps/backend/src/Hosts/PerTime.Api --urls http://127.0.0.1:5080
 ```
 
-The service worker prefetches the app shell. API data is outside its cache.
-The standard Angular development server uses the development configuration.
+The preview serves the app and versioned API from one origin. The status panel
+shows PostgreSQL readiness and can retry the connection. The app shell is cached
+by the service worker. API responses are fetched live. The Angular development
+server proxies API requests to the same loopback API port.
 
 Run the full backend integration check after `dotnet build` with
 `bash apps/backend/tests/integration.sh`. It uses Docker Compose and a temporary

@@ -23,7 +23,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": {"buildTarget": "admin:build:development"}
+          "options": {"buildTarget": "admin:build:development", "proxyConfig": "proxy.conf.json"}
         }
       }
     }

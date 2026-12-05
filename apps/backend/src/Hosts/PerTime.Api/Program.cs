@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 
@@ -15,11 +17,28 @@ app.UseStatusCodePages();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    var previewPath = app.Configuration["Preview:WebRoot"];
+    if (!string.IsNullOrWhiteSpace(previewPath))
+    {
+        app.Environment.WebRootFileProvider = new PhysicalFileProvider(Path.GetFullPath(previewPath));
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+    }
 }
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
+app.MapGet("/api/v1/status", async Task<Ok<ServiceStatus>> (
+    HealthCheckService checks, HttpContext context, CancellationToken cancellationToken) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var report = await checks.CheckHealthAsync(cancellationToken);
+    return TypedResults.Ok(new ServiceStatus(report.Status == HealthStatus.Healthy));
+});
 app.Run();
+
+internal sealed record ServiceStatus(bool Ready);
 
 internal sealed class PostgresReadinessCheck(IConfiguration configuration) : IHealthCheck
 {

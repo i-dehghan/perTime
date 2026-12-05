@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added live API and database readiness feedback to the Angular preview.
+
 - Made the Angular admin shell installable as a Persian RTL PWA.
 
 - Added the API development foundation with liveness, PostgreSQL readiness,

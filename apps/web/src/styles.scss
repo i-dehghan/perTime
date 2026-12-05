@@ -19,3 +19,17 @@ h1 {
   margin: 0.5rem 0 0;
   font-size: clamp(1.5rem, 5vw, 2rem);
 }
+
+button {
+  background: #fff;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+  padding-inline: 1rem;
+}
+
+button:enabled {
+  cursor: pointer;
+}
