@@ -36,6 +36,7 @@ app.MapGet("/api/v1/status", async Task<Ok<ServiceStatus>> (
     var report = await checks.CheckHealthAsync(cancellationToken);
     return TypedResults.Ok(new ServiceStatus(report.Status == HealthStatus.Healthy));
 });
+app.MapIdentityEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

@@ -1,7 +1,7 @@
 # Project state
 
 Phase 0 is in progress on `feature/phase-zero-integration`, based on
-`794cda338ecd38add759b5fbef088cbf810933b9` on the same local branch.
+`ecf5ceb7271e5b4c065e84f52d43d7120b93dca5` on the same local branch.
 The user confirmed the existing public `i-dehghan/perTime` repository as
 `origin`. Fetch succeeded and no remote branches were present. The GitHub CLI
 is unauthenticated.
@@ -28,5 +28,12 @@ is unauthenticated.
 - Database migrations: none. MVP data model and module boundaries are documented
   as future implementation work.
 
-Next: confirm OTP and session policy before implementing identity and access
-control. Publishing to GitHub remains pending local authentication.
+- Identity MVP began with Iranian mobile syntax validation and canonicalization,
+  a documented versioned endpoint and OTP domain rules. The owner approved the
+  OTP and session policy recorded in ADR 0002. No schema migration was added.
+  The full build, identity checks and PostgreSQL integration suite passed.
+  The preview from the previous slice uses the earlier host process.
+
+Next: persist OTP challenges with cross-instance atomic verification and
+limits, wire the development delivery adapter and issue the secure PWA session.
+Publishing to GitHub remains pending local authentication.

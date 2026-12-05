@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Iranian mobile number format validation to the versioned identity API.
+
 - Added live API and database readiness feedback to the Angular preview.
 
 - Made the Angular admin shell installable as a Persian RTL PWA.

@@ -1,0 +1,25 @@
+# ADR 0002 — Mobile identity
+
+Status: Approved OTP and session policy. Phone format and in-process OTP
+challenge rules are implemented for the initial Iranian mobile flow.
+
+The identity module parses Iranian national and international mobile syntax
+into a canonical E.164 representation. Persian and Arabic-Indic digits map to
+ASCII digits. The format endpoint accepts a POST body and returns HTTP 204
+for valid syntax or HTTP 400 with a field error. It returns no phone number
+and performs no account or carrier lookup.
+
+The approved policy uses a six-digit cryptographically generated OTP, a
+five-minute validity window, no more than five attempts per challenge and a
+60-second resend cooldown. Apply additional limits by destination and source. Persist challenge state
+and consume valid challenges atomically across API instances. Issue a secure
+HttpOnly cookie for
+the same-origin PWA. Persist protected verification material and never log
+codes. Use a test delivery adapter locally and connect a real SMS provider
+only after its configuration is approved.
+
+Reference: [Iran national numbering plan](https://www.itu.int/oth/T0202000066/en).
+
+The challenge core stores an HMAC digest and serializes attempts within one
+process. Persistent challenge storage, externally enforced resend limits, test
+delivery and cookie issuance are follow-up application and infrastructure work.

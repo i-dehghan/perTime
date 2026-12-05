@@ -39,3 +39,7 @@ Run the full backend integration check after `dotnet build` with
 `bash apps/backend/tests/integration.sh`. It uses Docker Compose and a temporary
 PostgreSQL database, checks readiness before and after stopping PostgreSQL,
 and removes the isolated test environment.
+
+The versioned API exposes `POST /api/v1/identity/mobile-format` with a
+`{"mobile":"..."}` body. HTTP 204 indicates valid syntax. HTTP 400 carries
+the `mobile` field error. Account verification is a separate step.
