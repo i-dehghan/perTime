@@ -1,7 +1,7 @@
 # ADR 0002 — Mobile identity
 
-Status: Approved OTP and session policy. Phone format and in-process OTP
-challenge rules are implemented for the initial Iranian mobile flow.
+Status: Approved OTP and session policy. Phone format, OTP challenge rules and
+PostgreSQL challenge storage are implemented for the initial Iranian mobile flow.
 
 The identity module parses Iranian national and international mobile syntax
 into a canonical E.164 representation. Persian and Arabic-Indic digits map to
@@ -20,6 +20,8 @@ only after its configuration is approved.
 
 Reference: [Iran national numbering plan](https://www.itu.int/oth/T0202000066/en).
 
-The challenge core stores an HMAC digest and serializes attempts within one
-process. Persistent challenge storage, externally enforced resend limits, test
-delivery and cookie issuance are follow-up application and infrastructure work.
+The PostgreSQL adapter uses a conditional upsert to enforce resend cooldown
+across instances and a row-locking transaction to serialize verification.
+It stores keyed digests and rotates a destination's current challenge on
+resend. Source throttling, retention, test delivery and cookie issuance are
+follow-up application and infrastructure work.

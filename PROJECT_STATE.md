@@ -1,13 +1,14 @@
 # Project state
 
 Phase 0 is in progress on `feature/phase-zero-integration`, based on
-`ecf5ceb7271e5b4c065e84f52d43d7120b93dca5` on the same local branch.
+`7f02c486e0fb7a7fa84c195adf6056cc6a3d80c2` on the same local branch.
 The user confirmed the existing public `i-dehghan/perTime` repository as
 `origin`. Fetch succeeded and no remote branches were present. The GitHub CLI
 is unauthenticated.
 
 - Backend: .NET SDK 10.0.115 restore from local cache and build succeeded with
-  zero warnings and errors. NuGet vulnerability audit requires network access.
+  zero warnings and errors. The NuGet audit completed with the patched OpenAPI
+  dependency and no warnings.
 - Integration: the CI script starts a uniquely named PostgreSQL 17.12
   environment and binds both services to ephemeral loopback ports. Local
   execution passed all HTTP smoke assertions with PostgreSQL available and
@@ -25,15 +26,22 @@ is unauthenticated.
 - Figma: read-only metadata verified for the style guide, UI, components and icons.
   The supplied initial page has no frames. Visual comparison is pending.
 - CI: GitHub Actions definition is local and has not run.
-- Database migrations: none. MVP data model and module boundaries are documented
-  as future implementation work.
+- Database migrations: `InitialOtpChallenges` adds the identity challenge
+  table. It was applied twice to an isolated integration database to verify
+  that a second migration run is safe.
+  The running preview does not apply schema changes.
 
 - Identity MVP began with Iranian mobile syntax validation and canonicalization,
   a documented versioned endpoint and OTP domain rules. The owner approved the
-  OTP and session policy recorded in ADR 0002. No schema migration was added.
+  OTP and session policy recorded in ADR 0002.
   The full build, identity checks and PostgreSQL integration suite passed.
   The preview from the previous slice uses the earlier host process.
 
-Next: persist OTP challenges with cross-instance atomic verification and
-limits, wire the development delivery adapter and issue the secure PWA session.
+- Identity persistence: PostgreSQL enforces a single current challenge per
+  destination digest, resend cooldown, expiry and transactional attempt or
+  consumption updates. PostgreSQL concurrency and API smoke tests passed. The
+  API host does not yet expose OTP issuance or login.
+
+Next: wire the test delivery adapter and OTP routes, add source throttling and
+a retention job, and issue the secure PWA session.
 Publishing to GitHub remains pending local authentication.

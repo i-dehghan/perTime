@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using PerTime.Identity;
+using PerTime.Identity.Postgres;
+using Microsoft.EntityFrameworkCore;
 
 var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 var key = RandomNumberGenerator.GetBytes(32);
@@ -37,10 +39,85 @@ Check(successes == 1, "Only one concurrent verification succeeds");
 
 Console.WriteLine("Identity checks passed.");
 
+if (args is ["--postgres"])
+{
+    await CheckPostgresAsync(Environment.GetEnvironmentVariable("ConnectionStrings__PerTime")
+        ?? throw new InvalidOperationException("Set the isolated integration database connection."));
+}
+
+static async Task CheckPostgresAsync(string connection)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var cancellation = timeout.Token;
+    var options = new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(connection).Options;
+    var factory = new TestContextFactory(options);
+
+    await using (var database = factory.CreateDbContext())
+    {
+        await database.Database.MigrateAsync(cancellation);
+        await database.Database.MigrateAsync(cancellation);
+    }
+
+    var clock = new TestClock();
+    var key = RandomNumberGenerator.GetBytes(32);
+    var first = new PostgresOtpChallenges(factory, clock, key);
+    var second = new PostgresOtpChallenges(factory, clock, key);
+    var destination = Parse("09120000000");
+    var otherDestination = Parse("09120000001");
+
+    var deliveries = await Task.WhenAll(Enumerable.Range(0, 12).Select(index =>
+        (index % 2 == 0 ? first : second).TryIssueAsync(destination, cancellation)));
+    var delivery = deliveries.OfType<PendingOtpDelivery>().Single();
+    Check(!await second.TryConsumeAsync(otherDestination, delivery.ChallengeId, delivery.Code, cancellation),
+        "A challenge is bound to its destination");
+
+    var accepted = await Task.WhenAll(Enumerable.Range(0, 12).Select(index =>
+        (index % 2 == 0 ? first : second).TryConsumeAsync(destination, delivery.ChallengeId, delivery.Code, cancellation)));
+    Check(accepted.Count(result => result) == 1, "Exactly one database-backed verification succeeds");
+
+    clock.Now += TimeSpan.FromSeconds(59);
+    Check(await second.TryIssueAsync(destination, cancellation) is null, "Resend blocked before cooldown");
+    clock.Now += TimeSpan.FromSeconds(1);
+    var replacement = await second.TryIssueAsync(destination, cancellation)
+        ?? throw new InvalidOperationException("Resend must be allowed at the cooldown boundary.");
+    Check(!await first.TryConsumeAsync(destination, delivery.ChallengeId, delivery.Code, cancellation),
+        "Superseded challenge rejected");
+
+    await Task.WhenAll(Enumerable.Range(0, 5).Select(index =>
+        (index % 2 == 0 ? first : second).TryConsumeAsync(destination, replacement.ChallengeId, "invalid", cancellation)));
+    Check(!await first.TryConsumeAsync(destination, replacement.ChallengeId, replacement.Code, cancellation),
+        "Concurrent failed attempts persist");
+
+    var expiring = await first.TryIssueAsync(otherDestination, cancellation)
+        ?? throw new InvalidOperationException("The other destination must be eligible.");
+    clock.Now += TimeSpan.FromMinutes(5);
+    Check(!await second.TryConsumeAsync(otherDestination, expiring.ChallengeId, expiring.Code, cancellation),
+        "Expired database-backed challenge rejected");
+    Console.WriteLine("PostgreSQL OTP checks passed.");
+}
+
+static IranianMobileNumber Parse(string input) =>
+    IranianMobileNumber.TryParse(input, out var number)
+        ? number
+        : throw new InvalidOperationException("Invalid test fixture.");
+
 static void Check(bool condition, string description)
 {
     if (!condition)
     {
         throw new InvalidOperationException(description);
     }
+}
+
+internal sealed class TestClock : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => Now;
+}
+
+internal sealed class TestContextFactory(DbContextOptions<IdentityDbContext> options)
+    : IDbContextFactory<IdentityDbContext>
+{
+    public IdentityDbContext CreateDbContext() => new(options);
 }

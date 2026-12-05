@@ -27,6 +27,20 @@ public sealed class OtpChallenge
     public DateTimeOffset ExpiresAt { get; }
     public DateTimeOffset NextSendAt { get; }
 
+    internal ReadOnlyMemory<byte> Digest => digest;
+    internal int FailedAttempts => failedAttempts;
+    internal bool Consumed => consumed;
+
+    internal static OtpChallenge Restore(
+        Guid id, DateTimeOffset issuedAt, byte[] digest, int failedAttempts, bool consumed)
+    {
+        return new OtpChallenge(id, issuedAt, digest)
+        {
+            failedAttempts = failedAttempts,
+            consumed = consumed
+        };
+    }
+
     public static OtpChallenge Issue(
         DateTimeOffset issuedAt, ReadOnlySpan<byte> key, out string code)
     {

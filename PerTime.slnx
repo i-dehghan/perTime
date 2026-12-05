@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/apps/backend/src/Modules/" />
   <Folder Name="/apps/backend/src/Modules/Identity/">
+    <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity.Postgres/PerTime.Identity.Postgres.csproj" />
     <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
   </Folder>
   <Folder Name="/apps/backend/tests/">

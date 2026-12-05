@@ -28,6 +28,8 @@ trap cleanup EXIT
 database_address=$("${compose[@]}" port postgres 5432)
 export ConnectionStrings__PerTime="Host=127.0.0.1;Port=${database_address##*:};Database=pertime;Username=pertime;Password=$PERTIME_POSTGRES_PASSWORD"
 
+dotnet "$repo_root/apps/backend/tests/PerTime.Identity.Checks/bin/Debug/net10.0/PerTime.Identity.Checks.dll" --postgres
+
 dotnet "$repo_root/apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll" > "$scratch/api.log" 2>&1 &
 api_pid=$!
 for attempt in {1..30}; do
