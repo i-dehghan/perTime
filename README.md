@@ -35,6 +35,18 @@ shows PostgreSQL readiness and can retry the connection. The app shell is cached
 by the service worker. API responses are fetched live. The Angular development
 server proxies API requests to the same loopback API port.
 
+For the combined local browser preview, build .NET and Angular, then run
+`bash infrastructure/preview.sh` from the repository root.
+
+- Angular: `http://127.0.0.1:5082/`
+- Swagger UI: `http://127.0.0.1:5082/swagger/index.html`
+- Adminer: `http://127.0.0.1:5083/`
+
+In Adminer select PostgreSQL, use host `postgres`, database `pertime` and
+username `pertime`. The preview generates the password in the owner-readable
+`.tooling/browser-preview.env` file. The Compose project uses a dedicated
+database volume and the preview applies the identity migration before serving.
+
 Run the full backend integration check after `dotnet build` with
 `bash apps/backend/tests/integration.sh`. It uses Docker Compose and a temporary
 PostgreSQL database, checks readiness before and after stopping PostgreSQL,

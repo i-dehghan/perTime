@@ -93,6 +93,17 @@ static async Task CheckPostgresAsync(string connection)
     clock.Now += TimeSpan.FromMinutes(5);
     Check(!await second.TryConsumeAsync(otherDestination, expiring.ChallengeId, expiring.Code, cancellation),
         "Expired database-backed challenge rejected");
+    clock.Now += TimeSpan.FromMinutes(1);
+    var mailbox = new TestOtpDelivery();
+    var login = new OtpLogin(first, mailbox);
+    var challengeId = await login.RequestAsync(otherDestination, cancellation)
+        ?? throw new InvalidOperationException("The test login must issue a challenge.");
+    Check(mailbox.Count == 1, "The test delivery receives one issued code");
+    Check(await login.RequestAsync(otherDestination, cancellation) is null && mailbox.Count == 1,
+        "An early resend must not deliver another code");
+    Check(await new OtpLogin(second, mailbox).VerifyAsync(
+        otherDestination, challengeId, mailbox.TakeCode(), cancellation),
+        "The delivered code verifies against a separate store instance");
     Console.WriteLine("PostgreSQL OTP checks passed.");
 }
 
@@ -120,4 +131,26 @@ internal sealed class TestContextFactory(DbContextOptions<IdentityDbContext> opt
     : IDbContextFactory<IdentityDbContext>
 {
     public IdentityDbContext CreateDbContext() => new(options);
+}
+
+internal sealed class TestOtpDelivery : IOtpDelivery
+{
+    private string? code;
+
+    public int Count { get; private set; }
+
+    public Task SendAsync(IranianMobileNumber destination, string code, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        this.code = code;
+        Count++;
+        return Task.CompletedTask;
+    }
+
+    public string TakeCode()
+    {
+        var delivered = code ?? throw new InvalidOperationException("No test code was delivered.");
+        code = null;
+        return delivered;
+    }
 }

@@ -3,8 +3,25 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
+using Microsoft.EntityFrameworkCore;
+using PerTime.Identity.Postgres;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateIdentity = args is ["--migrate-identity"];
+var builder = WebApplication.CreateBuilder(migrateIdentity ? [] : args);
+if (migrateIdentity)
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("The local migration command requires Development.");
+    }
+
+    var connection = builder.Configuration.GetConnectionString("PerTime")
+        ?? throw new InvalidOperationException("Set the local PerTime database connection.");
+    var options = new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(connection).Options;
+    await using var database = new IdentityDbContext(options);
+    await database.Database.MigrateAsync();
+    return;
+}
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
 builder.Services.AddProblemDetails();
@@ -17,6 +34,11 @@ app.UseStatusCodePages();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.DocumentTitle = "PerTime API";
+        options.SwaggerEndpoint("/openapi/v1.json", "PerTime API v1");
+    });
 
     var previewPath = app.Configuration["Preview:WebRoot"];
     if (!string.IsNullOrWhiteSpace(previewPath))

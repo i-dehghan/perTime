@@ -10,6 +10,7 @@ trap 'rm -rf "$scratch"' EXIT
 test "$(curl -fsS "$base_url/health/live")" = Healthy
 test "$(curl -sS -o /dev/null -w '%{http_code}' "$base_url/health/ready")" = "$PERTIME_EXPECTED_READINESS"
 test "$(curl -sS -H 'Accept: application/problem+json' -o "$scratch/problem.json" -w '%{http_code}' "$base_url/missing")" = 404
+curl -fsS "$base_url/swagger/index.html" > "$scratch/swagger.html"
 curl -fsS "$base_url/openapi/v1.json" > "$scratch/openapi.json"
 curl -fsS -D "$scratch/status.headers" "$base_url/api/v1/status" > "$scratch/status.json"
 check_mobile_format() {
@@ -36,6 +37,7 @@ problem = json.loads((directory / 'problem.json').read_text())
 contract = json.loads((directory / 'openapi.json').read_text())
 assert problem['status'] == 404
 assert contract['openapi'].startswith('3.')
+assert 'swagger-ui-bundle.js' in (directory / 'swagger.html').read_text()
 assert '/api/v1/status' in contract['paths']
 assert '/api/v1/identity/mobile-format' in contract['paths']
 assert 'mobile' in json.loads((directory / 'mobile.json').read_text())['errors']

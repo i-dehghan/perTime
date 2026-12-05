@@ -1,7 +1,7 @@
 # Project state
 
 Phase 0 is in progress on `feature/phase-zero-integration`, based on
-`7f02c486e0fb7a7fa84c195adf6056cc6a3d80c2` on the same local branch.
+`cce4c41af9795fdf997d925d8e1d5a5e72cf6754` on the same local branch.
 The user confirmed the existing public `i-dehghan/perTime` repository as
 `origin`. Fetch succeeded and no remote branches were present. The GitHub CLI
 is unauthenticated.
@@ -29,19 +29,26 @@ is unauthenticated.
 - Database migrations: `InitialOtpChallenges` adds the identity challenge
   table. It was applied twice to an isolated integration database to verify
   that a second migration run is safe.
-  The running preview does not apply schema changes.
+  The explicit preview command applied it to the dedicated browser-preview database.
 
 - Identity MVP began with Iranian mobile syntax validation and canonicalization,
   a documented versioned endpoint and OTP domain rules. The owner approved the
   OTP and session policy recorded in ADR 0002.
   The full build, identity checks and PostgreSQL integration suite passed.
-  The preview from the previous slice uses the earlier host process.
 
 - Identity persistence: PostgreSQL enforces a single current challenge per
   destination digest, resend cooldown, expiry and transactional attempt or
   consumption updates. PostgreSQL concurrency and API smoke tests passed. The
   API host does not yet expose OTP issuance or login.
 
-Next: wire the test delivery adapter and OTP routes, add source throttling and
-a retention job, and issue the secure PWA session.
+- OTP requests and verification are connected to the PostgreSQL store through
+  the application service. The integration harness validated delivery with an
+  in-memory adapter and verified against a second store instance.
+- Browser preview: Angular and Swagger run on loopback port 5082 and Adminer
+  on 5083. All surfaces returned HTTP 200 and rendered in separate Codex
+  browser tabs. The native Chrome connection was unavailable. Adminer opened
+  at its login screen. Database readiness and the OTP table were verified.
+
+Next: expose OTP routes with source throttling, add retention and issue the
+secure PWA session.
 Publishing to GitHub remains pending local authentication.

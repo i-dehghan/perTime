@@ -23,5 +23,8 @@ Reference: [Iran national numbering plan](https://www.itu.int/oth/T0202000066/en
 The PostgreSQL adapter uses a conditional upsert to enforce resend cooldown
 across instances and a row-locking transaction to serialize verification.
 It stores keyed digests and rotates a destination's current challenge on
-resend. Source throttling, retention, test delivery and cookie issuance are
-follow-up application and infrastructure work.
+resend. The login application service sends only a challenge that was
+successfully stored and delegates delivery to an injected adapter. Integration
+tests use an in-memory adapter and verify the delivered code against a separate
+store instance. HTTP login routes, source throttling, retention and cookie
+issuance are follow-up application and infrastructure work.

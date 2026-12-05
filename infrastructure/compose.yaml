@@ -15,5 +15,15 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+  adminer:
+    image: adminer@sha256:4dae499420bb9ba8c5d73745e5c8e02b696acd214b66b5f2946eceee7f171fee
+    profiles: ["database-ui"]
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "127.0.0.1:${PERTIME_ADMINER_PORT:-5083}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
 volumes:
   postgres-data:

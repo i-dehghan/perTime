@@ -1,11 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace PerTime.Identity.Postgres;
 
-public sealed class PostgresOtpChallenges
+public sealed class PostgresOtpChallenges : IOtpChallenges
 {
     private readonly IDbContextFactory<IdentityDbContext> contexts;
     private readonly TimeProvider clock;
@@ -84,12 +83,4 @@ public sealed class PostgresOtpChallenges
     {
         return HMACSHA256.HashData(key, Encoding.ASCII.GetBytes("otp-destination:" + destination.CanonicalValue));
     }
-}
-
-public sealed class PendingOtpDelivery(Guid challengeId, string code)
-{
-    public Guid ChallengeId { get; } = challengeId;
-
-    [JsonIgnore]
-    public string Code { get; } = code;
 }
