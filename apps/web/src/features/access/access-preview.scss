@@ -1,0 +1,245 @@
+:host {
+  display: block;
+  background: #10a0a1;
+  font-family: Dana, Tahoma, system-ui, sans-serif;
+}
+
+.access {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  box-sizing: border-box;
+  min-height: 100svh;
+  max-width: 400px;
+  margin-inline: auto;
+  padding: 16px;
+  background: #10a0a1;
+}
+
+.access.provider {
+  background: #161e32;
+}
+
+:host:has(.provider) {
+  background: #161e32;
+}
+
+.access.splash:not(.provider) {
+  background: #12b2b3;
+}
+
+.brand-background {
+  position: absolute;
+  z-index: -1;
+  right: 32.75%;
+  inset-block-start: -6.41%;
+  width: 129%;
+  height: 58%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.provider .brand-background {
+  left: -256px;
+  top: -124px;
+  width: 544px;
+  height: 545px;
+  opacity: 0.1;
+}
+
+
+.splash-link {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.customer-splash {
+  position: relative;
+  width: 145px;
+  height: 189px;
+}
+
+.customer-splash img {
+  position: absolute;
+}
+
+.customer-splash img:first-child {
+  left: 7.98%;
+  top: 6.68%;
+}
+
+.customer-splash img:last-child {
+  left: 23.7%;
+  top: 77.08%;
+}
+
+.splash-link img,
+.mark {
+  display: block;
+}
+
+.card {
+  display: grid;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px 16px;
+  border-radius: 16px;
+  background: #fff;
+  color: #27262c;
+  box-shadow: 0 1px 4px rgb(12 12 13 / 5%);
+}
+
+.card h1,
+.card p {
+  margin: 0;
+}
+
+.card h1 {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.card p {
+  font-size: 12px;
+  line-height: 18px;
+  color: #7d7d80;
+}
+
+.card header {
+  display: grid;
+  gap: 4px;
+}
+
+.field {
+  min-height: 74px;
+  box-sizing: border-box;
+  padding-top: 10px;
+}
+
+.field input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #bfbec0;
+  border-radius: 16px;
+  padding: 0 16px;
+  min-height: 42px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.field input::placeholder {
+  color: #929295;
+}
+
+.field .field-error {
+  color: #a33528;
+}
+
+.primary {
+  min-height: 42px;
+  border: 0;
+  border-radius: 16px;
+  background: #10a0a1;
+  color: #161e32;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.provider .primary {
+  background: #1c263e;
+  color: #fff;
+}
+
+.primary:disabled {
+  background: #f4f4f4;
+  color: #a9a8aa;
+  cursor: default;
+}
+
+.code-field {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 74px;
+}
+
+.code-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+}
+
+.code-cells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 42px));
+  gap: 10px;
+  width: min(100%, 198px);
+  justify-content: center;
+  pointer-events: none;
+}
+
+.code-cell {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 42px;
+  border: 1px solid #bfbec0;
+  border-radius: 16px;
+  white-space: pre;
+}
+
+.code-field:focus-within .active {
+  border-color: transparent;
+  background: url('/figma/customer-code-focus.svg') center no-repeat;
+}
+
+.provider .code-field:focus-within .active {
+  background-image: url('/figma/provider-code-focus.svg');
+}
+
+.code-help {
+  display: grid;
+  gap: 4px;
+}
+
+.change-phone a,
+.resend {
+  color: #ad382d;
+  font-weight: 500;
+}
+
+.provider .change-phone a,
+.provider .resend {
+  color: #1c263e;
+}
+
+.resend {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.change-phone span {
+  margin-inline-start: 4px;
+  color: #ff6b5a;
+}
+
+.provider .change-phone span {
+  color: #1c263e;
+}

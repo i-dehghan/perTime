@@ -1,0 +1,85 @@
+<main class="access" [class.provider]="role === 'provider'" [class.splash]="screen === 'splash'">
+  <img class="brand-background" [src]="background" alt="" aria-hidden="true">
+
+  @if (screen === 'splash') {
+    <a class="splash-link" [class.customer-splash]="role === 'customer'" [routerLink]="[...path, 'login']" aria-label="ورود به پرتایم">
+      @if (role === 'provider') {
+        <img [src]="assets + 'provider-splash-logo.png'" width="148" height="192" alt="پرتایم">
+      } @else {
+        <img [src]="assets + 'customer-splash-mark.svg'" alt="">
+        <img [src]="assets + 'customer-splash-wordmark.svg'" alt="پرتایم">
+      }
+    </a>
+  }
+
+  @if (screen === 'login') {
+    <form class="card" (submit)="goToCode($event)">
+      <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
+      <header>
+        <h1>ورود به پرتایم</h1>
+        <p>به پرتایم خوش آمدید. لطفاً شماره موبایل خود را وارد کنید.</p>
+      </header>
+      <div class="field">
+        <input id="phone" type="tel" autocomplete="tel" maxlength="24"
+          placeholder="شماره موبایل" aria-label="شماره موبایل" [formControl]="phone"
+          [attr.aria-invalid]="phone.touched && phone.invalid"
+          [attr.aria-describedby]="phone.touched && phone.invalid ? 'phone-error' : null">
+        @if (phone.touched && phone.invalid) {
+          <p id="phone-error" class="field-error">شماره موبایل را بررسی کنید.</p>
+        }
+      </div>
+      <button class="primary" type="submit" [disabled]="phone.invalid">ورود</button>
+    </form>
+  }
+
+  @if (screen === 'code') {
+    <form class="card" (submit)="previewConfirmation($event)">
+      <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
+      <header>
+        <h1>تأیید کد ورود</h1>
+        <p>
+          @if (visiblePhone) {
+            کد ۴ رقمی ارسال شده به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
+          } @else {
+            کد ۴ رقمی را وارد کنید.
+          }
+        </p>
+      </header>
+      <div class="code-field" dir="ltr">
+        <input type="text" inputmode="numeric" autocomplete="one-time-code"
+          aria-label="کد چهار رقمی ورود" [maxLength]="codeLength" [value]="code()"
+          (input)="onCodeInput($event)">
+        <span class="code-cells" aria-hidden="true">
+          @for (digit of enteredDigits(); track $index) {
+            <span class="code-cell" [class.active]="$index === code().length">{{ digit }}</span>
+          }
+        </span>
+      </div>
+      <button class="primary" type="submit" [disabled]="code().length !== codeLength">تأیید</button>
+      <div class="code-help">
+        <p class="change-phone">
+          کد فعال‌سازی دریافت نکرده‌اید؟
+          @if (remainingSeconds() > 0) {
+            <span dir="ltr">{{ countdown() }}</span>
+          } @else {
+            <button type="button" class="resend" (click)="resendPreviewCode()">ارسال دوباره</button>
+          }
+        </p>
+        <p class="change-phone">می‌خواهید شماره را تغییر دهید؟
+          <a [routerLink]="[...path, 'login']" [state]="{ phone: visiblePhone }">تغییر شماره موبایل</a>
+        </p>
+      </div>
+      @switch (confirmation()) {
+        @case ('matched') {
+          <p role="status">کد آزمایشی تأیید شد.</p>
+        }
+        @case ('mismatch') {
+          <p role="alert">کد آزمایشی واردشده درست نیست.</p>
+        }
+        @case ('unavailable') {
+          <p role="status">تأیید آزمایشی فقط در پیش‌نمایش محلی در دسترس است.</p>
+        }
+      }
+    </form>
+  }
+</main>

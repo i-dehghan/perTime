@@ -1,7 +1,7 @@
 # Project state
 
 Phase 0 is in progress on `feature/phase-zero-integration`, based on
-`cce4c41af9795fdf997d925d8e1d5a5e72cf6754` on the same local branch.
+`741dae7230236ff8bd043fc26dda585c7c132281` on the same local branch.
 The user confirmed the existing public `i-dehghan/perTime` repository as
 `origin`. Fetch succeeded and no remote branches were present. The GitHub CLI
 is unauthenticated.
@@ -49,6 +49,19 @@ is unauthenticated.
   browser tabs. The native Chrome connection was unavailable. Adminer opened
   at its login screen. Database readiness and the OTP table were verified.
 
-Next: expose OTP routes with source throttling, add retention and issue the
-secure PWA session.
-Publishing to GitHub remains pending local authentication.
+- Frontend-first delivery: six Angular preview routes cover splash, sign-in
+  and four-digit verification for Customer and Provider. Fifty-seven additional
+  full-height frames and separate overlays remain. The admin design and Dana
+  font have not been identified in usable form. The previous OTP approval was
+  withdrawn. The backend prototype is not connected to the preview forms.
+  On loopback, both verification previews generate and fill a four-digit
+  demo code in browser memory and compare it locally on submission. The Figma
+  two-minute timer runs locally and unlocks demo code regeneration.
+- Local demo credentials supplied by the owner are reserved for later local
+  account provisioning. No credential values are stored in the repository.
+
+Next: continue the customer and provider screens from their Figma nodes.
+Backend service work follows the frontend. Renewing the Figma session and
+reading design context failed because the connector returned Unknown tool.
+Automatic approval review returned HTTP 404 when attempting to refresh Git.
+The current frontend changes are local and uncommitted.

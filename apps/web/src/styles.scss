@@ -4,7 +4,7 @@ body {
   font-family: system-ui, sans-serif;
 }
 
-main {
+pertime-admin-preview main {
   display: grid;
   min-height: 100svh;
   box-sizing: border-box;
@@ -15,12 +15,12 @@ main {
   text-align: center;
 }
 
-h1 {
+pertime-admin-preview h1 {
   margin: 0.5rem 0 0;
   font-size: clamp(1.5rem, 5vw, 2rem);
 }
 
-button {
+pertime-admin-preview button {
   background: #fff;
   border: 1px solid currentColor;
   border-radius: 0.5rem;
@@ -30,6 +30,18 @@ button {
   padding-inline: 1rem;
 }
 
-button:enabled {
+pertime-admin-preview button:enabled {
   cursor: pointer;
+}
+
+.preview-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.preview-links a {
+  color: inherit;
 }
