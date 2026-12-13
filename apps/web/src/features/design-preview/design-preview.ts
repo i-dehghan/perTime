@@ -2,13 +2,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
-type Kind = 'list' | 'profile' | 'form' | 'chat' | 'schedule' | 'categories' | 'dashboard' | 'wallet' | 'details' | 'intro' | 'services' | 'scanner';
+type Kind = 'list' | 'profile' | 'form' | 'chat' | 'schedule' | 'categories' | 'dashboard' | 'wallet' | 'details' | 'intro' | 'services' | 'scanner' | 'booking';
 interface Screen { title: string; kind: Kind; frame: number; fields?: string[]; }
 const customer: Record<string, Screen> = {
   details: {title:'جزئیات کسب‌وکار',kind:'details',frame:47},
-  appointments: {title:'وقت‌های من',kind:'list',frame:49},
+  appointments: {title:'جزئیات کسب‌وکار',kind:'details',frame:49},
   reviews: {title:'نظرات',kind:'details',frame:50},
-  booking: {title:'افزودن وقت جدید',kind:'form',frame:49,fields:['تاریخ مراجعه','ساعت مراجعه']},
+  booking: {title:'افزودن وقت جدید',kind:'booking',frame:49},
   scanner: {title:'اسکن کد',kind:'scanner',frame:62},
   businesses: {title:'کسب‌وکارها',kind:'categories',frame:46},
   messages: {title:'گفتگو',kind:'list',frame:51},
@@ -60,8 +60,47 @@ export class DesignPreview {
   readonly introStep=signal(0);
   nextIntro(){this.introStep.update(i=>Math.min(2,i+1));}
   readonly introTitles=['یادآوری خدمات دوره‌ای','مدیریت زمان مراجعه','ارتباط با مشتریان'];
-  readonly detailTab=signal(this.key==='reviews'?'reviews':'info');
+  readonly detailTab=signal(this.key==='reviews'?'reviews':this.key==='appointments'?'visits':'info');
   readonly saved=signal(false);
+  readonly requestTab=signal('active');
+  readonly requestTabs=[{key:'active',label:'فعال'},{key:'accepted',label:'تأیید شده'},{key:'closed',label:'بسته شده'}];
+  readonly sampleRequests=[{id:1,name:'کسب‌وکار نمونه ۱',state:'active'},{id:2,name:'کسب‌وکار نمونه ۲',state:'accepted'},{id:3,name:'کسب‌وکار نمونه ۳',state:'closed'}];
+  readonly visibleRequests=computed(()=>this.sampleRequests.filter(item=>item.state===this.requestTab()));
+  readonly visitDays=[0,3,7,10].map((offset,index)=>({id:index+1,date:new Date(Date.now()+offset*86400000),status:index===0?'امروز':'در انتظار مراجعه'}));
+  readonly selectedVisit=signal<number|null>(null);
+  readonly formatDate=(date:Date)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(date);
+  readonly ratings=[5,4,3,2,1].map((stars,index)=>({stars,count:[8,4,2,1,1][index]}));
+  readonly sampleReviews=[{id:1,name:'کاربر نمونه ۱',stars:5,comment:'از خدمات راضی بودم.'},{id:2,name:'کاربر نمونه ۲',stars:4,comment:'برخورد مناسب بود.'}];
+  readonly rating=signal(0);
+  readonly reviewText=new FormControl('',{nonNullable:true});
+  readonly addedReviews=signal<{id:number;name:string;stars:number;comment:string}[]>([]);
+  addReview(){if(!this.rating())return;this.addedReviews.update(items=>[...items,{id:Date.now(),name:'نظر آزمایشی شما',stars:this.rating(),comment:this.reviewText.value.trim()}]);this.rating.set(0);this.reviewText.reset();this.save();}
+
+  readonly calendar = signal(new Date());
+  readonly pickedDate = signal<Date | null>(null);
+  readonly pickedTime = signal('');
+  readonly slots = ['09:00','10:00','11:30','14:00','16:00'];
+  readonly todayKey = this.dayKey(new Date());
+  readonly calendarTitle = computed(() => new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long'}).format(this.calendar()));
+  readonly calendarCells = computed(() => {
+    const cursor = new Date(this.calendar()); cursor.setHours(12,0,0,0);
+    const month = this.monthKey(cursor);
+    while (this.monthKey(new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate()-1,12))===month) cursor.setDate(cursor.getDate()-1);
+    const cells: (Date|null)[] = Array.from({length:(cursor.getDay()+1)%7},()=>null);
+    while(this.monthKey(cursor)===month){cells.push(new Date(cursor));cursor.setDate(cursor.getDate()+1);}
+    return cells;
+  });
+  private monthKey(date:Date){return new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric'}).format(date);}
+  dayKey(date:Date){return date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate();}
+  dayLabel(date:Date){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric'}).format(date);}
+  moveMonth(direction:number){const d=new Date(this.calendar());const month=this.monthKey(d);do{d.setDate(d.getDate()+direction);}while(this.monthKey(d)===month);this.calendar.set(d);}
+  chooseDay(date:Date){if(this.dayKey(date)<this.todayKey)return;this.pickedDate.set(date);this.pickedTime.set('');this.notice.set('');}
+  readonly bookingPreview=signal<{date:Date,time:string}|null>(null);
+  confirmBooking(){const date=this.pickedDate();const time=this.pickedTime();if(!date||!this.slots.includes(time)||this.dayKey(date)<this.todayKey)return;this.bookingPreview.set({date,time});this.notice.set('وقت آزمایشی ثبت شد؛ رزرو واقعی انجام نشده است.');}
+  readonly selectedService=signal<string|null>(null);
+  readonly hoursExpanded=signal(false);
+  readonly historyExpanded=signal(false);
+  readonly sampleHistory=[{id:1,date:new Date(2026,8,15,12),service:'تعویض روغن'},{id:2,date:new Date(2026,5,15,12),service:'فیلتر روغن'}];
   readonly services=['تعویض روغن','فیلتر روغن','فیلتر هوا','فیلتر کابین'];
   readonly selectedServices=signal<string[]>([]);
   toggleService(name:string){this.selectedServices.update(items=>items.includes(name)?items.filter(item=>item!==name):[...items,name]);}

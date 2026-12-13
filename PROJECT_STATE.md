@@ -88,3 +88,17 @@ The current frontend changes are local and uncommitted.
 
 - Remote HEAD verified via GitHub: `411e30aacc40dd42c87358f40d29e66dc46ef2a3`. Local Git and Angular build not verified.
 - Replaced text chevrons with explicit SVG paths in shared preview; added 16 routes with local preview controls. Design fidelity and state variants remain pending. No API, authentication, payment or camera integration; no migrations.
+
+
+## Step 04 — Customer detail states
+
+- Remote base verified via GitHub: `402a925348168ebd487d3b8180207331c5c132ee`. Local checkout unavailable.
+- Expanded customer business appointment and review tabs and request state filters using exports 49, 50 and 59 as reference. Data and controls are preview-only.
+- No new routes, backend or migrations. Angular build and browser fidelity pending. Remaining: booking calendar, service history, other customer states, provider flows, visual review and admin design.
+
+
+## Step 05 — Customer booking and service details
+
+- Remote base 402a925; requires locally applied step 04.
+- Added Persian calendar navigation, local time selection, service details and sample service history in existing routes. No real reservations or persistence.
+- Visual reference exports 47–49; calendar is a PRD-based provisional layout. Angular build and visual verification pending. No backend or migration changes.

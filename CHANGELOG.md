@@ -26,3 +26,13 @@
 ### Step 03
 
 - Corrected RTL navigation arrows and expanded customer/provider preview routes.
+
+
+### Step 04
+
+- Expanded customer appointment details, review preview and request state filters.
+
+
+### Step 05
+
+- Added customer Persian calendar and local booking, service details and history previews.
