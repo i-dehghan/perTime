@@ -65,3 +65,26 @@ Backend service work follows the frontend. Renewing the Figma session and
 reading design context failed because the connector returned Unknown tool.
 Automatic approval review returned HTTP 404 when attempting to refresh Git.
 The current frontend changes are local and uncommitted.
+
+## Customer dashboard preview package
+
+- Remote branch head verified through GitHub: `411e30aacc40dd42c87358f40d29e66dc46ef2a3`.
+- Angular customer home route, sample appointment search and today filter prepared.
+- Export `03.033-45.png` used as visual reference; exact Figma node mapping and Dana font remain pending.
+- Preview data only; no authentication policy, backend or migration changes.
+- Local Git checkout and Angular build were unavailable in the packaging environment.
+- Next: verify on the owner checkout, then implement customer business navigation.
+
+
+## Step 02 — Design preview expansion
+
+- Remote HEAD checked via GitHub: `411e30aacc40dd42c87358f40d29e66dc46ef2a3`.
+- Package requires step 01; local Git status and Angular build were unavailable to the packaging environment.
+- Added 15 partial interactive RTL preview routes and a separate gallery of 63 original PNG exports and 12 SVG assets. These are not 63 implemented screens.
+- Preview forms and chat are local only; remaining screens, visual fidelity, Dana font, tests and API integration are pending. No migrations or backend changes.
+
+
+## Step 03 — RTL and preview expansion
+
+- Remote HEAD verified via GitHub: `411e30aacc40dd42c87358f40d29e66dc46ef2a3`. Local Git and Angular build not verified.
+- Replaced text chevrons with explicit SVG paths in shared preview; added 16 routes with local preview controls. Design fidelity and state variants remain pending. No API, authentication, payment or camera integration; no migrations.

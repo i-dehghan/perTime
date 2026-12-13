@@ -72,6 +72,9 @@
       @switch (confirmation()) {
         @case ('matched') {
           <p role="status">کد آزمایشی تأیید شد.</p>
+          @if (role === 'customer') {
+            <a [routerLink]="['/customer/home']">ورود به پیش‌نمایش داشبورد</a>
+          }
         }
         @case ('mismatch') {
           <p role="alert">کد آزمایشی واردشده درست نیست.</p>

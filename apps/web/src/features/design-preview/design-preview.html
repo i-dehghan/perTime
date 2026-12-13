@@ -1,0 +1,55 @@
+<main dir="rtl" [class.provider]="role==='provider'">
+  <header><a class="back" [routerLink]="path+'/home'" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a><h1>{{screen.title}}</h1><img src="figma/logo-mark.png" alt="پرتایم" width="32" height="32"></header>
+  <p class="preview">پیش‌نمایش تعاملی با داده‌های نمونه · بدون اتصال به سرور</p>
+  @switch (screen.kind) {
+    @case ('intro') {
+      <section class="intro"><img src="figma/logo-mark.png" alt="پرتایم"><h2>{{introTitles[introStep()]}}</h2><p>پرتایم، همراه خدمات دوره‌ای</p><div class="dots">@for(i of [0,1,2];track i){<button type="button" [attr.aria-pressed]="introStep()===i" [attr.aria-label]="'مرحله '+(i+1)" (click)="introStep.set(i)"></button>}</div>@if(introStep()<2){<button type="button" (click)="nextIntro()">ادامه</button>}@else{<a class="action" routerLink="/provider/setup">شروع</a>}</section>
+    }
+    @case ('dashboard') {
+      <section class="overview"><div class="ring"><strong>موعد مراجعه‌های این هفته</strong><p>{{date}}</p><a routerLink="/provider/clients">مشاهده مراجعه‌ها</a></div></section><a class="action" routerLink="/provider/visit">+ افزودن مراجعه جدید</a><h2>لیست مشتریان</h2><input type="search" placeholder="جستجو" aria-label="جستجوی مشتری" (input)="query.set($any($event.target).value)">@for(name of filtered();track name){<a class="menu" routerLink="/provider/history">{{name}}</a>}@empty{<p>نتیجه‌ای یافت نشد.</p>}
+    }
+    @case ('wallet') {
+      <section class="balance"><p>اعتبار فعلی (نمونه)</p><strong>۰ ریال</strong><a class="action" routerLink="/provider/recharge">+ افزایش موجودی</a></section><section class="info"><h2>تعرفه پیامک‌ها</h2><p>تعرفه پس از اتصال به سرور نمایش داده می‌شود.</p></section><h2>تراکنش‌ها</h2><p>تراکنشی برای نمایش وجود ندارد.</p>
+    }
+    @case ('services') {
+      <input type="search" placeholder="جستجو" aria-label="جستجوی خدمات" (input)="query.set($any($event.target).value)">@for(service of services;track service){@if(service.includes(query())){<label class="service"><input type="checkbox" [checked]="selectedServices().includes(service)" (change)="toggleService(service)">{{service}}</label>}}<a class="action" routerLink="/provider/schedule">ادامه</a>
+    }
+    @case ('details') {
+      <section class="business-hero"><button type="button" (click)="saved.set(!saved())" [attr.aria-pressed]="saved()">{{saved()?'نشان شده':'نشان کردن'}}</button><a class="action" routerLink="/customer/chat">گفتگو</a><h2>نام کسب‌وکار</h2></section><div class="tabs">@for(tab of [{key:'info',label:'اطلاعات'},{key:'visits',label:'وقت‌های من'},{key:'reviews',label:'نظرات'}];track tab.key){<button type="button" [attr.aria-pressed]="detailTab()===tab.key" (click)="detailTab.set(tab.key)">{{tab.label}}</button>}</div>@switch(detailTab()){@case('info'){<h2>خدمات قابل ارائه</h2><p>اطلاعات خدمات پس از اتصال به سرور نمایش داده می‌شود.</p><h2>ساعات کاری</h2><p>ثبت نشده</p><h2>آدرس</h2><p>ثبت نشده</p>}@case('visits'){<a class="action" routerLink="/customer/booking">+ افزودن وقت جدید</a><p>وقتی ثبت نشده است.</p>}@case('reviews'){<p>نظری برای نمایش وجود ندارد.</p>}}
+    }
+    @case ('scanner') {
+      <section class="scan"><div class="scan-window"></div><p>پیش‌نمایش اسکن کد؛ دوربین فعال نیست.</p></section><a class="action" [routerLink]="path+'/home'">بازگشت</a>
+    }
+    @case ('list') {
+      <input type="search" placeholder="جستجو" aria-label="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
+      @if (key==='messages') {<a class="action" [routerLink]="path+'/contacts'">+ انتخاب مخاطب</a>}
+      @if (key==='clients') {<a class="action" routerLink="/provider/visit">+ ثبت مراجعه جدید</a>}
+      @for (name of filtered();track name) {
+        <article class="entry"><span class="avatar" aria-hidden="true">♙</span><div><strong>{{name}}</strong><p>اطلاعات نمونه</p></div>@if(key==='messages'||key==='contacts'){<a class="forward" [routerLink]="path+'/chat'" aria-label="باز کردن گفتگو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>}@else if(key==='clients'){<a routerLink="/provider/history">تاریخچه</a>}</article>
+      } @empty {<p role="status">نتیجه‌ای یافت نشد.</p>}
+    }
+    @case ('profile') {
+      <section class="profile"><span class="avatar big">♙</span><strong>کاربر نمونه</strong></section>
+      @if(role==='customer') {<a class="menu" routerLink="/customer/edit">تغییر اطلاعات هویتی</a><a class="menu" routerLink="/customer/requests">درخواست‌های من</a><a class="menu" routerLink="/customer/saved">کسب‌وکارهای نشان شده</a>} @else {<a class="menu" routerLink="/provider/edit">تغییر اطلاعات هویتی</a><a class="menu" routerLink="/provider/category">تنظیمات دسته‌بندی</a><a class="menu" routerLink="/provider/wallet">کیف پول</a><a class="menu" routerLink="/provider/schedule">ساعات کاری</a><a class="menu" routerLink="/provider/clients">مشتریان</a>}
+      <a class="menu exit" [routerLink]="path+'/login'">بازگشت به ورود پیش‌نمایش</a>
+    }
+    @case ('form') {
+      <form (submit)="$event.preventDefault();save()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}<div class="actions"><button type="submit" [disabled]="fields.length===0">ذخیره اطلاعات</button><a [routerLink]="path+(role==='customer'?'/profile':'/clients')">بازگشت</a></div></form>
+    }
+    @case ('chat') {
+      <section class="conversation" aria-live="polite">@for(message of messages();track $index){<p class="bubble">{{message}}</p>}@empty{<p>پیام آزمایشی خود را وارد کنید.</p>}</section>
+      <form class="composer" (submit)="$event.preventDefault();send()"><input [formControl]="draft" aria-label="متن پیام" placeholder="پیام خود را بنویسید"><button type="submit" [disabled]="!draft.value.trim()">ارسال</button></form>
+    }
+    @case ('schedule') {
+      <form (submit)="$event.preventDefault();save()">@for(day of days;track day.label){<article class="day"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}}</label>@if(day.enabled.value){<label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label>}</article>}<button type="submit">ذخیره ساعات نمونه</button></form>
+    }
+    @case ('categories') {
+      <div class="categories">@for(category of categories;track category){<button type="button" (click)="selected.set(category)" [attr.aria-pressed]="selected()===category">{{category}}</button>}</div>
+      @if(selected()){<p role="status">{{selected()}} — داده واقعی کسب‌وکار هنوز متصل نیست.</p><a class="action" [routerLink]="role==='customer'?'/customer/details':'/provider/services'">ادامه</a>}
+    }
+  }
+  @if(nextRoute[key] && (key==='setup'||key==='schedule') && notice()){<a class="action" [routerLink]="nextRoute[key]">ادامه</a>}
+  @if(notice()){<p role="status">{{notice()}}</p>}
+  
+  <nav aria-label="ناوبری">@for(tab of tabs;track tab.key){<a [routerLink]="path+'/'+tab.key" [attr.aria-current]="tab.key===key?'page':null">{{tab.label}}</a>}</nav>
+</main>

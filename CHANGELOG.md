@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a customer dashboard preview with sample appointments, search and a today filter.
+
 - Added local Swagger UI and a PostgreSQL management preview.
 
 - Added Iranian mobile number format validation to the versioned identity API.
@@ -14,3 +16,13 @@
   Problem Details and a development OpenAPI endpoint.
 - Added Persian RTL foundations for the Angular admin and the Flutter customer
   and business apps.
+
+
+### Step 02 — Design preview expansion
+
+- Added partial interactive customer/provider previews and a separate Figma reference gallery.
+
+
+### Step 03
+
+- Corrected RTL navigation arrows and expanded customer/provider preview routes.

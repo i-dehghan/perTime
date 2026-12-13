@@ -1,0 +1,18 @@
+:host { display: block; background: #f7f7f7; color: #1c263e; }
+.home { max-width: 480px; min-height: 100svh; margin: auto; padding: 0 16px 100px; box-sizing: border-box; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; }
+.top a { display: flex; align-items: center; gap: 8px; color: #008b89; font-weight: 800; text-decoration: none; font-size: 24px; }
+.mail, .avatar { display: grid; place-items: center; background: #eee; border-radius: 50%; width: 44px; height: 44px; flex-shrink: 0; }
+.demo { font-size: 12px; color: #62656b; text-align: center; }
+.overview { padding: 16px 0; }
+.ring { width: min(100%, 324px); aspect-ratio: 1; margin: auto; box-sizing: border-box; border: 24px solid #ff6b5a; border-radius: 50%; outline: 5px solid #fbe5e1; display: grid; place-items: center; position: relative; }
+.ring-inner { display: grid; justify-items: center; gap: 12px; text-align: center; font-size: 14px; }
+.count { position: absolute; bottom: -34px; background: white; border: 5px solid #1bc5bd; border-radius: 50%; width: 60px; height: 60px; display: grid; place-items: center; font-size: 12px; }
+button, input { font: inherit; } button { cursor: pointer; min-height: 44px; } button:disabled { cursor: default; }
+.ring button, .search button { background: white; border: 1px solid #d5d5d5; border-radius: 16px; padding: 8px 14px; color: inherit; }
+.chips, .tags { display: flex; flex-wrap: wrap; gap: 8px; } .chips { justify-content: center; margin-top: 40px; } .chips button { border: 0; border-radius: 8px; background: #eee; padding: 6px 10px; color: inherit; }
+.heading, .search { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .heading h1 { font-size: 18px; } .heading span { color: #b94132; }
+.search input { flex: 1; min-width: 0; border: 1px solid #ddd; border-radius: 16px; padding: 12px; background: white; } .filter { display: block; padding: 12px; }
+.visit { display: flex; align-items: center; gap: 12px; background: white; border-radius: 18px; margin-top: 12px; padding: 14px; } .visit small, .visit p { color: #62656b; font-size: 12px; } .visit p { margin: 6px 0; } .tags span { background: #e2f5f4; border-radius: 5px; padding: 4px 8px; font-size: 12px; }
+.empty { text-align: center; padding: 24px; } nav { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(calc(100% - 32px), 448px); display: flex; justify-content: space-around; background: white; border-radius: 24px; box-shadow: 0 1px 8px #0001; padding: 8px 0; }
+nav a, nav button { display: grid; justify-items: center; gap: 4px; background: none; border: 0; text-decoration: none; font-size: 24px; color: #008b89; } nav button:disabled { color: #777; } nav span { font-size: 12px; } :focus-visible { outline: 2px solid #008b89; outline-offset: 3px; }

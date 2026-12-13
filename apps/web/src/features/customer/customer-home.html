@@ -1,0 +1,14 @@
+<main class="home" dir="rtl">
+  <header class="top"><a routerLink="/customer" aria-label="پرتایم"><img src="/figma/logo-mark.png" alt="" width="36" height="36"> پرتایم</a><span class="mail" aria-label="پیام‌ها (در دست توسعه)">✉</span></header>
+  <p class="demo">پیش‌نمایش با داده‌های نمونه؛ اطلاعات واقعی نیست.</p>
+  <section class="overview" aria-label="مراجعه‌های این هفته">
+    <div class="ring"><div class="ring-inner"><strong>موعد مراجعه‌های این هفته</strong><span>{{ date }}</span><button type="button" (click)="todayOnly.set(!todayOnly())" [attr.aria-pressed]="todayOnly()">{{ todayOnly() ? 'مشاهده همه مراجعه‌ها' : 'مشاهده مراجعه امروز' }}</button></div><span class="count">{{ services().length }} سرویس</span></div>
+    <div class="chips">@for (service of services(); track service) { <button type="button" (click)="query.set(service)">{{ service }}</button> }</div>
+  </section>
+  <section class="visits"><div class="heading"><h1>وقت‌های من</h1><span>{{ visibleAppointments().length }} وقت</span></div>
+    <div class="search"><input type="search" placeholder="جستجو" aria-label="جستجوی وقت‌ها" [value]="query()" (input)="search($event)"><button type="button" (click)="filterOpen.set(!filterOpen())" [attr.aria-expanded]="filterOpen()" aria-label="فیلتر وقت‌ها">☷</button></div>
+    @if (filterOpen()) { <label class="filter"><input type="checkbox" [checked]="todayOnly()" (change)="todayOnly.set(!todayOnly())"> فقط امروز</label> }
+    @for (item of visibleAppointments(); track item.id) { <article class="visit"><span class="avatar" aria-hidden="true">●</span><div><strong>{{ item.business }}</strong> <small>{{ item.category }}</small><p>{{ item.today ? 'مراجعه امروز' : 'مراجعه این هفته' }}</p><div class="tags">@for (service of item.services; track service) { <span>{{ service }}</span> }</div></div></article> } @empty { <p class="empty" role="status">وقتی مطابق جستجو پیدا نشد.</p> }
+  </section>
+  <nav aria-label="ناوبری مشتری"><a routerLink="/customer/home" aria-current="page">⌂<span>خانه</span></a><a routerLink="/customer/businesses">◷<span>کسب و کارها</span></a><a routerLink="/customer/messages">☏<span>گفتگو</span></a><a routerLink="/customer/profile">♙<span>پروفایل</span></a></nav>
+</main>
