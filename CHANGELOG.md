@@ -36,3 +36,13 @@
 ### Step 05
 
 - Added customer Persian calendar and local booking, service details and history previews.
+
+
+### Step 06
+
+- Added local customer appointment management, reminder settings and support ticket previews.
+
+
+### Step 07
+
+- Added interactive provider client and service visit previews with date validation and RTL navigation.

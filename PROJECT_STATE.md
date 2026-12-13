@@ -102,3 +102,17 @@ The current frontend changes are local and uncommitted.
 - Remote base 402a925; requires locally applied step 04.
 - Added Persian calendar navigation, local time selection, service details and sample service history in existing routes. No real reservations or persistence.
 - Visual reference exports 47–49; calendar is a PRD-based provisional layout. Angular build and visual verification pending. No backend or migration changes.
+
+
+## Step 06 — Customer preview management
+
+- GitHub last observed 402a925; owner reported later push, not independently visible. Requires exact step 05 file contents.
+- In-memory booking list, edit/cancel confirmation, reminder settings and support ticket list/create/reply previews. PRD-based provisional layout; no verified frame mapping, backend, migration or real notifications. Angular build pending.
+- Next: provider client registration and details.
+
+
+## Step 07 — Provider client management preview
+
+- Phase 0; remote head observed 402a925; package based on exact step 06 preview files, later pushes not independently verified.
+- Added in-memory client list/add/confirmation preview, client details, visit create/edit/history, example mileage and optional next visit date. No real OTP or backend; native date controls display a Persian date summary. Frames 18–21 consulted; exact visual fidelity pending.
+- Model validation and installer fixture checks passed; Angular build pending. No migrations. Next: provider appointments, wallet transactions and received reviews.
