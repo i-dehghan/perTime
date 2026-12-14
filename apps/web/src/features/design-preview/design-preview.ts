@@ -3,7 +3,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { canonicalMobile, validVisitDates, type Client, type ServiceVisit } from './provider-client-model';
 
-type Kind = 'list' | 'profile' | 'form' | 'chat' | 'schedule' | 'categories' | 'dashboard' | 'wallet' | 'details' | 'intro' | 'services' | 'scanner' | 'booking' | 'provider-clients';
+import { JalaliPicker } from './jalali-picker';
+
+type Kind = 'list' | 'profile' | 'form' | 'chat' | 'schedule' | 'categories' | 'dashboard' | 'wallet' | 'details' | 'intro' | 'services' | 'scanner' | 'booking' | 'provider-clients' | 'provider-requests' | 'recharge';
 interface Screen { title: string; kind: Kind; frame: number; fields?: string[]; }
 const customer: Record<string, Screen> = {
   details: {title:'جزئیات کسب‌وکار',kind:'details',frame:47},
@@ -28,7 +30,7 @@ const provider: Record<string, Screen> = {
   services: {title:'خدمات قابل ارائه',kind:'services',frame:16},
   edit: {title:'تغییر اطلاعات هویتی',kind:'form',frame:28,fields:['نام','نام خانوادگی','نام کسب‌وکار','استان محل کار','شهر محل کار','آدرس محل کار']},
   wallet: {title:'کیف پول',kind:'wallet',frame:29},
-  recharge: {title:'افزایش موجودی',kind:'form',frame:29,fields:['مبلغ شارژ (ریال)']},
+  recharge: {title:'افزایش موجودی',kind:'recharge',frame:29,fields:['مبلغ شارژ (ریال)']},
   contacts: {title:'انتخاب مخاطب',kind:'list',frame:26},
   chat: {title:'گفتگو',kind:'chat',frame:33},
   scanner: {title:'اسکن کد',kind:'scanner',frame:38},
@@ -36,7 +38,7 @@ const provider: Record<string, Screen> = {
   visit: {title:'ثبت مراجعه جدید',kind:'provider-clients',frame:20,fields:['انتخاب مشتری','تاریخ مراجعه','یادداشت','مراجعه بعدی']},
   history: {title:'تاریخچه مراجعات',kind:'provider-clients',frame:21},
   messages: {title:'گفتگو',kind:'list',frame:22},
-  requests: {title:'درخواست‌ها',kind:'list',frame:23},
+  requests: {title:'درخواست‌ها',kind:'provider-requests',frame:23},
   profile: {title:'پروفایل',kind:'profile',frame:24},
   schedule: {title:'ساعات کاری',kind:'schedule',frame:17},
 };
@@ -50,8 +52,16 @@ const providerClients = signal<Client[]>([{id:1,name:'مشتری نمونه ۱',
 const providerVisits = signal<ServiceVisit[]>([]);
 let nextClientId=3;
 let nextServiceVisitId=1;
+interface LedgerEntry { id:number; amount:number; date:Date; kind:'credit'|'sms'; }
+const ledger=signal<LedgerEntry[]>([]);
+const bookingRequests=signal([{id:1,name:'مشتری نمونه ۱',date:new Date(Date.now()+86400000),time:'۱۰:۰۰',state:'pending'},{id:2,name:'مشتری نمونه ۲',date:new Date(Date.now()+172800000),time:'۱۱:۳۰',state:'pending'}]);
+const workHours=signal<{enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}[]>(Array.from({length:7},()=>({enabled:false,start:'09:00',end:'13:00',second:false,start2:'15:00',end2:'18:00'})));
+const businessDraft = signal<Record<string,string>>({});
+const businessCategory = signal('');
+const businessServices = signal<string[]>([]);
+const chatThreads = signal<Record<string,string[]>>({});
 const demoNames = ['مخاطب نمونه ۱','مخاطب نمونه ۲','مخاطب نمونه ۳','مخاطب نمونه ۴'];
-@Component({selector:'pertime-design-preview',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./design-preview.html',styleUrl:'./design-preview.scss'})
+@Component({selector:'pertime-design-preview',imports:[RouterLink,ReactiveFormsModule,JalaliPicker],templateUrl:'./design-preview.html',styleUrl:'./design-preview.scss'})
 export class DesignPreview {
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
@@ -62,15 +72,19 @@ export class DesignPreview {
   readonly search=new FormControl('',{nonNullable:true});
   readonly query=signal('');
   readonly filtered=computed(()=>demoNames.filter(n=>n.includes(this.query().trim())));
-  readonly fields=(this.screen?.fields??[]).map(label=>({label,control:new FormControl('',{nonNullable:true})}));
+  readonly fields=(this.screen?.fields??[]).map(label=>({label,control:new FormControl(this.role==='provider' ? businessDraft()[label]??'' : '',{nonNullable:true})}));
   readonly draft=new FormControl('',{nonNullable:true});
-  readonly messages=signal<string[]>([]);
+  readonly contact=signal(this.route.snapshot.queryParamMap.get('contact') || 'مخاطب نمونه ۱');
+  readonly messages=computed(()=>chatThreads()[this.role+':'+this.contact()]??[]);
   readonly notice=signal('');
   readonly categories=['آرایشی و بهداشتی','خدمات خودرو'];
-  readonly selected=signal('');
+  readonly selected=signal(this.role==='provider'?businessCategory():'');
+  chooseCategory(value:string){this.selected.set(value);if(this.role==='provider'&&businessCategory()!==value){businessCategory.set(value);businessServices.set([]);}}
+  readonly setupError=signal('');
+  saveSetup(){if(this.fields.some(f=>!f.control.value.trim())){this.setupError.set('تمام اطلاعات را وارد کنید.');return;}this.setupError.set('');if(this.role==='provider'){businessDraft.set(Object.fromEntries(this.fields.map(f=>[f.label,f.control.value.trim()])));}this.save();}
   readonly introStep=signal(0);
   nextIntro(){this.introStep.update(i=>Math.min(2,i+1));}
-  readonly introTitles=['یادآوری خدمات دوره‌ای','مدیریت زمان مراجعه','ارتباط با مشتریان'];
+  readonly introTitles=['خدماتت رو ثبت کن، بقیه‌ش با پرتایم','نه مشتری فراموش می‌کنه، نه خدمات عقب می‌افته','همیشه سر وقت، نه فراموشی، نه تأخیر'];
   readonly detailTab=signal(this.key==='reviews'?'reviews':this.key==='appointments'?'visits':'info');
   readonly saved=signal(false);
   readonly requestTab=signal('active');
@@ -130,7 +144,10 @@ export class DesignPreview {
   readonly historyExpanded=signal(false);
   readonly sampleHistory=[{id:1,date:new Date(2026,8,15,12),service:'تعویض روغن'},{id:2,date:new Date(2026,5,15,12),service:'فیلتر روغن'}];
   readonly services=['تعویض روغن','فیلتر روغن','فیلتر هوا','فیلتر کابین'];
-  readonly selectedServices=signal<string[]>([]);
+  readonly selectedServices=businessServices;
+  readonly availableServices=computed(()=>businessCategory()==='آرایشی و بهداشتی'?['پیرایش مو','خدمات ناخن','خدمات ابرو']:this.services);
+  readonly upcomingVisits=computed(()=>this.clientVisits().filter(v=>v.nextDate>=this.todayIso).slice().sort((a,b)=>a.nextDate.localeCompare(b.nextDate)));
+  readonly dashboardClients=computed(()=>this.clients().filter(c=>c.name.includes(this.query().trim())));
   toggleService(name:string){this.selectedServices.update(items=>items.includes(name)?items.filter(item=>item!==name):[...items,name]);}
   readonly providerPanel=signal<'list'|'add'|'confirm'|'detail'|'visit'|'history'>(this.key==='visit'?'visit':this.key==='history'?'history':'list');
   readonly clients=providerClients;
@@ -147,6 +164,7 @@ export class DesignPreview {
   readonly serviceDate=new FormControl(this.localDate(new Date()),{nonNullable:true});
   readonly nextDate=new FormControl('',{nonNullable:true});
   readonly mileage=new FormControl('',{nonNullable:true});
+  readonly showMileage=()=>/روغن|فیلتر|خودرو/.test(this.serviceName.value)||!!this.mileage.value;
   readonly serviceNote=new FormControl('',{nonNullable:true});
   readonly providerEditId=signal<number|null>(null);
   readonly providerError=signal('');
@@ -165,9 +183,27 @@ export class DesignPreview {
   readonly date=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(new Date());
   readonly nextRoute:Record<string,string>={setup:'/provider/category',category:'/provider/services',services:'/provider/schedule',schedule:'/provider/home'};
 
-  readonly days=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map(label=>({label,enabled:new FormControl(false,{nonNullable:true}),start:new FormControl('09:00',{nonNullable:true}),end:new FormControl('17:00',{nonNullable:true})}));
+  readonly todayIso=this.localDate(new Date());
+  readonly ledger=ledger;
+  readonly balance=computed(()=>this.ledger().reduce((sum,t)=>sum+t.amount,0));
+  readonly transactionId=signal<number|null>(null);
+  readonly ledgerFilter=signal('all');
+  readonly shownLedger=computed(()=>this.ledger().filter(t=>this.ledgerFilter()==='all'||t.kind===this.ledgerFilter()));
+  readonly money=(n:number)=>new Intl.NumberFormat('fa-IR').format(n);
+  readonly charge=new FormControl('',{nonNullable:true});
+  readonly chargeError=signal('');
+  addCredit(){const raw=this.charge.value.trim().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='۰'?0x6f0:0x660)));const amount=Number(raw);if(!/^\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(this.balance()+amount)){this.chargeError.set('مبلغ صحیح و مثبت وارد کنید.');return;}this.ledger.update(items=>[{id:(items[0]?.id??0)+1,amount,date:new Date(),kind:'credit'},...items]);this.charge.reset();this.chargeError.set('');this.notice.set('افزایش اعتبار آزمایشی ثبت شد؛ هیچ پرداخت واقعی انجام نشد.');}
+  readonly bookingRequests=bookingRequests;
+  readonly bookingFilter=signal('pending');
+  readonly requestStates=[{key:'pending',label:'در انتظار'},{key:'accepted',label:'تأیید شده'},{key:'rejected',label:'رد شده'}];
+  readonly shownBookings=computed(()=>this.bookingRequests().filter(x=>x.state===this.bookingFilter()));
+  resolveRequest(id:number,state:'accepted'|'rejected'){this.bookingRequests.update(items=>items.map(x=>x.id===id&&x.state==='pending'?{...x,state}:x));this.notice.set('وضعیت درخواست آزمایشی تغییر کرد.');}
+  readonly providerProfilePanel=signal<'menu'|'reviews'>('menu');
+  readonly days=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((label,i)=>{const d=workHours()[i];return {label,enabled:new FormControl(d.enabled,{nonNullable:true}),start:new FormControl(d.start,{nonNullable:true}),end:new FormControl(d.end,{nonNullable:true}),second:new FormControl(d.second,{nonNullable:true}),start2:new FormControl(d.start2,{nonNullable:true}),end2:new FormControl(d.end2,{nonNullable:true})};});
+  readonly hoursError=signal('');
+  saveHours(){const values=this.days.map(d=>({enabled:d.enabled.value,start:d.start.value,end:d.end.value,second:d.second.value,start2:d.start2.value,end2:d.end2.value}));const valid=(s:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s);if(values.some(d=>d.enabled&&(!valid(d.start)||!valid(d.end)||d.start>=d.end||(d.second&&(!valid(d.start2)||!valid(d.end2)||d.start2>=d.end2||d.end>d.start2))))){this.hoursError.set('بازه‌های کاری باید معتبر و بدون هم‌پوشانی باشند.');this.notice.set('');return;}workHours.set(values);this.hoursError.set('');this.save();}
   readonly tabs=this.role==='customer'?[{key:'home',label:'خانه'},{key:'businesses',label:'کسب‌وکارها'},{key:'messages',label:'گفتگو'},{key:'profile',label:'پروفایل'}]:[{key:'home',label:'خانه'},{key:'clients',label:'مشتریان'},{key:'requests',label:'درخواست‌ها'},{key:'messages',label:'گفتگو'},{key:'profile',label:'پروفایل'}];
-  send(){const value=this.draft.value.trim();if(value){this.messages.update(items=>[...items,value]);this.draft.reset();}}
+  send(){const value=this.draft.value.trim();if(value){const key=this.role+':'+this.contact();chatThreads.update(items=>({...items,[key]:[...(items[key]??[]),value]}));this.draft.reset();}}
   save(){this.notice.set('تغییرات فقط در پیش‌نمایش ثبت شدند و به سرور ارسال نشدند.');}
 }
 @Component({selector:'pertime-frame-gallery',imports:[RouterLink],template:`<main dir="rtl"><h1>مرجع طراحی پرتایم</h1><p>۶۳ خروجی تصویری فیگما؛ این تصاویر جایگزین صفحات عملیاتی نیستند.</p><a routerLink="/">بازگشت به برنامه</a><nav><button type="button" (click)="select(0)">همه</button><button type="button" (click)="select(1)">خدمات‌دهنده (۰–۳۸)</button><button type="button" (click)="select(2)">مشتری (۳۹–۶۲)</button></nav><section>@for (frame of visible();track frame){<article><a [href]="url(frame)" target="_blank" rel="noopener"><img [src]="url(frame)" [alt]="'خروجی فیگما '+frame" loading="lazy"></a><p>فریم {{frame}}</p></article>}</section></main>`,styles:[`main{max-width:1100px;margin:auto;padding:20px;color:#1c263e}nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}button{font:inherit;padding:8px;cursor:pointer}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:16px}article{border:1px solid #ddd;border-radius:12px;padding:8px;text-align:center}img{width:100%;height:270px;object-fit:contain;object-position:top}`]})

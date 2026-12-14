@@ -46,3 +46,18 @@
 ### Step 07
 
 - Added interactive provider client and service visit previews with date validation and RTL navigation.
+
+
+### Step 08
+
+- Added provider booking, wallet, reviews and schedule previews and Jalali visit date selection.
+
+
+### Step 09
+
+- Refined provider onboarding, setup, dashboard and local chat previews.
+
+
+### Step 10
+
+- Added provisional local admin workspace and refined shared customer visuals.

@@ -116,3 +116,20 @@ The current frontend changes are local and uncommitted.
 - Phase 0; remote head observed 402a925; package based on exact step 06 preview files, later pushes not independently verified.
 - Added in-memory client list/add/confirmation preview, client details, visit create/edit/history, example mileage and optional next visit date. No real OTP or backend; native date controls display a Persian date summary. Frames 18–21 consulted; exact visual fidelity pending.
 - Model validation and installer fixture checks passed; Angular build pending. No migrations. Next: provider appointments, wallet transactions and received reviews.
+
+
+## Step 08 — Provider operations and Jalali dates
+
+- Remote HEAD verified via GitHub: 72bf9f1507003a4f0fe8d57124737185ebe7a51a. Requires step 07 files. Local checkout and Angular build unavailable.
+- Added local provider booking requests, wallet credit and transaction details, received review preview and two daily work intervals. Replaced native date controls in provider visit forms with shared Persian calendar. Date-only values remain ISO internally; display and picker use Persian calendar. All preview data is in memory; no payment, SMS or backend changes.
+- Reference exports 17, 23, 24, 29, 31 consulted; exact design fidelity and full-project date audit pending.
+
+
+## Step 09 — Provider UI refinement
+
+- Remote HEAD observed 72bf9f1; requires exact step 08 preview files. Improved onboarding with cropped export illustrations (2–4), local setup validation and draft, category-dependent demo services, provider dashboard derived from local data, isolated chat threads and conditional sample mileage. Full dynamic field schema, visual fidelity, global Jalali audit and Angular build pending. No backend or migrations.
+
+
+## Step 10 — Remaining UI preview expansion
+
+- Remote HEAD observed 72bf9f1; requires step 09. Added provisional admin dashboard and nine local management previews, customer category artwork and shared avatar/RTL refinements. Admin designs are not present in the inspected export; no real permissions, API or persistent data. Full 63-frame comparison, Dana, dynamic provider fields, browser and Angular build checks remain pending. No migrations.

@@ -25,6 +25,7 @@ type ConnectionStatus = 'checking' | 'ready' | 'degraded' | 'unavailable';
       <nav class="preview-links" aria-label="پیش‌نمایش مسیرهای فرانت">
         <a routerLink="/customer">نمای مشتری</a>
         <a routerLink="/provider">نمای کسب‌وکار</a>
+        <a routerLink="/admin-preview">پیش‌نمایش مدیریت</a>
       </nav>
     </main>
   `,
@@ -109,6 +110,16 @@ const routes: Routes = [
   { path: 'provider/contacts', data: { role: 'provider', screen: 'contacts' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'provider/chat', data: { role: 'provider', screen: 'chat' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'provider/scanner', data: { role: 'provider', screen: 'scanner' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
+  { path: 'admin-preview', data: { screen: 'dashboard' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/users', data: { screen: 'users' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/businesses', data: { screen: 'businesses' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/categories', data: { screen: 'categories' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/services', data: { screen: 'services' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/fields', data: { screen: 'fields' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/reminders', data: { screen: 'reminders' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/sms', data: { screen: 'sms' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/reviews', data: { screen: 'reviews' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
+  { path: 'admin-preview/tickets', data: { screen: 'tickets' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
   { path: '**', redirectTo: '' },
 ];
 
