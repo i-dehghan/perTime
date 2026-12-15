@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { customer, provider } from '../design-preview/preview-screens';
-import { previewTickets, previewReminder, providerClients, businessDraft, customerCategory, chatThreads, customerDraft, savedCategories, allocateDemoId } from '../design-preview/preview-state';
+import { previewTickets, previewReminder, providerClients, businessDraft, chatThreads, customerDraft, allocateDemoId } from '../design-preview/preview-state';
 
 @Component({selector:'pertime-preview-profile',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./preview-profile.html'})
 export class PreviewProfile {
@@ -15,7 +15,6 @@ export class PreviewProfile {
   readonly contact=signal(this.route.snapshot.queryParamMap.get('contact') || 'مخاطب نمونه ۱');
   readonly messages=computed(()=>chatThreads()[this.role+':'+this.contact()]??[]);
   readonly notice=signal('');
-  readonly saved=computed(()=>savedCategories().includes(customerCategory()));
   readonly profileName=computed(()=>{const data=this.role==='provider'?businessDraft():customerDraft();return [data['نام'],data['نام خانوادگی']].filter(Boolean).join(' ')||'کاربر نمونه';});
   readonly profilePanel=signal<'menu'|'reminders'|'support'>('menu');
   readonly reminderEnabled=new FormControl(previewReminder().enabled,{nonNullable:true});

@@ -34,4 +34,6 @@ form, label, .info, .entry, .client-copy { min-inline-size:0; overflow-wrap:anyw
 
 pertime-provider-operations,pertime-provider-operations,pertime-provider-operations,pertime-provider-operations,pertime-provider-clients,pertime-customer-business,pertime-customer-business,pertime-preview-setup,pertime-preview-setup,pertime-preview-setup,pertime-preview-setup,pertime-preview-setup,pertime-preview-messaging,pertime-preview-messaging,pertime-preview-profile{display:block;min-inline-size:0}
 
+
+.directory-top{padding-block-end:8px}.directory-top .directory-brand{display:flex;align-items:center;gap:8px;font-size:23px;font-weight:800;color:#008b89}.directory-top .directory-mail{position:relative;display:grid;place-items:center;inline-size:44px;block-size:44px;border-radius:50%;background:#f2f3f3;color:#1c263e}.directory-mail svg{inline-size:24px;block-size:24px;fill:none;stroke:currentColor;stroke-width:1.6}.directory-mail .unread-dot{position:absolute;inset-block-start:2px;inset-inline-start:3px;inline-size:11px;block-size:11px;border:2px solid white;box-sizing:border-box;border-radius:50%;background:#ff6b5a}.directory-heading{margin:8px 0}.unread-message{color:#008b89;font-size:11px}.conversation .incoming-demo{background:white;color:#1c263e;border:1px solid #e3e7e7;margin-inline-end:auto;margin-inline-start:0}
 }

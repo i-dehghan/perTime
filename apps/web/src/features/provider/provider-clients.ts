@@ -7,7 +7,7 @@ import { previewData } from '../shared/preview-catalog';
 import { categoriesOf, servicesOf, fieldsOf, validateField, type DynamicField, type FieldSnapshot } from '../shared/preview-catalog-model';
 import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
 import { customer, provider } from '../design-preview/preview-screens';
-import { providerClients, providerVisits, businessCategory, businessServices, allocateClientId, allocateServiceVisitId, savedCategories } from '../design-preview/preview-state';
+import { providerClients, providerVisits, businessCategory, businessServices, allocateClientId, allocateServiceVisitId } from '../design-preview/preview-state';
 
 @Component({selector:'pertime-provider-clients',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./provider-clients.html'})
 export class ProviderClientsPreview {
@@ -19,7 +19,7 @@ export class ProviderClientsPreview {
   readonly path='/'+this.role;
   readonly query=signal('');
   readonly notice=signal('');
-  readonly categories=computed(()=>categoriesOf(previewData()).filter(row=>this.key!=='saved'||savedCategories().includes(String(row.id))));
+  readonly categories=computed(()=>categoriesOf(previewData()));
   readonly formatDate=(date:Date)=>jalaliFormat.format(date);
   readonly selectedServices=businessServices;
   readonly providerPanel=signal<'list'|'add'|'confirm'|'detail'|'visit'|'history'>(this.key==='visit'?'visit':this.key==='history'?'history':'list');

@@ -1,0 +1,33 @@
+<section class="directory" aria-label="فهرست کسب‌وکارهای نمونه">
+  <div class="directory-search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+    <input type="search" placeholder="جستجو" aria-label="جستجوی کسب‌وکارها" [value]="query()" (input)="query.set($any($event.target).value)">
+    @if(query()){<button type="button" class="clear-query" aria-label="پاک کردن جستجو" (click)="query.set('')">×</button>}
+  </div>
+  <div class="directory-filters" aria-label="فیلتر دسته‌بندی">
+    <button type="button" [attr.aria-pressed]="category()===''" (click)="category.set('')">همه</button>
+    @for(c of categories();track c.id){<button type="button" [attr.aria-pressed]="category()===(''+c.id)" (click)="category.set(''+c.id)">{{c.values['name']}}</button>}
+  </div>
+  <p class="directory-count" role="status">{{number.format(visible().length)}} کسب‌وکار نمونه</p>
+  <div class="business-grid">
+    @for(b of visible();track b.id){
+      <article class="business-card" [attr.data-business-id]="b.id">
+        <a class="business-card-link" routerLink="/customer/details" [queryParams]="{business:b.id,from:savedOnly?'saved':null}">
+          @if(b.cover){<img class="card-cover" [src]="b.cover" alt="" loading="lazy">}
+          @else {<span class="card-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l2-6h12l2 6v5H4z M3 13h18 M7 18v2 M17 18v2 M7 15h1 M16 15h1"/></svg></span>}
+          <div class="business-copy">
+            <strong>{{b.name}}</strong>
+            <span class="business-score"><span aria-hidden="true">★</span> {{score(b)}} <small>({{count(b)}} نظر نمونه)</small></span>
+            <span class="business-category">{{b.categoryName}}</span>
+          </div>
+        </a>
+        <button type="button" class="bookmark" [attr.aria-label]="'نشان کردن '+b.name" [attr.aria-pressed]="savedIds().includes(b.id)" (click)="toggle(b.id)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+        </button>
+      </article>
+    } @empty {
+      <p class="directory-empty">{{savedOnly&&!query()&&!category()?'هنوز کسب‌وکاری نشان نشده است.':'کسب‌وکاری مطابق جستجو پیدا نشد.'}}</p>
+    }
+  </div>
+  @if(savedOnly){<a class="browse-link" routerLink="/customer/businesses">مشاهده همه کسب‌وکارها</a>}
+</section>

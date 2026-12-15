@@ -170,3 +170,11 @@ The current frontend changes are local and uncommitted.
 - Frontend preview accepted for backend integration development.
 - Exact Figma visual fidelity, licensed Dana font, approved admin
   design and full production integration remain pending.
+
+## Step 14 — Customer directory and dashboard (preview)
+
+- Base remote `e6b4bb85981288f6f822d16ba3f0ab0e2e31d74e` verified through GitHub. Previous 154/154 browser checks were owner-executed on Step 13. No local Git checkout; direct Git DNS unavailable. Existing modified baseline blobs matched the remote tree.
+- New owner design exports `end user.svg` and `Provider.webp` supersede the old visual reference for future work. Step 14 covers customer directory and dashboard only. Added six synthetic businesses linked to the active catalog, per-business bookmarks, ratings, reviews, appointments, query-param navigation, Persian date/status filters, contextual dashboard actions, Tehran sample opening hours, extracted customer artwork and a labeled static map illustration. Removed legacy category bookmarks. Existing booking calendar retained; added prevention of duplicate local time slots for the same business. Minimal sample unread indicator clears on opening the conversation.
+- All data remains session-local. No actual availability, real address, geolocation, external map, authentication policy, backend, dependencies or migrations. Automotive covers use neutral placeholders. Exact visual fidelity and approved font remain open.
+- Verification: 30/30 model/source checks in Node 22.16 and with TZ=Asia/Tehran; strict pure model check, syntax transpilation of 12 modified/new TS sources, Python harness syntax and image checks passed. Angular build and 158 expected browser checks (four new scenarios) are pending owner execution. See `design/figma-mapping/STEP-14-BUSINESS-AUDIT.md`.
+- Next: verify this package, then complete new-design booking/request variants, messaging, registration/profile, provider notifications/operations and final visual audit before Backend integration.

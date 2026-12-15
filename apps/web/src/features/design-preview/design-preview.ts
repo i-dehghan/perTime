@@ -5,11 +5,13 @@ import { customer, provider } from './preview-screens';
 import { ProviderOperationsPreview } from '../provider/provider-operations';
 import { ProviderClientsPreview } from '../provider/provider-clients';
 import { CustomerBusinessPreview } from '../customer/customer-business';
+import { BusinessDirectory } from '../customer/business-directory';
+import { customerUnreadContacts } from './preview-state';
 import { PreviewSetup } from '../shared/preview-setup';
 import { PreviewMessaging } from '../shared/preview-messaging';
 import { PreviewProfile } from '../shared/preview-profile';
 
-@Component({selector:'pertime-design-preview',imports:[RouterLink,PreviewNav,ProviderOperationsPreview,ProviderClientsPreview,CustomerBusinessPreview,PreviewSetup,PreviewMessaging,PreviewProfile],templateUrl:'./design-preview.html',styleUrl:'./design-preview.scss',encapsulation:ViewEncapsulation.None})
+@Component({selector:'pertime-design-preview',imports:[RouterLink,PreviewNav,ProviderOperationsPreview,ProviderClientsPreview,CustomerBusinessPreview,BusinessDirectory,PreviewSetup,PreviewMessaging,PreviewProfile],templateUrl:'./design-preview.html',styleUrl:'./design-preview.scss',encapsulation:ViewEncapsulation.None})
 export class DesignPreview {
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
@@ -17,10 +19,14 @@ export class DesignPreview {
   readonly config=this.role==='customer'?customer:provider;
   readonly screen=this.config[this.key];
   readonly path='/'+this.role;
+  readonly unread=customerUnreadContacts;
+  readonly businessQuery=()=>{const id=this.route.snapshot.queryParamMap.get('business');return this.role==='customer'&&['appointments','reviews','booking'].includes(this.key)&&id?{business:id}:{};};
   readonly backPath=(()=>{
     const parents:Record<string,string> = this.role==='customer'
       ? {home:'/customer',details:'/customer/businesses',appointments:'/customer/details',reviews:'/customer/details',booking:'/customer/appointments',contacts:'/customer/messages',chat:'/customer/messages',edit:'/customer/profile',requests:'/customer/profile',saved:'/customer/profile'}
       : {home:'/provider',onboarding:'/provider',setup:'/provider/onboarding',category:'/provider/setup',services:'/provider/category',schedule:'/provider/profile',visit:'/provider/clients',history:'/provider/clients',recharge:'/provider/wallet',wallet:'/provider/profile',edit:'/provider/profile',contacts:'/provider/messages',chat:'/provider/messages'};
+    const from=this.route.snapshot.queryParamMap.get('from');
+    if(this.role==='customer'&&this.key==='details'&&(from==='saved'||from==='home'))return '/customer/'+from;
     return parents[this.key]??this.path+'/home';
   })();
   readonly activeTab=(()=>{

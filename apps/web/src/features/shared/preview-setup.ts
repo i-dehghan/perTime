@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { previewData } from '../shared/preview-catalog';
 import { categoriesOf, servicesOf } from '../shared/preview-catalog-model';
 import { customer, provider } from '../design-preview/preview-screens';
-import { workHours, businessDraft, businessCategory, customerCategory, businessServices, customerDraft, savedCategories } from '../design-preview/preview-state';
+import { workHours, businessDraft, businessCategory, businessServices, customerDraft } from '../design-preview/preview-state';
 import { validWorkHours } from '../design-preview/preview-interactions';
 
 @Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./preview-setup.html'})
@@ -24,17 +24,15 @@ export class PreviewSetup {
   readonly query=signal('');
   readonly fields=(this.screen?.fields??[]).map(label=>({label,control:new FormControl((this.role==='provider' ? businessDraft() : customerDraft())[label]??'',{nonNullable:true})}));
   readonly notice=signal('');
-  readonly categories=computed(()=>categoriesOf(previewData()).filter(row=>this.key!=='saved'||savedCategories().includes(String(row.id))));
-  readonly selected=signal(this.role==='provider'?businessCategory():customerCategory());
+  readonly categories=computed(()=>categoriesOf(previewData()));
+  readonly selected=signal(businessCategory());
   readonly selectedCategory=computed(()=>this.categories().find(row=>String(row.id)===this.selected()));
-  chooseCategory(value:string){if(!this.categories().some(row=>String(row.id)===value))return;this.selected.set(value);if(this.role==='provider'&&businessCategory()!==value){businessCategory.set(value);businessServices.set([]);}else if(this.role==='customer')customerCategory.set(value);}
+  chooseCategory(value:string){if(this.role!=='provider'||!this.categories().some(row=>String(row.id)===value))return;this.selected.set(value);if(businessCategory()!==value){businessCategory.set(value);businessServices.set([]);}}
   readonly setupError=signal('');
   saveSetup(){if(this.fields.some(f=>!f.control.value.trim())){this.setupError.set('تمام اطلاعات را وارد کنید.');return;}this.setupError.set('');const target=this.role==='provider'?businessDraft:customerDraft;target.set(Object.fromEntries(this.fields.map(f=>[f.label,f.control.value.trim()])));this.save();}
   readonly introStep=signal(0);
   nextIntro(){this.introStep.update(i=>Math.min(2,i+1));}
   readonly introTitles=['خدماتت رو ثبت کن، بقیه‌ش با پرتایم','نه مشتری فراموش می‌کنه، نه خدمات عقب می‌افته','همیشه سر وقت، نه فراموشی، نه تأخیر'];
-  readonly saved=computed(()=>savedCategories().includes(customerCategory()));
-  readonly services=computed(()=>servicesOf(previewData(),customerCategory()).map(row=>row.values['name']));
   readonly selectedServices=businessServices;
   readonly availableServices=computed(()=>servicesOf(previewData(),businessCategory()));
   readonly validSelectedServices=computed(()=>this.availableServices().filter(row=>this.selectedServices().includes(String(row.id))));

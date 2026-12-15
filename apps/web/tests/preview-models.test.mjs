@@ -36,3 +36,49 @@ import { readFileSync } from 'node:fs';
 const source=(p)=>readFileSync(new URL('../src/features/'+p,import.meta.url),'utf8');
 test('all configured preview screen kinds resolve in the feature shell',()=>{const shell=source('design-preview/design-preview.html');const kinds=new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind));for(const kind of kinds)assert.ok(shell.includes("@case ('"+kind+"')"),kind);});
 test('feature templates preserve all branches and avoid Gregorian native date pickers',()=>{const files=['provider/provider-operations.html','provider/provider-clients.html','customer/customer-business.html','shared/preview-setup.html','shared/preview-messaging.html','shared/preview-profile.html'];const body=files.map(source).join('\n');const kinds=[...new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind))].filter(k=>k!=='scanner');for(const kind of kinds)assert.equal(body.split("@case ('"+kind+"')").length-1,1,kind);assert.doesNotMatch(body,/type=["']date["']/);});
+
+import { demoBusinesses, filterBusinesses, resolveBusiness, forBusiness, businessRating, isBusinessOpen, seedCustomerVisits, isInCurrentWeek, filterVisits, normalizeSearch } from '../src/features/customer/business-directory-model.ts';
+const demoCards=()=>demoBusinesses.map(b=>({...b,categoryName:b.categoryId==='1'?'آرایشی و بهداشتی':'خدمات خودرو',services:[]}));
+test('business IDs are independent of category IDs and stable within the fixture',()=>{
+  const cards=demoCards();assert.equal(cards.length,6);assert.equal(new Set(cards.map(b=>b.id)).size,6);
+  assert.equal(cards.filter(b=>b.categoryId==='1').length,3);assert.equal(cards.filter(b=>b.categoryId==='2').length,3);
+});
+test('directory filters combine category, normalized Persian search and saved business IDs',()=>{
+  const cards=demoCards();assert.deepEqual(filterBusinesses(cards,'','1',['beauty-1']).map(b=>b.id),['beauty-1']);
+  assert.deepEqual(filterBusinesses(cards,'  سالن نمونه آرا ','1').map(b=>b.id),['beauty-1']);
+  assert.equal(filterBusinesses(cards,'سالن','2').length,0);assert.equal(filterBusinesses(cards,'','',[]).length,0);
+  assert.equal(normalizeSearch('كسب‌وكار  علي'),'کسب وکار علی');
+});
+test('business lookup defaults only for a route without an explicit business ID',()=>{
+  const cards=demoCards();assert.equal(resolveBusiness(cards,null).id,'car-1');assert.equal(resolveBusiness(cards,'beauty-2').id,'beauty-2');
+  assert.equal(resolveBusiness(cards,'missing'),undefined);assert.equal(resolveBusiness([],null),undefined);
+});
+test('bookmarks in the same category do not affect one another',()=>{
+  const cards=demoCards();let saved=toggleSaved([],'beauty-1');assert.deepEqual(filterBusinesses(cards,'','1',saved).map(b=>b.id),['beauty-1']);
+  saved=toggleSaved(saved,'beauty-2');assert.equal(filterBusinesses(cards,'','1',saved).length,2);
+  saved=toggleSaved(saved,'beauty-1');assert.deepEqual(filterBusinesses(cards,'','1',saved).map(b=>b.id),['beauty-2']);
+});
+test('ratings and reviews are scoped to a business, not its category',()=>{
+  const [a,b]=demoCards();const before=businessRating(b,[]);const reviews=[{id:100,businessId:a.id,name:'sample',stars:5,comment:'sample'}];
+  assert.equal(businessRating(a,reviews).count,businessRating(a,[]).count+1);assert.deepEqual(businessRating(b,reviews),before);
+  assert.equal(forBusiness(reviews,b.id).length,0);assert.equal(forBusiness(reviews,a.id).length,1);
+});
+test('Tehran opening hours honor interval boundaries, lunch break and Friday closure',()=>{
+  const business=demoBusinesses.find(b=>b.id==='car-1');
+  assert.equal(isBusinessOpen(business,new Date('2026-12-12T04:30:00Z')),true);
+  assert.equal(isBusinessOpen(business,new Date('2026-12-12T09:30:00Z')),false);
+  assert.equal(isBusinessOpen(business,new Date('2026-12-12T11:30:00Z')),true);
+  assert.equal(isBusinessOpen(business,new Date('2026-12-11T06:30:00Z')),false);
+});
+test('seeded appointments are isolated by business and dashboard filtering uses Persian week boundaries',()=>{
+  const now=new Date(2026,11,15,12);const visits=seedCustomerVisits(now);const cards=demoCards();
+  assert.equal(forBusiness(visits,'car-1').length,2);assert.equal(forBusiness(visits,'beauty-1').length,1);
+  assert.equal(filterVisits(visits,cards,'','today','active',now).length,1);
+  assert.equal(filterVisits(visits,cards,'مرکز نمونه خودرو','all','all',now).length,2);
+  assert.equal(isInCurrentWeek(new Date(2026,11,12,12),now),true);assert.equal(isInCurrentWeek(new Date(2026,11,18,12),now),true);assert.equal(isInCurrentWeek(new Date(2026,11,19,12),now),false);
+  const updated=visits.map(v=>v.id===1?{...v,status:'cancelled'}:v);assert.equal(filterVisits(updated,cards,'','today','active',now).length,0);
+});
+test('customer directory and booking templates carry explicit business identities',()=>{
+  const directory=source('customer/business-directory.html');const business=source('customer/customer-business.html');const home=source('customer/customer-home.html');
+  assert.match(directory,/business:b\.id/);assert.match(directory,/savedIds\(\)\.includes\(b\.id\)/);assert.match(business,/business:b\.id,service:service\.id/);assert.match(home,/business:item\.businessId,visit:item\.id/);
+});

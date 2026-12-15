@@ -1,14 +1,44 @@
 <main class="home" dir="rtl">
-  <header class="top"><a routerLink="/customer" aria-label="پرتایم"><img src="/figma/logo-mark.png" alt="" width="36" height="36"> پرتایم</a><a class="mail" routerLink="/customer/messages" aria-label="پیام‌ها"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg></a></header>
+  <header class="top">
+    <a routerLink="/customer" aria-label="پرتایم"><img src="figma/logo-mark.png" alt="" width="36" height="36"> پرتایم</a>
+    <a class="mail" routerLink="/customer/messages" [attr.aria-label]="unread().length?'پیام‌های خوانده‌نشده نمونه':'پیام‌ها'"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg>@if(unread().length){<span class="unread-dot" aria-hidden="true"></span>}</a>
+  </header>
   <p class="demo">پیش‌نمایش با داده‌های نمونه؛ اطلاعات واقعی نیست.</p>
   <section class="overview" aria-label="مراجعه‌های این هفته">
-    <div class="ring"><svg class="ring-art" viewBox="0 0 340 340" aria-hidden="true"><circle cx="170" cy="170" r="153" fill="none" stroke="#fae8e4" stroke-width="34"/><circle cx="170" cy="170" r="153" fill="none" stroke="#ff6b5a" stroke-width="25"/><g fill="#fff"><circle cx="17" cy="170" r="4"/><circle cx="323" cy="170" r="4"/><circle cx="62" cy="62" r="4"/><circle cx="278" cy="62" r="4"/><circle cx="62" cy="278" r="4"/><circle cx="278" cy="278" r="4"/></g></svg><div class="ring-inner"><strong>موعد مراجعه‌های این هفته</strong><span>{{ date }}</span><button type="button" (click)="todayOnly.set(!todayOnly())" [attr.aria-pressed]="todayOnly()">{{ todayOnly() ? 'مشاهده همه مراجعه‌ها' : 'مشاهده مراجعه امروز' }}</button></div><span class="count">{{ services().length }} سرویس</span></div>
-    <div class="chips">@for (service of services(); track service) { <button type="button" (click)="query.set(service)">{{ service }}</button> }</div>
+    <div class="ring"><svg class="ring-art" viewBox="0 0 340 340" aria-hidden="true"><circle cx="170" cy="170" r="153" fill="none" stroke="#fae8e4" stroke-width="34"/><circle cx="170" cy="170" r="153" fill="none" stroke="#ff6b5a" stroke-width="25"/><g fill="#fff"><circle cx="17" cy="170" r="4"/><circle cx="323" cy="170" r="4"/><circle cx="62" cy="62" r="4"/><circle cx="278" cy="62" r="4"/><circle cx="62" cy="278" r="4"/><circle cx="278" cy="278" r="4"/></g></svg><div class="ring-inner"><strong>موعد مراجعه‌های این هفته</strong><span>{{date}}</span><small>{{number.format(weeklyAppointments().length)}} وقت فعال این هفته</small><button type="button" (click)="toggleToday()" [attr.aria-pressed]="dateFilter()==='today'">{{dateFilter()==='today'?'مشاهده همه مراجعه‌ها':'مشاهده مراجعه امروز'}}</button></div><span class="count">{{number.format(services().length)}} سرویس</span></div>
+    <div class="chips">@for(service of services();track service){<button type="button" [attr.aria-pressed]="query()===service" (click)="query.set(query()===service?'':service)">{{service}}</button>}@empty{<small>خدمت فعالی در این هفته وجود ندارد.</small>}</div>
   </section>
-  <section class="visits"><div class="heading"><h1>وقت‌های من</h1><span>{{ visibleAppointments().length }} وقت</span></div>
-    <div class="search"><input type="search" placeholder="جستجو" aria-label="جستجوی وقت‌ها" [value]="query()" (input)="search($event)"><button type="button" (click)="filterOpen.set(!filterOpen())" [attr.aria-expanded]="filterOpen()" aria-label="فیلتر وقت‌ها"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6"/></svg></button></div>
-    @if (filterOpen()) { <label class="filter"><input type="checkbox" [checked]="todayOnly()" (change)="todayOnly.set(!todayOnly())"> فقط امروز</label> }
-    @for (item of visibleAppointments(); track item.id) { <article class="visit"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><circle cx="12" cy="8" r="4"/><ellipse cx="12" cy="18" rx="7" ry="4"/></svg></span><div><strong>{{ item.business }}</strong> <small>{{ item.category }}</small><p>{{ item.today ? 'مراجعه امروز' : 'مراجعه این هفته' }}</p><div class="tags">@for (service of item.services; track service) { <span>{{ service }}</span> }</div></div></article> } @empty { <p class="empty" role="status">وقتی مطابق جستجو پیدا نشد.</p> }
+  <section class="visits">
+    <div class="heading"><h1>وقت‌های من</h1><span>{{number.format(visibleAppointments().length)}} وقت</span></div>
+    <div class="search"><input type="search" placeholder="جستجو" aria-label="جستجوی وقت‌ها" [value]="query()" (input)="search($event)"><button type="button" (click)="filterOpen.set(!filterOpen())" [attr.aria-expanded]="filterOpen()" aria-label="فیلتر وقت‌ها"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l-6 8v6l-4 2v-8z"/></svg></button></div>
+    @if(filterOpen()){
+      <section class="filter-panel" aria-label="فیلتر وقت‌ها">
+        <p>زمان مراجعه</p><div class="filter-options"><button type="button" [attr.aria-pressed]="dateFilter()==='all'" (click)="dateFilter.set('all')">همه</button><button type="button" [attr.aria-pressed]="dateFilter()==='today'" (click)="dateFilter.set('today')">امروز</button><button type="button" [attr.aria-pressed]="dateFilter()==='week'" (click)="dateFilter.set('week')">این هفته</button></div>
+        <p>وضعیت وقت</p><div class="filter-options"><button type="button" [attr.aria-pressed]="statusFilter()==='all'" (click)="statusFilter.set('all')">همه</button><button type="button" [attr.aria-pressed]="statusFilter()==='active'" (click)="statusFilter.set('active')">فعال</button><button type="button" [attr.aria-pressed]="statusFilter()==='cancelled'" (click)="statusFilter.set('cancelled')">لغو شده</button></div>
+        <button type="button" class="filter-reset" (click)="resetFilters()">پاک کردن فیلترها</button>
+      </section>
+    }
+    @for(item of visibleAppointments();track item.id){
+      <article class="visit" [attr.data-visit-id]="item.id" [attr.data-business-id]="item.businessId">
+        <span class="avatar" aria-hidden="true">@if(cover(item);as image){<img [src]="image" alt="">}@else{<svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><circle cx="12" cy="8" r="4"/><ellipse cx="12" cy="18" rx="7" ry="4"/></svg>}</span>
+        <div class="visit-copy"><strong>{{businessName(item)}}</strong> <small>{{categoryName(item)}}</small><p>زمان مراجعه: {{formatDate(item.date)}} — <bdi>{{item.time}}</bdi></p><div class="tags"><span>{{item.serviceName}}</span><span class="visit-status" [class.cancelled]="item.status==='cancelled'">{{item.status==='cancelled'?'لغو شده':'فعال'}}</span></div></div>
+        <button type="button" class="visit-more" aria-haspopup="dialog" [attr.aria-label]="'عملیات وقت '+businessName(item)+' '+number.format(item.id)" (click)="actionVisitId.set(item.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+      </article>
+    }@empty{<p class="empty" role="status">وقتی مطابق جستجو پیدا نشد.</p>}
   </section>
+  @if(selectedVisit();as item){
+    <pertime-preview-dialog heading="عملیات درخواست" [sheet]="true" (dismissed)="actionVisitId.set(null)">
+      <p class="action-caption">{{businessName(item)}} — {{item.serviceName}}</p>
+      <p class="action-caption">{{formatDate(item.date)}} — <bdi>{{item.time}}</bdi></p>
+      @if(businessAvailable(item)){
+        <a class="visit-action" routerLink="/customer/details" [queryParams]="{business:item.businessId,from:'home'}" (click)="actionVisitId.set(null)">جزئیات کسب‌وکار</a>
+        @if(item.status==='active'){
+          <a class="visit-action" routerLink="/customer/appointments" [queryParams]="{business:item.businessId,visit:item.id,action:'edit'}" (click)="actionVisitId.set(null)">تغییر وقت</a>
+          <a class="visit-action cancel-action" routerLink="/customer/appointments" [queryParams]="{business:item.businessId,visit:item.id,action:'cancel'}" (click)="actionVisitId.set(null)">لغو وقت</a>
+        }
+      }@else{<p>این کسب‌وکار غیرفعال است.</p>}
+      <button class="visit-action close-action" type="button" (click)="actionVisitId.set(null)">بستن</button>
+    </pertime-preview-dialog>
+  }
   <pertime-preview-nav audience="customer" active="home" [floating]="true"/>
 </main>

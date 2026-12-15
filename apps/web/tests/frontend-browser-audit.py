@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import threading
 import tempfile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 WEB = Path(__file__).resolve().parents[1]
 
@@ -67,8 +67,6 @@ def main():
                 page.goto(url+'customer/appointments');page.locator('.visit-list .visit-row').first.click();page.get_by_role('button',name='لغو وقت',exact=True).click();panel=page.locator('dialog[open].sheet');panel.wait_for();page.get_by_role('button',name='انصراف',exact=True).click();panel.wait_for(state='hidden')
             run('customer cancellation sheet',sheet)
             def calendar():
-                from playwright.sync_api import expect
-
                 page.goto(url+'customer/booking')
                 picker = page.locator('pertime-jalali-picker')
                 picker.wait_for()
@@ -93,6 +91,84 @@ def main():
                 expect(submit).to_be_enabled(timeout=5000)
 
             run('Jalali calendar and booking selection',calendar)
+            def directory():
+                page.goto(url+'customer/businesses')
+                expect(page.locator('.business-card')).to_have_count(6)
+                page.get_by_role('button',name='آرایشی و بهداشتی',exact=True).click()
+                expect(page.locator('.business-card')).to_have_count(3)
+                page.get_by_role('searchbox',name='جستجوی کسب‌وکارها').fill('سالن نمونه آرا')
+                expect(page.locator('.business-card')).to_have_count(1)
+                page.get_by_role('button',name='پاک کردن جستجو').click()
+                a=page.locator('.business-card[data-business-id="beauty-1"] .bookmark')
+                b=page.locator('.business-card[data-business-id="beauty-2"] .bookmark')
+                a.click();expect(a).to_have_attribute('aria-pressed','true');expect(b).to_have_attribute('aria-pressed','false')
+                page.get_by_role('link',name='پروفایل',exact=True).click()
+                page.get_by_role('link',name='کسب‌وکارهای نشان شده',exact=True).click()
+                expect(page.locator('.business-card')).to_have_count(1)
+                expect(page.locator('.business-card')).to_have_attribute('data-business-id','beauty-1')
+                page.locator('.business-card-link').click()
+                expect(page.locator('.identity-name h2')).to_have_text('سالن نمونه آرا')
+                expect(page.get_by_role('button',name='نشان کردن سالن نمونه آرا')).to_have_attribute('aria-pressed','true')
+                page.get_by_role('button',name=re.compile('ساعات کاری')).click()
+                expect(page.locator('.hours-line')).to_have_count(7)
+                page.locator('.business-map').scroll_into_view_if_needed()
+                page.wait_for_function("document.querySelector('.business-map img')?.naturalWidth > 0")
+                page.get_by_role('link',name='بازگشت',exact=True).click()
+                expect(page.locator('.business-card')).to_have_count(1)
+                page.locator('.business-card .bookmark').click()
+                expect(page.locator('.business-card')).to_have_count(0)
+            run('business search, category filter, independent bookmarks, detail hours and map',directory)
+            def scoped_booking():
+                page.goto(url+'customer/businesses')
+                page.locator('.business-card[data-business-id="beauty-2"] .business-card-link').click()
+                expect(page.locator('.identity-name h2')).to_have_text('سالن نمونه سپید')
+                page.get_by_role('button',name='وقت‌های من',exact=True).click()
+                expect(page.locator('.visit-list .visit-row')).to_have_count(1)
+                before=page.locator('.visit-list .visit-row').count()
+                page.get_by_role('link',name='+ افزودن وقت جدید',exact=True).click()
+                expect(page.locator('.booking-context h2')).to_have_text('سالن نمونه سپید')
+                picker=page.locator('pertime-jalali-picker');picker.wait_for()
+                heading=picker.locator('.head strong');title=heading.inner_text()
+                picker.get_by_role('button',name='ماه بعد').click();expect(heading).not_to_have_text(title)
+                picker.locator('.grid button:not([disabled])').first.click()
+                page.get_by_role('button',name='09:00',exact=True).click()
+                submit=page.get_by_role('button',name='ثبت وقت آزمایشی',exact=True);expect(submit).to_be_enabled();submit.click()
+                expect(page.get_by_text('وقت آزمایشی ثبت شد؛ رزرو واقعی انجام نشده است.',exact=True)).to_be_visible()
+                page.get_by_role('link',name='بازگشت به وقت‌های من',exact=True).click()
+                expect(page.locator('.visit-list .visit-row')).to_have_count(before+1)
+                page.get_by_role('link',name='خانه',exact=True).click()
+                expect(page.locator('.visit[data-business-id="beauty-2"]')).to_have_count(before+1)
+                page.locator('.visit[data-visit-id="1"] .visit-more').click()
+                panel=page.locator('dialog[open].sheet');expect(panel).to_be_visible()
+                panel.get_by_role('link',name='لغو وقت',exact=True).click()
+                expect(page.get_by_role('dialog',name='تأیید لغو وقت')).to_be_visible()
+                page.get_by_role('button',name='انصراف',exact=True).click()
+                expect(page.get_by_role('dialog',name='تأیید لغو وقت')).not_to_be_visible()
+            run('business-scoped booking and dashboard appointment actions',scoped_booking)
+            def scoped_review():
+                page.goto(url+'customer/businesses')
+                page.locator('.business-card[data-business-id="beauty-1"] .business-card-link').click()
+                page.get_by_role('button',name='نظرات',exact=True).click()
+                page.get_by_role('button',name='امتیاز 5',exact=True).click()
+                page.get_by_role('textbox',name='متن نظر').fill('نظر آزمایشی مخصوص آرا')
+                page.get_by_role('button',name='ثبت نظر آزمایشی',exact=True).click()
+                expect(page.get_by_text('نظر آزمایشی مخصوص آرا',exact=True)).to_be_visible()
+                page.get_by_role('link',name='بازگشت',exact=True).click()
+                page.locator('.business-card[data-business-id="beauty-2"] .business-card-link').click()
+                page.get_by_role('button',name='نظرات',exact=True).click()
+                expect(page.get_by_text('نظر آزمایشی مخصوص آرا',exact=True)).to_have_count(0)
+            run('business-scoped review isolation',scoped_review)
+            def unread_badge():
+                page.goto(url+'customer/home')
+                expect(page.locator('.mail .unread-dot')).to_be_visible()
+                page.get_by_role('link',name='پیام‌های خوانده‌نشده نمونه',exact=True).click()
+                entry=page.locator('.entry').filter(has_text='مخاطب نمونه ۱')
+                expect(entry.get_by_text('پیام نمونه خوانده‌نشده')).to_be_visible()
+                entry.get_by_role('link',name='باز کردن گفتگو').click()
+                expect(page.get_by_text('سلام، این یک پیام دریافتی آزمایشی است.',exact=True)).to_be_visible()
+                page.get_by_role('link',name='خانه',exact=True).click()
+                expect(page.locator('.mail .unread-dot')).to_have_count(0)
+            run('customer unread badge clears when preview conversation opens',unread_badge)
             def offline():
                 page.goto(url+'customer/home');page.locator('main.home').wait_for();page.wait_for_function('navigator.serviceWorker.getRegistration().then(r=>!!r?.active)',timeout=45000);page.reload();page.wait_for_function('!!navigator.serviceWorker.controller',timeout=45000);ctx.set_offline(True)
                 try: page.reload(wait_until='domcontentloaded');page.locator('main.home').wait_for();assert page.evaluate('!!navigator.serviceWorker.controller')

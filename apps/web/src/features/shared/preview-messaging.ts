@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { customer, provider } from '../design-preview/preview-screens';
-import { providerClients, chatThreads } from '../design-preview/preview-state';
+import { providerClients, chatThreads, customerUnreadContacts } from '../design-preview/preview-state';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { availableBusinesses } from '../customer/business-directory-state';
 const demoNames = ['مخاطب نمونه ۱','مخاطب نمونه ۲','مخاطب نمونه ۳','مخاطب نمونه ۴'];
 
 @Component({selector:'pertime-preview-messaging',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./preview-messaging.html'})
@@ -15,7 +16,9 @@ export class PreviewMessaging {
   readonly screen=this.config[this.key];
   readonly path='/'+this.role;
   readonly query=signal('');
-  readonly filtered=computed(()=>demoNames.filter(n=>n.includes(this.query().trim())));
+  readonly unread=customerUnreadContacts;
+  constructor(){effect(()=>{if(this.role==='customer'&&this.key==='chat'){const name=this.contact();untracked(()=>this.unread.update(items=>items.filter(item=>item!==name)));}});}
+  readonly filtered=computed(()=>{const names=this.role==='customer'?[...new Set([...demoNames,...availableBusinesses().map(b=>b.name),...Object.keys(chatThreads()).filter(k=>k.startsWith('customer:')).map(k=>k.slice('customer:'.length))])]:demoNames;return names.filter(n=>n.includes(this.query().trim()));});
   readonly draft=new FormControl('',{nonNullable:true});
   readonly contact=computed(()=>this.routeParams().get('contact') || 'مخاطب نمونه ۱');
   readonly routeParams=toSignal(this.route.queryParamMap,{initialValue:this.route.snapshot.queryParamMap});

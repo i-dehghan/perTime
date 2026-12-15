@@ -79,3 +79,9 @@
 
 - Improved preview state continuity, extracted work-hour and bookmark validation, restored dialog focus and added browser acceptance tooling.
 - Split the shared preview into six standalone feature groups while preserving route URLs.
+
+### Step 14
+
+- Replaced category-only customer discovery with independent business cards, search, category filters, session-local bookmarks, business-specific information and sample weekly opening hours.
+- Unified customer dashboard, visits, bookings and reviews around business identity; added contextual actions, sample unread indicator and revised customer navigation.
+- Added source artwork and a labeled illustrative map from the latest customer export, lazy cached by the PWA, and expanded model/browser acceptance coverage.

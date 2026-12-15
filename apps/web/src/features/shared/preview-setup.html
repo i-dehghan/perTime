@@ -12,8 +12,8 @@
       <form (submit)="$event.preventDefault();saveHours()">@for(day of days;track day.label){<article class="day hours-card"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}}</label>@if(day.enabled.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start2"></label><label>تا <input type="time" [formControl]="day.end2"></label></div>}}</article>}@if(hoursError()){<p role="alert">{{hoursError()}}</p>}<button type="submit">ذخیره ساعات نمونه</button></form>
     }
 @case ('categories') {
-      <div class="categories">@for(category of categories();track category.id){<button type="button" (click)="chooseCategory(''+category.id)" [attr.aria-pressed]="selected()===(''+category.id)">@if(role==='customer'&&(category.id===1||category.id===2)){<img class="category-art" [src]="'figma/category-cards/category-'+(category.id-1)+'.webp'" alt="">}<span>{{category.values['name']}}</span></button>}@empty{<p role="status">{{key==='saved'?'هنوز دسته‌بندی نمونه‌ای نشان نشده است.':'دسته‌بندی فعالی وجود ندارد.'}}</p>}</div>
-      @if(selectedCategory();as category){<p role="status">{{category.values['name']}} — داده واقعی کسب‌وکار هنوز متصل نیست.</p><a class="action" [routerLink]="role==='customer'?'/customer/details':'/provider/services'">ادامه</a>}
+      <div class="categories">@for(category of categories();track category.id){<button type="button" (click)="chooseCategory(''+category.id)" [attr.aria-pressed]="selected()===(''+category.id)"><span>{{category.values['name']}}</span></button>}@empty{<p role="status">دسته‌بندی فعالی وجود ندارد.</p>}</div>
+      @if(selectedCategory();as category){<p role="status">{{category.values['name']}} — داده واقعی کسب‌وکار هنوز متصل نیست.</p><a class="action" routerLink="/provider/services">ادامه</a>}
     }
 }
 @if(notice()){<p role="status">{{notice()}}</p>}

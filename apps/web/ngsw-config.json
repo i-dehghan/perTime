@@ -14,7 +14,8 @@
           "/icons/*.png",
           "/figma/**",
           "!/figma/onboarding/**",
-          "!/figma/category-cards/**"
+          "!/figma/category-cards/**",
+          "!/figma/businesses/**"
         ]
       }
     },
@@ -25,7 +26,8 @@
       "resources": {
         "files": [
           "/figma/onboarding/**",
-          "/figma/category-cards/**"
+          "/figma/category-cards/**",
+          "/figma/businesses/**"
         ]
       }
     }
