@@ -22,3 +22,8 @@ test('Persian ordinary Esfand has 29 days',()=>{const dates=monthCells(parseDay(
 test('calendar grid starts on Saturday and has valid dates for every month',()=>{for(let m=1;m<=12;m++){const date=parseDay(`2026-${String(m).padStart(2,'0')}-15`);const cells=monthCells(date);const first=cells.findIndex(Boolean);assert.equal(first,(cells[first].getDay()+1)%7);assert.ok(cells.filter(Boolean).length>=29&&cells.filter(Boolean).length<=31);assert.equal(new Set(cells.filter(Boolean).map(isoDay)).size,cells.filter(Boolean).length);}});
 test('visit date must not be in the future and next visit must be later',()=>{assert.equal(validVisitDates('2026-12-14','2026-12-15','2026-12-14'),true);assert.equal(validVisitDates('2026-12-14','2026-12-14','2026-12-14'),false);assert.equal(validVisitDates('2026-12-15','','2026-12-14'),false);});
 test('mobile canonicalization remains compatible',()=>{assert.equal(canonicalMobile('۰۹۱۲۱۲۳۴۵۶۷'),'09121234567');assert.equal(canonicalMobile('+989121234567'),'09121234567');assert.equal(canonicalMobile('123'),null);});
+
+import { frames } from '../src/features/design-preview/frame-inventory.ts';
+import { customer, provider } from '../src/features/design-preview/preview-screens.ts';
+test('all 63 export IDs are unique and have positive dimensions',()=>{assert.equal(frames.length,63);assert.deepEqual(frames.map(f=>f.frame),Array.from({length:63},(_,i)=>i));assert.ok(frames.every(f=>f.width>0&&f.height>0));});
+test('candidate routes refer to existing preview screen definitions or access routes',()=>{for(const f of frames){const [,role,key]=f.route.split('/');assert.ok(role==='customer'||role==='provider');assert.ok(!key||['login','code','home'].includes(key)||Object.hasOwn(role==='customer'?customer:provider,key),f.route);}});

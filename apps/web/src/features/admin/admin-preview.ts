@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { PreviewDialog } from '../shared/preview-dialog';
 import { previewData as data, nextPreviewId } from '../shared/preview-catalog';
 import { type PreviewEntry as Entry, categoriesOf, normalizeDigits, validateCatalog } from '../shared/preview-catalog-model';
 
@@ -16,10 +17,10 @@ const pages: Record<string,{title:string; fields:Field[]}> = {
  reviews:{title:'مدیریت نظرات',fields:[{key:'name',label:'عنوان نظر'},{key:'comment',label:'متن نظر'}]},
  tickets:{title:'مدیریت تیکت‌ها',fields:[{key:'name',label:'موضوع'},{key:'reply',label:'پاسخ آزمایشی'},{key:'status',label:'وضعیت',type:'select',options:['باز','بسته']}]}
 };
-@Component({selector:'pertime-admin-workspace-preview',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./admin-preview.html',styleUrl:'./admin-preview.scss'})
+@Component({selector:'pertime-admin-workspace-preview',imports:[RouterLink,ReactiveFormsModule,PreviewDialog],templateUrl:'./admin-preview.html',styleUrl:'./admin-preview.scss'})
 export class AdminPreview {
  readonly route=inject(ActivatedRoute); readonly key=this.route.snapshot.data['screen'] as string;
- readonly pages=Object.entries(pages); readonly page=pages[this.key]; readonly data=data;
+ readonly pages=Object.entries(pages); readonly page: {title:string; fields:Field[]} | undefined = pages[this.key]; readonly data=data;
  readonly query=signal(''); readonly editing=signal<number|null>(null); readonly open=signal(false); readonly error=signal('');
  readonly fields=(this.page?.fields??[]).map(field=>({...field,control:new FormControl('',{nonNullable:true})}));
  readonly entries=computed(()=>(data()[this.key]??[]).filter(row=>this.fields.some(f=>this.displayValue(f,row.values[f.key]??'').includes(this.query().trim()))));

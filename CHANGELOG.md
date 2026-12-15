@@ -68,3 +68,8 @@
 - Unified Persian date selection, shared RTL SVG navigation and customer dashboard geometry.
 - Connected local admin category, service and field previews to provider visit forms, with field snapshots in history.
 - Moved optional artwork to lazy caching and added a Figma export audit inventory and preview model checks.
+
+
+### Step 12
+
+- Improved admin page typing, shared native modal and bottom sheet, narrow viewport controls and frame review navigation. Extracted screen metadata and frame gallery from the shared preview.

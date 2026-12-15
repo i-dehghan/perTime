@@ -30,3 +30,7 @@ nav a[aria-current="page"] { color: #1c263e; font-weight: 700; }
 .count { z-index:2; bottom:-16px; }
 .chips { margin-block-start:26px; }
 .visit .avatar { inline-size:52px; block-size:52px; }
+
+.visit > div { min-inline-size:0; overflow-wrap:anywhere; }
+.ring-inner button { max-inline-size:100%; overflow-wrap:anywhere; }
+@media(max-width:360px){ .home{padding-inline:12px;} .ring-inner{font-size:12px;gap:6px;} .ring-inner button{padding:4px 8px;} }

@@ -1,0 +1,37 @@
+type Kind = 'list' | 'profile' | 'form' | 'chat' | 'schedule' | 'categories' | 'dashboard' | 'wallet' | 'details' | 'intro' | 'services' | 'scanner' | 'booking' | 'provider-clients' | 'provider-requests' | 'recharge';
+interface Screen { title: string; kind: Kind; frame: number; fields?: string[]; }
+export const customer: Record<string, Screen> = {
+  details: {title:'جزئیات کسب‌وکار',kind:'details',frame:47},
+  appointments: {title:'جزئیات کسب‌وکار',kind:'details',frame:49},
+  reviews: {title:'نظرات',kind:'details',frame:50},
+  booking: {title:'افزودن وقت جدید',kind:'booking',frame:49},
+  scanner: {title:'اسکن کد',kind:'scanner',frame:62},
+  businesses: {title:'کسب‌وکارها',kind:'categories',frame:46},
+  messages: {title:'گفتگو',kind:'list',frame:51},
+  contacts: {title:'انتخاب مخاطب',kind:'list',frame:52},
+  chat: {title:'گفتگو',kind:'chat',frame:53},
+  profile: {title:'پروفایل',kind:'profile',frame:56},
+  edit: {title:'تغییر اطلاعات هویتی',kind:'form',frame:58,fields:['نام','نام خانوادگی']},
+  requests: {title:'درخواست‌های من',kind:'list',frame:59},
+  saved: {title:'کسب‌وکارهای نشان شده',kind:'categories',frame:60},
+};
+export const provider: Record<string, Screen> = {
+  home: {title:'داشبورد کسب‌وکار',kind:'dashboard',frame:18},
+  onboarding: {title:'به پرتایم خوش آمدید',kind:'intro',frame:2},
+  setup: {title:'اطلاعات هویتی',kind:'form',frame:13,fields:['نام','نام خانوادگی','نام کسب‌وکار','استان محل کار','شهر محل کار','آدرس محل کار']},
+  category: {title:'دسته‌بندی کسب‌وکار',kind:'categories',frame:14},
+  services: {title:'خدمات قابل ارائه',kind:'services',frame:16},
+  edit: {title:'تغییر اطلاعات هویتی',kind:'form',frame:28,fields:['نام','نام خانوادگی','نام کسب‌وکار','استان محل کار','شهر محل کار','آدرس محل کار']},
+  wallet: {title:'کیف پول',kind:'wallet',frame:29},
+  recharge: {title:'افزایش موجودی',kind:'recharge',frame:29,fields:['مبلغ شارژ (ریال)']},
+  contacts: {title:'انتخاب مخاطب',kind:'list',frame:26},
+  chat: {title:'گفتگو',kind:'chat',frame:33},
+  scanner: {title:'اسکن کد',kind:'scanner',frame:38},
+  clients: {title:'مشتریان',kind:'provider-clients',frame:19},
+  visit: {title:'ثبت مراجعه جدید',kind:'provider-clients',frame:20,fields:['انتخاب مشتری','تاریخ مراجعه','یادداشت','مراجعه بعدی']},
+  history: {title:'تاریخچه مراجعات',kind:'provider-clients',frame:21},
+  messages: {title:'گفتگو',kind:'list',frame:22},
+  requests: {title:'درخواست‌ها',kind:'provider-requests',frame:23},
+  profile: {title:'پروفایل',kind:'profile',frame:24},
+  schedule: {title:'ساعات کاری',kind:'schedule',frame:17},
+};

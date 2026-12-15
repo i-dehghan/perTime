@@ -142,3 +142,10 @@ The current frontend changes are local and uncommitted.
 - Shared in-memory preview catalog: category hierarchy, category-scoped services and text/number/choice fields defined in admin, validation, and field snapshots in visit history. Existing example catalog is seeded; no production data, authorization or persistence. Editing a visit keeps its original service and field definitions. Numeric validation is generic; domain-specific constraints remain backend work.
 - Lazy-cache category/onboarding artwork; reference gallery was already outside precache. First offline access to uncached artwork may not display it.
 - Added `design/figma-mapping/STEP-11-AUDIT.md` (63 source exports, dimensions, provisional routes, all visual approval pending), and model checks (16/16 passed on Node 22.16, also with Asia/Tehran TZ; pure TypeScript strict check, syntax transpilation of changed TS files, installer idempotence and conflict rejection passed on a fixture). Full Angular build, template type checking, browser comparison, PWA install/offline tests, full feature decomposition, Dana and approved admin design remain pending. No new dependencies, backend changes or migrations.
+
+
+## Step 12 — Frontend quality pass (partial)
+
+- Base remote `b46e361140ba98269f4f58bef6d3b738e6b0a02e`; owner reported Angular build success and 16/16 tests for Step 11, remote commit confirmed. No local Git checkout; direct remote DNS unavailable.
+- Corrected admin dashboard page type, extracted screen metadata and frame gallery, added native dialog/mobile bottom-sheet for admin forms and visit cancellation, narrow-screen and date-control safeguards. Gallery now links all 63 candidate routes to original reference images; source dimensions checked, visual approval not implied.
+- Model tests and installer checks run in packaging fixture; Angular build, actual browser dialog/focus/RTL/responsive/PWA checks pending. Full feature decomposition, Dana font and approved admin design remain open. No dependencies, backend changes or migrations.
