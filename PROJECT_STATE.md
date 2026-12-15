@@ -133,3 +133,12 @@ The current frontend changes are local and uncommitted.
 ## Step 10 — Remaining UI preview expansion
 
 - Remote HEAD observed 72bf9f1; requires step 09. Added provisional admin dashboard and nine local management previews, customer category artwork and shared avatar/RTL refinements. Admin designs are not present in the inspected export; no real permissions, API or persistent data. Full 63-frame comparison, Dana, dynamic provider fields, browser and Angular build checks remain pending. No migrations.
+
+
+## Step 11 — Frontend stabilization (partial)
+
+- Phase 0; remote HEAD verified via GitHub: `9d8a179fbcd87a8dc748acb485330a880b32eb7e`. Direct Git access unavailable (DNS); local checkout not verified. Modified-file baseline blobs were matched to the remote tree. Package is uncommitted.
+- Shared Persian date picker for inline customer booking and provider visit forms, explicit Persian dashboard date, next-visit minimum date, shared SVG navigation and contextual back links; dashboard ring and avatar refinements based on export 45.
+- Shared in-memory preview catalog: category hierarchy, category-scoped services and text/number/choice fields defined in admin, validation, and field snapshots in visit history. Existing example catalog is seeded; no production data, authorization or persistence. Editing a visit keeps its original service and field definitions. Numeric validation is generic; domain-specific constraints remain backend work.
+- Lazy-cache category/onboarding artwork; reference gallery was already outside precache. First offline access to uncached artwork may not display it.
+- Added `design/figma-mapping/STEP-11-AUDIT.md` (63 source exports, dimensions, provisional routes, all visual approval pending), and model checks (16/16 passed on Node 22.16, also with Asia/Tehran TZ; pure TypeScript strict check, syntax transpilation of changed TS files, installer idempotence and conflict rejection passed on a fixture). Full Angular build, template type checking, browser comparison, PWA install/offline tests, full feature decomposition, Dana and approved admin design remain pending. No new dependencies, backend changes or migrations.

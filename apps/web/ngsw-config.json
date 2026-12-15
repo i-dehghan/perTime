@@ -6,7 +6,27 @@
       "name": "app-shell",
       "installMode": "prefetch",
       "resources": {
-        "files": ["/index.html", "/manifest.webmanifest", "/*.css", "/*.js", "/icons/*.png", "/figma/**"]
+        "files": [
+          "/index.html",
+          "/manifest.webmanifest",
+          "/*.css",
+          "/*.js",
+          "/icons/*.png",
+          "/figma/**",
+          "!/figma/onboarding/**",
+          "!/figma/category-cards/**"
+        ]
+      }
+    },
+    {
+      "name": "preview-artwork",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": [
+          "/figma/onboarding/**",
+          "/figma/category-cards/**"
+        ]
       }
     }
   ]

@@ -1,9 +1,10 @@
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PreviewNav } from '../shared/preview-nav';
 
 @Component({
   selector: 'pertime-customer-home',
-  imports: [RouterLink],
+  imports: [RouterLink, PreviewNav],
   templateUrl: './customer-home.html',
   styleUrl: './customer-home.scss',
 })
@@ -11,7 +12,7 @@ export class CustomerHome {
   protected readonly query = signal('');
   protected readonly todayOnly = signal(false);
   protected readonly filterOpen = signal(false);
-  protected readonly date = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  protected readonly date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   // Preview-only examples; catalog and appointments will come from the API.
   private readonly appointments = [
     { id: 1, business: 'نام کسب و کار', category: 'خدمات خودرو', services: ['تعویض فیلتر', 'تعویض روغن'], today: true },

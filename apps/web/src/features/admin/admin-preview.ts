@@ -1,31 +1,35 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { previewData as data, nextPreviewId } from '../shared/preview-catalog';
+import { type PreviewEntry as Entry, categoriesOf, normalizeDigits, validateCatalog } from '../shared/preview-catalog-model';
 
-type Field = { key: string; label: string; type?: 'number' | 'select'; options?: string[] };
-type Entry = { id: number; values: Record<string,string>; active: boolean; created: Date };
+type Field = { key: string; label: string; type?: 'number' | 'select' | 'category'; options?: string[]; optional?:boolean };
 const pages: Record<string,{title:string; fields:Field[]}> = {
  users:{title:'مدیریت کاربران',fields:[{key:'name',label:'نام نمایشی'},{key:'role',label:'نقش',type:'select',options:['مشتری','خدمات‌دهنده']}]},
- businesses:{title:'مدیریت کسب‌وکارها',fields:[{key:'name',label:'نام کسب‌وکار'},{key:'category',label:'دسته‌بندی'}]},
- categories:{title:'مدیریت دسته‌بندی‌ها',fields:[{key:'name',label:'نام دسته'},{key:'parent',label:'دسته والد'}]},
- services:{title:'مدیریت خدمات',fields:[{key:'name',label:'نام خدمت'},{key:'category',label:'دسته‌بندی'}]},
- fields:{title:'فیلدهای اختصاصی',fields:[{key:'name',label:'نام فیلد'},{key:'category',label:'دسته‌بندی'},{key:'type',label:'نوع',type:'select',options:['متنی','عددی','انتخابی']},{key:'required',label:'الزامی',type:'select',options:['بله','خیر']}]},
+ businesses:{title:'مدیریت کسب‌وکارها',fields:[{key:'name',label:'نام کسب‌وکار'},{key:'category',label:'دسته‌بندی',type:'category'}]},
+ categories:{title:'مدیریت دسته‌بندی‌ها',fields:[{key:'name',label:'نام دسته'},{key:'parent',label:'دسته والد',type:'category',optional:true}]},
+ services:{title:'مدیریت خدمات',fields:[{key:'name',label:'نام خدمت'},{key:'category',label:'دسته‌بندی',type:'category'}]},
+ fields:{title:'فیلدهای اختصاصی',fields:[{key:'name',label:'نام فیلد'},{key:'category',label:'دسته‌بندی',type:'category'},{key:'type',label:'نوع',type:'select',options:['متنی','عددی','انتخابی']},{key:'required',label:'الزامی',type:'select',options:['بله','خیر']},{key:'options',label:'گزینه‌ها (جداشده با ویرگول فارسی)',optional:true}]},
  reminders:{title:'تنظیمات یادآوری',fields:[{key:'name',label:'دسته‌بندی'},{key:'days',label:'فاصله مراجعه (روز)',type:'number'}]},
  sms:{title:'مدیریت پیامک',fields:[{key:'price',label:'تعرفه نمونه (ریال)',type:'number'}]},
  reviews:{title:'مدیریت نظرات',fields:[{key:'name',label:'عنوان نظر'},{key:'comment',label:'متن نظر'}]},
  tickets:{title:'مدیریت تیکت‌ها',fields:[{key:'name',label:'موضوع'},{key:'reply',label:'پاسخ آزمایشی'},{key:'status',label:'وضعیت',type:'select',options:['باز','بسته']}]}
 };
-const data=signal<Record<string,Entry[]>>({}); let nextId=1;
 @Component({selector:'pertime-admin-workspace-preview',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./admin-preview.html',styleUrl:'./admin-preview.scss'})
 export class AdminPreview {
  readonly route=inject(ActivatedRoute); readonly key=this.route.snapshot.data['screen'] as string;
  readonly pages=Object.entries(pages); readonly page=pages[this.key]; readonly data=data;
  readonly query=signal(''); readonly editing=signal<number|null>(null); readonly open=signal(false); readonly error=signal('');
  readonly fields=(this.page?.fields??[]).map(field=>({...field,control:new FormControl('',{nonNullable:true})}));
- readonly entries=computed(()=>(data()[this.key]??[]).filter(row=>Object.values(row.values).some(v=>v.includes(this.query().trim()))));
+ readonly entries=computed(()=>(data()[this.key]??[]).filter(row=>this.fields.some(f=>this.displayValue(f,row.values[f.key]??'').includes(this.query().trim()))));
  readonly date=(d:Date)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(d);
  readonly count=(n:number)=>new Intl.NumberFormat('fa-IR').format(n);
+ readonly categoryOptions=computed(()=>categoriesOf(data()));
+ categoryLabel(id:string){return (data()['categories']??[]).find(row=>String(row.id)===id)?.values['name']??(id||'بدون والد');}
+ showField(field:Field){return field.key!=='options'||this.fields.find(f=>f.key==='type')?.control.value==='انتخابی';}
+ displayValue(field:Field,value:string){return field.type==='category'?this.categoryLabel(value):value;}
  start(row?:Entry){this.editing.set(row?.id??null);for(const field of this.fields)field.control.setValue(row?.values[field.key]??'');this.error.set('');this.open.set(true);}
- save(){const values=Object.fromEntries(this.fields.map(f=>[f.key,f.control.value.trim()]));if(this.fields.some(f=>!values[f.key]||(f.type==='number'&&(!/^\d+$/.test(values[f.key])||!Number.isSafeInteger(Number(values[f.key])))))){this.error.set('تمام مقادیر را به‌صورت معتبر وارد کنید.');return;}const id=this.editing();data.update(all=>({...all,[this.key]:id===null?[...(all[this.key]??[]),{id:nextId++,values,active:true,created:new Date()}]:(all[this.key]??[]).map(r=>r.id===id?{...r,values}:r)}));this.open.set(false);}
+ save(){const values=Object.fromEntries(this.fields.map(f=>[f.key,f.type==='number'?normalizeDigits(f.control.value.trim()):f.control.value.trim()]));if(this.fields.some(f=>(!f.optional&&!values[f.key])||(f.type==='number'&&(!/^\d+$/.test(values[f.key])||!Number.isSafeInteger(Number(values[f.key]))))||(f.type==='select'&&!f.options?.includes(values[f.key])))){this.error.set('تمام مقادیر را به‌صورت معتبر وارد کنید.');return;}const id=this.editing();const error=validateCatalog(data(),this.key,values,id);if(error){this.error.set(error);return;}data.update(all=>({...all,[this.key]:id===null?[...(all[this.key]??[]),{id:nextPreviewId(),values,active:true,created:new Date()}]:(all[this.key]??[]).map(r=>r.id===id?{...r,values}:r)}));this.open.set(false);}
  toggle(id:number){data.update(all=>({...all,[this.key]:(all[this.key]??[]).map(r=>r.id===id?{...r,active:!r.active}:r)}));}
 }

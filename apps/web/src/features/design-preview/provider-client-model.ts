@@ -1,5 +1,6 @@
+import type { FieldSnapshot } from '../shared/preview-catalog-model';
 export interface Client { id:number; name:string; mobile:string; confirmed:boolean; }
-export interface ServiceVisit { id:number; clientId:number; service:string; date:string; nextDate:string; mileage:string; note:string; }
+export interface ServiceVisit { id:number; clientId:number; service:string; date:string; nextDate:string; categoryId:string; serviceId:string; customFields:FieldSnapshot[]; note:string; }
 export function canonicalMobile(input:string):string|null {
   const value=input.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='۰'?0x6f0:0x660))).replace(/[ -]/g,'');
   return /^(?:0|\+98|0098)9(?![46])[0-9]{9}$/.test(value)?'0'+value.slice(-10):null;

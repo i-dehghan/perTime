@@ -61,3 +61,10 @@
 ### Step 10
 
 - Added provisional local admin workspace and refined shared customer visuals.
+
+
+### Step 11
+
+- Unified Persian date selection, shared RTL SVG navigation and customer dashboard geometry.
+- Connected local admin category, service and field previews to provider visit forms, with field snapshots in history.
+- Moved optional artwork to lazy caching and added a Figma export audit inventory and preview model checks.
