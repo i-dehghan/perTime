@@ -1,0 +1,20 @@
+@switch (screen.kind) {
+@case ('intro') {
+      <section class="intro intro-v2"><a class="intro-skip" routerLink="/provider/setup" aria-label="رد کردن معرفی">×</a><img class="intro-art" [src]="'figma/onboarding/intro-'+introStep()+'.webp'" alt=""><h2>{{introTitles[introStep()]}}</h2>@if(introStep()<2){<button class="intro-next" type="button" (click)="nextIntro()" aria-label="مرحله بعد"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>}@else{<a class="action" routerLink="/provider/setup">شروع</a>}<div class="dots">@for(i of [0,1,2];track i){<button type="button" [attr.aria-pressed]="introStep()===i" [attr.aria-label]="'مرحله '+(i+1)" (click)="introStep.set(i)"></button>}</div></section>
+    }
+@case ('services') {
+      <input type="search" placeholder="جستجو" aria-label="جستجوی خدمات" (input)="query.set($any($event.target).value)">@for(service of availableServices();track service.id){@if(service.values['name'].includes(query())){<label class="service"><input type="checkbox" [checked]="selectedServices().includes(''+service.id)" (change)="toggleService(''+service.id)">{{service.values['name']}}</label>}}@empty{<p>ابتدا دسته‌بندی دارای خدمات فعال انتخاب کنید.</p><a class="menu" routerLink="/provider/category">انتخاب دسته‌بندی</a>}@if(validSelectedServices().length){<a class="action" routerLink="/provider/schedule">ادامه</a>}@else{<p role="status">حداقل یک خدمت انتخاب کنید.</p>}
+    }
+@case ('form') {
+      <form (submit)="$event.preventDefault();saveSetup()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}@if(setupError()){<p role="alert">{{setupError()}}</p>}<div class="actions"><button type="submit" [disabled]="fields.length===0">ذخیره اطلاعات</button><a [routerLink]="backPath">بازگشت</a></div></form>
+    }
+@case ('schedule') {
+      <form (submit)="$event.preventDefault();saveHours()">@for(day of days;track day.label){<article class="day hours-card"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}}</label>@if(day.enabled.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start2"></label><label>تا <input type="time" [formControl]="day.end2"></label></div>}}</article>}@if(hoursError()){<p role="alert">{{hoursError()}}</p>}<button type="submit">ذخیره ساعات نمونه</button></form>
+    }
+@case ('categories') {
+      <div class="categories">@for(category of categories();track category.id){<button type="button" (click)="chooseCategory(''+category.id)" [attr.aria-pressed]="selected()===(''+category.id)">@if(role==='customer'&&(category.id===1||category.id===2)){<img class="category-art" [src]="'figma/category-cards/category-'+(category.id-1)+'.webp'" alt="">}<span>{{category.values['name']}}</span></button>}@empty{<p role="status">{{key==='saved'?'هنوز دسته‌بندی نمونه‌ای نشان نشده است.':'دسته‌بندی فعالی وجود ندارد.'}}</p>}</div>
+      @if(selectedCategory();as category){<p role="status">{{category.values['name']}} — داده واقعی کسب‌وکار هنوز متصل نیست.</p><a class="action" [routerLink]="role==='customer'?'/customer/details':'/provider/services'">ادامه</a>}
+    }
+}
+@if(notice()){<p role="status">{{notice()}}</p>}
+@if(nextRoute[key] && (key==='setup'||key==='schedule') && notice()){<a class="action" [routerLink]="nextRoute[key]">ادامه</a>}

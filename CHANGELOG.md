@@ -73,3 +73,9 @@
 ### Step 12
 
 - Improved admin page typing, shared native modal and bottom sheet, narrow viewport controls and frame review navigation. Extracted screen metadata and frame gallery from the shared preview.
+
+
+### Step 13
+
+- Improved preview state continuity, extracted work-hour and bookmark validation, restored dialog focus and added browser acceptance tooling.
+- Split the shared preview into six standalone feature groups while preserving route URLs.

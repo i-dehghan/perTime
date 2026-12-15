@@ -1,0 +1,31 @@
+@switch (screen.kind) {
+@case ('provider-clients') {
+      @switch(providerPanel()) {
+        @case('list') {
+          <h2>لیست مشتریان</h2><button class="action" type="button" (click)="startAddClient()">+ افزودن مشتری جدید</button>
+          <input type="search" placeholder="جستجوی نام یا شماره موبایل" aria-label="جستجوی مشتری" [value]="query()" (input)="query.set($any($event.target).value)">
+          @for(client of shownClients();track client.id){<button class="client-row" type="button" (click)="openClient(client.id)"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><span class="client-copy"><strong>{{client.name}}</strong><small><bdi>{{client.mobile||'شماره ثبت نشده'}}</bdi></small></span><svg class="client-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>}@empty{<p role="status">مشتری یافت نشد.</p>}
+          <button type="button" class="panel-link" (click)="openHistory()">تاریخچه همه مراجعات</button>
+        }
+        @case('add') {
+          <h2>افزودن مشتری جدید</h2><form (submit)="$event.preventDefault();prepareClient()"><label>نام مشتری<input [formControl]="clientName" required maxlength="100"></label><label>شماره موبایل<input type="tel" [formControl]="clientMobile" required maxlength="24" autocomplete="off" placeholder="09xxxxxxxxx"></label><p class="preview">فقط اطلاعات ساختگی وارد کنید؛ پیامکی ارسال نمی‌شود.</p><button type="submit">ادامه</button></form><button class="panel-link" type="button" (click)="openProviderPanel('list')">انصراف</button>
+        }
+        @case('confirm') {
+          <h2>تأیید شماره مشتری — پیش‌نمایش</h2><section class="info"><p><bdi>{{clientMobile.value}}</bdi></p><p>در نسخه واقعی کد تأیید به مشتری ارسال خواهد شد. در این نسخه ارسال و تأیید واقعی وجود ندارد.</p><label class="toggle-line"><input type="checkbox" [formControl]="consent"> این شماره و مشتری ساختگی هستند.</label></section><button class="action" type="button" [disabled]="!consent.value" (click)="confirmClient()">افزودن آزمایشی مشتری</button><button type="button" class="panel-link" (click)="openProviderPanel('add')">ویرایش شماره</button>
+        }
+        @case('detail') {
+          @if(activeClient();as client){<section class="info"><h2>{{client.name}}</h2><p><bdi>{{client.mobile||'شماره ثبت نشده'}}</bdi></p><small>پیش‌نمایش · شماره تأیید واقعی نشده</small></section><button class="action" type="button" (click)="startProviderVisit(client.id)">+ ثبت مراجعه جدید</button><h2>تاریخچه مراجعات مشتری</h2>}
+        }
+        @case('visit') {
+          <h2>{{providerEditId()===null?'ثبت مراجعه جدید':'ویرایش مراجعه'}}</h2><form (submit)="$event.preventDefault();saveProviderVisit()"><label>انتخاب مشتری<select [formControl]="visitClient" required><option [ngValue]="null">انتخاب کنید</option>@for(client of clients();track client.id){<option [ngValue]="client.id">{{client.name}}</option>}</select></label>@if(providerEditId()!==null){<p>{{visitCategoryName()}} · {{visitServiceName()}}</p>}@else{<label>دسته‌بندی<select [value]="visitCategory()" (change)="chooseVisitCategory($any($event.target).value)" required><option value="">انتخاب کنید</option>@for(category of categories();track category.id){<option [value]="''+category.id">{{category.values['name']}}</option>}</select></label><label>نوع خدمت<select [formControl]="visitService" required><option value="">انتخاب کنید</option>@for(service of visitServiceOptions();track service.id){<option [value]="''+service.id">{{service.values['name']}}</option>}</select></label>}<pertime-jalali-picker label="تاریخ مراجعه" [control]="serviceDate" [max]="todayIso"/>@if(dynamicFields().length){<section class="info"><h2>فیلدهای اختصاصی دسته‌بندی</h2>@for(field of dynamicFields();track field.id){<label>{{field.label}} {{field.required?'(الزامی)':''}} @if(field.type==='select'){<select [formControl]="field.control" [required]="field.required"><option value="">انتخاب کنید</option>@for(option of field.options;track option){<option [value]="option">{{option}}</option>}</select>}@else{<input [formControl]="field.control" [attr.inputmode]="field.type==='number'?'decimal':'text'" [required]="field.required" maxlength="200">}</label>}</section>}<label>توضیحات<textarea [formControl]="serviceNote" maxlength="1000"></textarea></label><section class="info"><h2>مراجعه بعدی</h2><pertime-jalali-picker label="تاریخ پیشنهادی" [control]="nextDate" [min]="followingDay(serviceDate.value)" [optional]="true"/></section><div class="actions"><button type="submit">ذخیره آزمایشی</button><button type="button" class="panel-link" (click)="openProviderPanel('list')">انصراف</button></div></form>
+        }
+        @case('history') {<h2>تاریخچه مراجعات</h2>}
+      }
+      @if(providerPanel()==='detail'||providerPanel()==='history'){
+        @for(visit of shownClientVisits();track visit.id){<article class="provider-visit"><header>مراجعه {{persianDate(visit.date)}}</header><div><strong>{{visit.service}}</strong><p>{{clientLabel(visit.clientId)}}</p>@for(field of visit.customFields;track field.id){@if(field.value){<p>{{field.label}}: <bdi>{{field.value}}</bdi></p>}}@if(visit.note){<p>{{visit.note}}</p>}<p>مراجعه بعدی: {{persianDate(visit.nextDate)}}</p><button type="button" class="panel-link" (click)="editProviderVisit(visit)">ویرایش مراجعه</button></div></article>}@empty{<p role="status">مراجعه‌ای ثبت نشده است.</p>}
+        <button type="button" class="panel-link" (click)="openProviderPanel('list')">بازگشت به مشتریان</button>
+      }
+      @if(providerError()){<p role="alert" class="provider-error">{{providerError()}}</p>}
+    }
+}
+@if(notice()){<p role="status">{{notice()}}</p>}

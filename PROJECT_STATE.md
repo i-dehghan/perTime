@@ -149,3 +149,24 @@ The current frontend changes are local and uncommitted.
 - Base remote `b46e361140ba98269f4f58bef6d3b738e6b0a02e`; owner reported Angular build success and 16/16 tests for Step 11, remote commit confirmed. No local Git checkout; direct remote DNS unavailable.
 - Corrected admin dashboard page type, extracted screen metadata and frame gallery, added native dialog/mobile bottom-sheet for admin forms and visit cancellation, narrow-screen and date-control safeguards. Gallery now links all 63 candidate routes to original reference images; source dimensions checked, visual approval not implied.
 - Model tests and installer checks run in packaging fixture; Angular build, actual browser dialog/focus/RTL/responsive/PWA checks pending. Full feature decomposition, Dana font and approved admin design remain open. No dependencies, backend changes or migrations.
+
+
+## Step 13 — Preview behavior and acceptance harness (partial)
+
+- Base remote `9d3d68fbe5c67157ecc3f2b7f2cad7f60f7a7c1f`. Packaging from prior ZIP files with modified baseline blobs verified against remote. No local Git checkout; direct Git DNS unavailable.
+- Extracted six standalone feature groups (provider operations, provider clients/visits, customer business/booking, setup, messaging, profile) behind the unchanged route shell, in-memory preview state and pure interactions; fixed customer profile draft, category-level demo bookmarks and review state across navigation, stable local IDs, stale booking edit guard, work-hour validation, disabled date navigation, dialog focus restoration and narrow admin controls. No production persistence or auth changes.
+- Added a browser acceptance harness and documented manual design approval gates. Independent lazy chunks per feature remain optional; actual browser/PWA run against production build, visual approval of 63 frames, authorized Dana and approved admin design remain pending. No new application dependencies or migrations.
+- Packaging verification: 22 model/source checks on Node 22.16 (also Asia/Tehran), TypeScript syntax transpilation, Python harness syntax and fixture installer checks. No full Angular build: npm registry DNS unavailable.
+
+## Step 13 — Frontend browser acceptance
+
+- Browser acceptance executed successfully on Linux with Google Chrome
+  on 2026-12-15.
+- All 154 browser checks passed, including 150 route/viewport checks,
+  admin modal focus, cancellation sheet, Jalali booking selection
+  and service-worker-controlled offline reload.
+- Calendar audit now uses retrying Playwright assertions.
+- API status returns 404 in the static frontend test environment.
+- Frontend preview accepted for backend integration development.
+- Exact Figma visual fidelity, licensed Dana font, approved admin
+  design and full production integration remain pending.

@@ -1,0 +1,20 @@
+@switch (screen.kind) {
+@case ('list') {
+      @if(role==='customer' && key==='requests'){
+        <div class="tabs">@for(tab of requestTabs;track tab.key){<button type="button" [attr.aria-pressed]="requestTab()===tab.key" (click)="requestTab.set(tab.key)">{{tab.label}}</button>}</div>
+        @for(item of visibleRequests();track item.id){<a class="menu request-card" routerLink="/customer/details"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><span>{{item.name}}<small>درخواست نمونه</small></span></a>}@empty{<p role="status">درخواستی وجود ندارد.</p>}
+      }@else{
+
+      <input type="search" placeholder="جستجو" aria-label="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
+      @if (key==='messages') {<a class="action" [routerLink]="path+'/contacts'">+ انتخاب مخاطب</a>}
+      @if (key==='clients') {<a class="action" routerLink="/provider/visit">+ ثبت مراجعه جدید</a>}
+      @for (name of filtered();track name) {
+        <article class="entry"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><div><strong>{{name}}</strong><p>اطلاعات نمونه</p></div>@if(key==='messages'||key==='contacts'){<a class="forward" [routerLink]="path+'/chat'" [queryParams]="{contact:name}" aria-label="باز کردن گفتگو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>}@else if(key==='clients'){<a routerLink="/provider/history">تاریخچه</a>}</article>
+      } @empty {<p role="status">نتیجه‌ای یافت نشد.</p>}
+    }
+      }
+@case ('chat') {
+      <h2 class="chat-contact">{{contact()}}</h2><p class="preview">{{date}}</p><section class="conversation" aria-live="polite">@for(message of messages();track $index){<p class="bubble">{{message}}</p>}@empty{<p>پیام آزمایشی خود را وارد کنید.</p>}</section>
+      <form class="composer" (submit)="$event.preventDefault();send()"><input [formControl]="draft" aria-label="متن پیام" placeholder="پیام خود را بنویسید"><button type="submit" [disabled]="!draft.value.trim()">ارسال</button></form>
+    }
+}

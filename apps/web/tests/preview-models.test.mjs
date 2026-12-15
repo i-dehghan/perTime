@@ -27,3 +27,12 @@ import { frames } from '../src/features/design-preview/frame-inventory.ts';
 import { customer, provider } from '../src/features/design-preview/preview-screens.ts';
 test('all 63 export IDs are unique and have positive dimensions',()=>{assert.equal(frames.length,63);assert.deepEqual(frames.map(f=>f.frame),Array.from({length:63},(_,i)=>i));assert.ok(frames.every(f=>f.width>0&&f.height>0));});
 test('candidate routes refer to existing preview screen definitions or access routes',()=>{for(const f of frames){const [,role,key]=f.route.split('/');assert.ok(role==='customer'||role==='provider');assert.ok(!key||['login','code','home'].includes(key)||Object.hasOwn(role==='customer'?customer:provider,key),f.route);}});
+
+import { toggleSaved, validWorkHours } from '../src/features/design-preview/preview-interactions.ts';
+test('bookmark toggle is immutable and does not duplicate ids',()=>{const old=['1'];assert.deepEqual(toggleSaved(old,'2'),['1','2']);assert.deepEqual(toggleSaved(old,'1'),[]);assert.deepEqual(old,['1']);});
+test('work hours reject overlaps, invalid clock values and missing weekdays',()=>{const day={enabled:true,start:'09:00',end:'13:00',second:true,start2:'13:00',end2:'18:00'};const days=Array.from({length:7},()=>({...day}));assert.equal(validWorkHours(days),true);assert.equal(validWorkHours(days.slice(0,6)),false);days[0].start2='12:59';assert.equal(validWorkHours(days),false);days[0].enabled=false;assert.equal(validWorkHours(days),true);days[1].end='24:00';assert.equal(validWorkHours(days),false);});
+
+import { readFileSync } from 'node:fs';
+const source=(p)=>readFileSync(new URL('../src/features/'+p,import.meta.url),'utf8');
+test('all configured preview screen kinds resolve in the feature shell',()=>{const shell=source('design-preview/design-preview.html');const kinds=new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind));for(const kind of kinds)assert.ok(shell.includes("@case ('"+kind+"')"),kind);});
+test('feature templates preserve all branches and avoid Gregorian native date pickers',()=>{const files=['provider/provider-operations.html','provider/provider-clients.html','customer/customer-business.html','shared/preview-setup.html','shared/preview-messaging.html','shared/preview-profile.html'];const body=files.map(source).join('\n');const kinds=[...new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind))].filter(k=>k!=='scanner');for(const kind of kinds)assert.equal(body.split("@case ('"+kind+"')").length-1,1,kind);assert.doesNotMatch(body,/type=["']date["']/);});
