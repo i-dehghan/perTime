@@ -1,0 +1,4 @@
+# Local public Web Map configuration and optional vendor assets.
+# Never put a private/service key here. Deploy these separately when required.
+local-config.json
+vendor/

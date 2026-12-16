@@ -6,12 +6,13 @@ import { JalaliPicker } from '../design-preview/jalali-picker';
 import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
 import { customer } from '../design-preview/preview-screens';
 import { PreviewDialog } from '../shared/preview-dialog';
+import { IranMap } from '../shared/iran-map';
 import { previewVisits, customerReviews, allocateDemoId } from '../design-preview/preview-state';
 import { toggleSaved } from '../design-preview/preview-interactions';
 import { availableBusinesses, savedBusinessIds } from './business-directory-state';
 import { businessRating, forBusiness, isBusinessOpen, resolveBusiness, weekdays } from './business-directory-model';
 
-@Component({selector:'pertime-customer-business',imports:[RouterLink,ReactiveFormsModule,JalaliPicker,PreviewDialog],templateUrl:'./customer-business.html',styleUrl:'./customer-business.scss'})
+@Component({selector:'pertime-customer-business',imports:[RouterLink,ReactiveFormsModule,JalaliPicker,PreviewDialog,IranMap],templateUrl:'./customer-business.html',styleUrl:'./customer-business.scss'})
 export class CustomerBusinessPreview {
   private readonly route=inject(ActivatedRoute);
   readonly key=this.route.snapshot.data['screen'] as string;

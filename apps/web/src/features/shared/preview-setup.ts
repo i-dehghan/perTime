@@ -4,10 +4,12 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { previewData } from '../shared/preview-catalog';
 import { categoriesOf, servicesOf } from '../shared/preview-catalog-model';
 import { customer, provider } from '../design-preview/preview-screens';
-import { workHours, businessDraft, businessCategory, businessServices, customerDraft } from '../design-preview/preview-state';
+import { workHours, businessDraft, businessCategory, businessServices, customerDraft, businessLocationDraft } from '../design-preview/preview-state';
 import { validWorkHours } from '../design-preview/preview-interactions';
+import { IranMap } from './iran-map';
+import type { GeoPoint } from './iran-map-model';
 
-@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./preview-setup.html'})
+@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap],templateUrl:'./preview-setup.html'})
 export class PreviewSetup {
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
@@ -24,12 +26,14 @@ export class PreviewSetup {
   readonly query=signal('');
   readonly fields=(this.screen?.fields??[]).map(label=>({label,control:new FormControl((this.role==='provider' ? businessDraft() : customerDraft())[label]??'',{nonNullable:true})}));
   readonly notice=signal('');
+  readonly hasLocationFields=this.role==='provider'&&(this.key==='setup'||this.key==='edit');
+  readonly selectedLocation=signal<GeoPoint | null>(this.hasLocationFields?businessLocationDraft():null);
   readonly categories=computed(()=>categoriesOf(previewData()));
   readonly selected=signal(businessCategory());
   readonly selectedCategory=computed(()=>this.categories().find(row=>String(row.id)===this.selected()));
   chooseCategory(value:string){if(this.role!=='provider'||!this.categories().some(row=>String(row.id)===value))return;this.selected.set(value);if(businessCategory()!==value){businessCategory.set(value);businessServices.set([]);}}
   readonly setupError=signal('');
-  saveSetup(){if(this.fields.some(f=>!f.control.value.trim())){this.setupError.set('تمام اطلاعات را وارد کنید.');return;}this.setupError.set('');const target=this.role==='provider'?businessDraft:customerDraft;target.set(Object.fromEntries(this.fields.map(f=>[f.label,f.control.value.trim()])));this.save();}
+  saveSetup(){if(this.fields.some(f=>!f.control.value.trim())){this.setupError.set('تمام اطلاعات را وارد کنید.');return;}this.setupError.set('');const target=this.role==='provider'?businessDraft:customerDraft;target.set(Object.fromEntries(this.fields.map(f=>[f.label,f.control.value.trim()])));if(this.hasLocationFields)businessLocationDraft.set(this.selectedLocation());this.save();}
   readonly introStep=signal(0);
   nextIntro(){this.introStep.update(i=>Math.min(2,i+1));}
   readonly introTitles=['خدماتت رو ثبت کن، بقیه‌ش با پرتایم','نه مشتری فراموش می‌کنه، نه خدمات عقب می‌افته','همیشه سر وقت، نه فراموشی، نه تأخیر'];

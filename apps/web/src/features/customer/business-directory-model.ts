@@ -1,4 +1,5 @@
 // Pure preview models. No real businesses, geocoding or availability service.
+import type { GeoPoint } from '../shared/iran-map-model';
 export type OpeningInterval = Readonly<{ start: string; end: string }>;
 export type Business = Readonly<{
   id: string;
@@ -7,6 +8,7 @@ export type Business = Readonly<{
   serviceIds: readonly number[];
   cover: string | null;
   address: string;
+  location: GeoPoint; // Synthetic coordinate for map preview, never a verified venue.
   ratingCounts: readonly number[]; // Ordered from five stars to one star.
   hours: readonly (readonly OpeningInterval[])[]; // Saturday through Friday.
 }>;
@@ -22,12 +24,12 @@ function demoHours(start: string, end: string, second?: OpeningInterval): readon
   return Array.from({ length: 7 }, (_, index) => index === 6 ? [] : index === 5 || !second ? [{ start, end }] : [{ start, end }, second]);
 }
 export const demoBusinesses: readonly Business[] = [
-  { id: 'beauty-1', categoryId: '1', name: 'سالن نمونه آرا', serviceIds: [10, 11], cover: artwork+'beauty.webp', address: 'تهران، نشانی آزمایشی ۱', ratingCounts: [8,4,2,1,1], hours: demoHours('09:00','13:00',{start:'15:00',end:'19:00'}) },
-  { id: 'beauty-2', categoryId: '1', name: 'سالن نمونه سپید', serviceIds: [10, 12], cover: artwork+'interior.webp', address: 'تهران، نشانی آزمایشی ۲', ratingCounts: [12,3,1,0,0], hours: demoHours('10:00','18:00') },
-  { id: 'car-1', categoryId: '2', name: 'مرکز نمونه خودرو', serviceIds: [20, 21, 22], cover: null, address: 'تهران، نشانی آزمایشی ۳', ratingCounts: [8,4,2,1,1], hours: demoHours('08:00','13:00',{start:'15:00',end:'18:00'}) },
-  { id: 'car-2', categoryId: '2', name: 'سرویس نمونه خودرو', serviceIds: [20, 23], cover: null, address: 'تهران، نشانی آزمایشی ۴', ratingCounts: [10,3,1,1,0], hours: demoHours('09:00','17:00') },
-  { id: 'beauty-3', categoryId: '1', name: 'سالن نمونه باران', serviceIds: [11, 12], cover: artwork+'nails.webp', address: 'تهران، نشانی آزمایشی ۵', ratingCounts: [6,4,1,0,0], hours: demoHours('10:00','14:00',{start:'16:00',end:'20:00'}) },
-  { id: 'car-3', categoryId: '2', name: 'تعمیرگاه نمونه نو', serviceIds: [21, 22, 23], cover: null, address: 'تهران، نشانی آزمایشی ۶', ratingCounts: [7,2,1,0,0], hours: demoHours('08:00','16:00') },
+  { id: 'beauty-1', categoryId: '1', name: 'سالن نمونه آرا', serviceIds: [10, 11], cover: artwork+'beauty.webp', address: 'تهران، نشانی آزمایشی ۱', location: {lat:35.6892,lng:51.3890}, ratingCounts: [8,4,2,1,1], hours: demoHours('09:00','13:00',{start:'15:00',end:'19:00'}) },
+  { id: 'beauty-2', categoryId: '1', name: 'سالن نمونه سپید', serviceIds: [10, 12], cover: artwork+'interior.webp', address: 'تهران، نشانی آزمایشی ۲', location: {lat:35.6990,lng:51.4050}, ratingCounts: [12,3,1,0,0], hours: demoHours('10:00','18:00') },
+  { id: 'car-1', categoryId: '2', name: 'مرکز نمونه خودرو', serviceIds: [20, 21, 22], cover: null, address: 'تهران، نشانی آزمایشی ۳', location: {lat:35.6770,lng:51.3750}, ratingCounts: [8,4,2,1,1], hours: demoHours('08:00','13:00',{start:'15:00',end:'18:00'}) },
+  { id: 'car-2', categoryId: '2', name: 'سرویس نمونه خودرو', serviceIds: [20, 23], cover: null, address: 'تهران، نشانی آزمایشی ۴', location: {lat:35.7150,lng:51.4220}, ratingCounts: [10,3,1,1,0], hours: demoHours('09:00','17:00') },
+  { id: 'beauty-3', categoryId: '1', name: 'سالن نمونه باران', serviceIds: [11, 12], cover: artwork+'nails.webp', address: 'تهران، نشانی آزمایشی ۵', location: {lat:35.7020,lng:51.3600}, ratingCounts: [6,4,1,0,0], hours: demoHours('10:00','14:00',{start:'16:00',end:'20:00'}) },
+  { id: 'car-3', categoryId: '2', name: 'تعمیرگاه نمونه نو', serviceIds: [21, 22, 23], cover: null, address: 'تهران، نشانی آزمایشی ۶', location: {lat:35.6610,lng:51.4180}, ratingCounts: [7,2,1,0,0], hours: demoHours('08:00','16:00') },
 ];
 export function normalizeSearch(value: string): string {
   return value.normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200d]/g,' ').replace(/\s+/g,' ').trim().toLocaleLowerCase('fa');

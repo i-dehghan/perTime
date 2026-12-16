@@ -85,3 +85,9 @@
 - Replaced category-only customer discovery with independent business cards, search, category filters, session-local bookmarks, business-specific information and sample weekly opening hours.
 - Unified customer dashboard, visits, bookings and reviews around business identity; added contextual actions, sample unread indicator and revised customer navigation.
 - Added source artwork and a labeled illustrative map from the latest customer export, lazy cached by the PWA, and expanded model/browser acceptance coverage.
+
+### Step 15
+
+- Replaced customer detail map illustration with an opt-in interactive Iran map, independent synthetic business coordinates, pan/zoom, attribution and offline/error handling.
+- Added shared provider registration/edit map picker, Persian manual coordinate input and session-local business location draft.
+- Added optional pinned Neshan SDK adapter/configuration, OpenStreetMap preview fallback, map documentation, model checks and controlled browser scenarios. No service credentials or third-party SDK binaries included.

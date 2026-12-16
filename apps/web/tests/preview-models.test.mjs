@@ -82,3 +82,58 @@ test('customer directory and booking templates carry explicit business identitie
   const directory=source('customer/business-directory.html');const business=source('customer/customer-business.html');const home=source('customer/customer-home.html');
   assert.match(directory,/business:b\.id/);assert.match(directory,/savedIds\(\)\.includes\(b\.id\)/);assert.match(business,/business:b\.id,service:service\.id/);assert.match(home,/business:item\.businessId,visit:item\.id/);
 });
+
+import { parseCoordinate, readPoint, regionalPoint, regionalCenter, tehran, iranOverview, iranExtent, mapZoom, minZoom, maxZoom, project, unproject, panPoint, pointAtPixel, pixelAtPoint, visibleTiles, osmLocationUrl, configuredNeshanKey } from '../src/features/shared/iran-map-model.ts';
+const near=(a,b)=>Math.abs(a-b)<0.000001;
+test('map coordinates accept Persian and Arabic digits and validate the approximate Iran extent',()=>{
+  assert.equal(parseCoordinate(' ۳۵٫۶۸۹۲ '),35.6892);assert.equal(parseCoordinate('٥١.٣٨٩'),51.389);
+  assert.deepEqual(readPoint('۳۵٫۶۸۹۲','۵۱٫۳۸۹'),tehran);
+  for(const s of ['','Infinity','NaN','1e2','35.3.2','51,23','+35','abc'])assert.equal(parseCoordinate(s),null,s);
+  assert.equal(readPoint('200','51'),null);assert.equal(readPoint('35','10'),null);assert.equal(readPoint('35','64.0001'),null);
+  assert.equal(regionalPoint({lat:NaN,lng:51}),false);
+});
+test('Mercator projection round trips Iranian coordinates at all supported zoom levels',()=>{
+  for(let z=minZoom;z<=maxZoom;z++)for(const p of [tehran,iranOverview,{lat:38.1,lng:46.3}]){
+    const back=unproject(project(p,z),z);assert.ok(near(back.lat,p.lat)&&near(back.lng,p.lng));
+  }
+  assert.equal(mapZoom(-1),minZoom);assert.equal(mapZoom(500),maxZoom);assert.equal(mapZoom(NaN),12);
+});
+test('map pixel selection and marker position use the same coordinate transforms',()=>{
+  const size={x:296,y:240},pixel={x:78,y:156};
+  const p=pointAtPixel(tehran,13,size,pixel);const back=pixelAtPoint(tehran,13,size,p);
+  assert.ok(near(back.x,pixel.x)&&near(back.y,pixel.y));
+  const center=pointAtPixel(tehran,13,size,{x:148,y:120});assert.ok(near(center.lat,tehran.lat)&&near(center.lng,tehran.lng));
+});
+test('map panning remains in the regional extent and uses geographic directions',()=>{
+  assert.ok(panPoint(tehran,13,100,0).lng>tehran.lng);assert.ok(panPoint(tehran,13,0,-100).lat>tehran.lat);
+  assert.deepEqual(regionalCenter({lat:100,lng:100}),{lat:iranExtent.north,lng:iranExtent.east});
+  assert.ok(regionalPoint(panPoint(tehran,4,1e9,1e9)));
+});
+test('raster map only requests tiles intersecting the current viewport',()=>{
+  for(const z of [4,13,18]){
+    const size={x:360,y:240},tiles=visibleTiles(tehran,z,size);
+    assert.ok(tiles.length>0&&tiles.length<=6);assert.equal(new Set(tiles.map(t=>t.key)).size,tiles.length);
+    for(const t of tiles){assert.match(t.url,new RegExp(`^https://tile\\.openstreetmap\\.org/${z}/\\d+/\\d+\\.png$`));assert.ok(t.x<size.x&&t.x+256>0&&t.y<size.y&&t.y+256>0);}
+  }
+  assert.deepEqual(visibleTiles(tehran,12,{x:100000,y:100000}),[]);
+  assert.deepEqual(visibleTiles({lat:0,lng:0},12,{x:360,y:240}),[]);
+});
+test('each sample business has an independent regional marker and a safe map link',()=>{
+  assert.ok(demoBusinesses.every(b=>regionalPoint(b.location)));
+  assert.equal(new Set(demoBusinesses.map(b=>`${b.location.lat}/${b.location.lng}`)).size,demoBusinesses.length);
+  const url=new URL(osmLocationUrl(tehran));assert.equal(url.origin,'https://www.openstreetmap.org');
+  assert.equal(url.searchParams.get('mlat'),'35.689200');assert.equal(url.searchParams.get('mlon'),'51.389000');
+});
+test('Neshan is enabled only with an explicit browser map configuration',()=>{
+  assert.equal(configuredNeshanKey(null),null);assert.equal(configuredNeshanKey({provider:'osm',webKey:'web.abcdefgh'}),null);
+  assert.equal(configuredNeshanKey({provider:'neshan',webKey:''}),null);assert.equal(configuredNeshanKey({provider:'neshan',webKey:'YOUR_API_KEY'}),null);
+  assert.equal(configuredNeshanKey({provider:'neshan',webKey:'<script>alert(1)</script>'}),null);
+  assert.equal(configuredNeshanKey({provider:'neshan',webKey:' web.synthetic123 '}),'web.synthetic123');
+});
+test('customer and provider use the shared Iran map instead of the old illustration',()=>{
+  const detail=source('customer/customer-business.html'),setup=source('shared/preview-setup.html'),code=source('shared/preview-setup.ts');
+  assert.match(detail,/<pertime-iran-map[^>]*\[location\]="b\.location"/);assert.doesNotMatch(detail,/map-preview\.webp/);
+  assert.match(setup,/\[editable\]="true"/);assert.match(setup,/\(locationChange\)="selectedLocation\.set\(\$event\)"/);
+  assert.match(code,/businessLocationDraft\.set\(this\.selectedLocation\(\)\)/);
+  const config=readFileSync(new URL('../ngsw-config.json',import.meta.url),'utf8');assert.doesNotMatch(config,/tile\.openstreetmap\.org|maps\/vendor|local-config\.json/);
+});

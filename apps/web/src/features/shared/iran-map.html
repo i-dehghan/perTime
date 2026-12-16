@@ -1,0 +1,73 @@
+<section class="iran-map" dir="rtl" aria-label="نقشه موقعیت کسب‌وکار">
+  <div class="map-toolbar">
+    <strong>نقشه ایران</strong>
+    @if (mode() === 'idle' || mode() === 'offline') {
+      <button type="button" class="map-primary" (click)="openMap()">نمایش نقشه ایران</button>
+    } @else {
+      <button type="button" class="map-secondary" (click)="closeMap()">بستن نقشه</button>
+    }
+  </div>
+  <div class="map-frame" [class.compact]="mode() === 'idle' || mode() === 'offline'" #viewport>
+    <div #neshanHost class="neshan-host" [class.active]="mode() === 'neshan'" [attr.aria-hidden]="mode() !== 'neshan'" dir="ltr"></div>
+    @if (mode() === 'idle' || mode() === 'offline' || mode() === 'loading') {
+      <div class="map-placeholder" role="status">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 43S8 25 8 17a16 16 0 0 1 32 0c0 8-16 26-16 26Z"/><circle cx="24" cy="17" r="6"/></svg>
+        <strong>{{mode() === 'loading' ? 'در حال بارگیری نقشه…' : mode() === 'offline' ? 'نقشه آنلاین در دسترس نیست' : 'موقعیت روی نقشه'}}</strong>
+        <span>{{mode() === 'idle' ? 'با باز کردن نقشه، درخواست تصاویر نقشه به سرویس بیرونی ارسال می‌شود.' : mode() === 'loading' ? 'در حال اتصال به سرویس نقشه.' : 'آدرس و مختصات همچنان قابل استفاده هستند.'}}</span>
+      </div>
+    }
+    @if (mode() === 'osm') {
+      <div class="osm-surface" dir="ltr" tabindex="0" [attr.aria-label]="editable ? 'نقشه ایران؛ کلیک برای انتخاب، کلیدهای جهت برای حرکت' : 'نقشه ایران؛ کلیدهای جهت برای حرکت'"
+        (pointerdown)="beginGesture($event)" (pointerup)="endGesture($event)" (pointercancel)="cancelGesture()" (lostpointercapture)="cancelGesture()" (keydown)="mapKeyboard($event)">
+        @for (tile of tiles(); track tile.key) {
+          <img class="map-tile" alt="" draggable="false" referrerpolicy="strict-origin-when-cross-origin" [src]="tile.url" [style.left.px]="tile.x" [style.top.px]="tile.y" (error)="tileFailed(tile.key)" (load)="tileLoaded(tile.key)">
+        }
+        @if (pin(); as marker) {
+          <svg class="map-pin" viewBox="0 0 32 40" [style.left.px]="marker.x" [style.top.px]="marker.y" aria-hidden="true"><path d="M16 38S2 21 2 15a14 14 0 0 1 28 0c0 6-14 23-14 23Z"/><circle cx="16" cy="15" r="5"/></svg>
+        }
+        @if (editable) { <span class="map-crosshair" aria-hidden="true">+</span> }
+      </div>
+      <div class="map-attribution" dir="ltr"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    }
+  </div>
+  @if (mode() === 'osm' || mode() === 'neshan') {
+    <div class="map-controls" aria-label="کنترل‌های نقشه">
+      <button type="button" class="map-secondary" (click)="overview()">نمای ایران</button>
+      <button type="button" class="map-secondary" (click)="locatePin()">{{selection() ? 'بازگشت به موقعیت' : 'نمای تهران'}}</button>
+      <div class="map-zoom" dir="ltr">
+        <button type="button" class="map-secondary" aria-label="کوچک‌نمایی نقشه" (click)="changeZoom(-1)" [disabled]="zoom() <= minZoom">−</button>
+        <button type="button" class="map-secondary" aria-label="بزرگ‌نمایی نقشه" (click)="changeZoom(1)" [disabled]="zoom() >= maxZoom">+</button>
+      </div>
+    </div>
+    @if (mode() === 'osm') {
+      <div class="map-arrows" dir="ltr" aria-label="حرکت نقشه">
+        <button type="button" class="map-secondary" aria-label="حرکت به چپ" (click)="pan(-96, 0)">←</button>
+        <button type="button" class="map-secondary" aria-label="حرکت به بالا" (click)="pan(0, -96)">↑</button>
+        <button type="button" class="map-secondary" aria-label="حرکت به پایین" (click)="pan(0, 96)">↓</button>
+        <button type="button" class="map-secondary" aria-label="حرکت به راست" (click)="pan(96, 0)">→</button>
+      </div>
+    }
+    @if (editable) {
+      <label class="city-label">رفتن به مرکز شهر نمونه
+        <select #city (change)="focusCity(city.value)"><option value="">انتخاب شهر</option>@for (item of cityPresets; track item.name; let i = $index) { <option [value]="''+i">{{item.name}}</option> }</select>
+      </label>
+      <button type="button" class="map-primary map-wide" (click)="selectCenter()">انتخاب مرکز نقشه</button>
+      <p class="map-caption">روی نقشه بزنید یا مرکز نقشه را انتخاب کنید. موقعیت دستگاه درخواست نمی‌شود.</p>
+    }
+  }
+  @if (message()) { <p class="map-caption" role="status">{{message()}}</p> }
+  @if (mode() === 'osm' && tileProblem()) { <p class="map-caption" role="status">بخشی از نقشه بارگیری نشد. اتصال را بررسی کنید یا نقشه را ببندید و دوباره باز کنید.</p> }
+  <p class="coordinate-caption" data-testid="map-coordinate" aria-live="polite">{{coordinateLabel()}}</p>
+  @if (editable) {
+    <div class="coordinate-fields">
+      <label>عرض جغرافیایی<input type="text" inputmode="decimal" dir="ltr" autocomplete="off" [value]="latitudeText()" (input)="latitudeText.set($any($event.target).value)"></label>
+      <label>طول جغرافیایی<input type="text" inputmode="decimal" dir="ltr" autocomplete="off" [value]="longitudeText()" (input)="longitudeText.set($any($event.target).value)"></label>
+    </div>
+    <div class="coordinate-actions"><button type="button" class="map-primary" (click)="applyCoordinates()">ثبت مختصات دستی</button>@if (selection()) { <button type="button" class="map-secondary" (click)="clearPoint()">پاک کردن موقعیت</button> }</div>
+    @if (fieldError()) { <p role="alert" class="map-error">{{fieldError()}}</p> }
+    <p class="map-caption">موقعیت در پیش‌نمایش اختیاری و محلی است. محدوده کنترل مختصات، مرز دقیق کشور نیست.</p>
+  }
+  @if (selection() || mode() === 'osm' || mode() === 'neshan') {
+    <div class="map-links"><a [href]="externalUrl()" target="_blank" rel="noopener noreferrer">باز کردن موقعیت در OpenStreetMap</a>@if (mode() === 'osm') { <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">گزارش خطای نقشه</a> }</div>
+  }
+</section>

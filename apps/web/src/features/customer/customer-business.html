@@ -28,7 +28,7 @@
         @if(hoursExpanded()){<div id="business-hours" class="hours-table">@for(day of weekdays;track day;let i=$index){<div class="hours-line"><strong>{{day}}</strong><span>@for(interval of b.hours[i];track interval.start){<bdi>{{interval.start}} – {{interval.end}}</bdi>}@empty{تعطیل}</span></div>}</div>}
       </section>
       <section class="business-info-block"><button type="button" class="hours-toggle" (click)="historyExpanded.set(!historyExpanded())" [attr.aria-expanded]="historyExpanded()"><strong>تاریخچه خدمات دریافتی</strong><svg viewBox="0 0 24 24" aria-hidden="true" [class.expanded]="historyExpanded()"><path d="m6 9 6 6 6-6"/></svg></button>@if(historyExpanded()){@for(item of sampleHistory();track item.id){<article class="review"><strong>{{item.service}}</strong><p>{{formatDate(item.date)}} · نمونه</p></article>}@empty{<p>سابقه نمونه‌ای وجود ندارد.</p>}}</section>
-      <section class="business-info-block"><h2>آدرس</h2><p>{{b.address}}</p><div class="business-map" role="img" aria-label="نقشه آزمایشی؛ موقعیت واقعی کسب‌وکار نیست"><img src="figma/businesses/map-preview.webp" alt="" loading="lazy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c3-4 8-8 8-13a8 8 0 0 0-16 0c0 5 5 9 8 13z" fill="#1c263e"/><circle cx="12" cy="9" r="3" fill="white"/></svg></div><p class="map-caption">نقشه نمونه فیگما؛ مکان واقعی نیست.</p></section>
+      <section class="business-info-block"><h2>آدرس</h2><p>{{b.address}}</p><pertime-iran-map class="business-map" [location]="b.location"/><p class="map-caption">مختصات نمونه است؛ این نشانگر متعلق به کسب‌وکار واقعی نیست.</p></section>
     }
     @case('visits'){
       <a class="action add-visit" routerLink="/customer/booking" [queryParams]="{business:b.id}">+ افزودن وقت جدید</a>
