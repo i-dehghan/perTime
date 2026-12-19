@@ -6,6 +6,17 @@
   @if(role()){
     <p>نقش فعال: {{role()==='customer'?'مشتری':role()==='provider'?'خدمات‌دهنده':'ادمین'}}</p>
     <button [disabled]="busy()" (click)="logout()">خروج</button>
+    @if(saved()){<p role="status">{{saved()}}</p>}
+    @if(role()==='admin'){
+      <section><h2>دسته‌بندی‌ها</h2><form (ngSubmit)="addCategory()"><label>نام دسته<input name="categoryName" [(ngModel)]="categoryName" maxlength="120" required></label><button [disabled]="busy() || !categoryName.trim()">ثبت دسته</button></form>@for(c of categories();track c.id){<p>{{c.name}}</p>}@empty{<p>دسته‌بندی ثبت نشده است.</p>}</section>
+    }
+    @if(role()==='provider'){
+      <section><h2>کسب‌وکارها</h2><form (ngSubmit)="addBusiness()"><label>نام کسب‌وکار<input name="businessName" [(ngModel)]="businessName" maxlength="120" required></label><button [disabled]="busy() || !businessName.trim()">ثبت کسب‌وکار</button></form><label>کسب‌وکار فعال<select [ngModel]="businessId()" (ngModelChange)="chooseBusiness($event)" [disabled]="busy()"><option [ngValue]="null">انتخاب کنید</option>@for(b of businesses();track b.id){<option [ngValue]="b.id">{{b.name}}</option>}</select></label></section>
+      @if(businessId()!==null){
+        <section><h2>مشتریان نمونه</h2><p>ثبت نام نمونه؛ بدون تأیید شماره یا ایجاد حساب واقعی.</p><form (ngSubmit)="addClient()"><label>نام مشتری<input name="clientName" [(ngModel)]="clientName" maxlength="120" required></label><button [disabled]="busy() || !clientName.trim()">ثبت مشتری</button></form>@for(c of clients();track c.id){<p>{{c.name}}</p>}@empty{<p>مشتری ثبت نشده است.</p>}</section>
+        <section><h2>خدمات</h2><form (ngSubmit)="addService()"><label>نام خدمت<input name="serviceName" [(ngModel)]="serviceName" maxlength="120" required></label><label>دسته‌بندی<select name="categoryId" [(ngModel)]="categoryId" required><option [ngValue]="null">انتخاب کنید</option>@for(c of categories();track c.id){<option [ngValue]="c.id">{{c.name}}</option>}</select></label><label>تناوب روزانه<input name="serviceInterval" type="number" [(ngModel)]="serviceInterval" min="1" max="3650" step="1" required></label><button [disabled]="busy() || !serviceName.trim() || categoryId===null || serviceInterval<1 || serviceInterval>3650">ثبت خدمت</button></form>@for(s of services();track s.id){<article>{{s.name}} — {{categoryLabel(s.categoryId)}} — {{s.intervalDays}} روز</article>}@empty{<p>خدمت ثبت نشده است.</p>}</section>
+      }
+    }
     @if(role()==='provider'){
       <section><h2>ثبت خدمت امروز</h2><p>{{date(isoToday)}}</p><form (ngSubmit)="saveVisit()"><label>عنوان خدمت<input name="service" [(ngModel)]="service" maxlength="120" required></label><label>تناوب (روز)<input name="interval" type="number" [(ngModel)]="intervalDays" min="1" max="3650" required></label><button [disabled]="busy() || !service.trim() || intervalDays<1 || intervalDays>3650">ثبت مراجعه</button></form></section>
     }

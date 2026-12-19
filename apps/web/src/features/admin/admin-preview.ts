@@ -1,3 +1,4 @@
+import { DemoCatalogApi, type NamedRow } from '../live/demo-catalog-api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -22,6 +23,13 @@ export class AdminPreview {
  readonly route=inject(ActivatedRoute); readonly key=this.route.snapshot.data['screen'] as string;
  readonly pages=Object.entries(pages); readonly page: {title:string; fields:Field[]} | undefined = pages[this.key]; readonly data=data;
  readonly query=signal(''); readonly editing=signal<number|null>(null); readonly open=signal(false); readonly error=signal('');
+ private readonly api=inject(DemoCatalogApi);
+ readonly connected=signal(false); readonly checking=signal(true); readonly busy=signal(false);
+ readonly serverRows=signal<NamedRow[]>([]); readonly serverError=signal(''); readonly serverName=new FormControl('',{nonNullable:true});
+ constructor(){if(this.key==='categories')void this.detect();else this.checking.set(false);}
+ private async detect(){try{const status=await this.api.status();if(status.demo===true){this.connected.set(true);await this.loadServer();}}catch{this.serverError.set('وضعیت سرور مشخص نیست.');}finally{this.checking.set(false);}}
+ async loadServer(){if(this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));}catch{this.serverError.set('دریافت دسته‌بندی‌ها ناموفق بود.');}finally{this.busy.set(false);}}
+ async addServer(){const name=this.serverName.value.trim();if(!name||name.length>120||this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});await this.api.post('/categories',{name});this.serverName.reset();this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));}catch{this.serverError.set('ثبت یا دریافت دسته‌بندی ناموفق بود.');}finally{this.busy.set(false);}}
  readonly fields=(this.page?.fields??[]).map(field=>({...field,control:new FormControl('',{nonNullable:true})}));
  readonly entries=computed(()=>(data()[this.key]??[]).filter(row=>this.fields.some(f=>this.displayValue(f,row.values[f.key]??'').includes(this.query().trim()))));
  readonly date=(d:Date)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(d);

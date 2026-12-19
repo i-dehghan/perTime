@@ -200,3 +200,11 @@ Added a separate Angular live route, persistent weekday preference and suggested
 
 ## Step 19 — Demo catalog API
 Additive SQLite tables and role-scoped catalog/business/client/service endpoints. Existing visits unchanged. No Angular integration, real customer identity, EF migrations or runtime verification yet. Base e220c16.
+
+
+## Step 20A — Connected catalog UI
+Base e8013ed. Existing live demo now supports persistent categories, businesses, clients and services via a shared catalog API client. Main design preview forms, identity linkage, dynamic fields and Angular build/browser verification pending. No backend or dependency changes.
+
+
+## Step 20B — Admin category integration
+Base e8013ed plus local 20A (owner Angular build passed). Existing admin category route connects to demo API, with explicit flat category creation and refresh. Provider main forms, browser verification and SQLite advisory pending. No backend changes.
