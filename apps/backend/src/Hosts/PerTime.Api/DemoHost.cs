@@ -34,10 +34,12 @@ internal static class DemoHost
         await using (var scope = app.Services.CreateAsyncScope()) {
             var db = scope.ServiceProvider.GetRequiredService<DemoDb>();
             await db.Database.EnsureCreatedAsync();
+            await DemoCatalog.Initialize(db);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoPreferences (Id INTEGER PRIMARY KEY, Weekdays INTEGER NOT NULL, Enabled INTEGER NOT NULL)");
         }
         app.UseAuthentication(); app.UseAuthorization();
         var api = app.MapGroup("/api/v1/demo");
+        DemoCatalog.Map(api);
         api.MapPost("/login/{role}", async Task<IResult> (string role, HttpContext ctx) => {
             if (role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
             var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, role + "-demo"), new Claim(ClaimTypes.Role, role) }, CookieAuthenticationDefaults.AuthenticationScheme);

@@ -100,3 +100,7 @@ Development-only opt-in loopback host, cookie sessions for three synthetic roles
 
 ## Step 18 — Local connected demo
 Added a separate Angular live route, persistent weekday preference and suggested due dates. Single synthetic relation only. Build and HTTP tests pending owner execution; SQLite advisory unresolved. Remote base 0b3152e plus local step 17.
+
+
+## Step 19 — Demo catalog API
+Additive SQLite tables and role-scoped catalog/business/client/service endpoints. Existing visits unchanged. No Angular integration, real customer identity, EF migrations or runtime verification yet. Base e220c16.
