@@ -22,6 +22,11 @@ if (migrateIdentity)
     await database.Database.MigrateAsync();
     return;
 }
+if (builder.Configuration.GetValue<bool>("Demo:Enabled"))
+{
+    await DemoHost.RunAsync(builder);
+    return;
+}
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
 builder.Services.AddProblemDetails();

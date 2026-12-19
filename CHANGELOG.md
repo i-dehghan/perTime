@@ -91,3 +91,12 @@
 - Replaced customer detail map illustration with an opt-in interactive Iran map, independent synthetic business coordinates, pan/zoom, attribution and offline/error handling.
 - Added shared provider registration/edit map picker, Persian manual coordinate input and session-local business location draft.
 - Added optional pinned Neshan SDK adapter/configuration, OpenStreetMap preview fallback, map documentation, model checks and controlled browser scenarios. No service credentials or third-party SDK binaries included.
+
+
+## Step 17 — isolated SQLite demo (partial)
+
+Development-only opt-in loopback host, cookie sessions for three synthetic roles, SQLite visit storage and base due-date calculation. No SMS, production auth changes or PostgreSQL removal. Single synthetic customer/provider pair only. EnsureCreated is temporary; migrations, preferences, reminders, Angular integration and runtime tests pending. Base 0b3152e; .NET unavailable in packaging environment.
+
+
+## Step 18 — Local connected demo
+Added a separate Angular live route, persistent weekday preference and suggested due dates. Single synthetic relation only. Build and HTTP tests pending owner execution; SQLite advisory unresolved. Remote base 0b3152e plus local step 17.

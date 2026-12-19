@@ -1,0 +1,2 @@
+# Local demo extension
+Development-only single synthetic customer/provider. Additive preference table, no destructive changes. Existing visit baseline is preserved; suggested date calculated on read from weekday mask (Sunday bit 0). Working hours, holidays, latest-per-service scheduling, audit, durable reminders, multi-tenancy and production migrations remain pending. The live Angular route is separate from the Figma previews. No SMS. Existing SQLite advisory remains unresolved.

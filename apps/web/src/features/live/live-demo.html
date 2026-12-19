@@ -1,0 +1,17 @@
+<main dir="rtl">
+  <a routerLink="/">بازگشت به صفحه اصلی</a><h1>پرتایم | نسخه متصل</h1><p>محیط آزمایشی محلی؛ بدون ارسال پیامک</p>
+  <nav><button [disabled]="busy()" (click)="login('customer')">ورود مشتری</button><button [disabled]="busy()" (click)="login('provider')">ورود خدمات‌دهنده</button><button [disabled]="busy()" (click)="login('admin')">ورود ادمین</button></nav>
+  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(busy()){<p role="status">در حال ارتباط با سرور…</p>}
+  @if(role()){
+    <p>نقش فعال: {{role()==='customer'?'مشتری':role()==='provider'?'خدمات‌دهنده':'ادمین'}}</p>
+    <button [disabled]="busy()" (click)="logout()">خروج</button>
+    @if(role()==='provider'){
+      <section><h2>ثبت خدمت امروز</h2><p>{{date(isoToday)}}</p><form (ngSubmit)="saveVisit()"><label>عنوان خدمت<input name="service" [(ngModel)]="service" maxlength="120" required></label><label>تناوب (روز)<input name="interval" type="number" [(ngModel)]="intervalDays" min="1" max="3650" required></label><button [disabled]="busy() || !service.trim() || intervalDays<1 || intervalDays>3650">ثبت مراجعه</button></form></section>
+    }
+    @if(role()==='customer'){
+      <section><h2>روزهای ترجیحی مراجعه</h2><p>بدون انتخاب روز، موعد پایه استفاده می‌شود.</p><div class="days">@for(day of days; track day.bit){<button [disabled]="busy()" [attr.aria-pressed]="selected(day.bit)" (click)="toggle(day.bit)">{{day.label}}</button>}</div><label><input type="checkbox" [checked]="preference().enabled" [disabled]="busy()" (change)="toggleEnabled()"> فعال بودن یادآوری</label><button [disabled]="busy()" (click)="savePreference()">ذخیره تنظیمات</button></section>
+    }
+    <section><h2>سوابق خدمات</h2><button [disabled]="busy()" (click)="reload()">به‌روزرسانی</button>@for(v of visits(); track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}}</p><p>موعد پایه: {{date(v.nextDue)}}</p><p>موعد پیشنهادی: {{date(v.suggestedDue)}}</p><small>{{v.remindersEnabled?'یادآوری فعال':'یادآوری غیرفعال'}}</small></article>}@empty{<p>هنوز خدمتی ثبت نشده است.</p>}</section>
+  }
+</main>

@@ -187,3 +187,12 @@ The current frontend changes are local and uncommitted.
 - Provider setup/edit share map picking and validated Persian/Arabic manual coordinate input. Save commits coordinates to session-memory business draft, not backend. Approximate regional extent is not an authoritative Iran boundary check. No real addresses, API integration, new Angular dependencies, Docker/Flutter changes or database migrations.
 - Verification in source fixture: 38/38 model/source checks on Node 22.16 and with TZ=Asia/Tehran; strict pure map/business model and DOM adapter TypeScript checks, seven shipped TS source syntax checks, map controller strict logic check against a minimal Angular type stub, Python browser harness syntax and installer fixture checks. Angular build and browser run remain pending (no Angular dependencies, registry DNS unavailable). Four new browser scenarios use controlled map responses/mock SDK with real third-party traffic blocked; expected audit total 162. Live service rendering requires manual verification.
 - Next: verify map package and choose/provision production map service; then complete Jalali wheel/quick-date and request flows, messaging, registration/profile, provider notifications/operations and final visual audit. Approved Dana binary, full Persian map labels, real installability and final design fidelity remain open before Backend integration.
+
+
+## Step 17 — isolated SQLite demo (partial)
+
+Development-only opt-in loopback host, cookie sessions for three synthetic roles, SQLite visit storage and base due-date calculation. No SMS, production auth changes or PostgreSQL removal. Single synthetic customer/provider pair only. EnsureCreated is temporary; migrations, preferences, reminders, Angular integration and runtime tests pending. Base 0b3152e; .NET unavailable in packaging environment.
+
+
+## Step 18 — Local connected demo
+Added a separate Angular live route, persistent weekday preference and suggested due dates. Single synthetic relation only. Build and HTTP tests pending owner execution; SQLite advisory unresolved. Remote base 0b3152e plus local step 17.

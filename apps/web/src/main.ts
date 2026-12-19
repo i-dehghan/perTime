@@ -23,6 +23,7 @@ type ConnectionStatus = 'checking' | 'ready' | 'degraded' | 'unavailable';
         بررسی دوباره
       </button>
       <nav class="preview-links" aria-label="پیش‌نمایش مسیرهای فرانت">
+        <a routerLink="/live-demo">نسخه متصل به سرور</a>
         <a routerLink="/customer">نمای مشتری</a>
         <a routerLink="/provider">نمای کسب‌وکار</a>
         <a routerLink="/admin-preview">پیش‌نمایش مدیریت</a>
@@ -63,6 +64,7 @@ class AdminShell {
 class AppShell {}
 
 const routes: Routes = [
+  { path: 'live-demo', loadComponent: () => import('./features/live/live-demo').then(m => m.LiveDemo) },
   { path: '', component: AdminShell, pathMatch: 'full', title: 'پنل مدیریت پرتایم' },
   ...(['customer', 'provider'] as const).flatMap((role) =>
     (['splash', 'login', 'code'] as const).map((screen) => ({

@@ -1,0 +1,115 @@
+using System.Net;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
+
+internal static class DemoHost
+{
+    public static async Task RunAsync(WebApplicationBuilder builder)
+    {
+        if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Demo requires Development.");
+        builder.WebHost.UseUrls("http://127.0.0.1:5080");
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerTime", "demo");
+        Directory.CreateDirectory(folder);
+        builder.Services.AddDbContext<DemoDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = Path.Combine(folder, "pertime-demo.db") }.ToString()));
+        builder.Services.AddProblemDetails();
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => {
+            o.Cookie.Name = "PerTime.Demo"; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
+            o.ExpireTimeSpan = TimeSpan.FromHours(4); o.SlidingExpiration = false;
+            o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+            o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
+        });
+        builder.Services.AddAuthorization();
+        var app = builder.Build();
+        app.UseExceptionHandler();
+        app.Use(async (ctx, next) => {
+            if (ctx.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip) || ctx.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]")) { ctx.Response.StatusCode = 403; return; }
+            if (ctx.Request.Path.StartsWithSegments("/api")) {
+                ctx.Response.Headers.CacheControl = "no-store";
+                if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers["X-PerTime-Demo"] != "1") { ctx.Response.StatusCode = 403; return; }
+            }
+            await next();
+        });
+        await using (var scope = app.Services.CreateAsyncScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<DemoDb>();
+            await db.Database.EnsureCreatedAsync();
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoPreferences (Id INTEGER PRIMARY KEY, Weekdays INTEGER NOT NULL, Enabled INTEGER NOT NULL)");
+        }
+        app.UseAuthentication(); app.UseAuthorization();
+        var api = app.MapGroup("/api/v1/demo");
+        api.MapPost("/login/{role}", async Task<IResult> (string role, HttpContext ctx) => {
+            if (role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
+            var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, role + "-demo"), new Claim(ClaimTypes.Role, role) }, CookieAuthenticationDefaults.AuthenticationScheme);
+            await ctx.SignInAsync(new ClaimsPrincipal(identity));
+            return Results.Ok(new { role, demo = true });
+        });
+        api.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new { id = user.FindFirstValue(ClaimTypes.NameIdentifier), role = user.FindFirstValue(ClaimTypes.Role) })).RequireAuthorization();
+        api.MapPost("/logout", async (HttpContext ctx) => { await ctx.SignOutAsync(); return Results.NoContent(); }).RequireAuthorization();
+        api.MapGet("/visits", async (DemoDb db, CancellationToken ct) => {
+            var preference = await db.Preferences.FindAsync(new object[] { 1 }, ct);
+            var visits = await db.Visits.AsNoTracking().OrderByDescending(x => x.Date).ToListAsync(ct);
+            return visits.Select(x => new { x.Id, x.Service, x.Date, x.IntervalDays, x.NextDue, suggestedDue = DemoSchedule.Suggest(x.NextDue, preference?.Weekdays ?? 0), remindersEnabled = preference?.Enabled ?? true });
+        }).RequireAuthorization(p => p.RequireRole("customer", "provider", "admin"));
+        api.MapPost("/visits", async Task<IResult> (VisitInput input, DemoDb db, CancellationToken ct) => {
+            if (string.IsNullOrWhiteSpace(input.Service) || input.Service.Length > 120 || input.IntervalDays is < 1 or > 3650 || input.Date.Year is < 2000 or > 2090) return Results.BadRequest();
+            var visit = new DemoVisit { Service = input.Service.Trim(), Date = input.Date, IntervalDays = input.IntervalDays, NextDue = input.Date.AddDays(input.IntervalDays) };
+            db.Visits.Add(visit); await db.SaveChangesAsync(ct);
+            return Results.Ok(new { visit.Id, visit.NextDue });
+        }).RequireAuthorization(p => p.RequireRole("provider"));
+        api.MapGet("/preference", async (DemoDb db, CancellationToken ct) => {
+            var p = await db.Preferences.FindAsync(new object[] { 1 }, ct);
+            return Results.Ok(new { weekdays = p?.Weekdays ?? 0, enabled = p?.Enabled ?? true });
+        }).RequireAuthorization(p => p.RequireRole("customer", "provider", "admin"));
+        api.MapPut("/preference", async Task<IResult> (PreferenceInput input, DemoDb db, CancellationToken ct) => {
+            if (input.Weekdays is < 0 or > 127) return Results.ValidationProblem(new Dictionary<string, string[]> { ["weekdays"] = ["Invalid weekday mask."] });
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoPreferences (Id, Weekdays, Enabled) VALUES (1, {input.Weekdays}, {input.Enabled}) ON CONFLICT(Id) DO UPDATE SET Weekdays=excluded.Weekdays, Enabled=excluded.Enabled", ct);
+            return Results.NoContent();
+        }).RequireAuthorization(p => p.RequireRole("customer"));
+        app.MapGet("/api/v1/status", () => Results.Ok(new { ready = true, demo = true }));
+        app.MapGet("/health/live", () => Results.Ok());
+        var preview = builder.Configuration["Preview:WebRoot"];
+        if (!string.IsNullOrWhiteSpace(preview)) {
+            var files = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetFullPath(preview));
+            app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+            app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+            app.MapFallback(async ctx => { if (ctx.Request.Path.StartsWithSegments("/api")) { ctx.Response.StatusCode = 404; return; } ctx.Response.ContentType = "text/html; charset=utf-8"; await ctx.Response.SendFileAsync(Path.Combine(Path.GetFullPath(preview), "index.html")); });
+        }
+        await app.RunAsync();
+    }
+}
+internal sealed class DemoDb(DbContextOptions<DemoDb> options) : DbContext(options)
+{
+    public DbSet<DemoVisit> Visits => Set<DemoVisit>();
+    public DbSet<DemoPreference> Preferences => Set<DemoPreference>();
+}
+internal sealed class DemoVisit
+{
+    public int Id { get; set; }
+    public string Service { get; set; } = "";
+    public DateOnly Date { get; set; }
+    public int IntervalDays { get; set; }
+    public DateOnly NextDue { get; set; }
+}
+internal sealed record VisitInput(string Service, DateOnly Date, int IntervalDays);
+
+internal sealed class DemoPreference
+{
+    public int Id { get; set; }
+    public int Weekdays { get; set; }
+    public bool Enabled { get; set; }
+}
+internal sealed record PreferenceInput(int Weekdays, bool Enabled);
+internal static class DemoSchedule
+{
+    public static DateOnly Suggest(DateOnly baseline, int weekdays)
+    {
+        if (weekdays == 0) return baseline;
+        for (var i = 0; i < 7; i++)
+        {
+            var candidate = baseline.AddDays(i);
+            if ((weekdays & (1 << (int)candidate.DayOfWeek)) != 0) return candidate;
+        }
+        return baseline;
+    }
+}
