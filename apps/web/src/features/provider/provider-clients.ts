@@ -1,3 +1,5 @@
+import { DemoCatalogApi, type NamedRow, type ServiceRow } from '../live/demo-catalog-api';
+import type { Client } from '../design-preview/provider-client-model';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -19,12 +21,23 @@ export class ProviderClientsPreview {
   readonly path='/'+this.role;
   readonly query=signal('');
   readonly notice=signal('');
-  readonly categories=computed(()=>categoriesOf(previewData()));
+  readonly categories=computed(()=>this.catalogCategories().map(c=>({id:c.id,values:{name:c.name}})));
+  readonly catalogCategories=signal<NamedRow[]>([]);
+  readonly catalogServices=signal<ServiceRow[]>([]);
+  readonly businesses=signal<NamedRow[]>([]);
+  readonly businessId=signal<number|null>(null);
+  readonly busy=signal(false);
+  readonly ready=signal(false);
+  private readonly api=inject(DemoCatalogApi);
+  constructor(){void this.initialize();}
+  async initialize(){try{this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);}catch{this.providerError.set('دریافت کسب‌وکار ناموفق بود.');}}
+  async selectBusiness(id:number){if(this.busy())return;this.busy.set(true);this.ready.set(false);this.businessId.set(id);this.clients.set([]);this.clientVisits.set([]);this.clientId.set(null);this.visitClient.reset();this.providerEditId.set(null);try{const base='/businesses/'+id;const [clients,visits,services,categories]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<(Omit<ServiceVisit,'customFields'|'serviceId'|'categoryId'>&{serviceId:number;categoryId:number})[]>(base+'/customer-visits'),this.api.get<ServiceRow[]>(base+'/services'),this.api.get<NamedRow[]>('/categories')]);this.clients.set(clients.map(c=>({...c,confirmed:false})));this.clientVisits.set(visits.map(v=>({...v,serviceId:String(v.serviceId),categoryId:String(v.categoryId),customFields:[]})));this.catalogServices.set(services);this.catalogCategories.set(categories);this.chooseVisitCategory('');this.ready.set(true);this.providerError.set('');}catch{this.providerError.set('دریافت اطلاعات ناموفق بود.');}finally{this.busy.set(false);}}
+  private base(){return '/businesses/'+this.businessId();}
   readonly formatDate=(date:Date)=>jalaliFormat.format(date);
   readonly selectedServices=businessServices;
   readonly providerPanel=signal<'list'|'add'|'confirm'|'detail'|'visit'|'history'>(this.key==='visit'?'visit':this.key==='history'?'history':'list');
-  readonly clients=providerClients;
-  readonly clientVisits=providerVisits;
+  readonly clients=signal<Client[]>([]);
+  readonly clientVisits=signal<ServiceVisit[]>([]);
   readonly clientId=signal<number|null>(null);
   readonly activeClient=computed(()=>this.clients().find(c=>c.id===this.clientId()));
   readonly shownClients=computed(()=>this.clients().filter(c=>`${c.name} ${c.mobile}`.includes(this.query().trim())));
@@ -36,10 +49,10 @@ export class ProviderClientsPreview {
   readonly visitCategory=signal(businessCategory());
   readonly visitService=new FormControl('',{nonNullable:true});
   readonly visitServiceName=signal('');
-  readonly visitServiceOptions=computed(()=>servicesOf(previewData(),this.visitCategory()).filter(row=>this.visitCategory()!==businessCategory()||!this.selectedServices().length||this.selectedServices().includes(String(row.id))));
-  readonly dynamicFields=signal<(DynamicField & {control:FormControl<string>})[]>(this.makeFields(fieldsOf(previewData(),businessCategory())));
+  readonly visitServiceOptions=computed(()=>this.catalogServices().filter(row=>String(row.categoryId)===this.visitCategory()).map(row=>({id:row.id,values:{name:row.name}})));
+  readonly dynamicFields=signal<(DynamicField & {control:FormControl<string>})[]>([]);
   private makeFields(definitions:DynamicField[],snapshots:FieldSnapshot[]=[]){return definitions.map(f=>({...f,control:new FormControl(snapshots.find(x=>x.id===f.id)?.value??'',{nonNullable:true})}));}
-  chooseVisitCategory(id:string){this.visitCategory.set(id);this.visitService.reset();this.dynamicFields.set(this.makeFields(fieldsOf(previewData(),id)));}
+  chooseVisitCategory(id:string){this.visitCategory.set(id);this.visitService.reset();this.dynamicFields.set([]);}
   readonly visitCategoryName=computed(()=> (previewData()['categories']??[]).find(row=>String(row.id)===this.visitCategory())?.values['name']??'دسته‌بندی نمونه');
   readonly serviceDate=new FormControl(this.localDate(new Date()),{nonNullable:true});
   readonly nextDate=new FormControl('',{nonNullable:true});
@@ -52,13 +65,15 @@ export class ProviderClientsPreview {
   openProviderPanel(panel:'list'|'add'|'confirm'|'detail'|'visit'|'history'){this.providerError.set('');this.notice.set('');this.providerPanel.set(panel);}
   startAddClient(){this.clientName.reset();this.clientMobile.reset();this.consent.reset();this.openProviderPanel('add');}
   prepareClient(){const mobile=canonicalMobile(this.clientMobile.value);if(!mobile||!this.clientName.value.trim()){this.providerError.set('نام و شماره موبایل معتبر وارد کنید.');return;}if(this.clients().some(c=>c.mobile===mobile)){this.providerError.set('این شماره در فهرست نمونه موجود است.');return;}this.openProviderPanel('confirm');}
-  confirmClient(){const mobile=canonicalMobile(this.clientMobile.value);const name=this.clientName.value.trim();if(!mobile||!name||!this.consent.value||this.clients().some(c=>c.mobile===mobile))return;const id=allocateClientId();this.clients.update(c=>[...c,{id,name,mobile,confirmed:false}]);this.clientMobile.reset();this.clientName.reset();this.consent.reset();this.openClient(id);this.notice.set('مشتری آزمایشی اضافه شد؛ شماره واقعاً تأیید نشده است.');}
+  async confirmClient(){const mobile=canonicalMobile(this.clientMobile.value);const name=this.clientName.value.trim();if(!mobile||!name||!this.consent.value||!this.ready()||this.busy())return;this.busy.set(true);try{const result=await this.api.post(this.base()+'/customer-records',{name,mobile}) as {id:number};this.clients.update(c=>[...c,{id:result.id,name,mobile,confirmed:false}]);this.openClient(result.id);this.notice.set('مشتری آزمایشی ذخیره شد.');}catch{this.providerError.set('ذخیره مشتری ناموفق بود؛ شماره تکراری یا خطای ارتباط.');}finally{this.busy.set(false);}}
+
   openClient(id:number){if(!this.clients().some(c=>c.id===id))return;this.clientId.set(id);this.openProviderPanel('detail');}
   clientLabel(id:number){return this.clients().find(c=>c.id===id)?.name??'مشتری نامشخص';}
   openHistory(){this.clientId.set(null);this.openProviderPanel('history');}
-  startProviderVisit(id:number|null=null){this.providerEditId.set(null);this.visitClient.setValue(id);this.chooseVisitCategory(businessCategory());this.visitServiceName.set('');this.serviceDate.setValue(this.localDate(new Date()));this.nextDate.reset();this.serviceNote.reset();this.openProviderPanel('visit');}
+  startProviderVisit(id:number|null=null){this.providerEditId.set(null);this.visitClient.setValue(id);this.chooseVisitCategory('');this.visitServiceName.set('');this.serviceDate.setValue(this.localDate(new Date()));this.nextDate.reset();this.serviceNote.reset();this.openProviderPanel('visit');}
   editProviderVisit(v:ServiceVisit){this.providerEditId.set(v.id);this.visitClient.setValue(v.clientId);this.visitCategory.set(v.categoryId);this.visitService.setValue(v.serviceId);this.visitServiceName.set(v.service);this.dynamicFields.set(this.makeFields(v.customFields,v.customFields));this.serviceDate.setValue(v.date);this.nextDate.setValue(v.nextDate);this.serviceNote.setValue(v.note);this.openProviderPanel('visit');}
-  saveProviderVisit(){
+  async saveProviderVisit(){
+    if(!this.ready()||this.busy())return;
     const clientId=this.visitClient.value;
     const previous=this.clientVisits().find(v=>v.id===this.providerEditId());
     const serviceId=previous?.serviceId??this.visitService.value;
@@ -67,17 +82,11 @@ export class ProviderClientsPreview {
     const date=this.serviceDate.value,nextDate=this.nextDate.value;
     if(clientId===null||!this.clients().some(c=>c.id===clientId)||!service){this.providerError.set('مشتری، دسته‌بندی و نوع خدمت را مشخص کنید.');return;}
     if(!validVisitDates(date,nextDate,this.localDate(new Date()))){this.providerError.set('تاریخ مراجعه یا تاریخ مراجعه بعدی معتبر نیست.');return;}
-    const customFields:FieldSnapshot[]=[];
-    for(const field of this.dynamicFields()){
-      const checked=validateField(field,field.control.value);
-      if(!checked.valid){this.providerError.set('مقدار فیلد «'+field.label+'» معتبر نیست.');return;}
-      customFields.push({id:field.id,label:field.label,type:field.type,required:field.required,options:[...field.options],value:checked.value});
-    }
-    const id=previous?.id??allocateServiceVisitId();
-    const visit:ServiceVisit={id,clientId,service,serviceId,categoryId,date,nextDate,customFields,note:this.serviceNote.value.trim()};
-    this.clientVisits.update(items=>items.some(v=>v.id===id)?items.map(v=>v.id===id?visit:v):[...items,visit]);
-    this.openClient(clientId);this.notice.set('مراجعه فقط در حافظه پیش‌نمایش ثبت شد.');
+    this.busy.set(true);
+    try{await this.api.post(this.base()+'/customer-visits',{id:previous?.id??null,clientId,serviceId:Number(serviceId),date,nextDate:nextDate||null,note:this.serviceNote.value.trim()});}catch{this.providerError.set('ذخیره مراجعه ناموفق بود.');return;}finally{this.busy.set(false);}
+    await this.selectBusiness(this.businessId()!);if(this.ready()){this.openClient(clientId);this.notice.set('مراجعه ذخیره شد.');}
   }
+
   readonly date=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(new Date());
   readonly todayIso=this.localDate(new Date());
 }

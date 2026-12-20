@@ -117,3 +117,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 
 ## Step 22 — Provider setup integration
 - Persist demo business profile and category; connect existing provider setup/edit and service screens to server with explicit errors and business selection.
+
+- Step 23: persistent demo customer mobiles and business-scoped visit history with automatic due dates.

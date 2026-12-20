@@ -214,3 +214,6 @@ Base e7cd255. Existing login forms use the demo session endpoint only when statu
 
 ## Step 22 — Provider setup integration (uncommitted patch)
 Base archive f0b6852; remote DNS unavailable. Existing provider setup/edit, category and service routes now use development demo API. Additive profile table stores identity draft, address, coordinates and category; ownership enforced. Existing business selection is explicit when multiple exist. Schedule, customer identity, dashboard and visits remain preview-only. No production auth changes or EF migration. Angular and .NET runtime checks pending.
+
+## Step 23 — Persistent demo customer records and visits
+Archive-based patch. Existing provider screens use business-scoped customer and visit endpoints; server computes baseline due and accepts optional override. Dynamic field persistence, dashboard integration and runtime verification remain pending. No production authentication changes or EF migrations.
