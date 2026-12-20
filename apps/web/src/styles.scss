@@ -45,3 +45,6 @@ pertime-admin-preview button:enabled {
 .preview-links a {
   color: inherit;
 }
+
+/* Owner-selected Persian typeface; local installation until redistribution is cleared. */
+body, button, input, select, textarea { font-family: 'B Yekan', 'BYekan', 'Yekan', Tahoma, sans-serif !important; }

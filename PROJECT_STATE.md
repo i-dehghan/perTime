@@ -208,3 +208,6 @@ Base e8013ed. Existing live demo now supports persistent categories, businesses,
 
 ## Step 20B — Admin category integration
 Base e8013ed plus local 20A (owner Angular build passed). Existing admin category route connects to demo API, with explicit flat category creation and refresh. Provider main forms, browser verification and SQLite advisory pending. No backend changes.
+
+## Step 21 — Existing login integration (partial)
+Base e7cd255. Existing login forms use the demo session endpoint only when status advertises demo mode, verify role via /me and navigate to the existing home route. Local B Yekan preference only; no font binary redistribution. Angular build/browser verification and provider forms remain pending. No backend changes.

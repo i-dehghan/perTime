@@ -28,7 +28,12 @@
           <p id="phone-error" class="field-error">شماره موبایل را بررسی کنید.</p>
         }
       </div>
-      <button class="primary" type="submit" [disabled]="phone.invalid">ورود</button>
+      @if (demoReady()) {
+        <button class="primary" type="button" [disabled]="demoBusy()" (click)="demoLogin()">ورود آزمایشی بدون پیامک</button>
+        @if (demoError()) { <p role="alert">{{demoError()}}</p> }
+      } @else {
+        <button class="primary" type="submit" [disabled]="phone.invalid">ورود</button>
+      }
     </form>
   }
 

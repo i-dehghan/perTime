@@ -1,3 +1,4 @@
+import { DemoCatalogApi } from '../live/demo-catalog-api';
 import { Location } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -34,6 +35,10 @@ function normalizeDigits(value: string): string {
   styleUrl: './access-preview.scss',
 })
 export class AccessPreview {
+  private readonly api = inject(DemoCatalogApi);
+  protected readonly demoReady = signal(false);
+  protected readonly demoBusy = signal(false);
+  protected readonly demoError = signal('');
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -66,8 +71,25 @@ export class AccessPreview {
   protected readonly visiblePhone = this.phone.value;
 
   constructor() {
+    if (this.screen === 'login') void this.api.status().then(status => this.demoReady.set(status.demo === true)).catch(() => this.demoReady.set(false));
     if (this.previewCode) this.startResendCountdown();
     this.destroyRef.onDestroy(() => clearInterval(this.resendTimer));
+  }
+
+  protected async demoLogin(): Promise<void> {
+    if (!this.demoReady() || this.demoBusy()) return;
+    this.demoBusy.set(true);
+    this.demoError.set('');
+    try {
+      await this.api.post('/login/' + this.role, {});
+      const session = await this.api.get<{role: string}>('/me');
+      if (session.role !== this.role) throw new Error('Role mismatch');
+      await this.router.navigate(['/', this.role, 'home']);
+    } catch {
+      this.demoError.set('ورود آزمایشی ناموفق بود. دوباره تلاش کنید.');
+    } finally {
+      this.demoBusy.set(false);
+    }
   }
 
   protected get background(): string {
