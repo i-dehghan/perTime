@@ -114,3 +114,6 @@ Base e8013ed. Existing live demo now supports persistent categories, businesses,
 Base e8013ed plus local 20A (owner Angular build passed). Existing admin category route connects to demo API, with explicit flat category creation and refresh. Provider main forms, browser verification and SQLite advisory pending. No backend changes.
 
 - Connect existing customer/provider login screens to development demo sessions; prefer locally installed B Yekan.
+
+## Step 22 — Provider setup integration
+- Persist demo business profile and category; connect existing provider setup/edit and service screens to server with explicit errors and business selection.

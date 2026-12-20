@@ -211,3 +211,6 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 
 ## Step 21 — Existing login integration (partial)
 Base e7cd255. Existing login forms use the demo session endpoint only when status advertises demo mode, verify role via /me and navigate to the existing home route. Local B Yekan preference only; no font binary redistribution. Angular build/browser verification and provider forms remain pending. No backend changes.
+
+## Step 22 — Provider setup integration (uncommitted patch)
+Base archive f0b6852; remote DNS unavailable. Existing provider setup/edit, category and service routes now use development demo API. Additive profile table stores identity draft, address, coordinates and category; ownership enforced. Existing business selection is explicit when multiple exist. Schedule, customer identity, dashboard and visits remain preview-only. No production auth changes or EF migration. Angular and .NET runtime checks pending.

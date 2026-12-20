@@ -1,3 +1,25 @@
+@if(mode()==='loading'){<p role="status">در حال دریافت اطلاعات...</p>}
+@else if(mode()==='error'){<p role="alert">{{error()}}</p><button type="button" (click)="load()">تلاش مجدد</button>}
+@else if(mode()==='demo'){
+  <label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="selectBusiness($any($event.target).value ? +$any($event.target).value : null)"><option value="">{{hasLocationFields?'کسب‌وکار جدید':'انتخاب کسب‌وکار'}}</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(hasLocationFields){
+    <form (submit)="$event.preventDefault();saveProfile()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}
+    <section aria-label="موقعیت کسب‌وکار"><h2>موقعیت محل کار</h2><pertime-iran-map [editable]="true" [location]="selectedLocation()" (locationChange)="selectedLocation.set($event)"/></section>
+    <button type="submit" [disabled]="busy()">ذخیره اطلاعات</button></form>
+    @if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/category">ادامه</a>}
+  }@else if(businessId()===null){<a class="menu" routerLink="/provider/setup">ثبت یا انتخاب کسب‌وکار</a>}
+  @else if(key==='category'){
+    <div class="categories">@for(c of serverCategories();track c.id){<button type="button" [disabled]="busy()" [attr.aria-pressed]="serverCategory()===c.id" (click)="saveCategory(c.id)">{{c.name}}</button>}@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
+    @if(serverCategory()!==null){<a class="action" routerLink="/provider/services">ادامه</a>}
+  }@else if(key==='services'){
+    @if(serverCategory()===null){<a class="menu" routerLink="/provider/category">انتخاب دسته‌بندی</a>}@else{
+      <form (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120"></label><label>تناوب (روز)<input type="number" min="1" max="3650" [formControl]="interval" required></label><button type="submit" [disabled]="busy()">ثبت خدمت</button></form>
+      @for(service of serverServices();track service.id){<p>{{service.name}} — {{service.intervalDays}} روز</p>}@empty{<p>خدمتی ثبت نشده است.</p>}
+      @if(serverServices().length){<a class="action" routerLink="/provider/schedule">ادامه</a>}
+    }
+  }
+}@else{
 @switch (screen.kind) {
 @case ('intro') {
       <section class="intro intro-v2"><a class="intro-skip" routerLink="/provider/setup" aria-label="رد کردن معرفی">×</a><img class="intro-art" [src]="'figma/onboarding/intro-'+introStep()+'.webp'" alt=""><h2>{{introTitles[introStep()]}}</h2>@if(introStep()<2){<button class="intro-next" type="button" (click)="nextIntro()" aria-label="مرحله بعد"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>}@else{<a class="action" routerLink="/provider/setup">شروع</a>}<div class="dots">@for(i of [0,1,2];track i){<button type="button" [attr.aria-pressed]="introStep()===i" [attr.aria-label]="'مرحله '+(i+1)" (click)="introStep.set(i)"></button>}</div></section>
@@ -18,3 +40,5 @@
 }
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(nextRoute[key] && (key==='setup'||key==='schedule') && notice()){<a class="action" [routerLink]="nextRoute[key]">ادامه</a>}
+
+}
