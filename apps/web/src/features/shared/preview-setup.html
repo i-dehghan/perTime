@@ -1,7 +1,7 @@
 @if(mode()==='loading'){<p role="status">در حال دریافت اطلاعات...</p>}
 @else if(mode()==='error'){<p role="alert">{{error()}}</p><button type="button" (click)="load()">تلاش مجدد</button>}
 @else if(mode()==='demo'){
-  <label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="selectBusiness($any($event.target).value || null)"><option value="">{{hasLocationFields?'کسب‌وکار جدید':'انتخاب کسب‌وکار'}}</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+  <label>کسب‌وکار<select aria-label="کسب‌وکار" [disabled]="busy()" [value]="businessId()??''" (change)="selectBusiness($any($event.target).value || null)"><option value="">{{hasLocationFields?'کسب‌وکار جدید':'انتخاب کسب‌وکار'}}</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
   @if(error()){<p role="alert">{{error()}}</p>}
   @if(hasLocationFields){
     <form (submit)="$event.preventDefault();saveProfile()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}

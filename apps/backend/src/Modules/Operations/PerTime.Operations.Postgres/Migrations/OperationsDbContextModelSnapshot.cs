@@ -223,8 +223,25 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("ContactFirstName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("ContactLastName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasDefaultValue("");
+
                     b.Property<DateTimeOffset>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreationRequestId")
+                        .HasColumnType("uuid");
 
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
@@ -249,7 +266,9 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("OwnerAccountId");
+                    b.HasIndex("OwnerAccountId", "CreationRequestId")
+                        .IsUnique()
+                        .HasFilter("\"CreationRequestId\" IS NOT NULL");
 
                     b.ToTable("businesses", "pertime", t =>
                         {

@@ -54,7 +54,7 @@ export class ProviderOperationsPreview {
       const businesses=this.local()?await this.api.get<NamedRow[]>('/businesses'):await this.operations.list<OperationBusiness>('/provider/businesses');
       this.businesses.set(businesses);
       const query=this.route.snapshot.queryParamMap.get('businessId');
-      const selected=this.businessId()??(this.local()?(Number(query)||this.api.selectedBusinessId):query);
+      const selected=this.businessId()??(this.local()?(Number(query)||this.api.selectedBusinessId):(query||this.operations.selectedBusinessId));
       this.businessId.set(businesses.some(b=>b.id===selected)?selected:businesses.length===1?businesses[0].id:null);
     }catch{this.dashboardError.set('دریافت کسب‌وکارها ناموفق بود.');}finally{this.busy.set(false);}
     const id=this.businessId();if(id!==null&&!this.dashboardError())await this.loadDashboard(id);
@@ -62,7 +62,7 @@ export class ProviderOperationsPreview {
   async loadDashboard(value:DashboardId){
     const id=this.local()?Number(value):String(value);
     if(this.busy()||!this.businesses().some(b=>b.id===id))return;
-    this.businessId.set(id);if(typeof id==='number')this.api.selectedBusinessId=id;
+    this.businessId.set(id);if(typeof id==='number')this.api.selectedBusinessId=id;else this.operations.selectedBusinessId=id;
     this.busy.set(true);this.ready.set(false);this.dashboardError.set('');this.clients.set([]);this.clientVisits.set([]);this.productionDue.set([]);
     try{
       if(this.local()){

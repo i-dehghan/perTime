@@ -19,7 +19,8 @@ public static class IdentityEndpoints
             .WithSummary("Validate the syntax of an Iranian mobile number");
         group.MapPost("/otp/request", RequestOtp).RequireRateLimiting("otp-request");
         group.MapPost("/otp/verify", VerifyOtp).RequireRateLimiting("otp-verify");
-        group.MapPost("/customer/register", RegisterCustomer).RequireRateLimiting("otp-verify");
+        group.MapPost("/customer/register", (RegisterCustomerRequest request,HttpContext context,CancellationToken ct)=>RegisterAccount(request,context,false,ct)).RequireRateLimiting("otp-verify");
+        group.MapPost("/provider/register", (RegisterCustomerRequest request,HttpContext context,CancellationToken ct)=>RegisterAccount(request,context,true,ct)).RequireRateLimiting("otp-verify");
         group.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
         {
             accountId = user.FindFirstValue(ClaimTypes.NameIdentifier),
@@ -77,7 +78,7 @@ public static class IdentityEndpoints
         return await SignIn(context, sessions, issued, ct);
     }
 
-    private static async Task<IResult> RegisterCustomer(RegisterCustomerRequest request, HttpContext context, CancellationToken ct)
+    private static async Task<IResult> RegisterAccount(RegisterCustomerRequest request, HttpContext context,bool provider, CancellationToken ct)
     {
         if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
         if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile) || request.ChallengeId == Guid.Empty ||
@@ -92,9 +93,11 @@ public static class IdentityEndpoints
             return Results.StatusCode(503);
         if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
             return Results.Unauthorized();
-        // Self-registration is an explicit customer-only action. It cannot grant provider/admin access.
-        var id = await accounts.RegisterVerifiedAsync(mobile.CanonicalValue, name, ct);
-        var issued = await sessions.IssueAsync(id, "customer", TimeSpan.FromHours(24), ct);
+        // Registration is explicit, role-specific and requires verified mobile possession.
+        // Provider can create only their own new business; no self-registration grants admin.
+        var id = provider ? await accounts.RegisterProviderVerifiedAsync(mobile.CanonicalValue,name,ct)
+            : await accounts.RegisterVerifiedAsync(mobile.CanonicalValue,name,ct);
+        var issued = await sessions.IssueAsync(id,provider?"provider":"customer",TimeSpan.FromHours(24),ct);
         return issued is null ? Results.Unauthorized() : await SignIn(context, sessions, issued, ct);
     }
 

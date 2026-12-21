@@ -26,6 +26,9 @@ public sealed class Business
     public Guid Id { get; set; }
     public Guid OwnerAccountId { get; set; }
     public int BookingCapacity { get; set; } = 1;
+    public Guid? CreationRequestId { get; set; }
+    public string ContactFirstName { get; set; } = "";
+    public string ContactLastName { get; set; } = "";
     public Guid? CategoryId { get; set; }
     public string Name { get; set; } = "";
     public string Province { get; set; } = "";

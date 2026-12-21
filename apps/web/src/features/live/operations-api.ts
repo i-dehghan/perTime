@@ -20,6 +20,7 @@ export interface OperationBooking {
 export class OperationsApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/operations';
+  selectedBusinessId:string|null=null;
   private readonly headers = new HttpHeaders({'X-PerTime-Identity':'1'});
   get<T>(path:string):Promise<T>{return firstValueFrom(this.http.get<T>(this.base+path).pipe(timeout(8000)));}
   post<T=void>(path:string,body:object):Promise<T>{return firstValueFrom(this.http.post<T>(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}

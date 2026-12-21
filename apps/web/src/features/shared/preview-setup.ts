@@ -47,9 +47,10 @@ export class PreviewSetup {
   private readonly operations=inject(OperationsApi);
   readonly businesses=signal<{id:number|string;name:string}[]>([]);
   readonly businessId=signal<number|string|null>(null);
-  readonly serverCategories=signal<NamedRow[]>([]);
-  readonly serverCategory=signal<number|null>(null);
-  readonly serverServices=signal<ServiceRow[]>([]);
+  readonly serverCategories=signal<{id:number|string;name:string}[]>([]);
+  readonly serverCategory=signal<number|string|null>(null);
+  readonly serverServices=signal<{id:number|string;categoryId:number|string;name:string;intervalDays:number}[]>([]);
+  private creationRequest:string|null=null;
   readonly serviceName=new FormControl('',{nonNullable:true});
   readonly interval=new FormControl(30,{nonNullable:true});
   constructor(){void this.load();}
@@ -59,11 +60,13 @@ export class PreviewSetup {
     try{
       const status=await this.api.status();
       if(!status.workspace){
-        if(this.key!=='schedule'){this.mode.set('error');this.error.set('سرویس کسب‌وکار در دسترس نیست.');return;}
+
         this.productionSchedule.set(true);
         this.businesses.set(await this.operations.list<OperationBusiness>('/provider/businesses'));
+        this.serverCategories.set(await this.operations.get<{id:string;name:string}[]>('/provider/categories'));
         this.mode.set('demo');
-        if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);
+        const selected=this.operations.selectedBusinessId;
+        if(selected&&this.businesses().some(b=>b.id===selected))await this.selectBusiness(selected);else if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);
         return;
       }
       this.productionSchedule.set(false);
@@ -82,16 +85,18 @@ export class PreviewSetup {
     this.holidays.set([]);this.scheduleReady.set(false);
     if(this.key==='schedule')this.setDays(workHours().map(d=>({...d,enabled:false,second:false})));
     if(id===null)return;
-    if(typeof id==='number')this.api.selectedBusinessId=id;
+    if(typeof id==='number')this.api.selectedBusinessId=id;else this.operations.selectedBusinessId=id;
     this.busy.set(true);
     try{
       if(this.key==='schedule'){const schedule=this.productionSchedule()?await this.operations.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/provider/businesses/${id}/work-schedule`):await this.api.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/businesses/${id}/work-schedule`);this.setDays(schedule.days);this.holidays.set(schedule.holidays);this.scheduleReady.set(true);return;}
-      const profile=await this.api.get<{firstName:string;lastName:string;province:string;city:string;address:string;latitude:number|null;longitude:number|null;categoryId:number|null}|null>(`/businesses/${id}/profile`);
+      const path=`/businesses/${id}/profile`;
+      type Profile={firstName:string;lastName:string;province:string;city:string;address:string;latitude:number|null;longitude:number|null;categoryId:number|string|null}|null;
+      const profile=this.productionSchedule()?await this.operations.get<Profile>('/provider'+path):await this.api.get<Profile>(path);
       const values=[profile?.firstName,profile?.lastName,this.businesses().find(b=>b.id===id)?.name,profile?.province,profile?.city,profile?.address];
       this.fields.forEach((f,i)=>f.control.setValue(values[i]??''));
       if(profile?.latitude!=null&&profile.longitude!=null)this.selectedLocation.set({lat:profile.latitude,lng:profile.longitude});
       this.serverCategory.set(profile?.categoryId??null);
-      this.serverServices.set(await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));
+      this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number}[]>(`/provider/businesses/${id}/services`):await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));
     }catch{this.businessId.set(null);this.error.set('دریافت مشخصات کسب‌وکار ناموفق بود.');}finally{this.busy.set(false);}
   }
   async saveProfile(){
@@ -101,22 +106,30 @@ export class PreviewSetup {
     this.busy.set(true);this.error.set('');this.notice.set('');
     try{
       const point=this.selectedLocation();
-      const result=await this.api.post('/businesses/profile',{id:this.businessId(),firstName,lastName,name,province,city,address,latitude:point?.lat??null,longitude:point?.lng??null}) as {id:number};
-      this.businessId.set(result.id);this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));
+      const body={id:this.businessId(),firstName,lastName,name,province,city,address,latitude:point?.lat??null,longitude:point?.lng??null};
+      if(this.productionSchedule()){
+        if(this.businessId()===null&&!this.creationRequest)this.creationRequest=crypto.randomUUID();
+        const result=await this.operations.post<{id:string}>('/provider/businesses/profile',{...body,requestId:this.creationRequest});
+        this.creationRequest=null;this.businessId.set(result.id);this.operations.selectedBusinessId=result.id;
+        this.businesses.set(await this.operations.list<OperationBusiness>('/provider/businesses'));
+      }else{
+        const result=await this.api.post('/businesses/profile',body) as {id:number};
+        this.businessId.set(result.id);this.api.selectedBusinessId=result.id;this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));
+      }
       this.notice.set('مشخصات کسب‌وکار در سرور ذخیره شد.');
     }catch{this.error.set('ذخیره اطلاعات ناموفق بود. پیش از تلاش مجدد فهرست را تازه کنید.');}finally{this.busy.set(false);}
   }
-  async saveCategory(id:number){
+  async saveCategory(id:number|string){
     if(this.busy()||this.businessId()===null)return;
     this.busy.set(true);this.error.set('');
-    try{await this.api.post(`/businesses/${this.businessId()}/category`,{categoryId:id});this.serverCategory.set(id);}catch{this.error.set('ذخیره دسته‌بندی ناموفق بود. ابتدا مشخصات کسب‌وکار را ذخیره کنید.');}finally{this.busy.set(false);}
+    try{if(this.productionSchedule())await this.operations.post(`/provider/businesses/${this.businessId()}/category`,{categoryId:id});else await this.api.post(`/businesses/${this.businessId()}/category`,{categoryId:id});this.serverCategory.set(id);}catch{this.error.set('ذخیره دسته‌بندی ناموفق بود. ابتدا مشخصات کسب‌وکار را ذخیره کنید.');}finally{this.busy.set(false);}
   }
   async addService(){
     const id=this.businessId(),categoryId=this.serverCategory(),name=this.serviceName.value.trim(),intervalDays=this.interval.value;
     if(this.busy()||id===null||categoryId===null)return;
     if(!name||name.length>120||!Number.isInteger(intervalDays)||intervalDays<1||intervalDays>3650){this.error.set('نام و تناوب معتبر وارد کنید.');return;}
     this.busy.set(true);this.error.set('');
-    try{await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays});this.serviceName.setValue('');this.serverServices.set(await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));}catch{this.error.set('ثبت یا دریافت خدمات ناموفق بود.');}finally{this.busy.set(false);}
+    try{if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services`,{name,categoryId,intervalDays});else await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays});this.serviceName.setValue('');this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number}[]>(`/provider/businesses/${id}/services`):await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));}catch{this.error.set('ثبت یا دریافت خدمات ناموفق بود.');}finally{this.busy.set(false);}
   }
   readonly introStep=signal(0);
   nextIntro(){this.introStep.update(i=>Math.min(2,i+1));}

@@ -90,7 +90,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints();
 await app.StartAsync();
 try
 {
@@ -291,7 +291,20 @@ try
     Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="revoked"})).IsSuccessStatusCode,"Customer revokes consent");
     Check(!(await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Revoked relationship hides data");
     Check((await client.GetAsync(operationsRoot+$"/customer/support/{ticket.Id}")).StatusCode==HttpStatusCode.NotFound,"Other customer cannot access provider ticket");
-    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet, consent and central support checks passed.");
+    const string providerSignup="09000000008";
+    var newProviderChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=providerSignup});
+    var providerChallenge=await newProviderChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Provider challenge missing.");
+    Check((await client.PostAsJsonAsync(root+"/provider/register",new{mobile=providerSignup,providerChallenge.ChallengeId,code=delivery.Take(),displayName="Synthetic new provider",role="admin"})).IsSuccessStatusCode,"Explicit provider registration");
+    Check((await client.GetFromJsonAsync<Profile>(root+"/me"))?.Role=="provider","Provider registration cannot grant admin");
+    var businessCreate=operationsRoot+"/provider/businesses/profile";
+    var newProfile=new{requestId=Guid.NewGuid(),firstName="Synthetic",lastName="Provider",name="Synthetic new store",province="Tehran",city="Tehran",address="Synthetic address"};
+    var newStoreResponse=await client.PostAsJsonAsync(businessCreate,newProfile);
+    var newStore=await newStoreResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("New business ID missing");
+    Check(newStoreResponse.IsSuccessStatusCode,"Provider business creation");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/category",new{categoryId=newCategory.Id})).IsSuccessStatusCode,"Provider category selection");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic owned service",intervalDays=30})).IsSuccessStatusCode,"Provider adds service");
+    Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/profile")).StatusCode==HttpStatusCode.NotFound,"Other provider profile hidden");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet, consent, support and provider onboarding checks passed.");
 }
 finally { await app.StopAsync(); }
 

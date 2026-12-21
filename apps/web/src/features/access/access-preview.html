@@ -30,7 +30,7 @@
       </div>
       @if (registration()) {
         <div class="field"><input type="text" autocomplete="name" maxlength="120" placeholder="نام و نام خانوادگی" aria-label="نام و نام خانوادگی" [formControl]="displayName"></div>
-        <p>با تأیید شماره موبایل، حساب مشتری ایجاد می‌شود؛ ارتباط با کسب‌وکارها جداگانه تأیید خواهد شد.</p>
+        <p>{{role==='customer'?'با تأیید شماره موبایل، حساب مشتری ایجاد می‌شود؛ ارتباط با کسب‌وکارها جداگانه تأیید خواهد شد.':'با تأیید شماره موبایل، حساب خدمات‌دهنده ایجاد می‌شود و می‌توانید کسب‌وکار خود را ثبت کنید.'}}</p>
       }
       @if (demoReady()) {
         <p>ورود محلی توسعه؛ سرویس احراز هویت سازمانی هنوز فعال نشده است.</p>
@@ -38,8 +38,8 @@
 
       } @else {
         <button class="primary" type="submit" [disabled]="phone.invalid || demoBusy() || (registration() && !displayName.value.trim())">دریافت کد ورود</button>
-        @if (role === 'customer') {
-          <button type="button" class="resend" [disabled]="demoBusy()" (click)="toggleRegistration()">{{registration() ? 'قبلاً حساب دارم' : 'ایجاد حساب مشتری'}}</button>
+        @if (role !== 'admin') {
+          <button type="button" class="resend" [disabled]="demoBusy()" (click)="toggleRegistration()">{{registration() ? 'قبلاً حساب دارم' : (role==='customer'?'ایجاد حساب مشتری':'ایجاد حساب خدمات‌دهنده')}}</button>
         }
       }
       @if (demoError()) { <p role="alert">{{demoError()}}</p> }

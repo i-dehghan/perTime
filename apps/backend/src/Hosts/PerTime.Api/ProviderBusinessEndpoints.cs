@@ -1,0 +1,45 @@
+using System.Security.Claims;
+using PerTime.Api;
+using PerTime.Operations.Postgres;
+
+public static class ProviderBusinessEndpoints
+{
+    public static void MapProviderBusinessEndpoints(this WebApplication app)
+    {
+        var group=app.MapGroup("/api/v1/operations/provider/businesses").WithTags("Provider business").RequireAuthorization(p=>p.RequireRole("provider"));
+        group.MapGet("/{id:guid}/profile",async(Guid id,HttpContext http,CancellationToken ct)=>{
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            var profile=await service!.ProfileAsync(owner,id,ct);return profile is null?Results.NotFound():Results.Ok(profile);
+        });
+        group.MapPost("/profile",async(ProfileInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(await service!.SaveProfileAsync(owner,input,ct));
+        });
+        group.MapPost("/{id:guid}/category",async(Guid id,CategoryInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(new(await service!.CategoryAsync(owner,id,input.CategoryId,ct)));
+        });
+        group.MapGet("/{id:guid}/services",async(Guid id,HttpContext http,CancellationToken ct)=>{
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            var value=await service!.ServicesAsync(owner,id,ct);return value is null?Results.NotFound():Results.Ok(value);
+        });
+        group.MapPost("/{id:guid}/services",async(Guid id,ServiceInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(await service!.AddServiceAsync(owner,id,input.CategoryId,input.Name,input.IntervalDays,ct));
+        });
+    }
+    private static bool Resolve(HttpContext http,out Guid owner,out ProviderBusinesses? service)
+    {
+        service=http.RequestServices.GetService<ProviderBusinesses>();
+        return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out owner)&&service is not null;
+    }
+    private static IResult Result(BusinessResult result)=>result.Outcome switch
+    {
+        BusinessOutcome.Saved=>Results.Ok(new{id=result.Id}),BusinessOutcome.NotFound=>Results.NotFound(),BusinessOutcome.Conflict=>Results.Conflict(),_=>Results.BadRequest()
+    };
+    private sealed record CategoryInput(Guid CategoryId);
+    private sealed record ServiceInput(Guid CategoryId,string Name,int IntervalDays);
+}

@@ -126,6 +126,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         m.Entity<Business>(b=>{
             b.ToTable("businesses",t=>{t.HasCheckConstraint("ck_business_capacity","\"BookingCapacity\" BETWEEN 1 AND 100");t.HasCheckConstraint("ck_business_coordinates","(\"Latitude\" IS NULL AND \"Longitude\" IS NULL) OR (\"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180 AND \"Latitude\" IS NOT NULL AND \"Longitude\" IS NOT NULL)");});
             b.Property(x=>x.BookingCapacity).HasDefaultValue(1);
+            b.Property(x=>x.ContactFirstName).HasMaxLength(120).HasDefaultValue("");b.Property(x=>x.ContactLastName).HasMaxLength(120).HasDefaultValue("");
+            b.HasIndex(x=>new{x.OwnerAccountId,x.CreationRequestId}).IsUnique().HasFilter("\"CreationRequestId\" IS NOT NULL");
             b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.Property(x=>x.Province).HasMaxLength(120);b.Property(x=>x.City).HasMaxLength(120);b.Property(x=>x.Address).HasMaxLength(500);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.OwnerAccountId).OnDelete(DeleteBehavior.Restrict);b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         });

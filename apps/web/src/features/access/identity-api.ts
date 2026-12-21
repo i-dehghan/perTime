@@ -22,8 +22,8 @@ export class IdentityApi {
   async verify(code: string, role: AccountRole): Promise<AccountIdentity> {
     const pending = this.pending;
     if (!pending || pending.role !== role) throw new Error('No matching challenge.');
-    const registration = role === 'customer' && pending.displayName !== undefined;
-    const result = await firstValueFrom(this.http.post<AccountIdentity>(this.base + (registration ? '/customer/register' : '/otp/verify'), {
+    const registration = role !== 'admin' && pending.displayName !== undefined;
+    const result = await firstValueFrom(this.http.post<AccountIdentity>(this.base + (registration ? '/' + role + '/register' : '/otp/verify'), {
       mobile: pending.mobile, challengeId: pending.challengeId, code, role, displayName: pending.displayName
     }, {headers: this.headers}).pipe(timeout(15000)));
     this.pending = null;

@@ -99,6 +99,7 @@ app.MapConsentEndpoints();
 app.MapSupportEndpoints();
 app.MapAdminReportEndpoints();
 app.MapCatalogEndpoints();
+app.MapProviderBusinessEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

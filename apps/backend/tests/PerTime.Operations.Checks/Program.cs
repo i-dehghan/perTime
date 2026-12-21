@@ -338,6 +338,24 @@ if(await catalog.SaveDefaultLeadDaysAsync(owner.Id,6,default)!=CatalogOutcome.No
 if((await catalog.UpdateServiceAsync(admin.Id,bookingService.Id,"Updated service",45,default)).Outcome!=CatalogOutcome.Saved||
    (await db.BusinessServices.AsNoTracking().SingleAsync(s=>s.Id==bookingService.Id)).IntervalDays!=45)throw new Exception("Service edit failed.");
 Console.WriteLine("Central admin catalog, field version history, service interval and configured reminder default checks passed.");
+var newProvider=await new CustomerAccounts(db,clock).RegisterProviderVerifiedAsync("+989000000090","Synthetic new provider",default);
+if(!await db.AccountRoles.AnyAsync(r=>r.AccountId==newProvider&&r.Role=="provider")||
+   await db.AccountRoles.AnyAsync(r=>r.AccountId==newProvider&&r.Role=="admin"))throw new Exception("Provider registration role invalid.");
+var providerBusinesses=new ProviderBusinesses(db,scope,clock);
+var profileRequest=Guid.NewGuid();
+var input=new ProfileInput(null,profileRequest,"Synthetic","Provider","Synthetic registered store","Tehran","Tehran","Synthetic address",35.7,51.4);
+var profile=await providerBusinesses.SaveProfileAsync(newProvider,input,default);
+if(profile.Id==null||(await providerBusinesses.SaveProfileAsync(newProvider,input,default)).Id!=profile.Id)
+    throw new Exception("Business create idempotency failed.");
+if((await providerBusinesses.SaveProfileAsync(owner.Id,input with {Id=profile.Id},default)).Outcome!=BusinessOutcome.NotFound)throw new Exception("Foreign business modified.");
+if(await providerBusinesses.CategoryAsync(newProvider,profile.Id.Value,category.Id!.Value,default)!=BusinessOutcome.Saved)throw new Exception("Business category not stored.");
+var newService=await providerBusinesses.AddServiceAsync(newProvider,profile.Id.Value,category.Id.Value,"Synthetic service registration",60,default);
+if(newService.Id==null||(await providerBusinesses.AddServiceAsync(newProvider,profile.Id.Value,category.Id.Value,"Synthetic service registration",60,default)).Id!=newService.Id)
+    throw new Exception("Provider service create idempotency failed.");
+if(await providerBusinesses.CategoryAsync(newProvider,profile.Id.Value,cat.Id,default)!=BusinessOutcome.Conflict)throw new Exception("Category change stranded active service.");
+var readProfile=await providerBusinesses.ProfileAsync(newProvider,profile.Id.Value,default);
+if(readProfile?.CategoryId!=category.Id||readProfile.FirstName!="Synthetic")throw new Exception("Business profile persistence failed.");
+Console.WriteLine("Provider registration, scoped business profile, category and service creation checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

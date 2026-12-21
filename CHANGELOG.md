@@ -229,3 +229,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 46A — Central admin catalog management
 - Wire actual PostgreSQL category, versioned field, service interval and configured reminder defaults into the dark RTL management panel. Preserve historical field versions and retain existing data.
 - Add real browser catalog/default setting persistence and PostgreSQL/HTTPS access checks.
+
+## Step 46B — Provider onboarding and owned business
+- Add explicit provider OTP registration without privileged role grant, idempotent scoped business profile creation, category selection and service management.
+- Connect existing Persian provider setup forms, additive profile migration and actual PostgreSQL/HTTPS/mobile browser verification.
