@@ -119,3 +119,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Persist demo business profile and category; connect existing provider setup/edit and service screens to server with explicit errors and business selection.
 
 - Step 23: persistent demo customer mobiles and business-scoped visit history with automatic due dates.
+
+### Step 24 — Connected provider dashboard and visit fields
+
+- Connected provider dashboard customer/visit counts, upcoming and recent visits, business selection and refresh to the development SQLite demo API.
+- Added persistent category-scoped field creation in the demo admin panel and server-validated visit field snapshots; existing visits are preserved.
+- Added a loopback demo API regression script. Booking and wallet remain preview-only.

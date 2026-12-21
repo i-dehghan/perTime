@@ -1,15 +1,14 @@
-import { DemoCatalogApi, type NamedRow, type ServiceRow } from '../live/demo-catalog-api';
+import { DemoCatalogApi, type NamedRow, type ServiceRow, type FieldDefinition, type VisitRow, toServiceVisit } from '../live/demo-catalog-api';
 import type { Client } from '../design-preview/provider-client-model';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { canonicalMobile, validVisitDates, type ServiceVisit } from '../design-preview/provider-client-model';
 import { JalaliPicker } from '../design-preview/jalali-picker';
-import { previewData } from '../shared/preview-catalog';
-import { categoriesOf, servicesOf, fieldsOf, validateField, type DynamicField, type FieldSnapshot } from '../shared/preview-catalog-model';
+import { validateField, type DynamicField, type FieldSnapshot } from '../shared/preview-catalog-model';
 import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
 import { customer, provider } from '../design-preview/preview-screens';
-import { providerClients, providerVisits, businessCategory, businessServices, allocateClientId, allocateServiceVisitId } from '../design-preview/preview-state';
+import { businessCategory, businessServices } from '../design-preview/preview-state';
 
 @Component({selector:'pertime-provider-clients',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./provider-clients.html'})
 export class ProviderClientsPreview {
@@ -23,6 +22,7 @@ export class ProviderClientsPreview {
   readonly notice=signal('');
   readonly categories=computed(()=>this.catalogCategories().map(c=>({id:c.id,values:{name:c.name}})));
   readonly catalogCategories=signal<NamedRow[]>([]);
+  readonly catalogFields=signal<FieldDefinition[]>([]);
   readonly catalogServices=signal<ServiceRow[]>([]);
   readonly businesses=signal<NamedRow[]>([]);
   readonly businessId=signal<number|null>(null);
@@ -30,8 +30,8 @@ export class ProviderClientsPreview {
   readonly ready=signal(false);
   private readonly api=inject(DemoCatalogApi);
   constructor(){void this.initialize();}
-  async initialize(){try{this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);}catch{this.providerError.set('دریافت کسب‌وکار ناموفق بود.');}}
-  async selectBusiness(id:number){if(this.busy())return;this.busy.set(true);this.ready.set(false);this.businessId.set(id);this.clients.set([]);this.clientVisits.set([]);this.clientId.set(null);this.visitClient.reset();this.providerEditId.set(null);try{const base='/businesses/'+id;const [clients,visits,services,categories]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<(Omit<ServiceVisit,'customFields'|'serviceId'|'categoryId'>&{serviceId:number;categoryId:number})[]>(base+'/customer-visits'),this.api.get<ServiceRow[]>(base+'/services'),this.api.get<NamedRow[]>('/categories')]);this.clients.set(clients.map(c=>({...c,confirmed:false})));this.clientVisits.set(visits.map(v=>({...v,serviceId:String(v.serviceId),categoryId:String(v.categoryId),customFields:[]})));this.catalogServices.set(services);this.catalogCategories.set(categories);this.chooseVisitCategory('');this.ready.set(true);this.providerError.set('');}catch{this.providerError.set('دریافت اطلاعات ناموفق بود.');}finally{this.busy.set(false);}}
+  async initialize(){try{this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));const selected=Number(this.route.snapshot.queryParamMap.get('businessId'))||this.api.selectedBusinessId;if(selected!==null&&this.businesses().some(b=>b.id===selected))await this.selectBusiness(selected);else if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);}catch{this.providerError.set('دریافت کسب‌وکار ناموفق بود.');}}
+  async selectBusiness(id:number){if(this.busy())return;this.busy.set(true);this.ready.set(false);this.businessId.set(id);this.api.selectedBusinessId=id;this.clients.set([]);this.clientVisits.set([]);this.clientId.set(null);this.visitClient.reset();this.providerEditId.set(null);try{const base='/businesses/'+id;const [clients,visits,services,categories,fields]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<VisitRow[]>(base+'/customer-visits'),this.api.get<ServiceRow[]>(base+'/services'),this.api.get<NamedRow[]>('/categories'),this.api.get<FieldDefinition[]>('/fields')]);this.clients.set(clients.map(c=>({...c,confirmed:false})));this.clientVisits.set(visits.map(toServiceVisit));this.catalogFields.set(fields);this.catalogServices.set(services);this.catalogCategories.set(categories);this.chooseVisitCategory('');this.ready.set(true);this.providerError.set('');const requested=Number(this.route.snapshot.queryParamMap.get('clientId'));if(this.key==='clients'&&this.clients().some(c=>c.id===requested))this.openClient(requested);}catch{this.providerError.set('دریافت اطلاعات ناموفق بود.');}finally{this.busy.set(false);}}
   private base(){return '/businesses/'+this.businessId();}
   readonly formatDate=(date:Date)=>jalaliFormat.format(date);
   readonly selectedServices=businessServices;
@@ -52,8 +52,8 @@ export class ProviderClientsPreview {
   readonly visitServiceOptions=computed(()=>this.catalogServices().filter(row=>String(row.categoryId)===this.visitCategory()).map(row=>({id:row.id,values:{name:row.name}})));
   readonly dynamicFields=signal<(DynamicField & {control:FormControl<string>})[]>([]);
   private makeFields(definitions:DynamicField[],snapshots:FieldSnapshot[]=[]){return definitions.map(f=>({...f,control:new FormControl(snapshots.find(x=>x.id===f.id)?.value??'',{nonNullable:true})}));}
-  chooseVisitCategory(id:string){this.visitCategory.set(id);this.visitService.reset();this.dynamicFields.set([]);}
-  readonly visitCategoryName=computed(()=> (previewData()['categories']??[]).find(row=>String(row.id)===this.visitCategory())?.values['name']??'دسته‌بندی نمونه');
+  chooseVisitCategory(id:string){this.visitCategory.set(id);this.visitService.reset();this.dynamicFields.set(this.makeFields(this.catalogFields().filter(f=>String(f.categoryId)===id)));}
+  readonly visitCategoryName=computed(()=> this.catalogCategories().find(row=>String(row.id)===this.visitCategory())?.name??'دسته‌بندی');
   readonly serviceDate=new FormControl(this.localDate(new Date()),{nonNullable:true});
   readonly nextDate=new FormControl('',{nonNullable:true});
   readonly serviceNote=new FormControl('',{nonNullable:true});
@@ -82,8 +82,10 @@ export class ProviderClientsPreview {
     const date=this.serviceDate.value,nextDate=this.nextDate.value;
     if(clientId===null||!this.clients().some(c=>c.id===clientId)||!service){this.providerError.set('مشتری، دسته‌بندی و نوع خدمت را مشخص کنید.');return;}
     if(!validVisitDates(date,nextDate,this.localDate(new Date()))){this.providerError.set('تاریخ مراجعه یا تاریخ مراجعه بعدی معتبر نیست.');return;}
+    const fields:{id:number;value:string}[]=[];
+    for(const field of this.dynamicFields()) {const checked=validateField(field,field.control.value);if(!checked.valid||checked.value.length>200){this.providerError.set('مقدار فیلد «'+field.label+'» معتبر نیست.');return;}fields.push({id:field.id,value:checked.value});}
     this.busy.set(true);
-    try{await this.api.post(this.base()+'/customer-visits',{id:previous?.id??null,clientId,serviceId:Number(serviceId),date,nextDate:nextDate||null,note:this.serviceNote.value.trim()});}catch{this.providerError.set('ذخیره مراجعه ناموفق بود.');return;}finally{this.busy.set(false);}
+    try{await this.api.post(this.base()+'/customer-visits',{id:previous?.id??null,clientId,serviceId:Number(serviceId),date,nextDate:nextDate||null,note:this.serviceNote.value.trim(),fields});}catch{this.providerError.set('ذخیره مراجعه ناموفق بود.');return;}finally{this.busy.set(false);}
     await this.selectBusiness(this.businessId()!);if(this.ready()){this.openClient(clientId);this.notice.set('مراجعه ذخیره شد.');}
   }
 

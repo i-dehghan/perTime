@@ -1,10 +1,10 @@
-import { DemoCatalogApi, type NamedRow } from '../live/demo-catalog-api';
+import { DemoCatalogApi, type NamedRow, type FieldDefinition } from '../live/demo-catalog-api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { PreviewDialog } from '../shared/preview-dialog';
 import { previewData as data, nextPreviewId } from '../shared/preview-catalog';
-import { type PreviewEntry as Entry, categoriesOf, normalizeDigits, validateCatalog } from '../shared/preview-catalog-model';
+import { type PreviewEntry as Entry, categoriesOf, normalizeDigits, validateCatalog, splitOptions } from '../shared/preview-catalog-model';
 
 type Field = { key: string; label: string; type?: 'number' | 'select' | 'category'; options?: string[]; optional?:boolean };
 const pages: Record<string,{title:string; fields:Field[]}> = {
@@ -26,10 +26,17 @@ export class AdminPreview {
  private readonly api=inject(DemoCatalogApi);
  readonly connected=signal(false); readonly checking=signal(true); readonly busy=signal(false);
  readonly serverRows=signal<NamedRow[]>([]); readonly serverError=signal(''); readonly serverName=new FormControl('',{nonNullable:true});
- constructor(){if(this.key==='categories')void this.detect();else this.checking.set(false);}
+ constructor(){if(this.key==='categories'||this.key==='fields')void this.detect();else this.checking.set(false);}
  private async detect(){try{const status=await this.api.status();if(status.demo===true){this.connected.set(true);await this.loadServer();}}catch{this.serverError.set('وضعیت سرور مشخص نیست.');}finally{this.checking.set(false);}}
- async loadServer(){if(this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));}catch{this.serverError.set('دریافت دسته‌بندی‌ها ناموفق بود.');}finally{this.busy.set(false);}}
+ async loadServer(){if(this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.serverFields.set(await this.api.get<FieldDefinition[]>('/fields'));}catch{this.serverError.set('دریافت دسته‌بندی‌ها ناموفق بود.');}finally{this.busy.set(false);}}
  async addServer(){const name=this.serverName.value.trim();if(!name||name.length>120||this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});await this.api.post('/categories',{name});this.serverName.reset();this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));}catch{this.serverError.set('ثبت یا دریافت دسته‌بندی ناموفق بود.');}finally{this.busy.set(false);}}
+ serverCategoryLabel(id:number){return this.serverRows().find(c=>c.id===id)?.name??String(id);}
+ readonly serverFields=signal<FieldDefinition[]>([]);
+ readonly fieldCategory=new FormControl('',{nonNullable:true});
+ readonly fieldType=new FormControl('text',{nonNullable:true});
+ readonly fieldRequired=new FormControl(false,{nonNullable:true});
+ readonly fieldOptions=new FormControl('',{nonNullable:true});
+ async addField(){if(this.busy())return;const label=this.serverName.value.trim(),categoryId=Number(this.fieldCategory.value),type=this.fieldType.value,options=type==='select'?splitOptions(this.fieldOptions.value):[];if(!label||!this.serverRows().some(c=>c.id===categoryId)||(type==='select'&&options.length<2)){this.serverError.set('نام، دسته و گزینه‌های معتبر وارد کنید.');return;}this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});await this.api.post('/fields',{label,categoryId,type,required:this.fieldRequired.value,options});this.serverName.reset();this.fieldOptions.reset();this.serverFields.set(await this.api.get<FieldDefinition[]>('/fields'));}catch{this.serverError.set('ثبت یا دریافت فیلد ناموفق بود.');}finally{this.busy.set(false);}}
  readonly fields=(this.page?.fields??[]).map(field=>({...field,control:new FormControl('',{nonNullable:true})}));
  readonly entries=computed(()=>(data()[this.key]??[]).filter(row=>this.fields.some(f=>this.displayValue(f,row.values[f.key]??'').includes(this.query().trim()))));
  readonly date=(d:Date)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(d);

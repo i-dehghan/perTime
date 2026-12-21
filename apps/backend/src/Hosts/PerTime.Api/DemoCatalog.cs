@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -13,6 +15,8 @@ internal static class DemoCatalog
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoServices (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), CategoryId INTEGER NOT NULL REFERENCES DemoCategories(Id), Name TEXT NOT NULL, IntervalDays INTEGER NOT NULL CHECK(IntervalDays BETWEEN 1 AND 3650))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoClientMobiles (ClientId INTEGER PRIMARY KEY REFERENCES DemoClients(Id), BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), Mobile TEXT NOT NULL, UNIQUE(BusinessId,Mobile))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoClientVisits (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), ClientId INTEGER NOT NULL REFERENCES DemoClients(Id), ServiceId INTEGER NOT NULL REFERENCES DemoServices(Id), CategoryId INTEGER NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, BaseDue TEXT NOT NULL, NextDate TEXT NOT NULL, Note TEXT NOT NULL)");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoFieldDefinitions (Id INTEGER PRIMARY KEY AUTOINCREMENT, CategoryId INTEGER NOT NULL REFERENCES DemoCategories(Id), Label TEXT NOT NULL, Type TEXT NOT NULL, Required INTEGER NOT NULL, OptionsJson TEXT NOT NULL, UNIQUE(CategoryId,Label))");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoVisitFields (VisitId INTEGER PRIMARY KEY REFERENCES DemoClientVisits(Id), SnapshotJson TEXT NOT NULL)");
     }
     private static bool Valid(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 120;
     private static string Owner(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -23,6 +27,19 @@ internal static class DemoCatalog
             if (!Valid(input.Name)) return Results.BadRequest();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCategories(Name) VALUES ({input.Name!.Trim()}) ON CONFLICT(Name) DO NOTHING", ct);
             return Results.NoContent();
+        }).RequireAuthorization(p => p.RequireRole("admin"));
+        api.MapGet("/fields", async (DemoDb db, CancellationToken ct) => {
+            var rows = await db.Database.SqlQueryRaw<FieldRow>("SELECT Id,CategoryId,Label,Type,Required,OptionsJson FROM DemoFieldDefinitions ORDER BY Id").ToListAsync(ct);
+            return rows.Select(ToDefinition).ToArray();
+        }).RequireAuthorization(p => p.RequireRole("admin", "provider"));
+        api.MapPost("/fields", async Task<IResult> (FieldInput input, DemoDb db, CancellationToken ct) => {
+            if (!Valid(input.Label) || input.Type is not ("text" or "number" or "select")) return Results.BadRequest();
+            var options = input.Options ?? [];
+            if (options.Length > 30 || options.Any(o => !Valid(o)) || options.Distinct().Count() != options.Length || (input.Type == "select" ? options.Length < 2 : options.Length != 0)) return Results.BadRequest();
+            if (!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Id={input.CategoryId}").AnyAsync(ct)) return Results.BadRequest();
+            var json = JsonSerializer.Serialize(options);
+            var changed = await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoFieldDefinitions(CategoryId,Label,Type,Required,OptionsJson) VALUES ({input.CategoryId},{input.Label!.Trim()},{input.Type},{input.Required},{json}) ON CONFLICT(CategoryId,Label) DO NOTHING",ct);
+            return changed == 0 ? Results.Conflict() : Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("admin"));
         api.MapGet("/businesses", async (ClaimsPrincipal user, DemoDb db, CancellationToken ct) => await db.Database.SqlQuery<BusinessRow>($"SELECT Id, Name FROM DemoBusinesses WHERE Owner = {Owner(user)} ORDER BY Id").ToListAsync(ct)).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapPost("/businesses", async Task<IResult> (NameInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
@@ -85,7 +102,8 @@ internal static class DemoCatalog
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapGet("/businesses/{id:int}/customer-visits", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
-            return Results.Ok(await db.Database.SqlQuery<CustomerVisit>($"SELECT Id,ClientId,ServiceId,CategoryId,Service,Date,BaseDue,NextDate,Note FROM DemoClientVisits WHERE BusinessId={id} ORDER BY Date DESC,Id DESC").ToListAsync(ct));
+            var rows = await db.Database.SqlQuery<CustomerVisit>($"SELECT v.Id,v.ClientId,v.ServiceId,v.CategoryId,v.Service,v.Date,v.BaseDue,v.NextDate,v.Note,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson FROM DemoClientVisits v LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id WHERE v.BusinessId={id} ORDER BY v.Date DESC,v.Id DESC").ToListAsync(ct);
+            return Results.Ok(rows.Select(v => new { v.Id,v.ClientId,v.ServiceId,v.CategoryId,v.Service,v.Date,v.BaseDue,v.NextDate,v.Note,CustomFields=ReadSnapshots(v.SnapshotJson) }));
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapPost("/businesses/{id:int}/customer-visits", async Task<IResult> (int id, VisitInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
@@ -97,11 +115,38 @@ internal static class DemoCatalog
             var date=input.Date.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
             var next=input.NextDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)??baseline;
             var note=input.Note??"";
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            FieldDefinition[] definitions;
+            FieldSnapshot[] previousSnapshots = [];
+            if (input.Id is int existingId) {
+                var existing = await db.Database.SqlQuery<string>($"SELECT COALESCE(f.SnapshotJson,'[]') AS Value FROM DemoClientVisits v LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id WHERE v.Id={existingId} AND v.BusinessId={id} AND v.ServiceId={service.Id}").SingleOrDefaultAsync(ct);
+                if (existing is null) return Results.NotFound();
+                previousSnapshots = ReadSnapshots(existing);
+                definitions = previousSnapshots.Select(f => new FieldDefinition(f.Id,service.CategoryId,f.Label,f.Type,f.Required,f.Options)).ToArray();
+            } else {
+                var rows = await db.Database.SqlQuery<FieldRow>($"SELECT Id,CategoryId,Label,Type,Required,OptionsJson FROM DemoFieldDefinitions WHERE CategoryId={service.CategoryId} ORDER BY Id").ToListAsync(ct);
+                definitions = rows.Select(ToDefinition).ToArray();
+            }
+            var values = input.Fields ?? previousSnapshots.Select(f => new FieldValue(f.Id,f.Value)).ToArray();
+            if (values.Length > 100 || values.Any(v => v is null) || values.Select(v => v.Id).Distinct().Count() != values.Length || values.Any(v => !definitions.Any(d => d.Id == v.Id))) return Results.BadRequest();
+            var snapshots = new List<FieldSnapshot>();
+            foreach (var field in definitions) {
+                var value = values.FirstOrDefault(v => v.Id == field.Id)?.Value?.Trim() ?? "";
+                if (!ValidField(field,value)) return Results.BadRequest();
+                snapshots.Add(new(field.Id,field.Label,field.Type,field.Required,field.Options,value));
+            }
+            int savedId;
             if (input.Id is int visitId) {
                 var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoClientVisits SET ClientId={input.ClientId},Date={date},BaseDue={baseline},NextDate={next},Note={note} WHERE Id={visitId} AND BusinessId={id} AND ServiceId={service.Id}",ct);
-                return changed==0?Results.NotFound():Results.NoContent();
+                if (changed==0) return Results.NotFound();
+                savedId=visitId;
+            } else {
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoClientVisits(BusinessId,ClientId,ServiceId,CategoryId,Service,Date,BaseDue,NextDate,Note) VALUES ({id},{input.ClientId},{service.Id},{service.CategoryId},{service.Name},{date},{baseline},{next},{note})",ct);
+                savedId=await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync(ct);
             }
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoClientVisits(BusinessId,ClientId,ServiceId,CategoryId,Service,Date,BaseDue,NextDate,Note) VALUES ({id},{input.ClientId},{service.Id},{service.CategoryId},{service.Name},{date},{baseline},{next},{note})",ct);
+            var snapshotJson=JsonSerializer.Serialize(snapshots);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoVisitFields(VisitId,SnapshotJson) VALUES ({savedId},{snapshotJson}) ON CONFLICT(VisitId) DO UPDATE SET SnapshotJson=excluded.SnapshotJson",ct);
+            await tx.CommitAsync(ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapGet("/businesses/{id:int}/services", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
@@ -117,10 +162,23 @@ internal static class DemoCatalog
         }).RequireAuthorization(p => p.RequireRole("provider"));
     }
     private static Task<bool> Owns(DemoDb db,int id,ClaimsPrincipal user,CancellationToken ct) => db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={Owner(user)}").AnyAsync(ct);
+    private static FieldDefinition ToDefinition(FieldRow row) => new(row.Id,row.CategoryId,row.Label,row.Type,row.Required,JsonSerializer.Deserialize<string[]>(row.OptionsJson) ?? []);
+    private static FieldSnapshot[] ReadSnapshots(string json) => JsonSerializer.Deserialize<FieldSnapshot[]>(json) ?? [];
+    private static bool ValidField(FieldDefinition field,string value) => value.Length == 0 ? !field.Required : value.Length <= 200 && (field.Type switch {
+        "text" => true,
+        "number" => Regex.IsMatch(value,@"\A[+-]?[0-9]+(?:\.[0-9]+)?\z") && double.TryParse(value,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var number) && double.IsFinite(number),
+        "select" => field.Options.Contains(value),
+        _ => false
+    });
+    internal sealed record FieldRow(int Id,int CategoryId,string Label,string Type,bool Required,string OptionsJson);
+    internal sealed record FieldDefinition(int Id,int CategoryId,string Label,string Type,bool Required,string[] Options);
+    internal sealed record FieldInput(int CategoryId,string? Label,string? Type,bool Required,string[]? Options);
+    internal sealed record FieldValue(int Id,string? Value);
+    internal sealed record FieldSnapshot(int Id,string Label,string Type,bool Required,string[] Options,string Value);
     internal sealed record CustomerRecord(int Id,string Name,string Mobile);
     internal sealed record CustomerInput(string? Name,string? Mobile);
-    internal sealed record VisitInput(int? Id,int ClientId,int ServiceId,DateOnly Date,DateOnly? NextDate,string? Note);
-    internal sealed record CustomerVisit(int Id,int ClientId,int ServiceId,int CategoryId,string Service,string Date,string BaseDue,string NextDate,string Note);
+    internal sealed record VisitInput(int? Id,int ClientId,int ServiceId,DateOnly Date,DateOnly? NextDate,string? Note,FieldValue[]? Fields = null);
+    internal sealed record CustomerVisit(int Id,int ClientId,int ServiceId,int CategoryId,string Service,string Date,string BaseDue,string NextDate,string Note,string SnapshotJson);
     internal sealed record ProfileInput(int? Id,string? Name,string? FirstName,string? LastName,string? Province,string? City,string? Address,double? Latitude,double? Longitude);
     internal sealed record ProfileRow(string FirstName,string LastName,string Province,string City,string Address,double? Latitude,double? Longitude,int? CategoryId);
     internal sealed record CategoryInput(int CategoryId);

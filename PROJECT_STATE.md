@@ -217,3 +217,12 @@ Base archive f0b6852; remote DNS unavailable. Existing provider setup/edit, cate
 
 ## Step 23 — Persistent demo customer records and visits
 Archive-based patch. Existing provider screens use business-scoped customer and visit endpoints; server computes baseline due and accepts optional override. Dynamic field persistence, dashboard integration and runtime verification remain pending. No production authentication changes or EF migrations.
+
+## Step 24 — Connected provider dashboard and visit fields (uncommitted patch)
+
+- Verified remote branch HEAD through GitHub: `7440c2899784ae4d63d49ee9ed980abeb9184e00`; owner archive has the identical Git archive comment. Direct Git fetch failed DNS; local fixture is an archive reconstruction, not the owner checkout.
+- Provider dashboard now reads business-scoped customer records and visits, shows total customers/visits, upcoming visit due dates and five recent visits, supports search and explicit business selection, reloads on navigation or refresh. The selected business is retained in browser memory. Wallet and booking counts remain labeled demo data. Upcoming count is visit records with next date on or after today, not unique recurrence obligations; the recurrence engine is deferred.
+- Admin can create persistent category-scoped text/number/choice field definitions in demo mode. Provider visit forms load these definitions, validate inputs, and store server-defined snapshots in the same transaction as the visit. Existing visit edits retain their original definitions; legacy visits have empty snapshots. Definition editing/deactivation is deferred. Two additive SQLite tables are initialized idempotently; no EF migration or PostgreSQL/auth changes. Demo only; synthetic data only.
+- Original export frame 18 inspected; existing dashboard layout retained with additional data states and sections. Exact visual fidelity and approved admin design remain pending.
+- Checks: existing 38/38 model/source tests passed in default and Asia/Tehran time zones; four changed TypeScript sources syntax-transpiled; SQLite schema initialization twice and legacy-row fallback passed in a Python SQLite fixture. Python demo API regression script syntax checked but not run against live .NET. Full Angular build, strict template checks, browser and .NET runtime tests pending owner execution (dependencies/SDK absent). No commit or push.
+- Next: owner applies and verifies Step 24; Step 25 connects customer dashboard and service history.

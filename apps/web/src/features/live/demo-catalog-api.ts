@@ -1,10 +1,16 @@
+import type { DynamicField, FieldSnapshot } from '../shared/preview-catalog-model';
+import type { ServiceVisit } from '../design-preview/provider-client-model';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 export interface NamedRow { id: number; name: string }
 export interface ServiceRow extends NamedRow { categoryId: number; intervalDays: number }
+export interface FieldDefinition extends DynamicField { categoryId:number }
+export type VisitRow = Omit<ServiceVisit,'categoryId'|'serviceId'|'customFields'> & {categoryId:number;serviceId:number;customFields?:FieldSnapshot[]};
+export function toServiceVisit(v:VisitRow):ServiceVisit {return {...v,categoryId:String(v.categoryId),serviceId:String(v.serviceId),customFields:v.customFields??[]};}
 @Injectable({providedIn:'root'})
 export class DemoCatalogApi {
+ selectedBusinessId:number|null=null;
  private readonly http=inject(HttpClient);
  private readonly base='/api/v1/demo';
  private readonly headers=new HttpHeaders({'X-PerTime-Demo':'1'});
