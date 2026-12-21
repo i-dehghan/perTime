@@ -68,7 +68,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints();
 await app.StartAsync();
 try
 {
@@ -132,6 +132,10 @@ try
     Check(bookingRead.Contains("Synthetic service")&&!bookingRead.Contains("customerName"),"Customer booking label without customer identifier");
     Check((await client.PostAsJsonAsync(bookingPath,bookingBody)).StatusCode==HttpStatusCode.Conflict,"Duplicate booking denied");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/bookings",bookingBody)).StatusCode==HttpStatusCode.NotFound,"Pending relationship cannot book");
+    var qrResponse=await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{allowedBusiness}/check-in/issue",new{});
+    var qr=await qrResponse.Content.ReadFromJsonAsync<CheckInGrant>()??throw new Exception("No QR grant");
+    Check(qr.Code.StartsWith("pertime:v1:")&&qr.ExpiresUtc>DateTimeOffset.UtcNow,"Issued short-lived QR");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/check-in/issue",new{})).StatusCode==HttpStatusCode.NotFound,"Pending relationship QR denied");
     var preferencesPath = operationsRoot + $"/customer/businesses/{allowedBusiness}/preferences";
     var pendingPrefs = operationsRoot + $"/customer/businesses/{pendingBusiness}/preferences";
     Check((await client.PostAsJsonAsync(pendingPrefs,new {weekdays=1,enabled=true,leadDays=4})).StatusCode == HttpStatusCode.NotFound, "Pending preference writes denied");
@@ -194,7 +198,11 @@ try
     Check((await client.PostAsJsonAsync(schedulePath,savedSchedule with {Holidays=[bookingDate]})).StatusCode==HttpStatusCode.Conflict,"Schedule cannot strand booking");
     Check((await client.PostAsJsonAsync(schedulePath,savedSchedule with {Holidays=[bookingDate.AddDays(7)]})).StatusCode==HttpStatusCode.NoContent,"Schedule holiday saved");
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/work-schedule")).StatusCode==HttpStatusCode.NotFound,"Cross-tenant schedule read denied");
-    Console.WriteLine("HTTPS authentication, registration, booking, schedule and tenant-scoped customer/provider checks passed.");
+    var redeemPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/check-in/redeem";
+    var redeemed=await client.PostAsJsonAsync(redeemPath,new{code=qr.Code});
+    Check(redeemed.IsSuccessStatusCode,"Owner redeems QR");
+    Check((await client.PostAsJsonAsync(redeemPath,new{code=qr.Code})).StatusCode==HttpStatusCode.NotFound,"QRCode replay denied");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR and tenant-scoped customer/provider checks passed.");
 }
 finally { await app.StopAsync(); }
 

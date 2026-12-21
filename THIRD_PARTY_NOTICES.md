@@ -11,3 +11,10 @@ The PerTime administration panel adapts the **Free Dark Admin Dashboards** Figma
 PerTime adapts the design for Iranian Persian RTL, Angular, PerTime branding, dynamic charts, actual administrative workflows and responsive layouts. The eleven SVGs in `apps/web/public/admin-icons/` were obtained from the supplied Community design copy; the full reference screenshot and template data are not distributed. This notice does not change the license of PerTime or assert a license for other third-party assets.
 
 Attribution corroboration: [Uinkits resource listing](https://www.uinkits.com/blog-post/best-figma-templates-for-ui-ux-designers) and [ThemeWagon's DashdarkX credit](https://themewagon.com/themes/dashdarkx/).
+
+## QR check-in dependencies
+The web application uses qrcode (MIT) for client-side QR encoding and
+@zxing/browser (MIT), with its @zxing/library peer (Apache-2.0), for local
+camera decoding. Package versions and dependency license identifiers are
+recorded in the npm lockfile; preserve the distributed upstream license
+notices when packaging the application.

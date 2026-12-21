@@ -1,0 +1,31 @@
+<main dir="rtl">
+  <a [routerLink]="['/',role,'home']">بازگشت به پنل</a>
+  <h1>{{role==='customer'?'کد پذیرش من':'پذیرش مشتری'}}</h1>
+  <p>کد یک‌بارمصرف فقط برای کسب‌وکار انتخاب‌شده معتبر است و پس از دو دقیقه منقضی می‌شود.</p>
+  <label>کسب‌وکار
+    <select [value]="business()" [disabled]="busy()||scanning()" (change)="select($any($event.target).value)">
+      <option value="">انتخاب کسب‌وکار</option>
+      @for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}
+    </select>
+  </label>
+  @if(error()){<p role="alert">{{error()}}</p><button [disabled]="busy()" type="button" (click)="load()">تلاش مجدد</button>}
+  @if(role==='customer'){
+    <section>
+      <button [disabled]="busy()||!business()" type="button" (click)="issue()">{{grant()?'دریافت کد جدید':'ایجاد کد پذیرش'}}</button>
+      @if(grant();as item){
+        <img class="qr" [src]="qr()" alt="QR پذیرش کوتاه‌مدت">
+        <p role="status">زمان باقی‌مانده: {{seconds()}} ثانیه</p>
+        <p class="code">{{item.code}}</p>
+      }
+    </section>
+  }@else{
+    <section>
+      <video #video playsinline [hidden]="!scanning()" aria-label="دوربین پذیرش"></video>
+      @if(scanning()){<button type="button" (click)="stopScan()">بستن دوربین</button>}
+      @else{<button [disabled]="busy()||!business()" type="button" (click)="scan()">اسکن با دوربین</button>}
+      <label>ورود دستی کد<input type="text" dir="ltr" autocomplete="off" maxlength="64" [value]="token()" (input)="token.set($any($event.target).value)" [disabled]="busy()"></label>
+      <button type="button" [disabled]="busy()||!business()||!token()" (click)="redeem()">تأیید پذیرش</button>
+    </section>
+    @if(receipt();as r){<section role="status"><h2>پذیرش تأیید شد</h2><strong>{{r.displayName}}</strong><p>این کد دیگر قابل استفاده نیست. ثبت مراجعه خدمت، عملیات جداگانه است.</p></section>}
+  }
+</main>

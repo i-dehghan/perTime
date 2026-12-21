@@ -149,3 +149,16 @@ test('OTP screen uses approved six digits and one-minute resend', async () => {
   assert.match(api, /\/otp\/verify/);
   assert.doesNotMatch(api, /localStorage\.|sessionStorage\./);
 });
+
+test('customer check-in QR image round-trips the opaque synthetic payload locally', async () => {
+  const {createRequire}=await import('node:module');
+  const require=createRequire(import.meta.url);
+  const QRCode=require('qrcode'), ZXing=require('@zxing/library'), {PNG}=require('pngjs');
+  const payload='pertime:v1:'+'Q'.repeat(43);
+  const image=await QRCode.toDataURL(payload,{width:280,margin:2,errorCorrectionLevel:'M'});
+  const png=PNG.sync.read(Buffer.from(image.split(',')[1],'base64'));
+  const gray=new Uint8ClampedArray(png.width*png.height);
+  for(let i=0;i<gray.length;i++)gray[i]=png.data[i*4];
+  const decoded=new ZXing.QRCodeReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,png.width,png.height))));
+  assert.equal(decoded.getText(),payload);
+});

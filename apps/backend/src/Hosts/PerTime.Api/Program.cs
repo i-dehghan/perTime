@@ -92,6 +92,7 @@ app.MapOperationsReadEndpoints();
 app.MapRecurringWriteEndpoints();
 app.MapNotificationEndpoints();
 app.MapBookingEndpoints();
+app.MapCheckInEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

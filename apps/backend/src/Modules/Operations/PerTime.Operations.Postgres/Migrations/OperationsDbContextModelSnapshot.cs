@@ -292,6 +292,60 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.CustomerCheckIn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerRelationshipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RedeemedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RedeemedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RevokedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerAccountId");
+
+                    b.HasIndex("RedeemedByAccountId");
+
+                    b.HasIndex("TokenDigest")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "CustomerRelationshipId", "ExpiresUtc");
+
+                    b.ToTable("customer_check_ins", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_check_in_dates", "\"ExpiresUtc\" > \"IssuedUtc\" AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\") AND (\"RedeemedUtc\" IS NULL OR (\"RedeemedUtc\" >= \"IssuedUtc\" AND \"RedeemedUtc\" < \"ExpiresUtc\"))");
+
+                            t.HasCheckConstraint("ck_check_in_redeemed", "(\"RedeemedUtc\" IS NULL) = (\"RedeemedByAccountId\" IS NULL) AND (\"RedeemedUtc\" IS NULL OR \"RevokedUtc\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.CustomerRelationship", b =>
                 {
                     b.Property<Guid>("Id")
@@ -737,6 +791,27 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.ServiceCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.CustomerCheckIn", b =>
+                {
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RedeemedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PerTime.Operations.CustomerRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CustomerRelationshipId")
+                        .HasPrincipalKey("BusinessId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

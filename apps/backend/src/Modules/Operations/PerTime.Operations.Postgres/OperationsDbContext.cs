@@ -7,6 +7,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<Account> Accounts=>Set<Account>();
     public DbSet<AccountRole> AccountRoles=>Set<AccountRole>();
     public DbSet<AccountSession> AccountSessions=>Set<AccountSession>();
+    public DbSet<CustomerCheckIn> CustomerCheckIns=>Set<CustomerCheckIn>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
@@ -38,6 +39,17 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasKey(x=>x.Id);b.Property(x=>x.Role).HasMaxLength(20);b.Property(x=>x.TokenDigest).HasMaxLength(64).IsRequired();
             b.HasIndex(x=>x.TokenDigest).IsUnique();b.HasIndex(x=>new{x.AccountId,x.ExpiresUtc});
             b.HasOne<AccountRole>().WithMany().HasForeignKey(x=>new{x.AccountId,x.Role}).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<CustomerCheckIn>(b=>{
+            b.ToTable("customer_check_ins",t=>{
+                t.HasCheckConstraint("ck_check_in_dates","\"ExpiresUtc\" > \"IssuedUtc\" AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\") AND (\"RedeemedUtc\" IS NULL OR (\"RedeemedUtc\" >= \"IssuedUtc\" AND \"RedeemedUtc\" < \"ExpiresUtc\"))");
+                t.HasCheckConstraint("ck_check_in_redeemed","(\"RedeemedUtc\" IS NULL) = (\"RedeemedByAccountId\" IS NULL) AND (\"RedeemedUtc\" IS NULL OR \"RevokedUtc\" IS NULL)");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.TokenDigest).HasMaxLength(64).IsRequired();b.HasIndex(x=>x.TokenDigest).IsUnique();
+            b.HasIndex(x=>new{x.BusinessId,x.CustomerRelationshipId,x.ExpiresUtc});
+            b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RedeemedByAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
             b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));

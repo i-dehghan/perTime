@@ -165,3 +165,17 @@ public sealed class AccountSession
     public DateTimeOffset ExpiresUtc { get; set; }
     public DateTimeOffset? RevokedUtc { get; set; }
 }
+
+public sealed class CustomerCheckIn
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid CustomerRelationshipId { get; set; }
+    public Guid CustomerAccountId { get; set; }
+    public string TokenDigest { get; set; } = "";
+    public DateTimeOffset IssuedUtc { get; set; }
+    public DateTimeOffset ExpiresUtc { get; set; }
+    public DateTimeOffset? RevokedUtc { get; set; }
+    public DateTimeOffset? RedeemedUtc { get; set; }
+    public Guid? RedeemedByAccountId { get; set; }
+}

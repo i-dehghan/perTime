@@ -196,6 +196,25 @@ if(await scheduler.SaveAsync(owner.Id,bookBusiness.Id,oldSchedule,default)!=Book
 if((await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(additional,new(9,0),new(10,0)))).Outcome!=BookingOutcome.Saved)
     throw new Exception("Inactive holiday still blocks booking.");
 Console.WriteLine("Schedule ownership, booking-preserving updates and non-destructive holiday lifecycle passed.");
+var checkIns=new CheckInTokens(db,scope,clock);
+var oldCode=await checkIns.IssueAsync(customer.Id,bookBusiness.Id,default)??throw new Exception("No check-in token");
+var rotated=await checkIns.IssueAsync(customer.Id,bookBusiness.Id,default)??throw new Exception("No rotated token");
+if(await checkIns.RedeemAsync(owner.Id,bookBusiness.Id,oldCode.Code,default)!=null)throw new Exception("Rotated code accepted");
+if(await checkIns.RedeemAsync(owner.Id,crossBusiness.Id,rotated.Code,default)!=null)throw new Exception("Wrong business QR accepted");
+if(await checkIns.RedeemAsync(customer.Id,bookBusiness.Id,rotated.Code,default)!=null)throw new Exception("Wrong role QR accepted");
+var redeemed=await Task.WhenAll(Enumerable.Range(0,8).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new CheckInTokens(separate,new TenantScope(separate),clock).RedeemAsync(owner.Id,bookBusiness.Id,rotated.Code,default);
+}));
+if(redeemed.Count(r=>r!=null)!=1)throw new Exception("Concurrent QR replay accepted");
+var storedQr=await db.CustomerCheckIns.AsNoTracking().SingleAsync(r=>r.Id==redeemed.OfType<CheckInReceipt>().Single().Id);
+if(storedQr.TokenDigest==rotated.Code||storedQr.TokenDigest.Length!=64||storedQr.RedeemedByAccountId!=owner.Id)
+    throw new Exception("QR digest or audit persistence invalid");
+var expiringQr=await checkIns.IssueAsync(customer.Id,bookBusiness.Id,default)??throw new Exception("No expiring QR");
+clock.Now+=TimeSpan.FromMinutes(2);
+if(await checkIns.RedeemAsync(owner.Id,bookBusiness.Id,expiringQr.Code,default)!=null)throw new Exception("Expired QR accepted");
+if(await checkIns.IssueAsync(customer.Id,b1.Id,default)!=null)throw new Exception("Revoked consent QR issued");
+Console.WriteLine("QR rotation, digest-only storage, tenant, role, atomic redemption, expiry and revoked consent checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

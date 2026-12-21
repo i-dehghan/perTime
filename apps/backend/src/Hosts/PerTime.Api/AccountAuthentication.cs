@@ -27,6 +27,7 @@ public static class AccountAuthentication
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy("otp-request", context => SourceLimit(context, 10));
             options.AddPolicy("otp-verify", context => SourceLimit(context, 30));
+            options.AddPolicy("check-in", context => SourceLimit(context, 30));
         });
         if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection) return;
 
@@ -39,6 +40,7 @@ public static class AccountAuthentication
         services.AddScoped<InternalReminderGenerator>();
         services.AddScoped<BookingEngine>();
         services.AddScoped<BusinessSchedule>();
+        services.AddScoped<CheckInTokens>();
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
             services.AddHostedService<InternalReminderWorker>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;

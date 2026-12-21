@@ -22,7 +22,7 @@ export class OperationsApi {
   private readonly base = '/api/v1/operations';
   private readonly headers = new HttpHeaders({'X-PerTime-Identity':'1'});
   get<T>(path:string):Promise<T>{return firstValueFrom(this.http.get<T>(this.base+path).pipe(timeout(8000)));}
-  post(path:string,body:object):Promise<void>{return firstValueFrom(this.http.post<void>(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}
+  post<T=void>(path:string,body:object):Promise<T>{return firstValueFrom(this.http.post<T>(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}
   async list<T>(path: string): Promise<T[]> {
     const all: T[] = [];
     // A bounded page loop prevents accidental unbounded client allocations; do not silently truncate.

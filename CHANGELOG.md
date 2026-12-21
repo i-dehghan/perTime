@@ -198,3 +198,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 38C — PostgreSQL schedule management
 - Connect the existing Persian work-hour and holiday form to authorized production schedule APIs, rejecting changes that break existing active bookings.
 - Add active flags for non-destructive schedule/holiday removal, retain old entries and test actual database migration and booking constraints.
+
+## Step 39 — Secure QR check-in
+- Add short-lived, business-scoped, one-time QR grants and atomic redemption with hashed token persistence and consent/role checks; additive check-in audit migration.
+- Add customer/provider Persian QR screens with local image encoding, camera scanning/manual fallback and actual database/HTTPS/QR image round-trip tests. No external delivery.

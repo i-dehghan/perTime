@@ -68,6 +68,10 @@ const routes: Routes = [
       loadComponent: () => import('./features/access/access-preview').then((module) => module.AccessPreview),
     })),
   ),
+  ...(['customer','provider'] as const).map(role => ({
+    path: role + '/check-in', data: {role}, title: 'پذیرش پرتایم',
+    loadComponent: () => import('./features/shared/check-in-panel').then(m => m.CheckInPanel),
+  })),
   {
     path: 'customer/home',
     title: 'خانه پرتایم',
