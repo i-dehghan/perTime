@@ -97,6 +97,7 @@ app.MapSubscriptionEndpoints();
 app.MapWalletEndpoints();
 app.MapConsentEndpoints();
 app.MapSupportEndpoints();
+app.MapAdminReportEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

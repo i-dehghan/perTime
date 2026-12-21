@@ -221,3 +221,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 44 — Central support ticketing
 - Add authenticated requester/admin ticket list, create, reply and status lifecycle with PostgreSQL audit history, access isolation and retry-safe requests.
 - Connect Persian customer/provider support and central admin support pages; no direct customer-business chat or external messages.
+
+## Step 45 — PostgreSQL management reporting
+- Connect the existing dark RTL admin dashboard to actual aggregate reporting and scoped operational lists with bounded queries, masked customer mobile and no private provider notes.
+- Add desktop/mobile Chromium acceptance for production-shaped admin reporting against disposable PostgreSQL.

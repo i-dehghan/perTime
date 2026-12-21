@@ -2,19 +2,20 @@ import { Component,computed,inject,signal } from '@angular/core';
 import { ActivatedRoute,RouterLink } from '@angular/router';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
 import { SupportPanel } from '../shared/support-panel';
+import { OperationsApi } from '../live/operations-api';
 import { WalletPanel } from '../shared/wallet-panel';
 import { SubscriptionPanel } from '../shared/subscription-panel';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi,NamedRow,FieldDefinition } from '../live/workspace-api';
 import { splitOptions } from '../shared/preview-catalog-model';
 import { parseDay,jalaliFormat } from '../design-preview/jalali-date';
-interface Row{id:number;name:string;detail:string;status:string;date:string}
+interface Row{id:number|string;name:string;detail:string;status:string;date:string}
 interface Series{date:string;visits:number;bookings:number}
 interface Count{label:string;total:number}
 interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
 @Component({selector:'pertime-admin-panel',imports:[RouterLink,ReactiveFormsModule,SubscriptionPanel,WalletPanel,SupportPanel],templateUrl:'./admin-panel.html',styleUrl:'./admin-panel.scss'})
 export class AdminPanel {
- private readonly api=inject(WorkspaceApi);private readonly identity=inject(IdentityApi);readonly production=signal(false);readonly verified=signal(false);
+ private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);private readonly identity=inject(IdentityApi);readonly production=signal(false);readonly verified=signal(false);
  readonly key=inject(ActivatedRoute).snapshot.data['screen'] as string;
  readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'},{key:'subscriptions',title:'اشتراک و پلن‌ها',icon:'settings'},{key:'wallets',title:'کیف پول پیامکی',icon:'features'},{key:'support',title:'پشتیبانی',icon:'features'}];
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
@@ -23,17 +24,26 @@ export class AdminPanel {
  readonly query=signal('');readonly navQuery=signal('');readonly nav=computed(()=>this.pages.filter(p=>p.title.includes(this.navQuery())));
  readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
  readonly shownCategories=computed(()=>this.categories().filter(r=>this.search(r.name)));readonly shownFields=computed(()=>this.fields().filter(r=>this.search(r.label)));
- readonly editing=signal<number|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl(3,{nonNullable:true});
- readonly number=new Intl.NumberFormat('fa-IR');readonly status:Record<string,string>={pending:'در انتظار',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده',registered:'ثبت شده',customer:'مشتری',created:'درخواست جدید',rescheduled:'تغییر نوبت',due:'موعد مراجعه'};
+ readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl(3,{nonNullable:true});
+ readonly number=new Intl.NumberFormat('fa-IR');readonly status:Record<string,string>={pending:'در انتظار',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده',registered:'ثبت شده',customer:'مشتری',created:'درخواست جدید',rescheduled:'تغییر نوبت',due:'موعد مراجعه',recurring_due:'یادآوری دوره‌ای',unread:'خوانده نشده',read:'خوانده شده'};
  constructor(){void this.load();}
  link(key:string){return key==='dashboard'?'/admin':'/admin/'+key;}
  date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
  label(v:string){return this.status[v]??v;}
  categoryName(id:number){return this.categories().find(c=>c.id===id)?.name??'—';}
- async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');}catch{this.verified.set(false);}this.state.set(this.verified()&&['subscriptions','wallets','support'].includes(this.key)?'ready':this.verified()?'error':'login');if(this.verified()&&!['subscriptions','wallets','support'].includes(this.key))this.error.set('دسترسی مدیر تأیید شد؛ سرویس داده‌های مدیریت هنوز فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
+ async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support'].includes(this.key);
+      this.state.set(this.verified()&&supported?'ready':this.verified()?'error':'login');
+      if(this.verified()&&supported)await this.refresh();
+      else if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
  async logout(){try{await this.identity.logout();this.verified.set(false);this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}}
  async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{await this.api.post('/login/admin',{});this.state.set('ready');await this.refresh();}catch{this.error.set('ورود مدیر ناموفق بود.');}finally{this.busy.set(false);}}
- private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
+ private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
+    if(this.production()){
+      if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));
+      else this.records.set(await this.operations.list<Row>('/admin/records/'+this.key));
+      return;
+    }
+    if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
  async mutate(path:string,body:object){if(this.busy()||this.state()!=='ready')return;this.busy.set(true);this.error.set('');this.notice.set('');try{await this.api.post(path,body);await this.refresh();this.reset();this.notice.set('تغییرات ذخیره شد.');}catch{this.error.set('ذخیره ناموفق بود؛ مقادیر و ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}}
  reset(){this.editing.set(null);this.name.setValue('');this.options.setValue('');this.required.setValue(false);}
  editCategory(r:NamedRow){this.editing.set(r.id);this.name.setValue(r.name);}

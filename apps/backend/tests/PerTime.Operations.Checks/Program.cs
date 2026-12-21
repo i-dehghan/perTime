@@ -306,6 +306,20 @@ if((await support.ChangeStatusAsync(admin.Id,"admin",ticket.Id.Value,"resolved",
   (await support.ReplyAsync(customer.Id,"customer",ticket.Id.Value,Guid.NewGuid(),"Late",default)).Outcome!=TicketOutcome.Conflict)
     throw new Exception("Ticket lifecycle failed.");
 Console.WriteLine("Central support, requester/admin isolation, idempotent messages and closed-state transitions passed.");
+clock.Now=now;
+var reports=new AdminReports(db,clock);
+var summary=await reports.SummaryAsync(admin.Id,default)??throw new Exception("Admin summary unavailable.");
+if(summary.Customers!=await db.AccountRoles.CountAsync(r=>r.Role=="customer")||
+   summary.Businesses!=await db.Businesses.CountAsync()||summary.Visits!=await db.Visits.CountAsync()||
+   summary.Bookings!=await db.Bookings.CountAsync()||summary.Statuses.Sum(x=>x.Total)!=summary.Bookings||summary.Series.Count!=7)
+    throw new Exception("Admin metrics do not reflect actual database.");
+if(await reports.SummaryAsync(customer.Id,default)!=null||await reports.RowsAsync(owner.Id,"users",0,10,default)!=null)
+    throw new Exception("Non-admin report access.");
+var reportUsers=await reports.RowsAsync(admin.Id,"users",0,100,default)??throw new Exception("User report missing.");
+if(reportUsers.Any(r=>!r.Detail.StartsWith("••••")||r.Detail.Length!=8))throw new Exception("Unmasked admin customer mobile.");
+var reportVisits=await reports.RowsAsync(admin.Id,"visits",0,100,default)??throw new Exception("Visit report missing.");
+if(reportVisits.Count!=summary.Visits)throw new Exception("Visit report incorrect.");
+Console.WriteLine("Actual admin metrics, scoped records, masked customer identity and report role checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;
