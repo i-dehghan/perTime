@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { DemoBookingPanel } from '../shared/demo-booking-panel';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { RouterLink } from '@angular/router';
@@ -19,7 +20,7 @@ export class CustomerConnection {
   async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.demo?'connected':'preview');}catch(error){this.mode.set(error instanceof HttpErrorResponse&&error.status===404?'preview':'error');}}
 }
 
-@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
+@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,DemoBookingPanel],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
 export class CustomerConnected {
   readonly page=input.required<string>();
   readonly businessId=input<string|null>(null);

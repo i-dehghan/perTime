@@ -139,3 +139,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 27 — Work schedule
 - Persist per-business weekly hours and holiday exceptions and validate work intervals and rest.
 - Connect the existing provider schedule screen and add regression API checks.
+
+## Step 28 — Bookings
+- Connect customer booking, change/cancel and provider approval/rejection/cancellation to persistent demo records, with availability and overlap validation.
+- Store booking transition history and cover lifecycle, isolation, conflicting slots and simultaneous requests.

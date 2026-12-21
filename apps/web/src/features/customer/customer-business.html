@@ -1,4 +1,4 @@
-@if(connection.mode()==='connected'){<pertime-customer-connected [page]="key==='details'?'details':'other'" [businessId]="routeParams().get('business')"/>}@else if(connection.mode()==='preview'){
+@if(connection.mode()==='connected'){<pertime-customer-connected [page]="key" [businessId]="routeParams().get('business')"/>}@else if(connection.mode()==='preview'){
 @if(business();as b){
 @switch (screen.kind) {
 @case ('details') {

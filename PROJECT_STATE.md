@@ -250,3 +250,11 @@ Archive-based patch. Existing provider screens use business-scoped customer and 
 - One additive SQLite table (JSON configuration); reusable server availability function for Step 28; no existing data deletion, production migrations, auth, Docker or Flutter changes.
 - Angular production and .NET builds succeeded; Identity, 38/38 model/source checks (default and Tehran), Step 24–27 live demo API assertions passed. Existing SQLite advisory remains; browser E2E not performed.
 - Next: Step 28 booking workflows using schedule, rest and holiday validation.
+
+## Step 28 — Demo booking lifecycle
+
+- Clean remote base f9f3da8405fdf9ce8381e0195473f30a3c17d790 verified. Existing customer booking/history and provider request routes now show real demo bookings instead of sample records when demo mode is detected.
+- Customer requests an explicit service, Jalali date and start/end within persistent hours; provider accepts/rejects/cancels, customer cancels or changes and returns to pending. One demo capacity per business and synthetic customer; pending and accepted block overlaps. Transactional check/write, same-day rest/holiday/past-time checks and status transition guards. Status events retained; no real messages, payment, public appointment or production capacity engine.
+- Two additive SQLite tables and one index; existing records retained. Server role/ownership checks and no provider notes/mobile exposed to customer. Existing static design preview retained.
+- Angular production and .NET build (0 compile errors, prior SQLite advisory), Identity, 38/38 model/source checks in default and Tehran, live Step 24–28 API tests including simultaneous competing requests (one success, one conflict) passed. Browser E2E not run.
+- Next: Step 29 internal notifications, simulated reminders and durable deduplication.

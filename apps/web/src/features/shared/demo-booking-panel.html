@@ -1,0 +1,24 @@
+<section class="booking-panel" dir="rtl">
+<h2>{{role()==='customer'?'رزرو و نوبت‌های من':'مدیریت درخواست‌های نوبت'}}</h2>
+<p>نسخه آزمایشی؛ رزرو به صورت داخلی و بدون پیامک یا پرداخت است.</p>
+<label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+<button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(notice()){<p role="status">{{notice()}}</p>}
+@if(busy()){<p role="status">در حال دریافت یا ذخیره…</p>}
+@if(role()==='customer' && options() && businessId()!==null){
+<form (submit)="$event.preventDefault();submit()"><h3>{{editing()===null?'ثبت درخواست':'تغییر نوبت'}}</h3>
+@if(editing()===null){<label>خدمت<select [formControl]="service"><option value="">انتخاب کنید</option>@for(s of options()!.services;track s.id){<option [value]="s.id">{{s.name}}</option>}</select></label>}
+<pertime-jalali-picker label="تاریخ شمسی" [control]="day" [min]="today" max="2100-12-31"/>
+<p>{{hoursLabel()}}</p><div class="time-row"><label>ساعت شروع <input type="time" [formControl]="start"></label><label>ساعت پایان <input type="time" [formControl]="end"></label></div>
+<button type="submit" [disabled]="busy() || !day.value || !start.value || !end.value || start.value>=end.value || (editing()===null && !service.value)">ارسال درخواست</button>
+@if(editing()!==null){<button type="button" (click)="reset()">انصراف از تغییر</button>}
+</form>}
+<div class="time-row">@for(f of filters;track f){<button type="button" [attr.aria-pressed]="filter()===f" (click)="filter.set(f)">{{f==='all'?'همه':statusLabels[f]}}</button>}</div>
+@for(b of visible();track b.id){<article><strong>{{role()==='provider'?b.customerName:b.businessName}} — {{b.service}}</strong><p>{{format(b.date)}} · <bdi>{{b.start}} تا {{b.end}}</bdi></p><p>{{statusLabels[b.status]}}</p>
+@if(active(b)){
+@if(role()==='provider' && b.status==='pending'){<button type="button" [disabled]="busy()" (click)="status(b,'accepted')">تأیید</button><button type="button" [disabled]="busy()" (click)="status(b,'rejected')">رد درخواست</button>}
+@if(role()==='customer' && businessId()===b.businessId){<button type="button" [disabled]="busy()" (click)="edit(b)">تغییر نوبت</button>}
+@if(confirming()===b.id){<p>نوبت لغو شود؟</p><button type="button" [disabled]="busy()" (click)="status(b,'cancelled')">تأیید لغو</button><button type="button" (click)="confirming.set(null)">انصراف</button>}@else{<button type="button" [disabled]="busy()" (click)="confirming.set(b.id)">لغو نوبت</button>}
+}</article>}@empty{<p>نوبتی ثبت نشده است.</p>}
+</section>

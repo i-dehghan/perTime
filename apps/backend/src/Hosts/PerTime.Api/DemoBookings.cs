@@ -1,0 +1,102 @@
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+
+internal static class DemoBookings
+{
+    internal const string CustomerId="customer-demo";
+    private const string CustomerMobile="09120000000";
+    internal sealed record BookingRow(int Id,int BusinessId,string BusinessName,int ServiceId,string Service,string Date,string Start,string End,string Status,string CustomerName);
+    private sealed record BookingInput(int BusinessId,int ServiceId,DateOnly Date,string Start,string End);
+    private sealed record RescheduleInput(DateOnly Date,string Start,string End);
+    private sealed record StatusInput(string? Status);
+    private sealed record BookingIdentity(int Id,int BusinessId,int ServiceId,string CustomerId,string Date,string Start,string End,string Status);
+    public static async Task Initialize(DemoDb db)
+    {
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoBookings (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), ServiceId INTEGER NOT NULL REFERENCES DemoServices(Id), ClientId INTEGER NOT NULL REFERENCES DemoClients(Id), CustomerId TEXT NOT NULL, Date TEXT NOT NULL, Start TEXT NOT NULL, End TEXT NOT NULL, Status TEXT NOT NULL CHECK(Status IN ('pending','accepted','rejected','cancelled')))");
+        await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS IX_DemoBookings_BusinessDate ON DemoBookings(BusinessId,Date,Status)");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoBookingEvents (Id INTEGER PRIMARY KEY AUTOINCREMENT, BookingId INTEGER NOT NULL REFERENCES DemoBookings(Id), Actor TEXT NOT NULL, Action TEXT NOT NULL, Date TEXT NOT NULL, Start TEXT NOT NULL, End TEXT NOT NULL, CreatedUtc TEXT NOT NULL)");
+    }
+    private static string Owner(ClaimsPrincipal user)=>user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private static string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+    private static Task<bool> Owns(DemoDb db,int id,ClaimsPrincipal user,CancellationToken ct)=>db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={Owner(user)}").AnyAsync(ct);
+    private static Task<int> Client(DemoDb db,int id,CancellationToken ct)=>db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={CustomerMobile}").SingleOrDefaultAsync(ct);
+    private static Task<BookingIdentity?> Find(DemoDb db,int id,CancellationToken ct)=>db.Database.SqlQuery<BookingIdentity>($"SELECT Id,BusinessId,ServiceId,CustomerId,Date,Start,End,Status FROM DemoBookings WHERE Id={id}").SingleOrDefaultAsync(ct);
+    private static bool Active(BookingIdentity row)=>row.Status is "pending" or "accepted";
+    private static async Task<bool> Available(DemoDb db,int businessId,DateOnly date,string start,string end,int exclude,CancellationToken ct)
+    {
+        var now=DateTime.UtcNow.AddHours(3.5);
+        var nowDate=DateOnly.FromDateTime(now);
+        if(date<nowDate||date.Year>2100||string.IsNullOrEmpty(start)||string.IsNullOrEmpty(end)||(date==nowDate&&string.CompareOrdinal(start,now.ToString("HH:mm",CultureInfo.InvariantCulture))<=0))return false;
+        if(!DemoWorkSchedules.Available(await DemoWorkSchedules.Read(db,businessId,ct),date,start,end))return false;
+        var day=Iso(date);
+        return !await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBookings WHERE Id<>{exclude} AND Date={day} AND Status IN ('pending','accepted') AND (BusinessId={businessId} OR CustomerId={CustomerId}) AND Start<{end} AND End>{start}").AnyAsync(ct);
+    }
+    private static Task<int> Event(DemoDb db,int id,string actor,string action,string date,string start,string end,CancellationToken ct)=>
+        db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBookingEvents(BookingId,Actor,Action,Date,Start,End,CreatedUtc) VALUES ({id},{actor},{action},{date},{start},{end},{DateTime.UtcNow.ToString("O",CultureInfo.InvariantCulture)})",ct);
+    public static void Map(RouteGroupBuilder api)
+    {
+        api.MapGet("/customer/businesses/{id:int}/booking-options",async Task<IResult> (int id,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(Owner(user)!=CustomerId)return Results.Forbid();
+            if(await Client(db,id,ct)==0)return Results.NotFound();
+            var services=await db.Database.SqlQuery<DemoCatalog.ServiceRow>($"SELECT Id,Name,CategoryId,IntervalDays FROM DemoServices WHERE BusinessId={id} ORDER BY Name").ToListAsync(ct);
+            return Results.Ok(new {services,schedule=await DemoWorkSchedules.Read(db,id,ct)});
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapGet("/customer/bookings",async Task<IResult> (ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(Owner(user)!=CustomerId)return Results.Forbid();
+            return Results.Ok(await db.Database.SqlQuery<BookingRow>($"SELECT q.Id,q.BusinessId,b.Name AS BusinessName,q.ServiceId,s.Name AS Service,q.Date,q.Start,q.End,q.Status,'' AS CustomerName FROM DemoBookings q JOIN DemoBusinesses b ON b.Id=q.BusinessId JOIN DemoServices s ON s.Id=q.ServiceId AND s.BusinessId=q.BusinessId WHERE q.CustomerId={CustomerId} ORDER BY q.Date DESC,q.Start DESC,q.Id DESC").ToListAsync(ct));
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/bookings",async Task<IResult> (BookingInput input,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(Owner(user)!=CustomerId)return Results.Forbid();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            var client=await Client(db,input.BusinessId,ct);
+            if(client==0||!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE Id={input.ServiceId} AND BusinessId={input.BusinessId}").AnyAsync(ct))return Results.NotFound();
+            if(!await Available(db,input.BusinessId,input.Date,input.Start,input.End,0,ct))return Results.Conflict();
+            var day=Iso(input.Date);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBookings(BusinessId,ServiceId,ClientId,CustomerId,Date,Start,End,Status) VALUES ({input.BusinessId},{input.ServiceId},{client},{CustomerId},{day},{input.Start},{input.End},'pending')",ct);
+            var id=await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync(ct);
+            await Event(db,id,Owner(user),"created",day,input.Start,input.End,ct);
+            await tx.CommitAsync(ct);return Results.Ok(new {id,status="pending"});
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/bookings/{id:int}/reschedule",async Task<IResult> (int id,RescheduleInput input,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(Owner(user)!=CustomerId)return Results.Forbid();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            var row=await Find(db,id,ct);
+            if(row is null||row.CustomerId!=CustomerId||await Client(db,row.BusinessId,ct)==0)return Results.NotFound();
+            if(!Active(row)||!await Available(db,row.BusinessId,input.Date,input.Start,input.End,id,ct))return Results.Conflict();
+            var day=Iso(input.Date);
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBookings SET Date={day},Start={input.Start},End={input.End},Status='pending' WHERE Id={id}",ct);
+            await Event(db,id,Owner(user),"rescheduled",day,input.Start,input.End,ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/bookings/{id:int}/cancel",async Task<IResult> (int id,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(Owner(user)!=CustomerId)return Results.Forbid();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            var row=await Find(db,id,ct);
+            if(row is null||row.CustomerId!=CustomerId)return Results.NotFound();
+            if(row.Status=="cancelled")return Results.NoContent();
+            if(!Active(row))return Results.Conflict();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBookings SET Status='cancelled' WHERE Id={id}",ct);
+            await Event(db,id,Owner(user),"cancelled",row.Date,row.Start,row.End,ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapGet("/businesses/{id:int}/bookings",async Task<IResult> (int id,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(!await Owns(db,id,user,ct))return Results.NotFound();
+            return Results.Ok(await db.Database.SqlQuery<BookingRow>($"SELECT q.Id,q.BusinessId,b.Name AS BusinessName,q.ServiceId,s.Name AS Service,q.Date,q.Start,q.End,q.Status,c.Name AS CustomerName FROM DemoBookings q JOIN DemoBusinesses b ON b.Id=q.BusinessId JOIN DemoServices s ON s.Id=q.ServiceId AND s.BusinessId=q.BusinessId JOIN DemoClients c ON c.Id=q.ClientId AND c.BusinessId=q.BusinessId WHERE q.BusinessId={id} ORDER BY q.Date DESC,q.Start DESC,q.Id DESC").ToListAsync(ct));
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
+        api.MapPost("/businesses/{businessId:int}/bookings/{id:int}/status",async Task<IResult> (int businessId,int id,StatusInput input,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+            if(!await Owns(db,businessId,user,ct))return Results.NotFound();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            var row=await Find(db,id,ct);
+            if(row is null||row.BusinessId!=businessId)return Results.NotFound();
+            var status=input.Status;
+            if(status is not ("accepted" or "rejected" or "cancelled"))return Results.BadRequest();
+            if(row.Status==status)return Results.NoContent();
+            if(!Active(row)||(status!="cancelled"&&row.Status!="pending"))return Results.Conflict();
+            if(status=="accepted"&&!await Available(db,businessId,DateOnly.ParseExact(row.Date,"yyyy-MM-dd",CultureInfo.InvariantCulture),row.Start,row.End,id,ct))return Results.Conflict();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBookings SET Status={status} WHERE Id={id}",ct);
+            await Event(db,id,Owner(user),status,row.Date,row.Start,row.End,ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
+    }
+}
