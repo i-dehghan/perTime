@@ -245,3 +245,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 48A — Production dashboard Figma alignment
 - Use locally exported Figma weekly ring/marker assets and live weekly totals, Tehran date and today filter in both customer and provider panels; adjust card layout and navigation.
 - Show actual business category labels from scoped PostgreSQL API and verify production-shaped browser layouts; document remaining full-frame fidelity work.
+
+## Step 49 — Product PWA installation and offline boundary
+- Make the Persian product installable with three panel shortcuts, install/reload controls and offline notice.
+- Cache only the versioned static app shell and artwork; exclude protected APIs and test offline/reconnect with the actual service worker in Chromium.

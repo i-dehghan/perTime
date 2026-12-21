@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "پنل مدیریت پرتایم",
+  "name": "پرتایم | مدیریت خدمات دوره‌ای",
   "short_name": "پرتایم",
   "lang": "fa",
   "dir": "rtl",
@@ -10,7 +10,50 @@
   "background_color": "#FFFFFF",
   "theme_color": "#1C263E",
   "icons": [
-    {"src": "icons/pertime-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-    {"src": "icons/pertime-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {
+      "src": "icons/pertime-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/pertime-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "مدیریت موعدهای مراجعه، نوبت‌دهی و خدمات کسب‌وکار",
+  "shortcuts": [
+    {
+      "name": "پنل مشتریان",
+      "url": "./#/customer",
+      "icons": [
+        {
+          "src": "icons/pertime-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "پنل کسب‌وکارها",
+      "url": "./#/provider",
+      "icons": [
+        {
+          "src": "icons/pertime-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "پنل مدیریت",
+      "url": "./#/admin",
+      "icons": [
+        {
+          "src": "icons/pertime-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

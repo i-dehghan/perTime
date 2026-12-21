@@ -15,12 +15,13 @@
           "/figma/**",
           "!/figma/onboarding/**",
           "!/figma/category-cards/**",
-          "!/figma/businesses/**"
+          "!/figma/businesses/**",
+          "/assets/figma/**"
         ]
       }
     },
     {
-      "name": "preview-artwork",
+      "name": "optional-artwork",
       "installMode": "lazy",
       "updateMode": "lazy",
       "resources": {
@@ -31,5 +32,16 @@
         ]
       }
     }
-  ]
+  ],
+  "navigationUrls": [
+    "/**",
+    "!/**/*.*",
+    "!/**/*__*",
+    "!/**/*__*/**",
+    "!/api/**",
+    "!/health/**",
+    "!/openapi/**",
+    "!/swagger/**"
+  ],
+  "dataGroups": []
 }

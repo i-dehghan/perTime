@@ -1,0 +1,51 @@
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SwUpdate } from '@angular/service-worker';
+import { fromEvent } from 'rxjs';
+
+interface InstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{outcome:'accepted'|'dismissed'}>;
+}
+
+@Component({
+  selector:'pertime-pwa-status',
+  template:`
+    @if(!online()){<aside class="notice offline" role="status">اتصال اینترنت قطع است. مشاهده اطلاعات به‌روز یا ثبت تغییرات به اتصال نیاز دارد.</aside>}
+    @if(online()&&updateReady()){<aside class="notice" role="status"><span>نسخه جدید پرتایم آماده است. ابتدا تغییرات خود را ذخیره کنید.</span><button type="button" (click)="reload()">دریافت نسخه جدید</button></aside>}
+    @if(online()&&offerInstall()&&!updateReady()){<aside class="notice install"><span>پرتایم را روی دستگاه خود نصب کنید.</span><button type="button" (click)="install()">نصب پرتایم</button><button type="button" (click)="dismiss()" aria-label="بستن پیشنهاد نصب">×</button></aside>}
+  `,
+  styles:[`
+    .notice{direction:rtl;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:8px 14px;background:#1c263e;color:white;font-size:13px;text-align:center;line-height:1.55}
+    button{min-height:44px;background:white;color:#1c263e;border:0;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+    .offline{background:#713c30}.install{background:#e7f7f7;color:#1c263e}
+  `]
+})
+export class PwaStatus {
+  readonly online=signal(navigator.onLine);
+  readonly updateReady=signal(false);
+  readonly offerInstall=signal(false);
+  private prompt:InstallPromptEvent|null=null;
+  private readonly updates=inject(SwUpdate);
+  constructor(){
+    fromEvent(window,'online').pipe(takeUntilDestroyed()).subscribe(()=>this.online.set(true));
+    fromEvent(window,'offline').pipe(takeUntilDestroyed()).subscribe(()=>this.online.set(false));
+    fromEvent(window,'beforeinstallprompt').pipe(takeUntilDestroyed()).subscribe(event=>{
+      event.preventDefault();this.prompt=event as InstallPromptEvent;this.offerInstall.set(true);
+    });
+    fromEvent(window,'appinstalled').pipe(takeUntilDestroyed()).subscribe(()=>this.dismiss());
+    if(this.updates.isEnabled){
+      this.updates.versionUpdates.pipe(takeUntilDestroyed()).subscribe(event=>{
+        if(event.type==='VERSION_READY')this.updateReady.set(true);
+      });
+      this.updates.unrecoverable.pipe(takeUntilDestroyed()).subscribe(()=>this.updateReady.set(true));
+    }
+  }
+  async install(){
+    const prompt=this.prompt;this.dismiss();
+    if(!prompt)return;
+    try{await prompt.prompt();await prompt.userChoice;}catch{/* Browser may decline unavailable installation. */}
+  }
+  dismiss(){this.prompt=null;this.offerInstall.set(false);}
+  reload(){window.location.reload();}
+}

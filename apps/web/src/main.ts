@@ -3,6 +3,7 @@ import { registerLocaleData } from '@angular/common';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import localeFa from '@angular/common/locales/fa';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { PwaStatus } from './features/shared/pwa-status';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideRouter, RouterLink, RouterOutlet, Routes, withHashLocation } from '@angular/router';
 import { timeout } from 'rxjs';
@@ -53,8 +54,8 @@ class AdminShell {
 
 @Component({
   selector: 'pertime-admin',
-  imports: [RouterOutlet],
-  template: '<router-outlet />',
+  imports: [RouterOutlet, PwaStatus],
+  template: '<pertime-pwa-status/><router-outlet />',
 })
 class AppShell {}
 
@@ -134,6 +135,6 @@ bootstrapApplication(AppShell, {
     provideHttpClient(),
     provideRouter(routes, withHashLocation()),
     { provide: LOCALE_ID, useValue: 'fa' },
-    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode() }),
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:5000' }),
   ],
 }).catch(console.error);
