@@ -161,7 +161,7 @@ try
     var challenge = await issued.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("No challenge");
     Check(challenge.TestCode is null && issued.Headers.CacheControl?.NoStore == true, "Live OTP does not expose a test code");
     var liveMode=await client.GetFromJsonAsync<AccessMode>(root+"/access-mode");
-    Check(liveMode is {TestAuthentication:false,AdminPasswordEnabled:false},"Live access mode reports secure authentication");
+    Check(liveMode is {TestAuthentication:false,AdminPasswordEnabled:false,IndependentSessions:true},"Live access mode reports secure authentication");
     Check((await client.PostAsJsonAsync(root+"/admin/login",new {username="synthetic",password="invalid"})).StatusCode==HttpStatusCode.NotFound,
         "Live password shortcut route absent");
     Check((await client.PostAsJsonAsync(root + "/otp/request", new { mobile })).StatusCode == HttpStatusCode.TooManyRequests, "Resend blocked");
@@ -171,7 +171,7 @@ try
     var verified = await client.PostAsJsonAsync(root + "/otp/verify", new { mobile, challenge.ChallengeId, code = validCode, role = "customer" });
     Check(verified.IsSuccessStatusCode, "Valid code signs in");
     var cookie = verified.Headers.GetValues("Set-Cookie").Single();
-    Check(cookie.Contains("__Host-pertime-session=") && cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase)
+    Check(cookie.Contains("__Host-pertime-session-customer=") && cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase)
         && cookie.Contains("secure", StringComparison.OrdinalIgnoreCase) && cookie.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase)
         && !cookie.Contains("domain=", StringComparison.OrdinalIgnoreCase), "Secure host-only cookie");
     Check((await client.GetAsync(root + "/me")).IsSuccessStatusCode, "Authenticated session");
@@ -340,7 +340,7 @@ try
     Check(savedHistory.Contains("HTTP synthetic private note"),"Provider reads real saved visit");
     var providerVisits = await client.GetStringAsync(operationsRoot + $"/provider/businesses/{allowedBusiness}/visits");
     Check(providerVisits.Contains("Private provider note"), "Owner can see own granted customer visit");
-    Check((await client.GetAsync(operationsRoot + "/customer/businesses")).StatusCode == HttpStatusCode.Forbidden, "Provider cannot use customer endpoints");
+    Check((await PanelRequest(client,HttpMethod.Get,operationsRoot + "/customer/businesses","provider")).StatusCode == HttpStatusCode.Forbidden, "Provider session cannot use customer endpoints");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NoContent,"Provider capacity saved");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NotFound,"Cross-tenant capacity denied");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings/{booking.Id}/status",new{status="accepted"})).IsSuccessStatusCode,"Provider accepts booking");
@@ -357,10 +357,10 @@ try
     Check(redeemed.IsSuccessStatusCode,"Owner redeems QR");
     Check((await client.PostAsJsonAsync(redeemPath,new{code=qr.Code})).StatusCode==HttpStatusCode.NotFound,"QRCode replay denied");
     var adminRoot=operationsRoot+"/admin";
-    Check((await client.GetAsync(adminRoot+"/summary")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin report");
-    Check((await client.GetAsync(adminRoot+"/plans")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin plans");
+    Check((await PanelRequest(client,HttpMethod.Get,adminRoot+"/summary","provider")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin report");
+    Check((await PanelRequest(client,HttpMethod.Get,adminRoot+"/plans","provider")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin plans");
     Check((await client.GetAsync(operationsRoot+"/provider/plans")).IsSuccessStatusCode,"Provider reads plans");
-    Check((await client.PostAsJsonAsync(adminRoot+"/sms-tariff",new{amountRial="300"})).StatusCode==HttpStatusCode.Forbidden,"Provider cannot change tariff");
+    Check((await PanelRequest(client,HttpMethod.Post,adminRoot+"/sms-tariff","provider",new{amountRial="300"})).StatusCode==HttpStatusCode.Forbidden,"Provider cannot change tariff");
     Check((await client.GetAsync(operationsRoot+"/provider/sms-tariff")).IsSuccessStatusCode,"Provider reads tariff");
     var walletPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/sms-wallet";
     var emptyWallet=await client.GetFromJsonAsync<WalletView>(walletPath);
@@ -434,7 +434,7 @@ try
     var membershipInbox=await client.GetStringAsync(notesPath);
     Check(membershipInbox.Contains("relationship_invite"),"Own pending invitation becomes visible on regular notification GET");
     Check((await client.GetStringAsync(notesPath))==membershipInbox,"Repeated notification list does not duplicate invitation");
-    Check((await client.GetAsync(operationsRoot+"/provider/notifications")).StatusCode==HttpStatusCode.Forbidden,"Customer cannot use provider inbox");
+    Check((await PanelRequest(client,HttpMethod.Get,operationsRoot+"/provider/notifications","customer")).StatusCode==HttpStatusCode.Forbidden,"Customer session cannot use provider inbox");
     Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Pending photo hidden even after owner upload");
     Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="granted"})).IsSuccessStatusCode,"Customer explicitly grants consent");
     Check((await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Granted relationship appears");
@@ -449,7 +449,7 @@ try
     var newProviderChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=providerSignup});
     var providerChallenge=await newProviderChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Provider challenge missing.");
     Check((await client.PostAsJsonAsync(root+"/provider/register",new{mobile=providerSignup,providerChallenge.ChallengeId,code=delivery.Take(),displayName="Synthetic new provider",role="admin"})).IsSuccessStatusCode,"Explicit provider registration");
-    Check((await client.GetFromJsonAsync<Profile>(root+"/me"))?.Role=="provider","Provider registration cannot grant admin");
+    Check(await (await PanelRequest(client,HttpMethod.Get,root+"/me","provider")).Content.ReadFromJsonAsync<Profile>() is {Role:"provider"},"Provider registration cannot grant admin");
     var businessCreate=operationsRoot+"/provider/businesses/profile";
     var newProfile=new{requestId=Guid.NewGuid(),firstName="Synthetic",lastName="Provider",name="Synthetic new store",province="Tehran",city="Tehran",address="Synthetic address"};
     var newStoreResponse=await client.PostAsJsonAsync(businessCreate,newProfile);
@@ -566,9 +566,10 @@ await sandboxApp.StartAsync();
 try
 {
     var address=sandboxApp.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+    var sandboxCookies=new CookieContainer();
     using var handler=new HttpClientHandler
     {
-        CookieContainer=new CookieContainer(),
+        CookieContainer=sandboxCookies,
         ServerCertificateCustomValidationCallback=(_,cert,_,_)=>cert?.Thumbprint==certificate.Thumbprint
     };
     using var client=new HttpClient(handler){BaseAddress=new Uri(address)};
@@ -577,7 +578,7 @@ try
     const string secondMobile="09000000091";
     var access=await client.GetAsync(root+"/access-mode");
     Check(access.Headers.CacheControl?.NoStore==true &&
-        await access.Content.ReadFromJsonAsync<AccessMode>() is {TestAuthentication:true,AdminPasswordEnabled:true},
+        await access.Content.ReadFromJsonAsync<AccessMode>() is {TestAuthentication:true,AdminPasswordEnabled:true,IndependentSessions:true},
         "Local access-mode explicitly reports test authentication, no-store");
     Check((await client.PostAsJsonAsync(root+"/otp/request",new{mobile=firstMobile})).StatusCode==HttpStatusCode.Forbidden,
         "Sandbox OTP still requires same-origin write header");
@@ -597,7 +598,7 @@ try
     Check(adminLogin.IsSuccessStatusCode && await adminLogin.Content.ReadFromJsonAsync<SandboxIdentity>() is {Role:"admin"},
         "Configured credentials sign in existing administrator");
     var adminCookie=adminLogin.Headers.GetValues("Set-Cookie").Single();
-    Check(adminCookie.Contains("httponly",StringComparison.OrdinalIgnoreCase)&&adminCookie.Contains("secure",StringComparison.OrdinalIgnoreCase)&&
+    Check(adminCookie.Contains("__Host-pertime-session-admin=")&&adminCookie.Contains("httponly",StringComparison.OrdinalIgnoreCase)&&adminCookie.Contains("secure",StringComparison.OrdinalIgnoreCase)&&
         adminCookie.Contains("samesite=strict",StringComparison.OrdinalIgnoreCase),"Admin password login issues secure session cookie");
     Check(await client.GetFromJsonAsync<Profile>(root+"/me") is {Role:"admin"},"Administrator server-side session authenticated");
     Check((await client.PostAsync(root+"/logout",null)).IsSuccessStatusCode,"Admin logout");
@@ -621,7 +622,21 @@ try
     var secondAccount=await secondLogin.Content.ReadFromJsonAsync<SandboxIdentity>();
     Check(secondLogin.IsSuccessStatusCode&&secondAccount is {Role:"provider"}&&secondAccount.AccountId!=firstAccount!.AccountId,
         "Distinct verified mobiles create distinct accounts");
-    Check(await client.GetFromJsonAsync<Profile>(root+"/me") is {Role:"provider"},"Provider server-side session authenticated");
+    Check((await client.GetAsync(root+"/me")).StatusCode==HttpStatusCode.Unauthorized,"An unqualified profile cannot choose between panels");
+    Check((await client.PostAsync(root+"/logout",null)).StatusCode==HttpStatusCode.Unauthorized,"An unqualified logout cannot choose between panels");
+    Check(await (await PanelRequest(client,HttpMethod.Get,root+"/me","customer")).Content.ReadFromJsonAsync<Profile>()
+        is {Role:"customer"} customerProfile && customerProfile.AccountId==firstAccount!.AccountId,"Provider login preserves customer identity");
+    Check(await (await PanelRequest(client,HttpMethod.Get,root+"/me","provider")).Content.ReadFromJsonAsync<Profile>()
+        is {Role:"provider"} providerProfile && providerProfile.AccountId==secondAccount!.AccountId,"Provider server-side session authenticated");
+    Check((await PanelRequest(client,HttpMethod.Get,root+"/me","customer,provider")).StatusCode==HttpStatusCode.Unauthorized,"Ambiguous panel selector gives no session");
+    using var concurrentAdmin=await client.PostAsJsonAsync(root+"/admin/login",new{username=sandboxUsername,password=sandboxPassword});
+    Check(concurrentAdmin.IsSuccessStatusCode,"Admin can sign in alongside the other panels");
+    Check(await (await PanelRequest(client,HttpMethod.Get,root+"/me","admin")).Content.ReadFromJsonAsync<Profile>() is {Role:"admin"},"Admin role profile selected explicitly");
+    Check((await PanelRequest(client,HttpMethod.Post,root+"/logout","admin")).StatusCode==HttpStatusCode.NoContent,"Admin logout affects only the admin session");
+    Check((await PanelRequest(client,HttpMethod.Get,root+"/me","admin")).StatusCode==HttpStatusCode.Unauthorized,"Other roles cannot replace a logged-out administrator");
+    Check((await PanelRequest(client,HttpMethod.Get,root+"/me","customer")).IsSuccessStatusCode&&
+        (await PanelRequest(client,HttpMethod.Get,root+"/me","provider")).IsSuccessStatusCode,"Customer and provider survive admin logout");
+    var oldProviderCookie=sandboxCookies.GetCookies(client.BaseAddress)["__Host-pertime-session-provider"]!.Value;
     await using var verifyDb=new OperationsDbContext(OperationsDbContext.Configure(new(),sandboxConnection).Options);
     Check(await verifyDb.Accounts.CountAsync(a=>a.Mobile=="+989000000090"||a.Mobile=="+989000000091")==2,
         "Real PostgreSQL stores exactly one account per mobile");
@@ -635,6 +650,11 @@ try
     var repeated=await repeatedLogin.Content.ReadFromJsonAsync<SandboxIdentity>();
     Check(repeatedLogin.IsSuccessStatusCode&&repeated is {Role:"provider"}&&repeated.AccountId==firstAccount!.AccountId,
         "Same canonical mobile preserves global account across approved self-service roles");
+    var activeProviderCookie=sandboxCookies.GetCookies(client.BaseAddress)["__Host-pertime-session-provider"]!.Value;
+    sandboxCookies.SetCookies(client.BaseAddress,"__Host-pertime-session-provider="+oldProviderCookie+"; Path=/; Secure");
+    Check((await PanelRequest(client,HttpMethod.Get,root+"/me","provider")).StatusCode==HttpStatusCode.Unauthorized,"Replaced same-panel session is revoked");
+    Check((await PanelRequest(client,HttpMethod.Get,root+"/me","customer")).IsSuccessStatusCode,"Provider rotation does not revoke the customer");
+    sandboxCookies.SetCookies(client.BaseAddress,"__Host-pertime-session-provider="+activeProviderCookie+"; Path=/; Secure");
     HttpStatusCode? limited=null;
     for(var attempt=0;attempt<12;attempt++)
     {
@@ -646,6 +666,14 @@ try
     Console.WriteLine("Isolated local sandbox authentication: actual OTP autofill, unique verified accounts, admin password session, role/security guards and no live shortcut passed.");
 }
 finally { await sandboxApp.StopAsync(); }
+
+static async Task<HttpResponseMessage> PanelRequest(HttpClient client,HttpMethod method,string path,string panel,object? payload=null)
+{
+    using var request=new HttpRequestMessage(method,path);
+    if(payload is not null)request.Content=JsonContent.Create(payload);
+    request.Headers.Add("X-PerTime-Panel",panel);
+    return await client.SendAsync(request);
+}
 
 static async Task<Challenge> IssueTestOtp(HttpClient client,string root,string mobile)
 {
@@ -682,7 +710,7 @@ static void Check(bool condition, string description)
 }
 
 internal sealed record Challenge(Guid ChallengeId,string? TestCode=null);
-internal sealed record AccessMode(bool TestAuthentication,bool AdminPasswordEnabled);
+internal sealed record AccessMode(bool TestAuthentication,bool AdminPasswordEnabled,bool IndependentSessions);
 internal sealed record SandboxIdentity(Guid AccountId,string Role);
 internal sealed class SandboxClock : TimeProvider
 {
@@ -690,7 +718,7 @@ internal sealed class SandboxClock : TimeProvider
     public override DateTimeOffset GetUtcNow()=>now;
     public void Advance(TimeSpan by)=>now+=by;
 }
-internal sealed record Profile(string Role);
+internal sealed record Profile(string Role, Guid AccountId);
 internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false,string? MainCategoryName=null,bool IsMuted=false);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery

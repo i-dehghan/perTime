@@ -192,6 +192,13 @@ OTP writes require `X-PerTime-Identity: 1`. The OTP API returns 503 when deliver
 is not registered. Do not configure real delivery before the approved SMS stage.
 Supply `Identity__OtpKey` through secret configuration, not checked-in files.
 
+Customer, provider and admin sessions coexist in separate secure, host-only
+cookies. Angular sends `X-PerTime-Panel` for identity requests; API clients
+should specify the panel for profile and logout when signed into several
+panels. This header selects a session, not a permission. Existing valid
+single-session cookies remain usable until their normal expiration or
+explicit replacement/logout.
+
 Run the independent HTTPS authentication regression suite against a fresh disposable
 loopback database named `pertime_test_*`:
 

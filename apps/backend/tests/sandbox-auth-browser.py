@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     def write(url,**kwargs):
         return through_browser(url,"POST",**kwargs)
     mode=read(api+"/access-mode")
-    assert mode.json()==({"testAuthentication":True,"adminPasswordEnabled":True,"independentSessions":True} if args.sqlite else {"testAuthentication":True,"adminPasswordEnabled":True})
+    assert mode.json()=={"testAuthentication":True,"adminPasswordEnabled":True,"independentSessions":True}
     assert "no-store" in mode.headers.get("cache-control","")
     def portal(role,clear=True):
         if clear: context.clear_cookies()
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
     def otp(role,mobile,clear=True):
         portal(role,clear)
-        role_headers={**headers,**({"X-PerTime-Panel":role} if args.sqlite else {})}
+        role_headers={**headers,"X-PerTime-Panel":role}
         page.get_by_role("textbox",name="شماره موبایل").fill(mobile)
         with page.expect_response(lambda r:r.url==api+"/otp/request" and r.request.method=="POST") as receipt:
             page.get_by_role("button",name="دریافت کد ورود").click()
@@ -114,7 +114,7 @@ with sync_playwright() as pw:
     response=read(args.base+("/api/v1/workspace/customer/businesses" if args.sqlite else "/api/v1/operations/customer/businesses"))
     businesses=response.json()["businesses"] if args.sqlite else response.json()
     assert response.ok and len(businesses)==6, "Seeded customer should have real consent-scoped businesses"
-    provider=otp("provider","09000002001",clear=not args.sqlite)
+    provider=otp("provider","09000002001",clear=False)
     assert provider!=customer
     if args.sqlite:
         guide=page.locator("pertime-role-guide")
@@ -143,11 +143,10 @@ with sync_playwright() as pw:
         assert options==["انتخاب کنید","بازدید دوره‌ای خودرو","بازدید ترمز"],options
         page.get_by_label("نوع خدمت",exact=True).select_option(label="بازدید دوره‌ای خودرو")
         expect(page.get_by_label("کارکرد خودرو",exact=False)).to_be_visible()
-    if args.sqlite:
-        assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==customer
-        assert write(api+"/logout",headers={**headers,"X-PerTime-Panel":"customer"},data={}).ok
+    assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==customer
+    assert write(api+"/logout",headers={**headers,"X-PerTime-Panel":"customer"},data={}).ok
     new_mobile="09000001989" if args.sqlite and address.hostname=="localhost" else "09000001988"
-    newcomer=otp("customer",new_mobile,clear=not args.sqlite)
+    newcomer=otp("customer",new_mobile,clear=False)
     assert newcomer not in (customer,provider)
     if args.sqlite:
         response=read(args.base+"/api/v1/workspace/customer/businesses",headers={"X-PerTime-Panel":"customer"})
@@ -211,8 +210,8 @@ with sync_playwright() as pw:
         print("SQLite browser: visible seeded customer/provider dashboards, refresh, independent sign-in/logout, login re-entry and anonymous admin guard passed.")
         browser.close()
         raise SystemExit(0)
-    portal("admin",clear=not args.sqlite)
-    admin_headers={"X-PerTime-Panel":"admin"} if args.sqlite else {}
+    portal("admin",clear=False)
+    admin_headers={"X-PerTime-Panel":"admin"}
     assert page.get_by_role("textbox",name="شماره موبایل").count()==0
     page.get_by_label("نام کاربری").fill(username)
     page.get_by_label("رمز عبور").fill(password+"-wrong")
@@ -250,21 +249,24 @@ with sync_playwright() as pw:
         expect(logout).to_be_visible()
         expect(logout).to_have_css("font-size","13px",timeout=10000)
         assert logout.bounding_box()["height"]>=44
-        # All three roles coexist in the same browser; saved sessions survive refresh/re-entry.
-        assert {c["name"] for c in context.cookies()} >= {"__Host-pertime-local-customer","__Host-pertime-local-provider","__Host-pertime-local-admin"}
-        for role,expected in [("customer",newcomer),("provider",provider)]:
-            assert read(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
-            page.goto(args.base+f"/#/{role}/login")
-            expect(page).to_have_url(args.base+f"/#/{role}/home")
+    # All three roles coexist in the same browser and each login reopens its own panel.
+    prefix="__Host-pertime-local-" if args.sqlite else "__Host-pertime-session-"
+    assert {c["name"] for c in context.cookies()} >= {prefix+role for role in ("customer","provider","admin")}
+    for role,expected in [("customer",newcomer),("provider",provider)]:
+        assert read(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
+        page.goto(args.base+f"/#/{role}/login")
+        expect(page).to_have_url(args.base+f"/#/{role}/home")
+        if args.sqlite:
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible()
-        page.goto(args.base+"/#/admin/login")
-        expect(page).to_have_url(args.base+"/#/admin")
-        expect(page.locator(".metrics .metric")).to_have_count(4)
-        page.get_by_role("button",name="خروج از حساب").click()
-        expect(page.get_by_role("link",name="ورود به پنل مدیریت")).to_be_visible()
-        assert read(api+"/me",headers=admin_headers).status==401
-        assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==newcomer
-        assert read(api+"/me",headers={"X-PerTime-Panel":"provider"}).json()["accountId"]==provider
+    page.goto(args.base+"/#/admin/login")
+    expect(page).to_have_url(args.base+"/#/admin")
+    expect(page.locator(".metrics .metric")).to_have_count(4)
+    page.get_by_role("button",name="خروج از حساب").click()
+    expect(page.get_by_role("link",name="ورود به پنل مدیریت")).to_be_visible()
+    assert read(api+"/me",headers=admin_headers).status==401
+    assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==newcomer
+    assert read(api+"/me",headers={"X-PerTime-Panel":"provider"}).json()["accountId"]==provider
+    if args.sqlite:
         page.goto(args.base+"/#/admin/users")
         expect(page).to_have_url(args.base+"/#/admin/login")
     assert not errors,errors

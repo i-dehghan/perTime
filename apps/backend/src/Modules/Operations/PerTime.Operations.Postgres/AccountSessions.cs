@@ -38,6 +38,13 @@ public sealed class AccountSessions(OperationsDbContext db,TimeProvider clock)
         var digest=Digest(token!);var now=clock.GetUtcNow();
         await db.AccountSessions.Where(s=>s.TokenDigest==digest&&s.RevokedUtc==null).ExecuteUpdateAsync(set=>set.SetProperty(s=>s.RevokedUtc,now),ct);
     }
+    public async Task<bool> RevokeForRoleAsync(string? token,string role,CancellationToken ct)
+    {
+        if(!ValidToken(token))return false;
+        var digest=Digest(token!);var now=clock.GetUtcNow();
+        return await db.AccountSessions.Where(s=>s.TokenDigest==digest&&s.Role==role&&s.RevokedUtc==null)
+            .ExecuteUpdateAsync(set=>set.SetProperty(s=>s.RevokedUtc,now),ct)>0;
+    }
     private static bool ValidToken(string? token)=>token is {Length:43}&&token.All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_');
     private static string Digest(string token)=>Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)));
 }

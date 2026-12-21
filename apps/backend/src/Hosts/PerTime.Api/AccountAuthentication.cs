@@ -14,7 +14,53 @@ namespace PerTime.Api;
 public static class AccountAuthentication
 {
     internal const string Scheme = "PerTimeSession";
-    internal const string Cookie = "__Host-pertime-session";
+    internal const string LegacyCookie = "__Host-pertime-session";
+    internal const string PanelHeader = "X-PerTime-Panel";
+    private static readonly string[] Roles = ["customer", "provider", "admin"];
+
+    internal static string RoleCookie(string role) => LegacyCookie + "-" + role;
+
+    internal static SessionCookie? SelectCookie(HttpRequest request)
+    {
+        if (request.Headers.TryGetValue(PanelHeader, out var panel))
+        {
+            if (panel.Count != 1 || panel[0] is not ("customer" or "provider" or "admin")) return null;
+            var role = panel[0]!;
+            var name = RoleCookie(role);
+            if (request.Cookies.TryGetValue(name, out var token)) return new(name, token, role);
+            return request.Cookies.TryGetValue(LegacyCookie, out var legacy) ? new(LegacyCookie, legacy, role) : null;
+        }
+
+        // Headerless browser requests (including protected photos) can use their
+        // role-scoped endpoint. Authorization still enforces the validated role.
+        if (request.Path.StartsWithSegments("/api/v1/operations", out var suffix))
+        {
+            var role = suffix.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant();
+            if (role is "customer" or "provider" or "admin")
+            {
+                var name = RoleCookie(role);
+                if (request.Cookies.TryGetValue(name, out var token)) return new(name, token, role);
+                if (request.Cookies.TryGetValue(LegacyCookie, out var fallback) &&
+                    Roles.Any(candidate => request.Cookies.ContainsKey(RoleCookie(candidate))))
+                    return new(LegacyCookie, fallback, role);
+            }
+        }
+
+        // Preserve unambiguous single-cookie clients, never guess which panel
+        // to use for identity operations when a browser holds multiple cookies.
+        SessionCookie? selected = request.Cookies.TryGetValue(LegacyCookie, out var legacyToken)
+            ? new(LegacyCookie, legacyToken, null) : null;
+        foreach (var role in Roles)
+        {
+            var name = RoleCookie(role);
+            if (!request.Cookies.TryGetValue(name, out var token)) continue;
+            if (selected is not null) return null;
+            selected = new(name, token, role);
+        }
+        return selected;
+    }
+
+    internal sealed record SessionCookie(string Name, string Value, string? Role);
     internal const string RequestHeader = "X-PerTime-Identity";
 
     public static void AddAccountAuthentication(this IServiceCollection services, IConfiguration configuration)
@@ -149,13 +195,15 @@ internal sealed class SessionAuthenticationHandler(
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.IsHttps || !Request.Cookies.TryGetValue(AccountAuthentication.Cookie, out var token) ||
+        if (!Request.IsHttps || AccountAuthentication.SelectCookie(Request) is not { } cookie ||
             (Context.RequestServices.GetService<SandboxAuthentication>() is not null && !SandboxAuthentication.IsLocalRequest(Context)))
             return AuthenticateResult.NoResult();
         var sessions = Context.RequestServices.GetService<AccountSessions>();
         if (sessions is null) return AuthenticateResult.NoResult();
-        var session = await sessions.ValidateAsync(token, Context.RequestAborted);
-        if (session is null) return AuthenticateResult.Fail("Invalid or expired session.");
+        var session = await sessions.ValidateAsync(cookie.Value, Context.RequestAborted);
+        if (session is null || (cookie.Role is not null && session.Role != cookie.Role))
+            return AuthenticateResult.Fail("Invalid or expired session.");
+        Context.Features.Set(cookie);
         var identity = new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, session.AccountId.ToString()),
             new Claim(ClaimTypes.Role, session.Role),

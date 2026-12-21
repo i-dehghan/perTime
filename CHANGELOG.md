@@ -392,3 +392,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Use stable ISO date attributes in browser regressions instead of matching localized Jalali display text.
 
 - Updated the PostgreSQL provider browser check to verify saved hours with the Persian morning/noon labels shown in the schedule.
+
+### Stage 33H — Independent PostgreSQL panel sessions
+
+- Customer, provider and admin can stay signed in concurrently on the PostgreSQL-backed site. Reopening or signing out affects only the selected panel, with no change to OTP, authorization or session lifetime.

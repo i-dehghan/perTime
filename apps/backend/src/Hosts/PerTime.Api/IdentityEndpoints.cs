@@ -21,7 +21,7 @@ public static class IdentityEndpoints
         group.MapGet("/access-mode", (HttpContext context) =>
         {
             var enabled = sandbox is not null && SandboxAuthentication.IsLocalRequest(context);
-            return Results.Ok(new { testAuthentication = enabled, adminPasswordEnabled = enabled && sandbox!.AdminPasswordEnabled });
+            return Results.Ok(new { testAuthentication = enabled, adminPasswordEnabled = enabled && sandbox!.AdminPasswordEnabled, independentSessions = true });
         });
         if (sandbox?.AdminPasswordEnabled == true)
             group.MapPost("/admin/login", LoginSandboxAdmin).RequireRateLimiting("sandbox-admin-login");
@@ -164,9 +164,11 @@ public static class IdentityEndpoints
 
     private static async Task<IResult> SignIn(HttpContext context, AccountSessions sessions, IssuedSession issued, CancellationToken ct)
     {
-        await sessions.RevokeAsync(context.Request.Cookies[AccountAuthentication.Cookie], ct);
-        context.Response.Cookies.Append(AccountAuthentication.Cookie, issued.Token,
-            AccountAuthentication.CookieOptions(issued.Identity.ExpiresUtc));
+        var role = issued.Identity.Role;
+        var name = AccountAuthentication.RoleCookie(role);
+        await sessions.RevokeForRoleAsync(context.Request.Cookies[name], role, ct);
+        await RevokeLegacyForRole(context, sessions, role, ct);
+        context.Response.Cookies.Append(name, issued.Token, AccountAuthentication.CookieOptions(issued.Identity.ExpiresUtc));
         return Results.Ok(new { accountId = issued.Identity.AccountId, role = issued.Identity.Role, expiresUtc = issued.Identity.ExpiresUtc });
     }
 
@@ -174,9 +176,20 @@ public static class IdentityEndpoints
     {
         if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
         var sessions = context.RequestServices.GetRequiredService<AccountSessions>();
-        await sessions.RevokeAsync(context.Request.Cookies[AccountAuthentication.Cookie], ct);
-        context.Response.Cookies.Delete(AccountAuthentication.Cookie, AccountAuthentication.CookieOptions(DateTimeOffset.UnixEpoch));
+        var role = context.User.FindFirstValue(ClaimTypes.Role);
+        var cookie = context.Features.Get<AccountAuthentication.SessionCookie>();
+        if (role is null || cookie is null) return Results.Unauthorized();
+        await sessions.RevokeForRoleAsync(cookie.Value, role, ct);
+        context.Response.Cookies.Delete(cookie.Name, AccountAuthentication.CookieOptions(DateTimeOffset.UnixEpoch));
+        if (cookie.Name != AccountAuthentication.LegacyCookie)
+            await RevokeLegacyForRole(context, sessions, role, ct);
         return Results.NoContent();
+    }
+
+    private static async Task RevokeLegacyForRole(HttpContext context, AccountSessions sessions, string role, CancellationToken ct)
+    {
+        if (await sessions.RevokeForRoleAsync(context.Request.Cookies[AccountAuthentication.LegacyCookie], role, ct))
+            context.Response.Cookies.Delete(AccountAuthentication.LegacyCookie, AccountAuthentication.CookieOptions(DateTimeOffset.UnixEpoch));
     }
 
     private sealed record SandboxAdminRequest(string? Username, string? Password);
