@@ -9,6 +9,7 @@ namespace PerTime.Operations.Postgres;
 public sealed class TenantScope(OperationsDbContext db)
 {
     public IQueryable<ServiceCategory> Categories => db.Categories.AsNoTracking();
+    public IQueryable<Guid> BusinessPhotoIds => db.BusinessPhotos.AsNoTracking().Select(p=>p.BusinessId);
 
     public IQueryable<Business> OwnedBusinesses(Guid providerId) =>
         db.Businesses.AsNoTracking().Where(b => b.OwnerAccountId == providerId &&

@@ -60,6 +60,7 @@ public static class AccountAuthentication
         services.AddScoped<AdminReports>();
         services.AddScoped<AdminCatalog>();
         services.AddScoped<ProviderBusinesses>();
+        services.AddScoped<BusinessPhotos>();
         services.AddScoped<ProviderVisits>();
         services.AddScoped<CapacityAlerts>();
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))

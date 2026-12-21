@@ -15,11 +15,11 @@ public static class OperationsReadEndpoints
         provider.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (scope, account, skip, take) =>
                 await scope.OwnedBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)
-                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address, b.BookingCapacity, scope.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).FirstOrDefault(), false)).ToListAsync(ct)));
+                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address, b.BookingCapacity, scope.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).FirstOrDefault(), false, scope.BusinessPhotoIds.Contains(b.Id))).ToListAsync(ct)));
         customer.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (scope, account, skip, take) =>
                 await scope.CustomerBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)
-                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address, b.BookingCapacity, scope.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).FirstOrDefault(), scope.SavedBusinesses(account).Any(s=>s.BusinessId==b.Id))).ToListAsync(ct)));
+                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address, b.BookingCapacity, scope.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).FirstOrDefault(), scope.SavedBusinesses(account).Any(s=>s.BusinessId==b.Id),scope.BusinessPhotoIds.Contains(b.Id))).ToListAsync(ct)));
 
         customer.MapPost("/businesses/{businessId:guid}/saved",async (Guid businessId, SavedInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
@@ -97,7 +97,7 @@ public static class OperationsReadEndpoints
     }
 
     private sealed record SavedInput(bool? Saved);
-    private sealed record BusinessView(Guid Id, string Name, Guid? CategoryId, string Province, string City, string Address, int BookingCapacity, string? CategoryName,bool IsSaved);
+    private sealed record BusinessView(Guid Id, string Name, Guid? CategoryId, string Province, string City, string Address, int BookingCapacity, string? CategoryName,bool IsSaved,bool HasPhoto);
     private sealed record CustomerView(Guid Id, string DisplayName, string Mobile);
     private sealed record ProviderVisitView(Guid Id, Guid CustomerRelationshipId, string ServiceName, DateOnly VisitedOn, DateOnly ProviderDue, string Note);
     private sealed record CustomerVisitView(Guid Id, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue);

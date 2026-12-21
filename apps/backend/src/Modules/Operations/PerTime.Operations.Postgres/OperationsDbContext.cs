@@ -21,6 +21,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<PlatformSettings> PlatformSettings=>Set<PlatformSettings>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
+    public DbSet<BusinessPhoto> BusinessPhotos=>Set<BusinessPhoto>();
     public DbSet<CustomerSavedBusiness> CustomerSavedBusinesses=>Set<CustomerSavedBusiness>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
     public DbSet<ConsentEvent> ConsentEvents=>Set<ConsentEvent>();
@@ -179,6 +180,11 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>new{x.OwnerAccountId,x.CreationRequestId}).IsUnique().HasFilter("\"CreationRequestId\" IS NOT NULL");
             b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.Property(x=>x.Province).HasMaxLength(120);b.Property(x=>x.City).HasMaxLength(120);b.Property(x=>x.Address).HasMaxLength(500);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.OwnerAccountId).OnDelete(DeleteBehavior.Restrict);b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<BusinessPhoto>(b=>{
+            b.ToTable("business_photos",t=>t.HasCheckConstraint("ck_business_photo_bytes","octet_length(\"Jpeg\") BETWEEN 3 AND 1048576"));
+            b.HasKey(x=>x.BusinessId);b.Property(x=>x.Jpeg).IsRequired();
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<CustomerSavedBusiness>(b=>{
             b.ToTable("customer_saved_businesses");

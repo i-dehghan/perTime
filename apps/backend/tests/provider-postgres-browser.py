@@ -1,5 +1,5 @@
 """Browser acceptance for PostgreSQL provider profile and catalog, synthetic session only."""
-import argparse, os, uuid
+import argparse, os, uuid, struct, zlib
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -24,6 +24,17 @@ with sync_playwright() as pw:
         page.get_by_label(label,exact=True).fill(value)
     page.get_by_role("button",name="ذخیره اطلاعات").click()
     expect(page.get_by_text("مشخصات کسب‌وکار در سرور ذخیره شد.",exact=True)).to_be_visible(timeout=10000)
+    def chunk(tag,data):
+        return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+    png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',32,16,8,2,0,0,0))+chunk(b'IDAT',zlib.compress((b'\x00'+b'\x1b\xc5\xbd'*32)*16))+chunk(b'IEND',b'')
+    page.get_by_label("انتخاب تصویر کسب‌وکار").set_input_files({"name":"synthetic.png","mimeType":"image/png","buffer":png})
+    expect(page.get_by_text("تصویر کسب‌وکار ذخیره شد.",exact=True)).to_be_visible(timeout=15000)
+    photo=page.get_by_role("img",name="تصویر کسب‌وکار",exact=True)
+    expect(photo).to_be_visible()
+    page.wait_for_function("(e)=>e.complete&&e.naturalWidth===32",arg=photo.element_handle())
+    page.reload()
+    page.get_by_label("کسب‌وکار",exact=True).select_option(label=store)
+    expect(page.get_by_role("img",name="تصویر کسب‌وکار",exact=True)).to_be_visible(timeout=15000)
     page.goto(args.base+"/#/provider/category")
     page.get_by_role("button",name="HTTP synthetic catalog",exact=True).click()
     expect(page.get_by_role("link",name="ادامه")).to_be_visible(timeout=10000)

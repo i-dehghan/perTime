@@ -17,9 +17,21 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" Condition="'$(IncludeLocalWorkspace)' == 'true'" />
     <PackageReference Include="Npgsql" Version="10.0.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" GeneratePathProperty="true" />
   </ItemGroup>
   <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true'">
     <Compile Remove="LocalWorkspaceHost.cs;Workspace*.cs" />
     <Content Update="appsettings.Development.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
+  <ItemGroup Condition="'$(PkgSkiaSharp_NativeAssets_Linux_NoDependencies)' != ''">
+    <Content Include="$(PkgSkiaSharp_NativeAssets_Linux_NoDependencies)/LICENSE.txt" Link="licenses/SkiaSharp-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(PkgSkiaSharp_NativeAssets_Linux_NoDependencies)/THIRD-PARTY-NOTICES.txt" Link="licenses/SkiaSharp-THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Windows native symbols are not runtime assets; preserve libraries for all supported RIDs. -->
+  <Target Name="ExcludeSkiaNativeDebugSymbols" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>

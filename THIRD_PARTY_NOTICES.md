@@ -18,3 +18,11 @@ The web application uses qrcode (MIT) for client-side QR encoding and
 camera decoding. Package versions and dependency license identifiers are
 recorded in the npm lockfile; preserve the distributed upstream license
 notices when packaging the application.
+
+
+## Business image normalization
+The API uses SkiaSharp 4.159.0 (MIT) and its matching Linux NoDependencies
+native runtime assets. Exact packages are pinned in both backend lockfiles.
+The upstream native third-party notices and MIT license are included in each
+compiled product publish under `licenses/`. See the official package:
+https://www.nuget.org/packages/SkiaSharp/4.159.0.

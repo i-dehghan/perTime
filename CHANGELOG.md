@@ -305,3 +305,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Manage main categories/subcategories and optional default recurrence days in the admin panel; reject cycles and deeper hierarchy.
 - Show real hierarchy/default when providers create services, with explicit override and no retroactive interval changes.
 - Add non-destructive migration and verify full release regression; beta.5 candidate.
+
+## Step 48C — Secure real business cover images
+- Allow owner-only JPEG/PNG upload with bounded decoding, server-side JPEG re-encoding, stripped metadata and persisted cover.
+- Show actual uploaded cover on consent-scoped customer directory/detail; no caching of private image responses.
+- Add non-destructive PostgreSQL migration, restore verification and updated locked runtime package; beta.6.

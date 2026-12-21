@@ -39,6 +39,13 @@ public sealed class Business
     public double? Longitude { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
 }
+/// <summary>One current, server-normalized raster cover per business.</summary>
+public sealed class BusinessPhoto
+{
+    public Guid BusinessId { get; set; }
+    public byte[] Jpeg { get; set; } = [];
+    public DateTimeOffset UpdatedUtc { get; set; }
+}
 /// <summary>Customer-owned bookmark for a connected business. Removing a bookmark
 /// changes state without deleting historical preference data.</summary>
 public sealed class CustomerSavedBusiness

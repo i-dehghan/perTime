@@ -130,6 +130,7 @@ app.MapSupportEndpoints();
 app.MapAdminReportEndpoints();
 app.MapCatalogEndpoints();
 app.MapProviderBusinessEndpoints();
+app.MapBusinessPhotoEndpoints();
 app.MapVisitEndpoints();
 app.MapCapacityEndpoints();
 app.Run();

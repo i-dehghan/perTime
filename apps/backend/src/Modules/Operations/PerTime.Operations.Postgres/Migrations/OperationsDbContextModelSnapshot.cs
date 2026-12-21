@@ -278,6 +278,26 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.BusinessPhoto", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Jpeg")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BusinessId");
+
+                    b.ToTable("business_photos", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_business_photo_bytes", "octet_length(\"Jpeg\") BETWEEN 3 AND 1048576");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.BusinessService", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1447,6 +1467,15 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.Account", null)
                         .WithMany()
                         .HasForeignKey("OwnerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.BusinessPhoto", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

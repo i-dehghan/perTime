@@ -9,7 +9,10 @@ deps=json.loads((out/"PerTime.Api.deps.json").read_text())["libraries"]
 assert not any("sqlite" in name.lower() for name in deps), "SQLite found in release dependency graph"
 assert not (out/"appsettings.Development.json").exists(), "Local configuration found in release package"
 assert not any("sqlite" in x.name.lower() for x in out.rglob("*") if x.is_file()), "Native or managed SQLite library found"
-print("Release publish excludes SQLite dependency and local development configuration.")
+assert (out/"licenses/SkiaSharp-LICENSE.txt").is_file() and (out/"licenses/SkiaSharp-THIRD-PARTY-NOTICES.txt").is_file(), "Missing upstream licenses"
+assert any(out.rglob("libSkiaSharp.so")), "Missing Linux image decoder"
+assert not any(out.rglob("libSkiaSharp.pdb")), "Unnecessary native debug symbols"
+print("Release publish excludes SQLite dependency and local development configuration; image codec and notices present.")
 PY
 # Even in Development mode the release binary cannot enable a local workspace.
 log=$(mktemp)

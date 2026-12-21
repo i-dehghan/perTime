@@ -47,6 +47,20 @@ export class PreviewSetup {
   private readonly operations=inject(OperationsApi);
   readonly businesses=signal<{id:number|string;name:string}[]>([]);
   readonly businessId=signal<number|string|null>(null);
+  readonly hasPhoto=signal(false);
+  readonly photoVersion=signal(0);
+  readonly photoNotice=signal('');
+  readonly photoUrl=computed(()=>this.hasPhoto()&&this.productionSchedule()&&this.businessId()!==null?this.operations.businessPhotoUrl('provider',String(this.businessId()),this.photoVersion()):null);
+  async uploadPhoto(input:HTMLInputElement){
+    const file=input.files?.[0],id=this.businessId();input.value='';
+    if(!file||this.busy()||!this.productionSchedule()||id===null)return;
+    this.error.set('');this.photoNotice.set('');
+    if(!['image/jpeg','image/png'].includes(file.type)||file.size===0||file.size>4*1024*1024){this.error.set('تصویر باید JPEG یا PNG و حداکثر ۴ مگابایت باشد.');return;}
+    this.busy.set(true);
+    try{await this.operations.uploadBusinessPhoto(String(id),file);this.hasPhoto.set(true);this.photoVersion.update(v=>v+1);this.photoNotice.set('تصویر کسب‌وکار ذخیره شد.');}
+    catch{this.error.set('ثبت تصویر ناموفق بود. تصویر معتبر و حداکثر ۴۰۹۶ پیکسل در هر بعد انتخاب کنید.');}
+    finally{this.busy.set(false);}
+  }
   readonly serverCategories=signal<{id:number|string;name:string;parentId?:number|string|null;defaultIntervalDays?:number|null}[]>([]);
   readonly serverCategory=signal<number|string|null>(null);
   readonly serverServices=signal<{id:number|string;categoryId:number|string;name:string;intervalDays:number}[]>([]);
@@ -82,7 +96,7 @@ export class PreviewSetup {
   async selectBusiness(value:number|string|null){
     const id=value===null?null:this.productionSchedule()?String(value):Number(value);
     if(this.busy())return;
-    this.businessId.set(id);this.serverCategory.set(null);this.serverServices.set([]);this.notice.set('');this.error.set('');
+    this.businessId.set(id);this.hasPhoto.set(false);this.photoNotice.set('');this.serverCategory.set(null);this.serverServices.set([]);this.notice.set('');this.error.set('');
     for(const field of this.fields)field.control.setValue('');this.selectedLocation.set(null);
     this.holidays.set([]);this.scheduleReady.set(false);this.editingDay.set(null);
     if(this.key==='schedule')this.setDays(workHours().map(d=>({...d,enabled:false,second:false})));
@@ -92,12 +106,12 @@ export class PreviewSetup {
     try{
       if(this.key==='schedule'){const schedule=this.productionSchedule()?await this.operations.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/provider/businesses/${id}/work-schedule`):await this.api.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/businesses/${id}/work-schedule`);this.setDays(schedule.days);this.holidays.set(schedule.holidays);this.scheduleReady.set(true);return;}
       const path=`/businesses/${id}/profile`;
-      type Profile={firstName:string;lastName:string;province:string;city:string;address:string;latitude:number|null;longitude:number|null;categoryId:number|string|null}|null;
+      type Profile={firstName:string;lastName:string;province:string;city:string;address:string;latitude:number|null;longitude:number|null;categoryId:number|string|null;hasPhoto?:boolean}|null;
       const profile=this.productionSchedule()?await this.operations.get<Profile>('/provider'+path):await this.api.get<Profile>(path);
       const values=[profile?.firstName,profile?.lastName,this.businesses().find(b=>b.id===id)?.name,profile?.province,profile?.city,profile?.address];
       this.fields.forEach((f,i)=>f.control.setValue(values[i]??''));
       if(profile?.latitude!=null&&profile.longitude!=null)this.selectedLocation.set({lat:profile.latitude,lng:profile.longitude});
-      this.serverCategory.set(profile?.categoryId??null);this.resetInterval();
+      this.hasPhoto.set(profile?.hasPhoto===true);this.serverCategory.set(profile?.categoryId??null);this.resetInterval();
       this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number}[]>(`/provider/businesses/${id}/services`):await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));
     }catch{this.businessId.set(null);this.error.set('دریافت مشخصات کسب‌وکار ناموفق بود.');}finally{this.busy.set(false);}
   }

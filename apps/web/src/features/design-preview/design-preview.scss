@@ -63,3 +63,6 @@ pertime-design-preview .hours-row span{display:grid;gap:4px;min-width:0}.hours-r
 pertime-design-preview .hours-edit{display:grid;place-items:center;inline-size:36px;block-size:36px;flex:none;border-radius:10px;background:#fff0ee}
 pertime-design-preview .hours-editor{padding:10px 12px;border-top:1px solid #eaeaea;display:grid;gap:10px}.hours-editor .panel-link{text-align:center;border-radius:10px;background:#f4f4f4}
 pertime-design-preview .schedule-form .action{margin:0;width:100%;min-height:44px}
+
+pertime-design-preview .business-photo-editor{display:grid;gap:12px;margin:20px 0;padding:16px;border:1px solid #e1e6e9;border-radius:16px}
+pertime-design-preview .business-photo-editor img{display:block;width:100%;max-height:230px;object-fit:contain;background:#f4f7f8;border-radius:12px}

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SkiaSharp;
 using PerTime.Api;
 using PerTime.Identity;
 using PerTime.Identity.Postgres;
@@ -89,6 +90,8 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
         new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CategoryId=category.Id, CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = otherBusiness, OwnerAccountId = provider.Id, Name = "Other business", CreatedUtc = DateTimeOffset.UtcNow },
+        new BusinessPhoto{BusinessId=pendingBusiness,Jpeg=Raster(12,12,SKEncodedImageFormat.Jpeg),UpdatedUtc=DateTimeOffset.UtcNow},
+        new BusinessPhoto{BusinessId=otherBusiness,Jpeg=Raster(12,12,SKEncodedImageFormat.Jpeg),UpdatedUtc=DateTimeOffset.UtcNow},
         grantedRelation,
         new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = pendingBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Pending", ConsentState = "pending", CreatedUtc = DateTimeOffset.UtcNow },
         new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = otherBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Revoked", ConsentState = "revoked", CreatedUtc = DateTimeOffset.UtcNow },
@@ -115,7 +118,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapPaymentReadEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapVisitEndpoints(); app.MapCapacityEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapPaymentReadEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapBusinessPhotoEndpoints(); app.MapVisitEndpoints(); app.MapCapacityEndpoints();
 await app.StartAsync();
 try
 {
@@ -154,6 +157,12 @@ try
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
     Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category", "Only granted customer businesses visible with actual category");
+    var customerPhotoPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/photo";
+    var ownerPhotoPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/photo";
+    Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Absent photo returns not found");
+    Check((await client.GetAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/photo")).StatusCode==HttpStatusCode.NotFound&&
+        (await client.GetAsync(operationsRoot+$"/customer/businesses/{otherBusiness}/photo")).StatusCode==HttpStatusCode.NotFound,"Existing pending/revoked photos denied");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(12,12,SKEncodedImageFormat.Jpeg),"image/jpeg"))).StatusCode==HttpStatusCode.Forbidden,"Customer photo upload denied");
     var savedPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/saved";
     Check(customerBusinesses?[0].IsSaved==false,"New business bookmark not implicitly saved");
     Check((await client.PostAsJsonAsync(savedPath,new{saved=true})).StatusCode==HttpStatusCode.NoContent&&
@@ -254,6 +263,28 @@ try
     Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile = ownerMobile, ownerChallenge.ChallengeId, code = delivery.Take(), role = "provider" })).IsSuccessStatusCode, "Owner login");
     var owned = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/provider/businesses");
     Check(owned?.Length == 1 && owned[0].Id == allowedBusiness && owned[0].CategoryName=="Synthetic category", "Provider sees only owned businesses with real category");
+    var png=Raster(1400,700,SKEncodedImageFormat.Png);
+    Check((await client.PostAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/photo",ImageContent(png,"image/png"))).StatusCode==HttpStatusCode.NotFound,"Foreign provider upload denied");
+    Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/photo")).StatusCode==HttpStatusCode.NotFound,"Foreign provider read denied");
+    client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(png,"image/png"))).StatusCode==HttpStatusCode.Forbidden,"Photo write header required");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent("<svg/>"u8.ToArray(),"image/svg+xml"))).StatusCode==HttpStatusCode.UnsupportedMediaType,"Active SVG not accepted");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent("<svg/>"u8.ToArray(),"image/png"))).StatusCode==HttpStatusCode.BadRequest,"Spoofed PNG rejected");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(new byte[4*1024*1024+1],"image/png"))).StatusCode==HttpStatusCode.RequestEntityTooLarge,"Oversized photo denied");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(4097,1,SKEncodedImageFormat.Png),"image/png"))).StatusCode==HttpStatusCode.BadRequest,"Excess image dimensions rejected");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(20,10,SKEncodedImageFormat.Jpeg),"image/jpeg"))).StatusCode==HttpStatusCode.NoContent,"Valid JPEG input normalized and saved");
+    var marked=png.Concat("synthetic trailing metadata"u8.ToArray()).ToArray();
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(marked,"image/png"))).StatusCode==HttpStatusCode.NoContent,"Owner valid image normalized and saved");
+    var cover=await client.GetAsync(ownerPhotoPath);var coverBytes=await cover.Content.ReadAsByteArrayAsync();
+    Check(cover.IsSuccessStatusCode&&cover.Content.Headers.ContentType?.MediaType=="image/jpeg"&&cover.Headers.CacheControl?.NoStore==true&&
+        cover.Headers.GetValues("X-Content-Type-Options").Single()=="nosniff"&&
+        !System.Text.Encoding.ASCII.GetString(coverBytes).Contains("synthetic trailing metadata"),"Normalized JPEG, no metadata, private no-store");
+    using(var decoded=SKCodec.Create(new MemoryStream(coverBytes)))
+      Check(decoded?.Info.Width==1024&&decoded.Info.Height==512,"Photo dimensions normalized");
+    Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(12,12,SKEncodedImageFormat.Jpeg),"image/png"))).StatusCode==HttpStatusCode.BadRequest&&
+        (await client.GetByteArrayAsync(ownerPhotoPath)).SequenceEqual(coverBytes),"Invalid replacement preserves original cover");
+    Check((await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/provider/businesses"))?.Single().HasPhoto==true,"Provider list exposes photo presence only");
     var paymentPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/payments";
     Check((await client.GetAsync(paymentPath)).IsSuccessStatusCode,"Owned payment history read");
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/payments")).StatusCode==HttpStatusCode.NotFound,"Foreign payment history denied");
@@ -361,10 +392,13 @@ try
     Check((await client.PostAsJsonAsync(root+"/customer/register",new{mobile=consentMobile,consentChallenge.ChallengeId,code=delivery.Take(),displayName="Synthetic consenting user"})).IsSuccessStatusCode,"Consent customer registered");
     var customerConsentPath=operationsRoot+"/customer/relationships";
     Check((await client.GetStringAsync(customerConsentPath)).Contains(consentId.Id.ToString()),"Customer finds pending request");
+    Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Pending photo hidden even after owner upload");
     Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="granted"})).IsSuccessStatusCode,"Customer explicitly grants consent");
     Check((await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Granted relationship appears");
+    Check((await client.GetByteArrayAsync(customerPhotoPath)).SequenceEqual(coverBytes),"Customer with active consent reads exact normalized photo");
     Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="revoked"})).IsSuccessStatusCode,"Customer revokes consent");
     Check(!(await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Revoked relationship hides data");
+    Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Revocation immediately denies photo refetch");
     Check((await client.GetAsync(operationsRoot+$"/customer/support/{ticket.Id}")).StatusCode==HttpStatusCode.NotFound,"Other customer cannot access provider ticket");
     const string providerSignup="09000000008";
     var newProviderChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=providerSignup});
@@ -384,6 +418,19 @@ try
 }
 finally { await app.StopAsync(); }
 
+static byte[] Raster(int width,int height,SKEncodedImageFormat format)
+{
+    using var surface=SKSurface.Create(new SKImageInfo(width,height));
+    surface.Canvas.Clear(SKColors.Teal);
+    using var image=surface.Snapshot();using var encoded=image.Encode(format,90);
+    return encoded.ToArray();
+}
+static ByteArrayContent ImageContent(byte[] bytes,string type)
+{
+    var content=new ByteArrayContent(bytes);
+    content.Headers.ContentType=new(type);
+    return content;
+}
 static void Check(bool condition, string description)
 {
     if (!condition) throw new InvalidOperationException(description);
@@ -391,7 +438,7 @@ static void Check(bool condition, string description)
 
 internal sealed record Challenge(Guid ChallengeId);
 internal sealed record Profile(string Role);
-internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false);
+internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery
 {

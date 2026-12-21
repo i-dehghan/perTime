@@ -7,6 +7,17 @@
     <form (submit)="$event.preventDefault();saveProfile()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}
     <section aria-label="موقعیت کسب‌وکار"><h2>موقعیت محل کار</h2><pertime-iran-map [editable]="true" [location]="selectedLocation()" (locationChange)="selectedLocation.set($event)"/></section>
     <button type="submit" [disabled]="busy()">ذخیره اطلاعات</button></form>
+    @if(productionSchedule()){
+      <section class="business-photo-editor" aria-label="تصویر کسب‌وکار"><h2>تصویر کسب‌وکار</h2>
+      @if(businessId()===null){<p>ابتدا مشخصات کسب‌وکار را ذخیره کنید.</p>}
+      @else{
+        @if(photoUrl();as url){<img [src]="url" alt="تصویر کسب‌وکار" (error)="hasPhoto.set(false)">}
+        <label>انتخاب تصویر کسب‌وکار<input #photoInput type="file" accept="image/jpeg,image/png" [disabled]="busy()" (change)="uploadPhoto(photoInput)"></label>
+        <p>تصویر JPEG یا PNG، حداکثر ۴ مگابایت؛ مشتریان دارای ارتباط تأییدشده می‌توانند تصویر را ببینند.</p>
+        @if(photoNotice()){<p role="status">{{photoNotice()}}</p>}
+      }
+      </section>
+    }
     @if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/category">ادامه</a>}
   }@else if(businessId()===null){<a class="menu" routerLink="/provider/setup">ثبت یا انتخاب کسب‌وکار</a>}
   @else if(key==='category'){

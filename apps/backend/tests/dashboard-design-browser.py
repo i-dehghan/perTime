@@ -44,6 +44,9 @@ with sync_playwright() as pw:
             grid=page.locator(".directory-grid")
             expect(grid).to_be_visible()
             assert len(grid.evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ')"))==2
+            photo=grid.locator(".business-card-photo")
+            expect(photo).to_be_visible(timeout=15000)
+            page.wait_for_function("(e)=>e.complete&&e.naturalWidth===1024",arg=photo.element_handle())
             assert grid.locator("img").evaluate_all("(images)=>images.every(i=>i.complete&&i.naturalWidth>0)")
             page.screenshot(path=str(out/"customer-directory.png"),full_page=True)
             bookmark=page.get_by_role("button",name="نشان کردن Allowed business",exact=True)

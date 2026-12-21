@@ -11,7 +11,7 @@ import { isInCurrentWeek, normalizeSearch } from './business-directory-model';
 import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
 type RowId=number|string;
-interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number;isSaved?:boolean }
+interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number;isSaved?:boolean;hasPhoto?:boolean }
 interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:RowId;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
 interface CustomerData { businesses:Business[]; visits:History[] }
 
@@ -43,6 +43,9 @@ export class CustomerConnected {
   readonly number=new Intl.NumberFormat('fa-IR');
   readonly business=computed(()=>this.data().businesses.find(b=>String(b.id)===this.businessId()));
   readonly categories=computed(()=>[...new Map(this.data().businesses.map(b=>[b.categoryId,b.categoryName||'بدون دسته‌بندی'])).entries()]);
+  readonly failedPhotos=signal<ReadonlySet<RowId>>(new Set());
+  photoUrl(id:RowId){return this.operations.businessPhotoUrl('customer',String(id));}
+  photoFailed(id:RowId){this.failedPhotos.update(old=>new Set([...old,id]));}
   readonly visible=computed(()=>this.data().businesses.filter(b=>(!this.category()||String(b.categoryId)===this.category())&&(!this.savedOnly()||b.isSaved===true)&&normalizeSearch(`${b.name} ${b.categoryName} ${b.city}`).includes(normalizeSearch(this.query()))));
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
   readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
@@ -82,7 +85,7 @@ export class CustomerConnected {
   constructor(){void this.reload();}
   date(value:string){const day=parseDay(value);return day?jalaliFormat.format(day):'—';}
   name(id:RowId){return this.data().businesses.find(b=>b.id===id)?.name??'—';}
-  async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});try{
+  async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});this.failedPhotos.set(new Set());try{
     const status=await this.api.status();this.local.set(status.workspace===true);
     if(this.local())this.data.set(await this.api.get<CustomerData>('/customer/businesses'));
     else await this.loadOperations();
@@ -92,7 +95,7 @@ export class CustomerConnected {
     if((await this.identity.me()).role!=='customer')throw new Error('Wrong role');
     const businesses=await this.operations.list<OperationBusiness>('/customer/businesses');
     const obligations=await this.operations.list<CustomerRecurring>('/customer/recurring');
-    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',isSaved:b.isSaved===true,city:b.city,address:b.address,enabled:true,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
+    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',isSaved:b.isSaved===true,hasPhoto:b.hasPhoto===true,city:b.city,address:b.address,enabled:true,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
     const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled,recurringActive:true}));
     if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
       const businessId=this.businessId()!;

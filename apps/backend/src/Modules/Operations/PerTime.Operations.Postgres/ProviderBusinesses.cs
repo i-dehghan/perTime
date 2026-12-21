@@ -6,7 +6,7 @@ namespace PerTime.Operations.Postgres;
 public enum BusinessOutcome { Saved, NotFound, Invalid, Conflict }
 public sealed record BusinessResult(BusinessOutcome Outcome,Guid? Id=null);
 public sealed record ProfileInput(Guid? Id,Guid? RequestId,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude);
-public sealed record BusinessProfile(Guid Id,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude,Guid? CategoryId);
+public sealed record BusinessProfile(Guid Id,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude,Guid? CategoryId,bool HasPhoto);
 public sealed record ProviderServiceView(Guid Id,Guid CategoryId,string Name,int IntervalDays);
 
 public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
@@ -14,7 +14,7 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
     private Task<bool> IsProvider(Guid account,CancellationToken ct)=>db.AccountRoles.AnyAsync(r=>r.AccountId==account&&r.Role=="provider",ct);
     private static bool Valid(string? value,int max)=>value?.Trim() is {Length:>0} text&&text.Length<=max&&!text.Any(char.IsControl);
     public Task<BusinessProfile?> ProfileAsync(Guid owner,Guid id,CancellationToken ct)=>tenant.OwnedBusinesses(owner).Where(b=>b.Id==id)
-        .Select(b=>new BusinessProfile(b.Id,b.ContactFirstName,b.ContactLastName,b.Name,b.Province,b.City,b.Address,b.Latitude,b.Longitude,b.CategoryId)).SingleOrDefaultAsync(ct);
+        .Select(b=>new BusinessProfile(b.Id,b.ContactFirstName,b.ContactLastName,b.Name,b.Province,b.City,b.Address,b.Latitude,b.Longitude,b.CategoryId,tenant.BusinessPhotoIds.Contains(b.Id))).SingleOrDefaultAsync(ct);
 
     public async Task<BusinessResult> SaveProfileAsync(Guid owner,ProfileInput input,CancellationToken ct)
     {

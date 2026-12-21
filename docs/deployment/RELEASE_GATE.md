@@ -1,6 +1,6 @@
 # PerTime release 1.0 go/no-go checklist — 2026-12-21
 
-**Technical package:** 1.0.0-beta.5; branch `feature/phase-zero-integration`.
+**Technical package:** 1.0.0-beta.6; branch `feature/phase-zero-integration`.
 An independently validated candidate is available, not an official published
 production version. Version control is the authoritative implementation; CI
 status and checksums must be verified for the exact candidate commit.
@@ -12,7 +12,7 @@ status and checksums must be verified for the exact candidate commit.
 | Verified-only wallet and payment core | Implemented and exercised | Fake verifier tests exact currency/amount/authority, atomic wallet/paid-subscription settlement and idempotency. Actual merchant gateway selection, credentials and provider-specific sandbox callback/verification still required. |
 | Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Administrator-configured audited tariff implemented; real sender/template, approved single-message tariff, cutover, verified provider reconciliation procedure and actual authorized delivery test missing. No real SMS or charge. |
 | Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. |
-| Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons; complete all-frame visual review and licensed Dana font remain. No direct customer-business chat as requested. |
+| Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons, owner-provided covers use server-normalized scoped images; complete all-frame visual review and licensed Dana font remain. No direct customer-business chat as requested. |
 | Security | Production package isolates local SQLite, verified secret scan, no private API cache | Local-only SQLite upgrade optional/pending; production-specific security acceptance and credential rotation/storage required. No real-data testing. |
 | PWA | Installed shell/worker behavior tested with Chromium | Native Android/iOS device installation and camera, actual device acceptance not executed. Flutter paused by request. |
 | Infrastructure and recovery | Docker/CI and actual backup/restore proven with synthetic data | Release stack loopback-only by default; production TLS, server, secrets, database/storage encryption, monitoring destination, retention, RPO/RTO and restore plan must be approved and configured. |

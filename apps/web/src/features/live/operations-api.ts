@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 
 export interface OperationBusiness {
-  id: string; name: string; categoryId: string | null; categoryName?: string | null; isSaved?: boolean; province: string; city: string; address: string; bookingCapacity: number;
+  id: string; name: string; categoryId: string | null; categoryName?: string | null; isSaved?: boolean; hasPhoto?: boolean; province: string; city: string; address: string; bookingCapacity: number;
 }
 export interface CustomerRecurring {
   businessId: string; visitId: string; serviceId: string; serviceName: string; visitedOn: string;
@@ -24,6 +24,11 @@ export class OperationsApi {
   private readonly headers = new HttpHeaders({'X-PerTime-Identity':'1'});
   get<T>(path:string):Promise<T>{return firstValueFrom(this.http.get<T>(this.base+path).pipe(timeout(8000)));}
   post<T=void>(path:string,body:object):Promise<T>{return firstValueFrom(this.http.post<T>(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}
+  uploadBusinessPhoto(id:string,file:File):Promise<void>{return firstValueFrom(this.http.post<void>(this.base+'/provider/businesses/'+encodeURIComponent(id)+'/photo',file,
+    {headers:this.headers.set('Content-Type',file.type)}).pipe(timeout(20000)));}
+  businessPhotoUrl(role:'provider'|'customer',id:string,version?:number):string{
+    return this.base+'/'+role+'/businesses/'+encodeURIComponent(id)+'/photo'+(version===undefined?'':'?v='+version);
+  }
   async list<T>(path: string): Promise<T[]> {
     const all: T[] = [];
     // A bounded page loop prevents accidental unbounded client allocations; do not silently truncate.
