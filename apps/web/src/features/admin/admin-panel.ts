@@ -1,3 +1,4 @@
+import { safeCsvCell } from './csv-export';
 import { Component,computed,inject,signal } from '@angular/core';
 import { ActivatedRoute,RouterLink } from '@angular/router';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
@@ -37,9 +38,10 @@ export class AdminPanel {
  async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','categories','fields','settings'].includes(this.key);
       this.state.set(this.verified()&&supported?'ready':this.verified()?'error':'login');
       if(this.verified()&&supported)await this.refresh();
-      else if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
- async logout(){try{await this.identity.logout();this.verified.set(false);this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}}
+      else {this.clearPrivateResults();if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');}return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.verified.set(false);this.clearPrivateResults();this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
+ async logout(){if(this.busy())return;this.busy.set(true);try{await this.identity.logout();this.verified.set(false);this.clearPrivateResults();this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}finally{this.busy.set(false);}}
  async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{await this.api.post('/login/admin',{});this.state.set('ready');await this.refresh();}catch{this.error.set('ورود مدیر ناموفق بود.');}finally{this.busy.set(false);}}
+ private clearPrivateResults(){this.summary.set(null);this.records.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){
       if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));
@@ -63,5 +65,5 @@ export class AdminPanel {
  readonly maxValue=computed(()=>Math.max(1,...(this.summary()?.series??[]).flatMap(d=>[d.visits,d.bookings])));
  points(kind:'visits'|'bookings'){const arr=this.summary()?.series??[];return arr.map((d,i)=>`${20+i*100},${190-d[kind]/this.maxValue()*155}`).join(' ');}
  percent(n:number,total:number){return total?Math.round(n/total*100):0;}
- export(){const rows:Row[]=this.key==='dashboard'?this.summary()?.recent??[]:this.key==='categories'?this.shownCategories().map(r=>({id:r.id,name:r.name,detail:'',status:'',date:''})):this.key==='fields'?this.shownFields().map(r=>({id:r.id,name:r.label,detail:this.categoryName(r.categoryId),status:r.type,date:''})):this.visible();const safe=(v:unknown)=>'"'+String(v??'').replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'"';const csv='\ufeff'+['شناسه,عنوان,کسب‌وکار,وضعیت,تاریخ',...rows.map(r=>[r.id,r.name,r.detail,this.label(r.status),r.date].map(safe).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pertime-'+this.key+'.csv';a.click();URL.revokeObjectURL(url);}
+ export(){const rows:Row[]=this.key==='dashboard'?this.summary()?.recent??[]:this.key==='categories'?this.shownCategories().map(r=>({id:r.id,name:r.name,detail:'',status:'',date:''})):this.key==='fields'?this.shownFields().map(r=>({id:r.id,name:r.label,detail:this.categoryName(r.categoryId),status:r.type,date:''})):this.visible();const csv='\ufeff'+['شناسه,عنوان,کسب‌وکار,وضعیت,تاریخ',...rows.map(r=>[r.id,r.name,r.detail,this.label(r.status),r.date].map(safeCsvCell).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pertime-'+this.key+'.csv';a.click();URL.revokeObjectURL(url);}
 }

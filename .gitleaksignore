@@ -1,0 +1,7 @@
+# Exact historical fingerprints for verified non-secrets only; no rules, paths, or patterns disabled.
+# Mocked map configuration in intercepted browser request and model test.
+0b3152ee2af21c8c2da24ff9cb547306a417b319:apps/web/tests/frontend-browser-audit.py:generic-api-key:233
+0b3152ee2af21c8c2da24ff9cb547306a417b319:apps/web/tests/preview-models.test.mjs:generic-api-key:131
+# Public file identifiers from the owner's Figma resource link (not API credentials).
+9a597d29e7d5ac9fc6cfaaef6ad95b37a9b9635b:design/figma-mapping/README.md:generic-api-key:3
+9a597d29e7d5ac9fc6cfaaef6ad95b37a9b9635b:AGENTS.md:generic-api-key:65

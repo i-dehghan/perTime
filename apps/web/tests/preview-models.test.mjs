@@ -162,3 +162,11 @@ test('customer check-in QR image round-trips the opaque synthetic payload locall
   const decoded=new ZXing.QRCodeReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,png.width,png.height))));
   assert.equal(decoded.getText(),payload);
 });
+
+import { safeCsvCell } from '../src/features/admin/csv-export.ts';
+test('admin CSV user input cannot start a spreadsheet formula after whitespace or format characters',()=>{
+  for(const raw of ['=1+1',' +1','\t=1','\uFEFF@SUM(1)','\u200B-1','＝1+1','\rtext','\ntext'])assert.equal(safeCsvCell(raw),'"\''+raw+'"');
+  assert.equal(safeCsvCell('نام "نمونه", شهر'),'"نام ""نمونه"", شهر"');
+  assert.equal(safeCsvCell('متن\nسطر دوم'),'"متن\nسطر دوم"');
+  assert.equal(safeCsvCell(null),'""');
+});

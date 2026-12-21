@@ -29,7 +29,14 @@ public static class AccountAuthentication
             options.AddPolicy("otp-verify", context => SourceLimit(context, 30));
             options.AddPolicy("check-in", context => SourceLimit(context, 30));
         });
-        if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection) return;
+        var otpEnabled=configuration.GetValue<bool>("Kavenegar:OtpEnabled");
+        if(otpEnabled&&string.IsNullOrWhiteSpace(configuration["Identity:OtpKey"]))
+            throw new InvalidOperationException("Enabled OTP delivery requires the Identity OTP key.");
+        if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection)
+        {
+            if(otpEnabled)throw new InvalidOperationException("Enabled OTP delivery requires PostgreSQL.");
+            return;
+        }
 
         services.AddDbContextFactory<IdentityDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<AccountSessions>();
@@ -62,11 +69,11 @@ public static class AccountAuthentication
             sp.GetRequiredService<TimeProvider>(), key));
         // Provider selected, but no external delivery is enabled by default. Configuration is
         // deliberately explicit; key and approved template are provided outside source control.
-        if (configuration.GetValue<bool>("Kavenegar:OtpEnabled"))
+        if (otpEnabled)
         {
             var apiKey=configuration["Kavenegar:ApiKey"];
             var template=configuration["Kavenegar:OtpTemplate"];
-            if(string.IsNullOrWhiteSpace(apiKey)||string.IsNullOrWhiteSpace(template))
+            if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||string.IsNullOrWhiteSpace(template))
                 throw new InvalidOperationException("Kavenegar OTP requires secret key and approved template.");
             // Singleton direct client: no HttpClientFactory URI logging, redirect forwarding or insecure TLS override.
             services.AddSingleton<IOtpDelivery>(_=>new KavenegarSms(new HttpClient(new SocketsHttpHandler{AllowAutoRedirect=false,UseCookies=false,

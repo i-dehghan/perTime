@@ -253,3 +253,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 50 — Full integration and browser verification
 - Add a repeatable, isolated full regression runner covering database OTP, actual PostgreSQL operation and HTTPS authorization tests, Angular build/models and five production-shaped Chromium suites.
 - Provision synthetic browser test fields through the actual API, document setup and keep temporary Python artifacts out of Git.
+
+## Step 51A — Security and privacy hardening
+- Harden CSV text encoding, logout/transient account state cleanup, and fail-closed enabled OTP configuration.
+- Add real privacy and write-guard regressions; document dependency findings and exact verified historical scanner false positives without disabling detection.

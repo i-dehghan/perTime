@@ -1,3 +1,4 @@
+import { OperationsApi } from '../live/operations-api';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
@@ -9,6 +10,7 @@ export interface OtpRequest { challengeId: string; resendSeconds: number; expire
 @Injectable({providedIn: 'root'})
 export class IdentityApi {
   private readonly http = inject(HttpClient);
+  private readonly operations = inject(OperationsApi);
   private readonly base = '/api/v1/identity';
   private readonly headers = new HttpHeaders({'X-PerTime-Identity': '1'});
   // Challenge/navigation state is deliberately memory-only, never localStorage or URL.
@@ -34,7 +36,9 @@ export class IdentityApi {
     return firstValueFrom(this.http.get<AccountIdentity>(this.base + '/me').pipe(timeout(8000)));
   }
 
-  logout(): Promise<void> {
-    return firstValueFrom(this.http.post<void>(this.base + '/logout', {}, {headers: this.headers}).pipe(timeout(8000)));
+  async logout(): Promise<void> {
+    await firstValueFrom(this.http.post<void>(this.base + '/logout', {}, {headers: this.headers}).pipe(timeout(8000)));
+    this.pending=null;
+    this.operations.selectedBusinessId=null;
   }
 }

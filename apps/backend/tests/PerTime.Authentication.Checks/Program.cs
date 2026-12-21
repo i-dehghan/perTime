@@ -32,6 +32,16 @@ using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthe
     catch(SmsTransportException error){Check(fakeTransport.Calls==before+1&&!error.Message.Contains("SyntheticKeyOnlyForTests"),"No blind transport retry");}
 }
 Console.WriteLine("Kavenegar request/acknowledgement fake transport checks passed; no real messages.");
+// Startup must fail before provider calls when outbound OTP is enabled without its required secret.
+var invalidConfiguration=new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+    .AddInMemoryCollection(new Dictionary<string,string?>{{"Kavenegar:OtpEnabled","true"}}).Build();
+try
+{
+    new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddAccountAuthentication(invalidConfiguration);
+    throw new Exception("Invalid enabled OTP configuration accepted.");
+}
+catch(InvalidOperationException error){Check(error.Message=="Enabled OTP delivery requires the Identity OTP key.","Missing OTP security key fails closed");}
+
 var connection = Environment.GetEnvironmentVariable("PERTIME_AUTH_TEST_CONNECTION")
     ?? throw new InvalidOperationException("Set a disposable local PostgreSQL connection.");
 var parsed = new NpgsqlConnectionStringBuilder(connection);
@@ -271,6 +281,9 @@ try
     var adminVisitRows=await client.GetStringAsync(adminRoot+"/records/visits");
     Check(adminVisitRows.Contains("Synthetic service")&&!adminVisitRows.Contains("Private provider note"),"Admin reports omit provider private note");
     Check((await client.GetAsync(adminRoot+"/records/users?size=101")).StatusCode==HttpStatusCode.BadRequest,"Admin paging bounded");
+    client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
+    Check((await client.PostAsJsonAsync(adminRoot+"/categories",new{name="Forbidden write"})).StatusCode==HttpStatusCode.Forbidden,"Admin mutation without same-origin header rejected");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
     var newCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic catalog"});
     var newCategory=await newCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Category missing");
     Check(newCategoryResponse.IsSuccessStatusCode,"Admin category mutation");
