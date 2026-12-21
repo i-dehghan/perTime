@@ -14,9 +14,9 @@
       <p class="hint">موعدهای ثبت‌شده در تاریخچه، نه نوبت رزروشده.</p>
       <input type="search" aria-label="جستجوی موعدها" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
       @for(v of shownDue();track v.id){<article class="visit due-card"><span class="avatar" aria-hidden="true">{{name(v.businessId).slice(0,1)}}</span><div class="visit-copy"><a routerLink="/customer/details" [queryParams]="{business:v.businessId}"><strong>{{name(v.businessId)}}</strong></a><p>موعد مراجعه: {{date(v.effectiveDue)}}</p><div class="tags"><span>{{v.service}}</span></div></div><a class="detail-link" routerLink="/customer/details" [queryParams]="{business:v.businessId}" aria-label="مشاهده جزئیات">‹</a></article>}@empty{<p>موعد فعالی وجود ندارد.</p>}
-      <a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a>
+      <a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a>
     }@else if(page()==='directory'){
-      <h2>کسب‌وکارهای من</h2>@if(!local()){<a class="relationship-link" routerLink="/customer/relationships">درخواست‌های ارتباط جدید</a>}
+      <h2>کسب‌وکارهای من</h2><a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a>
       <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
       <div class="filters directory-filters"><button type="button" (click)="category.set('');savedOnly.set(false)" [attr.aria-pressed]="category()===''&&!savedOnly()">همه</button>@if(!local()){<button type="button" (click)="savedOnly.set(!savedOnly())" [attr.aria-pressed]="savedOnly()">نشان‌شده‌ها</button>}@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
       @if(!local()){
@@ -54,6 +54,6 @@
           @for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}
       }@else{<p>کسب‌وکار پیدا نشد یا به این حساب تعلق ندارد.</p>}
       <a routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>
-    }@else if(page()==='booking'||page()==='appointments'){<pertime-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
+    }@else if(page()==='booking'||page()==='appointments'){<pertime-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
   }
 </section>

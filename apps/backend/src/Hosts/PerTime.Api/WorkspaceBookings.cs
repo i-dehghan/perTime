@@ -80,13 +80,14 @@ internal static class WorkspaceBookings
         }).RequireAuthorization(p=>p.RequireRole("customer"));
         api.MapGet("/businesses/{id:int}/bookings",async Task<IResult> (int id,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(!await Owns(db,id,user,ct))return Results.NotFound();
-            return Results.Ok(await db.Database.SqlQuery<BookingRow>($"SELECT q.Id,q.BusinessId,b.Name AS BusinessName,q.ServiceId,s.Name AS Service,q.Date,q.Start,q.End,q.Status,c.Name AS CustomerName FROM DemoBookings q JOIN DemoBusinesses b ON b.Id=q.BusinessId JOIN DemoServices s ON s.Id=q.ServiceId AND s.BusinessId=q.BusinessId JOIN DemoClients c ON c.Id=q.ClientId AND c.BusinessId=q.BusinessId WHERE q.BusinessId={id} ORDER BY q.Date DESC,q.Start DESC,q.Id DESC").ToListAsync(ct));
+            return Results.Ok(await db.Database.SqlQuery<BookingRow>($"SELECT q.Id,q.BusinessId,b.Name AS BusinessName,q.ServiceId,s.Name AS Service,q.Date,q.Start,q.End,q.Status,c.Name AS CustomerName FROM DemoBookings q JOIN DemoBusinesses b ON b.Id=q.BusinessId JOIN DemoServices s ON s.Id=q.ServiceId AND s.BusinessId=q.BusinessId JOIN DemoClients c ON c.Id=q.ClientId AND c.BusinessId=q.BusinessId WHERE q.BusinessId={id} AND ({WorkspaceConsent.IsLegacyProvider(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=q.ClientId)) ORDER BY q.Date DESC,q.Start DESC,q.Id DESC").ToListAsync(ct));
         }).RequireAuthorization(p=>p.RequireRole("provider"));
         api.MapPost("/businesses/{businessId:int}/bookings/{id:int}/status",async Task<IResult> (int businessId,int id,StatusInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(!await Owns(db,businessId,user,ct))return Results.NotFound();
             await using var tx=await db.Database.BeginTransactionAsync(ct);
             var row=await Find(db,id,ct);
             if(row is null||row.BusinessId!=businessId)return Results.NotFound();
+            if(!WorkspaceConsent.IsLegacyProvider(user)&&!await db.Database.SqlQuery<int>($"SELECT q.Id AS Value FROM DemoBookings q JOIN LocalGrantedClients g ON g.ClientId=q.ClientId WHERE q.Id={id} AND q.BusinessId={businessId}").AnyAsync(ct))return Results.NotFound();
             var status=input.Status;
             if(status is not ("accepted" or "rejected" or "cancelled"))return Results.BadRequest();
             if(row.Status==status)return Results.NoContent();

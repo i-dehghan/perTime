@@ -26,7 +26,7 @@ internal static class WorkspaceNotifications
             SELECT {owner},'booking:'||e.Id,'booking',e.Action,b.Name,s.Name,e.Date,e.CreatedUtc
               FROM DemoBookingEvents e JOIN DemoBookings q ON q.Id=e.BookingId
               JOIN DemoBusinesses b ON b.Id=q.BusinessId JOIN DemoServices s ON s.Id=q.ServiceId AND s.BusinessId=q.BusinessId
-             WHERE e.Actor<>{owner} AND (({isCustomer}=1 AND q.CustomerId={owner}) OR ({isCustomer}=0 AND b.Owner={owner}))
+             WHERE e.Actor<>{owner} AND (({isCustomer}=1 AND q.CustomerId={owner}) OR ({isCustomer}=0 AND b.Owner={owner} AND ({WorkspaceConsent.IsLegacyProvider(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=q.ClientId))))
             ON CONFLICT(Recipient,SourceKey) DO NOTHING
             """,ct);
         if(isCustomer)

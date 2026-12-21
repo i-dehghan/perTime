@@ -14,7 +14,7 @@ export class WorkspaceApi {
  private readonly http=inject(HttpClient);
  private readonly base='/api/v1/workspace';
  private readonly headers=new HttpHeaders({'X-PerTime-Workspace':'1'});
- status():Promise<{workspace?:boolean;ready?:boolean}>{return firstValueFrom(this.http.get<{workspace?:boolean;ready?:boolean}>('/api/v1/status').pipe(timeout(8000)));}
+ status():Promise<{workspace?:boolean;ready?:boolean;localAcceptance?:boolean}>{return firstValueFrom(this.http.get<{workspace?:boolean;ready?:boolean;localAcceptance?:boolean}>('/api/v1/status').pipe(timeout(8000)));}
  get<T>(path:string):Promise<T>{return firstValueFrom(this.http.get<T>(this.base+path).pipe(timeout(8000)));}
  post(path:string,body:object):Promise<unknown>{return firstValueFrom(this.http.post(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}
 }

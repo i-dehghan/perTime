@@ -359,3 +359,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Remove request throttling and the resend delay only from the isolated Debug SQLite acceptance host; retain six-digit codes, expiry, attempt checks and one-time consumption. Bind each local challenge to its mobile and panel.
 - Issue separate protected 24-hour cookies for customer, provider and admin. Select the cookie by the current panel without granting any new authorization. Preserve other panels on logout and redirect an already signed-in local user back to their dashboard.
 - Add a recoverable navigation-error state and local route guards; retain production PostgreSQL rate limits and data.
+
+## Stage 34C / 48H — Membership flow and panel usability
+- Align admin form labels, inputs, category save/edit/cancel controls and table actions with consistent 44px control height; keep responsive RTL stacking. Use compact 13px logout labels with accessible target size for all three panels.
+- Remove unrelated categories from the new provider visit form. Derive the category and its dynamic fields from the chosen owned service, preserving historical field snapshots. Enforce configured business/service category consistency in SQLite.
+- Connect the temporary SQLite local acceptance to provider membership requests, explicit mobile-account customer accept/reject/revoke, masked pending requests and scoped client/visit/booking access. Preserve existing records with an additive consent table and backfill of the explicitly consented seed. No actual SMS or automatic membership without consent.
+- Add actual SQLite API/browser membership, provider category and UI control geometry checks, and tighten the production privacy browser assertion to wait for the customer view and check its actual API.

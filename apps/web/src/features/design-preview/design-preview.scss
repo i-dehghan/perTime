@@ -66,3 +66,11 @@ pertime-design-preview .schedule-form .action{margin:0;width:100%;min-height:44p
 
 pertime-design-preview .business-photo-editor{display:grid;gap:12px;margin:20px 0;padding:16px;border:1px solid #e1e6e9;border-radius:16px}
 pertime-design-preview .business-photo-editor img{display:block;width:100%;max-height:230px;object-fit:contain;background:#f4f7f8;border-radius:12px}
+
+/* Match the profile menu typography, with an explicit readable exit action. */
+pertime-design-preview pertime-preview-profile button.menu.exit{
+  font-size:13px;line-height:20px;font-weight:500;inline-size:100%;
+  min-block-size:44px;justify-content:center;text-align:center;padding:10px 12px;
+  background:#fff5f4;color:#a52b2b;border:1px solid #f1c3bd;border-radius:12px;
+  margin-block-start:12px;
+}

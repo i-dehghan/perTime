@@ -37,6 +37,18 @@ signing out of one panel does not sign out the other two. Production
 PostgreSQL OTP rate limits remain unchanged. After upgrading from beta.15,
 sign in once to establish the new per-panel session cookies.
 
+### Local business membership
+A provider opens **Request customer membership** on their dashboard or the
+client list, selects their own business and submits the customer's mobile.
+The customer signs in using that mobile and opens **Membership and relationship
+requests** from their business directory or profile. Acceptance adds the business
+to their list and enables scoped services/visits; rejection or revocation blocks
+access without deleting the relationship or historical records. Pending requests
+reveal only a masked phone to the provider, never actual account/profile data.
+The local SQLite workflow does not send SMS. Production PostgreSQL uses the
+same approved explicit-consent policy. New visits choose a service from the
+business itself; category and custom fields are derived from that service.
+
 The temporary SQLite host covers the connected local catalog, business/client
 management, service history, reminders, scheduling, bookings and admin records.
 Production-only PostgreSQL modules (including live payment, SMS wallet and

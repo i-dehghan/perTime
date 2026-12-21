@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     page.goto(args.base+"/#/provider/visit?businessId="+business)
     expect(page.get_by_text("ثبت مراجعه جدید",exact=True)).to_be_visible(timeout=15000)
     page.get_by_label("انتخاب مشتری").select_option(label="Synthetic account")
-    page.get_by_label("دسته‌بندی",exact=True).select_option(label="Synthetic category")
+    expect(page.get_by_label("دسته‌بندی",exact=True)).to_have_count(0)
     page.get_by_label("نوع خدمت",exact=True).select_option(label="Synthetic service revision")
     page.get_by_label("Browser required field",exact=False).fill(field_value)
     page.get_by_label("توضیحات",exact=True).fill("Browser private note")
@@ -45,8 +45,16 @@ with sync_playwright() as pw:
     context.clear_cookies()
     context.add_cookies([cookie(os.environ["PERTIME_TEST_CUSTOMER_TOKEN"])])
     page.goto(args.base+"/#/customer/details?business="+business)
-    expect(page.get_by_text("Browser required field: "+field_value,exact=True)).to_be_visible(timeout=10000)
-    assert "Browser private note" not in page.locator("body").inner_text()
+    # Hash navigation can leave the prior provider view mounted while the route
+    # guard resolves. Assert on the actual customer component, not matching text
+    # in the old provider history; also verify the server response itself.
+    expect(page.locator("pertime-provider-clients")).to_have_count(0,timeout=15000)
+    customer_view=page.locator("pertime-customer-connected")
+    expect(customer_view).to_be_visible(timeout=15000)
+    expect(customer_view.get_by_text("Browser required field: "+field_value,exact=True)).to_be_visible(timeout=15000)
+    history=context.request.get(args.base+"/api/v1/operations/customer/businesses/"+business+"/visit-history")
+    assert history.ok and "Browser private note" not in history.text()
+    assert "Browser private note" not in customer_view.inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
     browser.close()
 print("Production-shaped provider visit and customer history browser checks passed.")

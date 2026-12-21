@@ -73,6 +73,16 @@ for table,count in [('LocalAcceptanceAccounts',12),('DemoBusinesses',6),('DemoSe
     assert c.execute('SELECT count(*) FROM '+table).fetchone()[0]==count,table
 PY
 echo "SQLite API: 20 immediate OTP requests, role-bound challenge, independent role cookies, scoped logout, account data and persistence checks passed."
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url"
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+start
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url" --verify-only
+python3 - "$scratch/sqlite/pertime.db" <<'PYTEST'
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+assert c.execute("SELECT COUNT(*) FROM DemoClientVisits WHERE Note='Synthetic consent history'").fetchone()[0]==1
+assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL").fetchone()[0]==1
+PYTEST
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi

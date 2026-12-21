@@ -88,14 +88,65 @@ with sync_playwright() as pw:
     if args.sqlite:
         response=read(args.base+"/api/v1/workspace/businesses",headers={"X-PerTime-Panel":"provider"})
         assert response.ok and len(response.json())==1, "Provider must own only their seeded business"
+        business_id=str(response.json()[0]["id"])
+        provider_headers={"X-PerTime-Panel":"provider","X-PerTime-Workspace":"1"}
+        prefix=args.base+"/api/v1/workspace"
+        unrelated=next(c["id"] for c in read(prefix+"/categories",headers=provider_headers).json() if c["name"]=="آرایشگاه")
+        assert write(prefix+"/businesses/"+business_id+"/services",headers=provider_headers,data={"categoryId":unrelated,"name":"Synthetic foreign-category service","intervalDays":30}).status==404
+        page.goto(args.base+"/#/provider/visit?businessId="+business_id)
+        expect(page.get_by_label("نوع خدمت",exact=True)).to_be_visible(timeout=30000)
+        expect(page.get_by_label("دسته‌بندی",exact=True)).to_have_count(0)
+        options=page.get_by_label("نوع خدمت",exact=True).locator("option").all_text_contents()
+        assert options==["انتخاب کنید","بازدید دوره‌ای خودرو","بازدید ترمز"],options
+        page.get_by_label("نوع خدمت",exact=True).select_option(label="بازدید دوره‌ای خودرو")
+        expect(page.get_by_label("کارکرد خودرو",exact=False)).to_be_visible()
     if args.sqlite:
         assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==customer
         assert write(api+"/logout",headers={**headers,"X-PerTime-Panel":"customer"},data={}).ok
-    newcomer=otp("customer","09000001988",clear=not args.sqlite)
+    new_mobile="09000001989" if args.sqlite and address.hostname=="localhost" else "09000001988"
+    newcomer=otp("customer",new_mobile,clear=not args.sqlite)
     assert newcomer not in (customer,provider)
     if args.sqlite:
         response=read(args.base+"/api/v1/workspace/customer/businesses",headers={"X-PerTime-Panel":"customer"})
         assert response.ok and not response.json()["businesses"], "Unrelated new customer must not see seeded businesses"
+        # Complete membership through the actual provider and customer screens.
+        page.goto(args.base+"/#/provider/home")
+        invite=page.get_by_role("link",name="درخواست عضویت مشتری جدید")
+        expect(invite).to_be_visible(timeout=30000)
+        invite.click()
+        expect(page.get_by_role("heading",name="ارتباط با مشتریان")).to_be_visible()
+        page.get_by_label("شماره موبایل مشتری").fill(new_mobile)
+        page.get_by_role("button",name="ثبت درخواست ارتباط").click()
+        expect(page.get_by_text("درخواست برای تأیید مشتری ثبت شد. پیامک ارسال نشده است.")).to_be_visible()
+        page.goto(args.base+"/#/customer/businesses")
+        page.get_by_role("link",name="درخواست‌های عضویت و ارتباط",exact=True).click()
+        pending=page.locator("article").filter(has_text="تعمیرگاه خودرو آفتاب")
+        expect(pending.get_by_role("button",name="پذیرش درخواست")).to_be_visible()
+        pending.get_by_role("button",name="پذیرش درخواست").click()
+        pending.get_by_role("button",name="تأیید انتخاب").click()
+        expect(pending.get_by_text("تأیید شده",exact=True)).to_be_visible()
+        page.goto(args.base+"/#/customer/businesses")
+        expect(page.get_by_text("تعمیرگاه خودرو آفتاب",exact=True)).to_be_visible(timeout=30000)
+        page.get_by_role("link",name="درخواست‌های عضویت و ارتباط",exact=True).click()
+        pending=page.locator("article").filter(has_text="تعمیرگاه خودرو آفتاب")
+        pending.get_by_role("button",name="لغو رضایت").click()
+        pending.get_by_role("button",name="تأیید انتخاب").click()
+        expect(pending.get_by_text("رضایت لغو شد",exact=True)).to_be_visible()
+        page.goto(args.base+"/#/customer/businesses")
+        expect(page.get_by_text("کسب‌وکاری پیدا نشد.",exact=True)).to_be_visible(timeout=30000)
+    if args.sqlite:
+        # The two light panels use the same compact, accessible logout control.
+        for role in ["customer","provider"]:
+            page.goto(args.base+f"/#/{role}/profile")
+            # Hash transitions retain the previous route while the session guard
+            # runs. Locate the new role's profile, not the previous role's button.
+            panel_class="provider" if role=="provider" else "customer-cards"
+            profile=page.locator(f"pertime-design-preview main.{panel_class} pertime-preview-profile")
+            expect(profile).to_be_visible(timeout=30000)
+            logout=profile.get_by_role("button",name="خروج از حساب")
+            expect(logout).to_be_visible(timeout=30000)
+            expect(logout).to_have_css("font-size","13px",timeout=10000)
+            assert logout.bounding_box()["height"]>=44
     if args.skip_admin:
         for role,expected in [("customer",newcomer),("provider",provider)]:
             assert read(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
@@ -122,6 +173,31 @@ with sync_playwright() as pw:
     assert read(api+"/me",headers=admin_headers).json()["role"]=="admin"
     expect(page.locator(".metrics .metric")).to_have_count(4)
     if args.sqlite:
+        # Actual SQLite category form: desktop horizontal alignment, mobile stacking,
+        # and edit mode save/cancel buttons, without mutating seeded categories.
+        for width in [1440,390]:
+            page.set_viewport_size({"width":width,"height":900})
+            page.goto(args.base+"/#/admin/categories")
+            field=page.get_by_label("نام دسته")
+            save=page.get_by_role("button",name="ذخیره",exact=True)
+            expect(field).to_be_visible(timeout=30000)
+            expect(save).to_be_visible()
+            assert abs(field.bounding_box()["height"]-save.bounding_box()["height"])<=1
+            if width==1440: assert abs(field.bounding_box()["y"]-save.bounding_box()["y"])<=1
+            page.get_by_role("button",name="ویرایش",exact=True).first.click()
+            cancel=page.get_by_role("button",name="انصراف")
+            expect(cancel).to_be_visible()
+            assert abs(cancel.bounding_box()["y"]-save.bounding_box()["y"])<=1
+            assert abs(cancel.bounding_box()["height"]-save.bounding_box()["height"])<=1
+            if width==1440: assert abs(field.bounding_box()["y"]-save.bounding_box()["y"])<=1
+            cancel.click()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+        page.goto(args.base+"/#/admin")
+        expect(page.locator(".metrics .metric")).to_have_count(4,timeout=30000)
+        logout=page.get_by_role("button",name="خروج از حساب")
+        expect(logout).to_be_visible()
+        expect(logout).to_have_css("font-size","13px",timeout=10000)
+        assert logout.bounding_box()["height"]>=44
         # All three roles coexist in the same browser; saved sessions survive refresh/re-entry.
         assert {c["name"] for c in context.cookies()} >= {"__Host-pertime-local-customer","__Host-pertime-local-provider","__Host-pertime-local-admin"}
         for role,expected in [("customer",newcomer),("provider",provider)]:

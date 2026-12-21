@@ -34,6 +34,18 @@ with sync_playwright() as pw:
         assert font["loaded"] and font["family"].startswith("Vazirmatn") and "IRANSans" not in font["family"] and "Yekan" not in font["family"],font
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2")
         page.screenshot(path=str(out/f"admin-{width}.png"),full_page=True)
+        logout=page.get_by_role("button",name="خروج از حساب")
+        expect(logout).to_be_visible()
+        expect(logout).to_have_css("font-size","13px",timeout=10000)
+        assert logout.bounding_box()["height"]>=44
+        page.goto(args.base+"/#/admin/categories")
+        field=page.get_by_label("نام دسته")
+        save=page.get_by_role("button",name="ذخیره",exact=True)
+        expect(field).to_be_visible(timeout=10000)
+        expect(save).to_be_visible()
+        assert abs(field.bounding_box()["height"]-save.bounding_box()["height"])<=1
+        if width==1440: assert abs(field.bounding_box()["y"]-save.bounding_box()["y"])<=1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
         page.goto(args.base+"/#/admin/users")
         expect(page.get_by_text("Synthetic account",exact=True)).to_be_visible(timeout=10000)
         assert "••••" in page.locator("body").inner_text()

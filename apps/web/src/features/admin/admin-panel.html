@@ -3,14 +3,14 @@
 <label class="side-search"><img src="admin-icons/search.svg" alt=""><input type="search" aria-label="جستجوی منو" placeholder="جستجو در منو" (input)="navQuery.set($any($event.target).value)"></label>
 <nav aria-label="منوی مدیریت">@for(p of nav();track p.key){<a [routerLink]="link(p.key)" [attr.aria-current]="key===p.key?'page':null"><img [src]="'admin-icons/'+p.icon+'.svg'" alt=""><span>{{p.title}}</span></a>}</nav>
 <div class="account"><img src="admin-icons/users.svg" alt=""><span>{{adminName()||'مدیر سامانه'}}<small>پنل مدیریت مرکزی</small></span></div>
-<a class="primary" routerLink="/">صفحه اصلی پرتایم</a>@if(verified()){<button class="secondary" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}
+<a class="primary" routerLink="/">صفحه اصلی پرتایم</a>@if(verified()){<button class="secondary panel-logout" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}
 </aside>
 <main><header><div><h1>{{title}}</h1><p>مدیریت و مشاهده وضعیت پرتایم</p></div><div class="actions">@if(state()==='ready'){@if(key!=='settings' && key!=='subscriptions' && key!=='wallets' && key!=='support'){<button type="button" class="secondary" (click)="export()"><img src="admin-icons/export.svg" alt=""> خروجی CSV</button>}<button type="button" class="primary" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>}</div></header>
 @if(error()){<p role="alert" class="alert">{{error()}}</p>}
 @if(notice()){<p role="status" class="notice">{{notice()}}</p>}
 @if(busy()){<p role="status">در حال دریافت اطلاعات…</p>}
 @if(state()==='login'){<section class="card"><h2>ورود مدیر</h2><a class="primary" routerLink="/admin/login">ورود به پنل مدیریت</a></section>}
-@else if(state()==='error'){@if(verified()){<button class="secondary" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}<button class="secondary" type="button" (click)="load()" [disabled]="busy()">تلاش مجدد</button>}
+@else if(state()==='error'){@if(verified()){<button class="secondary panel-logout" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}<button class="secondary" type="button" (click)="load()" [disabled]="busy()">تلاش مجدد</button>}
 @else if(state()==='ready'){
 @if(key==='support'){@if(production()){<pertime-support-panel [explicitRole]="'admin'" [embedded]="true"/>}@else{<p>پشتیبانی مرکزی به PostgreSQL نیاز دارد.</p>}}@else if(key==='wallets'){@if(production()){<pertime-wallet-panel [role]="'admin'" [embedded]="true"/>}@else{<p>کیف پول پیامکی به PostgreSQL نیاز دارد.</p>}}@else if(key==='subscriptions'){@if(production()){<pertime-subscription-panel [role]="'admin'" [embedded]="true"/>}@else{<p>مدیریت اشتراک به پایگاه داده PostgreSQL نیاز دارد.</p>}}@else if(key==='dashboard' && summary();as s){
 <div class="metrics">@for(m of metrics();track m.key){<a class="card metric" [routerLink]="link(m.key)"><small><img [src]="'admin-icons/'+m.icon+'.svg'" alt="">{{m.label}}</small><strong>{{number.format(m.value)}}</strong></a>}</div>
