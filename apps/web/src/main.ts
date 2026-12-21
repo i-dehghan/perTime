@@ -1,12 +1,13 @@
 import { Component, inject, isDevMode, LOCALE_ID, signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
 import localeFa from '@angular/common/locales/fa';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { PwaStatus } from './features/shared/pwa-status';
 import { provideServiceWorker } from '@angular/service-worker';
-import { provideRouter, RouterLink, RouterOutlet, Routes, withHashLocation } from '@angular/router';
-import { timeout } from 'rxjs';
+import { CanActivateFn, NavigationEnd, NavigationError, provideRouter, Router, RouterLink, RouterOutlet, Routes, withHashLocation } from '@angular/router';
+import { firstValueFrom, timeout } from 'rxjs';
+import { AccountRole, IdentityApi } from './features/access/identity-api';
 import colors from '../../../design/tokens/colors.json';
 
 type ConnectionStatus = 'checking' | 'ready' | 'degraded' | 'unavailable';
@@ -54,10 +55,43 @@ class AdminShell {
 
 @Component({
   selector: 'pertime-admin',
-  imports: [RouterOutlet, PwaStatus],
-  template: '<pertime-pwa-status/><router-outlet />',
+  imports: [RouterOutlet, PwaStatus, RouterLink],
+  template: '<pertime-pwa-status/>@if(navigationFailed()){<main dir="rtl" style="padding:24px;text-align:center"><p role="alert">بارگذاری صفحه ناموفق بود. لطفاً صفحه را دوباره بارگذاری کنید.</p><button type="button" (click)="reload()">تلاش مجدد</button> <a routerLink="/">انتخاب پنل</a></main>}<router-outlet />',
 })
-class AppShell {}
+class AppShell {
+  readonly navigationFailed=signal(false);
+  constructor(){
+    inject(Router).events.subscribe(event=>{
+      if(event instanceof NavigationError)this.navigationFailed.set(true);
+      else if(event instanceof NavigationEnd)this.navigationFailed.set(false);
+    });
+  }
+  reload(){window.location.reload();}
+}
+
+// This header selects a cookie, never grants a role. The API checks the signed ticket.
+const panelContext:HttpInterceptorFn=(request,next)=>{
+  const role=window.location.hash.match(/^#\/(customer|provider|admin)(?:[/?#]|$)/)?.[1];
+  if(role&&request.url.startsWith('/api/v1/')&&!request.headers.has('X-PerTime-Panel'))
+    return next(request.clone({setHeaders:{'X-PerTime-Panel':role}}));
+  return next(request);
+};
+
+const localPanelGuard:CanActivateFn=async(route)=>{
+  const role=route.routeConfig?.path?.split('/')[0] as AccountRole;
+  const http=inject(HttpClient),identity=inject(IdentityApi),router=inject(Router);
+  try{
+    const status=await firstValueFrom(http.get<{localAcceptance?:boolean}>('/api/v1/status').pipe(timeout(8000)));
+    if(!status.localAcceptance)return true;
+    const me=await identity.me(role);
+    return me.role===role||router.createUrlTree(['/',role,'login']);
+  }catch(error){
+    if(error instanceof HttpErrorResponse&&[401,403].includes(error.status))
+      return router.createUrlTree(['/',role,'login']);
+    // Connection failures render the existing retryable panel error, not a false logout.
+    return true;
+  }
+};
 
 const routes: Routes = [
   { path: '', component: AdminShell, pathMatch: 'full', title: 'پرتایم | انتخاب پنل' },
@@ -134,8 +168,9 @@ const routes: Routes = [
 registerLocaleData(localeFa);
 bootstrapApplication(AppShell, {
   providers: [
-    provideHttpClient(),
-    provideRouter(routes, withHashLocation()),
+    provideHttpClient(withInterceptors([panelContext])),
+    provideRouter(routes.map(route=>route.loadComponent&&/^(customer|provider|admin)(?:\/|$)/.test(route.path??'')&&!/\/(login|code)$/.test(route.path??'')
+      ? {...route,canActivate:[localPanelGuard]} : route), withHashLocation()),
     { provide: LOCALE_ID, useValue: 'fa' },
     provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:5000' }),
   ],

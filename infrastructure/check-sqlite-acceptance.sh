@@ -6,12 +6,14 @@ web=$(realpath "${2:?Pass built Angular directory}")
 scratch=$(mktemp -d)
 chmod 700 "$scratch"
 host_pid=
+front_pid=
 cleanup() {
   result=$?
   trap - EXIT
+  if [[ -n "$front_pid" ]]; then kill "$front_pid" 2>/dev/null || true; wait "$front_pid" 2>/dev/null || true; fi
   if [[ -n "$host_pid" ]]; then kill "$host_pid" 2>/dev/null || true; wait "$host_pid" 2>/dev/null || true; fi
   # Only generated TLS/cookie/log files are removed. SQLite test data remains.
-  rm -f "$scratch/key.pem" "$scratch/cert.pem" "$scratch/cert.pfx" "$scratch/host.log" "$scratch/cookies"
+  rm -f "$scratch/key.pem" "$scratch/cert.pem" "$scratch/cert.pfx" "$scratch/host.log" "$scratch/front.log" "$scratch/cookies"
   exit "$result"
 }
 trap cleanup EXIT
@@ -31,21 +33,37 @@ start(){
 }
 login(){
   local mobile=$1 role=$2 challenge request
-  challenge=$(curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d "{\"mobile\":\"$mobile\"}" "$url/api/v1/identity/otp/request")
+  challenge=$(curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d "{\"mobile\":\"$mobile\",\"role\":\"$role\"}" "$url/api/v1/identity/otp/request")
   request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["testCode"])==6; print(json.dumps({"mobile":sys.argv[1],"role":sys.argv[2],"challengeId":c["challengeId"],"code":c["testCode"]}))' "$mobile" "$role")
-  printf '%s' "$request" | curl -ksf -c "$scratch/cookies" -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d @- "$url/api/v1/identity/otp/verify"
+  printf '%s' "$request" | curl -ksf -b "$scratch/cookies" -c "$scratch/cookies" -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d @- "$url/api/v1/identity/otp/verify"
 }
 start
 grep -q 'SQLite local acceptance ready' "$scratch/host.log"
-test "$(curl -ksf "$url/api/v1/identity/access-mode")" = '{"testAuthentication":true,"adminPasswordEnabled":true}'
+test "$(curl -ksf "$url/api/v1/identity/access-mode")" = '{"testAuthentication":true,"adminPasswordEnabled":true,"independentSessions":true}'
 test "$(curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-PerTime-Workspace: 1' -d '{}' "$url/api/v1/workspace/login/provider")" = 404
+# Immediate repeated issuance must not hit the local request rate limit or cooldown.
+for i in {1..20}; do
+  curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d '{"mobile":"09000001001","role":"customer"}' "$url/api/v1/identity/otp/request" | python3 -c 'import json,sys; assert json.load(sys.stdin)["resendSeconds"]==0'
+done
+# A challenge requested for a customer must not authorize the provider role.
+challenge=$(curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d '{"mobile":"09000001001","role":"customer"}' "$url/api/v1/identity/otp/request")
+request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); print(json.dumps({"mobile":"09000001001","role":"provider","challengeId":c["challengeId"],"code":c["testCode"]}))')
+test "$(printf '%s' "$request" | curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d @- "$url/api/v1/identity/otp/verify")" = 401
 login 09000001001 customer >/dev/null
-curl -ksf -b "$scratch/cookies" "$url/api/v1/workspace/customer/businesses" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r["businesses"])==6 and len(r["visits"])==12'
+curl -ksf -b "$scratch/cookies" -H "X-PerTime-Panel: customer" "$url/api/v1/workspace/customer/businesses" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r["businesses"])==6 and len(r["visits"])==12'
 login 09000002001 provider >/dev/null
-curl -ksf -b "$scratch/cookies" "$url/api/v1/workspace/businesses" | python3 -c 'import json,sys; assert len(json.load(sys.stdin))==1'
+curl -ksf -b "$scratch/cookies" -H "X-PerTime-Panel: provider" "$url/api/v1/workspace/businesses" | python3 -c 'import json,sys; assert len(json.load(sys.stdin))==1'
+# Both role cookies exist in the same client. No ambiguous role or privilege escalation.
+test "$(curl -ks -b "$scratch/cookies" -o /dev/null -w '%{http_code}' "$url/api/v1/identity/me")" = 401
+test "$(curl -ks -b "$scratch/cookies" -H 'X-PerTime-Panel: admin' -o /dev/null -w '%{http_code}' "$url/api/v1/identity/me")" = 401
+curl -ksf -b "$scratch/cookies" -H 'X-PerTime-Panel: customer' "$url/api/v1/identity/me" | python3 -c 'import json,sys; assert json.load(sys.stdin)["role"]=="customer"'
+curl -ksf -b "$scratch/cookies" -H 'X-PerTime-Panel: provider' "$url/api/v1/identity/me" | python3 -c 'import json,sys; assert json.load(sys.stdin)["role"]=="provider"'
 login 09000001988 customer >/dev/null
-curl -ksf -b "$scratch/cookies" "$url/api/v1/workspace/customer/businesses" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["businesses"] and not r["visits"]'
+curl -ksf -b "$scratch/cookies" -H "X-PerTime-Panel: customer" "$url/api/v1/workspace/customer/businesses" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["businesses"] and not r["visits"]'
 test "$(curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d '{"username":"iman","password":"not-the-configured-password"}' "$url/api/v1/identity/admin/login")" = 401
+curl -ksf -b "$scratch/cookies" -c "$scratch/cookies" -H 'X-PerTime-Identity: 1' -H 'X-PerTime-Panel: customer' -H 'Content-Type: application/json' -d '{}' "$url/api/v1/identity/logout" >/dev/null
+test "$(curl -ks -b "$scratch/cookies" -H 'X-PerTime-Panel: customer' -o /dev/null -w '%{http_code}' "$url/api/v1/identity/me")" = 401
+curl -ksf -b "$scratch/cookies" -H 'X-PerTime-Panel: provider' "$url/api/v1/identity/me" | python3 -c 'import json,sys; assert json.load(sys.stdin)["role"]=="provider"'
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
 start
 python3 - "$scratch/sqlite/pertime.db" <<'PY'
@@ -54,4 +72,24 @@ c=sqlite3.connect(sys.argv[1])
 for table,count in [('LocalAcceptanceAccounts',12),('DemoBusinesses',6),('DemoServices',12),('DemoClientVisits',24),('DemoBookings',12),('LocalGrantedClients',12)]:
     assert c.execute('SELECT count(*) FROM '+table).fetchone()[0]==count,table
 PY
+echo "SQLite API: 20 immediate OTP requests, role-bound challenge, independent role cookies, scoped logout, account data and persistence checks passed."
+if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
+  args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$url")
+  if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
+  python3 "$(dirname "$0")/../apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"
+  # Exercise the actual separate Angular HTTPS development-server entry point too.
+  front_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+  repo=$(cd "$(dirname "$0")/.." && pwd)
+  (cd "$repo/apps/web"; exec env PERTIME_API_TARGET="$url" node node_modules/@angular/cli/bin/ng.js serve --port "$front_port") >"$scratch/front.log" 2>&1 & front_pid=$!
+  front_url="https://localhost:$front_port"
+  for attempt in {1..180}; do
+    if curl -ksf "$front_url/api/v1/identity/access-mode" >/dev/null; then break; fi
+    kill -0 "$front_pid" 2>/dev/null || { tail -25 "$scratch/front.log"; exit 1; }
+    sleep 1
+  done
+  curl -ksf "$front_url/api/v1/identity/access-mode" >/dev/null
+  args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$front_url")
+  if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
+  python3 "$repo/apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"
+fi
 echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

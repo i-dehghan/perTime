@@ -29,6 +29,13 @@ and password admin sign-in. Account IDs are unique by mobile; customer
 history and bookings use the scoped granted relationships, and providers
 only access their own businesses. The default HTTPS API origin is
 `https://localhost:8443`. No manual PowerShell variables or container needed.
+Temporary SQLite sign-in has no request throttle or resend delay; OTPs still
+expire after five minutes, are single-use, and have five verification attempts
+per challenge. The three panels each receive an independent Secure, HttpOnly
+24-hour cookie. Reopening the login page while signed in reopens that panel;
+signing out of one panel does not sign out the other two. Production
+PostgreSQL OTP rate limits remain unchanged. After upgrading from beta.15,
+sign in once to establish the new per-panel session cookies.
 
 The temporary SQLite host covers the connected local catalog, business/client
 management, service history, reminders, scheduling, bookings and admin records.

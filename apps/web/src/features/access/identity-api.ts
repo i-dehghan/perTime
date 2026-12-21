@@ -6,7 +6,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 export type AccountRole = 'customer' | 'provider' | 'admin';
 export interface AccountIdentity { accountId: string; role: AccountRole; displayName?: string; maskedMobile?: string }
 export interface OtpRequest { challengeId: string; resendSeconds: number; expiresSeconds: number; testCode?: string }
-export interface AccessMode { testAuthentication: boolean; adminPasswordEnabled: boolean }
+export interface AccessMode { testAuthentication: boolean; adminPasswordEnabled: boolean; independentSessions?: boolean }
 
 @Injectable({providedIn: 'root'})
 export class IdentityApi {
@@ -29,7 +29,7 @@ export class IdentityApi {
   }
 
   async request(mobile: string, role: AccountRole, displayName?: string): Promise<void> {
-    const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile}, {headers: this.headers}).pipe(timeout(15000)));
+    const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile, role}, {headers: this.headers}).pipe(timeout(15000)));
     this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000, displayName,
       testCode: typeof result.testCode === 'string' && /^[0-9]{6}$/.test(result.testCode) ? result.testCode : undefined};
   }
@@ -45,8 +45,8 @@ export class IdentityApi {
     return result;
   }
 
-  me(): Promise<AccountIdentity> {
-    return firstValueFrom(this.http.get<AccountIdentity>(this.base + '/me').pipe(timeout(8000)));
+  me(role?: AccountRole): Promise<AccountIdentity> {
+    return firstValueFrom(this.http.get<AccountIdentity>(this.base + '/me', role ? {headers: this.headers.set('X-PerTime-Panel',role)} : {}).pipe(timeout(8000)));
   }
 
   async logout(): Promise<void> {

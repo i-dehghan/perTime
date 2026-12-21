@@ -1,7 +1,5 @@
 using System.Net;
 using System.Security.Claims;
-using Microsoft.AspNetCore.RateLimiting;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -22,26 +20,28 @@ internal static class LocalWorkspaceHost
         var databasePath = !acceptanceMode && File.Exists(existing) ? existing : Path.Combine(folder,"pertime.db");
         builder.Services.AddDbContext<WorkspaceDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = databasePath }.ToString()));
         builder.Services.AddProblemDetails();
-        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => {
-            o.Cookie.Name = acceptanceMode ? "__Host-pertime-local-session" : "PerTime.Session"; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
-            if(acceptanceMode){o.Cookie.SecurePolicy=CookieSecurePolicy.Always;o.Cookie.Path="/";}
-            o.ExpireTimeSpan = TimeSpan.FromHours(acceptanceMode?24:4); o.SlidingExpiration = false;
+        void ConfigureCookie(CookieAuthenticationOptions o, string name, bool local)
+        {
+            o.Cookie.Name = name; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
+            if(local){o.Cookie.SecurePolicy=CookieSecurePolicy.Always;o.Cookie.Path="/";}
+            o.ExpireTimeSpan = TimeSpan.FromHours(local?24:4); o.SlidingExpiration = false;
             o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
             o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
-        });
-        builder.Services.AddAuthorization();
+        }
 #if LOCAL_ACCEPTANCE
         if(acceptanceMode)
         {
+            var auth=builder.Services.AddAuthentication(WorkspaceIdentity.SessionSelector)
+                .AddPolicyScheme(WorkspaceIdentity.SessionSelector,null,o=>o.ForwardDefaultSelector=WorkspaceIdentity.SelectScheme);
+            foreach(var role in WorkspaceIdentity.Roles.Append("invalid"))
+                auth.AddCookie(WorkspaceIdentity.Scheme(role),o=>ConfigureCookie(o,WorkspaceIdentity.CookieName(role),true));
             builder.Services.AddSingleton<WorkspaceIdentity.Challenges>();
-            builder.Services.AddRateLimiter(o=>{
-                o.RejectionStatusCode=429;
-                o.AddFixedWindowLimiter("local-otp-request",x=>{x.PermitLimit=10;x.Window=TimeSpan.FromMinutes(1);x.QueueLimit=0;});
-                o.AddFixedWindowLimiter("local-otp-verify",x=>{x.PermitLimit=30;x.Window=TimeSpan.FromMinutes(1);x.QueueLimit=0;});
-                o.AddFixedWindowLimiter("local-admin-login",x=>{x.PermitLimit=5;x.Window=TimeSpan.FromMinutes(1);x.QueueLimit=0;});
-            });
         }
+        else
 #endif
+            builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie(o=>ConfigureCookie(o,"PerTime.Session",false));
+        builder.Services.AddAuthorization();
         var app = builder.Build();
         app.UseExceptionHandler();
         app.Use(async (ctx, next) => {
@@ -74,7 +74,7 @@ internal static class LocalWorkspaceHost
         }
         app.UseAuthentication(); app.UseAuthorization();
 #if LOCAL_ACCEPTANCE
-        if(acceptanceMode){app.UseRateLimiter();WorkspaceIdentity.Map(app);}
+        if(acceptanceMode)WorkspaceIdentity.Map(app);
 #endif
         var api = app.MapGroup("/api/v1/workspace");
         WorkspaceCatalog.Map(api);
@@ -110,7 +110,7 @@ internal static class LocalWorkspaceHost
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoPreferences (Id, Weekdays, Enabled) VALUES (1, {input.Weekdays}, {input.Enabled}) ON CONFLICT(Id) DO UPDATE SET Weekdays=excluded.Weekdays, Enabled=excluded.Enabled", ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("customer"));
-        app.MapGet("/api/v1/status", () => Results.Ok(new { ready = true, workspace = true }));
+        app.MapGet("/api/v1/status", () => Results.Ok(new { ready = true, workspace = true, localAcceptance = acceptanceMode }));
         app.MapGet("/health/live", () => Results.Ok());
         app.MapGet("/health/ready", () => Results.Ok());
         var preview = builder.Configuration["Preview:WebRoot"];

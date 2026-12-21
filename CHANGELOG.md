@@ -354,3 +354,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Default Debug profile uses an isolated persistent SQLite file, no Docker/PostgreSQL startup; real local OTP verification, unique accounts and configured administrator, scoped synthetic business data.
 - Upgrade local-only SQLite native bundle to patched SQLite 3.53.4; Release PostgreSQL dependency graph remains unchanged.
 - Preserve the full PostgreSQL acceptance profile separately and explicitly distinguish available local workflows.
+
+## Stage 33G — Independent local panel sessions and OTP retry
+- Remove request throttling and the resend delay only from the isolated Debug SQLite acceptance host; retain six-digit codes, expiry, attempt checks and one-time consumption. Bind each local challenge to its mobile and panel.
+- Issue separate protected 24-hour cookies for customer, provider and admin. Select the cookie by the current panel without granting any new authorization. Preserve other panels on logout and redirect an already signed-in local user back to their dashboard.
+- Add a recoverable navigation-error state and local route guards; retain production PostgreSQL rate limits and data.

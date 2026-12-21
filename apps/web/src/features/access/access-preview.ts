@@ -92,6 +92,14 @@ export class AccessPreview {
       const mode = await this.identity.accessMode();
       if (this.destroyRef.destroyed) return;
       this.mode.set(mode);
+      if (mode.independentSessions) {
+        try {
+          const me = await this.identity.me(this.role);
+          if (!this.destroyRef.destroyed && me.role === this.role) {
+            await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home'], {replaceUrl:true});
+          }
+        } catch { /* No session for this panel: show its login form. */ }
+      }
     } catch {
       this.error.set('ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کنید.');
     } finally { this.modeLoading.set(false); }
@@ -103,13 +111,15 @@ export class AccessPreview {
     this.busy.set(true); this.error.set('');
     const password = this.password.value;
     this.password.reset();
+    let authenticated=false;
     try {
       await this.identity.signInAdmin(this.username.value.trim(), password);
-      const me = await this.identity.me();
+      authenticated=true;
+      const me = await this.identity.me(this.role);
       if (me.role !== 'admin') throw new Error('Role mismatch.');
-      await this.router.navigate(['/admin']);
+      if (!await this.router.navigate(['/admin'], {replaceUrl:true})) throw new Error('Navigation failed.');
     } catch (error) {
-      this.error.set(error instanceof HttpErrorResponse && error.status === 401
+      this.error.set(authenticated ? 'نشست ورود یا بارگذاری پنل تأیید نشد. دوباره تلاش کنید.' : error instanceof HttpErrorResponse && error.status === 401
         ? 'نام کاربری یا رمز عبور صحیح نیست.' : this.errorMessage(error));
     } finally { this.busy.set(false); }
   }
@@ -145,14 +155,17 @@ export class AccessPreview {
     event.preventDefault();
     if (this.code().length !== codeLength || this.busy()) return;
     this.busy.set(true); this.error.set(''); this.confirmation.set(null);
+    let authenticated=false;
     try {
       await this.identity.verify(this.code(), this.role);
-      const me = await this.identity.me();
+      authenticated=true;
+      const me = await this.identity.me(this.role);
       if (me.role !== this.role) throw new Error('Role mismatch.');
       this.code.set('');
-      await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home']);
+      if (!await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home'], {replaceUrl:true})) throw new Error('Navigation failed.');
     } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 401) this.confirmation.set('mismatch');
+      if (authenticated) { this.code.set(''); this.error.set('کد تأیید شد اما نشست یا بارگذاری پنل تأیید نشد. از طریق تغییر شماره موبایل دوباره وارد شوید.'); }
+      else if (error instanceof HttpErrorResponse && error.status === 401) this.confirmation.set('mismatch');
       else this.error.set(this.errorMessage(error));
     } finally { this.busy.set(false); }
   }

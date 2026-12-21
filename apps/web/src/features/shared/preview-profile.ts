@@ -14,5 +14,5 @@ export class PreviewProfile {
   readonly path='/'+this.role;readonly notice=signal('');
   readonly session=signal<'loading'|'ready'|'error'>('loading');
   constructor(){void this.api.status().then(status=>{this.workspace=status.workspace===true;return this.workspace?this.api.get<{role:string;displayName?:string;maskedMobile?:string}>('/me'):this.identity.me();}).then(u=>{const valid=u.role===this.role;this.session.set(valid?'ready':'error');if(valid){this.displayName.set(u.displayName??'');this.maskedMobile.set(u.maskedMobile??'');}}).catch(()=>this.session.set('error'));}
-  async logout(){try{if(this.workspace)await this.api.post('/logout',{});else await this.identity.logout();this.displayName.set('');this.maskedMobile.set('');this.session.set('error');await this.router.navigate(['/',this.role,'login']);}catch{this.notice.set('خروج ناموفق بود.');}}
+  async logout(){try{if(this.workspace){await this.api.post('/logout',{});this.api.selectedBusinessId=null;}else await this.identity.logout();this.displayName.set('');this.maskedMobile.set('');this.session.set('error');await this.router.navigate(['/',this.role,'login']);}catch{this.notice.set('خروج ناموفق بود.');}}
 }
