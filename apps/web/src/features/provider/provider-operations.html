@@ -1,5 +1,6 @@
 @switch (screen.kind) {
 @case ('dashboard') {
+      @if(!busy()&&!dashboardError()){<pertime-role-guide role="provider"/>}
       <label>کسب‌وکار<select aria-label="کسب‌وکار" [disabled]="busy()" [value]="businessId()??''" (change)="loadDashboard($any($event.target).value)"><option value="" disabled>انتخاب کنید</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
       <button type="button" class="panel-link" [disabled]="busy()" (click)="initializeDashboard()">به‌روزرسانی</button>
       @if(busy()){<p role="status">در حال دریافت اطلاعات…</p>}

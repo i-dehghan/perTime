@@ -40,8 +40,10 @@ with sync_playwright() as pw:
     expect(page.get_by_role("img",name="تصویر کسب‌وکار",exact=True)).to_be_visible(timeout=15000)
     page.goto(args.base+"/#/provider/category")
     page.get_by_role("button",name="HTTP synthetic catalog",exact=True).click()
-    expect(page.get_by_role("link",name="ادامه")).to_be_visible(timeout=10000)
-    page.goto(args.base+"/#/provider/services")
+    page.get_by_role("button",name="ذخیره دسته‌بندی",exact=True).click()
+    link=page.get_by_role("link",name="مدیریت خدمات",exact=True)
+    expect(link).to_be_visible(timeout=10000)
+    link.click()
     service="Synthetic browser service "+uuid.uuid4().hex[:6]
     page.get_by_label("نام خدمت",exact=True).fill(service)
     expect(page.get_by_label("تناوب (روز)",exact=True)).to_have_value("45",timeout=10000)

@@ -116,7 +116,7 @@ internal static class WorkspaceAdministration
             if(owner.Length==0)return Results.NotFound();
             // An edit may never move customer data to another owner.
             if(!string.IsNullOrWhiteSpace(input.OwnerMobile))return Results.BadRequest();
-            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE BusinessId={existing} AND CategoryId<>{input.CategoryId}").AnyAsync(ct))return Results.Conflict();
+            if(await db.Database.SqlQuery<int>($"SELECT s.Id AS Value FROM DemoServices s WHERE s.BusinessId={existing} AND s.CategoryId<>{input.CategoryId} AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id)").AnyAsync(ct))return Results.Conflict();
             if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Owner={owner} AND Name={name} AND Id<>{existing}").AnyAsync(ct))return Results.Conflict();
             business=existing;
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBusinesses SET Name={name} WHERE Id={business}",ct);

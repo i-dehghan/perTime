@@ -58,11 +58,10 @@ with sync_playwright() as pw:
     page.get_by_label('خدمت',exact=True).select_option(str(sid))
     picker=page.locator('pertime-jalali-picker')
     picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
-    day_title=page.evaluate("(value)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(new Date(value+'T12:00:00'))",day)
-    choice=picker.get_by_role('button',name=day_title,exact=True)
+    expect(picker.locator('button[data-date]').first).to_be_visible()
+    choice=picker.locator(f'button[data-date="{day}"]:not([disabled])')
     for _ in range(3):
-        page.wait_for_timeout(200)
-        if choice.count() and choice.is_visible():break
+        if choice.count(): break
         month=picker.locator('.head strong').inner_text()
         picker.get_by_role('button',name='ماه بعد').click()
         expect(picker.locator('.head strong')).not_to_have_text(month)

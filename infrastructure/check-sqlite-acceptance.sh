@@ -131,10 +131,13 @@ python3 "$(dirname "$0")/../apps/backend/tests/sqlite-check-in-api.py" "$url" "$
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-photos-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-navigation-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+  python3 "$(dirname "$0")/../apps/backend/tests/role-guide-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-check-in-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-api.py" "$url"
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-provider-catalog-api.py" "$url"
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-provider-catalog-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

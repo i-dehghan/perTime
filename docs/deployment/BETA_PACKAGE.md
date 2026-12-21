@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.20 — Technical release candidate
+# PerTime 1.0.0-beta.21 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent

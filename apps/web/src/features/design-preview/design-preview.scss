@@ -84,3 +84,71 @@ pertime-design-preview pertime-preview-profile button.menu.exit{
 .service-management>div{min-width:0;display:grid;gap:5px}
 .service-management small{color:#64748b;font-size:12px}
 .service-management button{flex-shrink:0;min-height:44px;font-size:13px}
+
+/* Provider setup: catalog cards stay readable in the narrow RTL panel. */
+pertime-design-preview main.provider p[role="alert"] {
+  margin-block: 12px; padding: 10px 12px; border-radius: 12px;
+  background: #fff1ed; color: #962e2b; overflow-wrap: anywhere;
+}
+pertime-design-preview :is(.provider-service-editor,.provider-category-picker) {
+  display: grid; grid-template-columns: minmax(0,1fr); min-inline-size: 0; gap: 14px; margin-block: 14px;
+}
+pertime-design-preview .provider-service-editor :is(form,.info,.service-fields),
+pertime-design-preview .provider-category-picker .category-conflict {
+  box-sizing: border-box; max-inline-size: 100%; min-inline-size: 0; margin: 0; padding: 14px; border: 1px solid #e0e9eb;
+  border-radius: 16px; background: #fff; box-shadow: 0 3px 14px #1c263e08;
+}
+pertime-design-preview .provider-service-editor h2 { margin: 0; font-size: 16px; }
+pertime-design-preview :is(.provider-service-editor,.provider-category-picker) :is(input,select,button,a.action) {
+  min-block-size: 44px; max-inline-size: 100%; box-sizing: border-box;
+}
+pertime-design-preview .provider-service-editor :is(select,input:not([type=checkbox])) {
+  inline-size: 100%; min-inline-size: 0; padding: 9px 12px;
+  border: 1px solid #bacbd0; border-radius: 10px; background: white; color: #1c263e; font: inherit;
+}
+pertime-design-preview .provider-service-editor input[type=checkbox] { min-block-size: auto; }
+pertime-design-preview .provider-service-editor .service-management {
+  flex-wrap: wrap; align-items: flex-start; padding: 12px; margin-block: 10px;
+  border: 1px solid #e1eaec; border-radius: 12px; overflow-wrap: anywhere;
+}
+pertime-design-preview .provider-service-editor .service-management > div { flex: 1 1 155px; }
+pertime-design-preview .provider-service-editor .service-management button { white-space: normal; }
+pertime-design-preview .provider-service-editor .service-fields { inline-size: auto; }
+pertime-design-preview .provider-category-picker .categories {
+  margin: 0; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr));
+}
+pertime-design-preview .provider-category-picker .category-card {
+  min-block-size: 52px; border: 1px solid #cbdbde; background: #f7fbfb;
+  color: #1c263e; text-align: start; overflow-wrap: anywhere;
+}
+pertime-design-preview .provider-category-picker .category-card[aria-pressed=true] {
+  outline: 2px solid #008b89; outline-offset: -2px; background: #e8f7f5;
+}
+pertime-design-preview .provider-category-picker .category-actions {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+}
+pertime-design-preview .provider-category-picker .category-conflict {
+  background: #fff8eb; border-color: #efdbb8; color: #614610;
+}
+pertime-design-preview .provider-service-editor .service-actions {
+  flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start;
+}
+pertime-design-preview .provider-service-editor :is(.service-hint,.category-current),
+pertime-design-preview .provider-category-picker .category-current {
+  margin: 0; padding: 10px 12px; border-radius: 12px; background: #eaf6f5; color: #234f52;
+}
+pertime-design-preview .provider-service-editor .service-management strong { line-height: 1.65; }
+pertime-design-preview .provider-service-editor .service-fields h3 { margin-block: 16px 8px; font-size: 14px; }
+pertime-design-preview .provider-service-editor .service-field-form { margin-block: 14px; background: #f7fbfb; }
+@media (max-width:380px) {
+  pertime-design-preview .provider-service-editor .service-actions { flex-basis: 100%; }
+}
+pertime-design-preview .provider-category-picker .category-conflict .service-management {
+  flex-wrap: wrap; gap: 8px; min-inline-size: 0;
+}
+pertime-design-preview .provider-category-picker .category-conflict .service-management > strong {
+  min-inline-size: 0; overflow-wrap: anywhere;
+}
+pertime-design-preview .provider-category-picker .category-conflict .service-management > .panel-link {
+  inline-size: auto; max-inline-size: 100%; flex-shrink: 1; white-space: normal;
+}

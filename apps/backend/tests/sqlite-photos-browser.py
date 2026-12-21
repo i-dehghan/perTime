@@ -59,13 +59,12 @@ with sync_playwright() as playwright:
         expect(page.get_by_role('button',name='ارسال درخواست')).to_be_disabled()
         picker=page.locator('pertime-jalali-picker')
         picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
-        title=page.evaluate("""()=>{const d=new Date();d.setDate(d.getDate()+2);return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(d)}""")
-        day=picker.get_by_role('button',name=title,exact=True)
-        for _ in range(3):
-            if day.count() and day.is_visible():break
-            month=picker.locator('.head strong').inner_text()
+        expect(picker.locator('button[data-date]').first).to_be_visible()
+        # Match the actual calendar date, not localized ICU aria text.
+        target=page.evaluate("""()=>{const d=new Date();d.setDate(d.getDate()+2);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}""")
+        day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
+        if not day.count():
             picker.get_by_role('button',name='ماه بعد').click()
-            expect(picker.locator('.head strong')).not_to_have_text(month)
         expect(day).to_be_visible()
         day.click()
         expect(page.locator('.booking-panel form')).to_contain_text('۱۰:۰۰ صبح تا '+('۷:۰۰ شب' if closing=='۱۹:۰۰' else '۸:۰۰ شب'))

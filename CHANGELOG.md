@@ -382,3 +382,11 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Booking uses scoped free time intervals, sensible editable start/end suggestions and Persian time controls; existing server-side capacity and conflict checks remain authoritative.
 - SQLite acceptance supports business-bound, two-minute, digest-only, one-time QR check-in with ownership and active-consent validation.
 - SQLite administrator can create/edit a business attached to a verified provider, choose its actual category, and manage its category fields. Business table separates category from registration status. Provider can add/deactivate/reactivate services in SQLite and PostgreSQL while keeping prior bookings and visits.
+
+### Stage 48K / 46F — Provider catalog and first-use guidance
+
+- Refined the provider services and category screens for narrow RTL layouts, separating business category, bookable service and optional visit fields.
+- In the local SQLite panel, inactive offers no longer block a category change. Explicitly deactivate incompatible active offers first; historical visits and bookings are retained.
+- Manage service-specific optional fields and adjust eligible services in the local provider panel. Category defaults still come from the administrator; visit snapshots keep their historical values.
+- Added first-use, skippable guides with actual actions for customer and provider panels, accessible again from the dashboard.
+- Use stable ISO date attributes in browser regressions instead of matching localized Jalali display text.

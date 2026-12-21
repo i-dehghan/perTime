@@ -17,7 +17,7 @@ type ProviderSnapshot=ProviderField&{value:string};
 type ProviderVisit=Omit<ServiceVisit,'id'|'clientId'|'customFields'>&{id:ProductionId;clientId:ProductionId;customFields:ProviderSnapshot[]};
 type Named={id:ProductionId;name:string};
 type CatalogService=Named&{categoryId:ProductionId;intervalDays:number};
-type CatalogField=ProviderField&{categoryId:ProductionId};
+type CatalogField=ProviderField&{categoryId:ProductionId;serviceId?:ProductionId};
 interface ActualVisit {id:string;clientId:string;serviceId:string;categoryId:string;service:string;date:string;nextDate:string;note:string;customFields:ProviderSnapshot[]}
 @Component({selector:'pertime-provider-clients',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./provider-clients.html'})
 export class ProviderClientsPreview {
@@ -56,8 +56,8 @@ export class ProviderClientsPreview {
     try{
       if(this.local()){
         const base='/businesses/'+id;
-        const [clients,visits,services,categories,fields]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<VisitRow[]>(base+'/customer-visits'),this.api.get<ServiceRow[]>(base+'/services'),this.api.get<NamedRow[]>('/categories'),this.api.get<FieldDefinition[]>('/fields')]);
-        this.clients.set(clients.map(c=>({...c,confirmed:this.localAcceptance()})));this.clientVisits.set(visits.map(toServiceVisit));this.catalogFields.set(fields.filter(f=>services.some(s=>s.categoryId===f.categoryId)));this.catalogServices.set(services);this.catalogCategories.set(categories.filter(c=>services.some(s=>s.categoryId===c.id)||visits.some(v=>v.categoryId===c.id)));
+        const [clients,visits,services,categories,fields,serviceFields]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<VisitRow[]>(base+'/customer-visits'),this.api.get<ServiceRow[]>(base+'/services'),this.api.get<NamedRow[]>('/categories'),this.api.get<FieldDefinition[]>('/fields'),this.api.get<CatalogField[]>(base+'/service-visit-fields')]);
+        this.clients.set(clients.map(c=>({...c,confirmed:this.localAcceptance()})));this.clientVisits.set(visits.map(toServiceVisit));this.catalogFields.set([...fields.filter(f=>services.some(s=>s.categoryId===f.categoryId)),...serviceFields]);this.catalogServices.set(services);this.catalogCategories.set(categories.filter(c=>services.some(s=>s.categoryId===c.id)||visits.some(v=>v.categoryId===c.id)));
       }else{
         const base='/provider/businesses/'+encodeURIComponent(String(id));
         const [clients,visits,services,categories]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ActualVisit>(base+'/customer-visits'),this.operations.get<CatalogService[]>(base+'/services'),this.operations.get<Named[]>('/provider/categories')]);
@@ -88,7 +88,7 @@ export class ProviderClientsPreview {
   readonly visitServiceOptions=computed(()=>this.catalogServices().map(row=>({id:row.id,values:{name:row.name}})));
   readonly dynamicFields=signal<(ProviderField & {control:FormControl<string>})[]>([]);
   private makeFields(definitions:ProviderField[],snapshots:ProviderSnapshot[]=[]){return definitions.map(f=>({...f,control:new FormControl(snapshots.find(x=>x.id===f.id)?.value??'',{nonNullable:true})}));}
-  chooseVisitService(id:string){const service=this.catalogServices().find(s=>String(s.id)===id);this.visitService.setValue(service?String(service.id):'');const category=service?String(service.categoryId):'';this.visitCategory.set(category);this.dynamicFields.set(this.makeFields(this.catalogFields().filter(f=>String(f.categoryId)===category)));}
+  chooseVisitService(id:string){const service=this.catalogServices().find(s=>String(s.id)===id);this.visitService.setValue(service?String(service.id):'');const category=service?String(service.categoryId):'';this.visitCategory.set(category);this.dynamicFields.set(this.makeFields(this.catalogFields().filter(f=>String(f.categoryId)===category&&(f.serviceId===undefined||String(f.serviceId)===id))));}
   readonly visitCategoryName=computed(()=> this.catalogCategories().find(row=>String(row.id)===this.visitCategory())?.name??'دسته‌بندی');
   readonly serviceDate=new FormControl(this.localDate(new Date()),{nonNullable:true});
   readonly nextDate=new FormControl('',{nonNullable:true});

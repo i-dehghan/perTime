@@ -214,3 +214,17 @@ test('booking availability defaults and slot choices never cross occupied gaps o
 test('booking date and minute use Tehran even across a UTC day boundary',()=>{
   assert.deepEqual(tehranClock(new Date('2026-12-21T21:15:00Z')),{date:'2026-12-22',minute:45});
 });
+
+import {guideSteps,guideDismissKey,guideProgress} from '../src/features/shared/role-guide-model.ts';
+test('guide steps cover real role-scoped routes in workflow order and role preferences never contain account data',()=>{
+  assert.deepEqual(guideSteps('customer').map(s=>s.route),['/customer/relationships','/customer/businesses','/customer/booking','/customer/check-in','/customer/notifications']);
+  assert.deepEqual(guideSteps('provider').map(s=>s.route),['/provider/setup','/provider/category','/provider/services','/provider/schedule','/provider/relationships','/provider/requests']);
+  assert.equal(guideDismissKey('customer'),'pertime.guide.v1.customer');
+  assert.equal(guideDismissKey('provider'),'pertime.guide.v1.provider');
+  for(const role of ['customer','provider']){
+    const steps=guideSteps(role);
+    assert.ok(steps.every(s=>s.title&&s.description&&s.action&&s.tip&&s.route.startsWith('/'+role+'/')));
+    assert.equal(guideProgress(steps.length-1,steps.length),100);
+  }
+  assert.equal(guideProgress(-2,5),20);assert.equal(guideProgress(99,5),100);assert.equal(guideProgress(0,0),0);
+});

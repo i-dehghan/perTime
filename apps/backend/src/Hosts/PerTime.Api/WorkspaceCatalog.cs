@@ -14,6 +14,8 @@ internal static class WorkspaceCatalog
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoClients (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), Name TEXT NOT NULL)");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoServices (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), CategoryId INTEGER NOT NULL REFERENCES DemoCategories(Id), Name TEXT NOT NULL, IntervalDays INTEGER NOT NULL CHECK(IntervalDays BETWEEN 1 AND 3650))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalInactiveServices (ServiceId INTEGER PRIMARY KEY REFERENCES DemoServices(Id))");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalServiceVisitFields (Id INTEGER PRIMARY KEY AUTOINCREMENT, ServiceId INTEGER NOT NULL REFERENCES DemoServices(Id), Label TEXT NOT NULL, Type TEXT NOT NULL CHECK(Type IN ('text','number','select')), OptionsJson TEXT NOT NULL, IsActive INTEGER NOT NULL DEFAULT 1 CHECK(IsActive IN (0,1)), UNIQUE(ServiceId,Label))");
+
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoClientMobiles (ClientId INTEGER PRIMARY KEY REFERENCES DemoClients(Id), BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), Mobile TEXT NOT NULL, UNIQUE(BusinessId,Mobile))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoClientVisits (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), ClientId INTEGER NOT NULL REFERENCES DemoClients(Id), ServiceId INTEGER NOT NULL REFERENCES DemoServices(Id), CategoryId INTEGER NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, BaseDue TEXT NOT NULL, NextDate TEXT NOT NULL, Note TEXT NOT NULL)");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoFieldDefinitions (Id INTEGER PRIMARY KEY AUTOINCREMENT, CategoryId INTEGER NOT NULL REFERENCES DemoCategories(Id), Label TEXT NOT NULL, Type TEXT NOT NULL, Required INTEGER NOT NULL, OptionsJson TEXT NOT NULL, UNIQUE(CategoryId,Label))");
@@ -127,10 +129,17 @@ internal static class WorkspaceCatalog
             return Results.Ok(new { id });
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapPost("/businesses/{id:int}/category", async Task<IResult> (int id, CategoryInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             if (!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Id={input.CategoryId}").AnyAsync(ct)) return Results.BadRequest();
-            var changed = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBusinessProfiles SET CategoryId={input.CategoryId} WHERE BusinessId={id} AND NOT EXISTS (SELECT 1 FROM DemoServices s WHERE s.BusinessId={id} AND s.CategoryId!={input.CategoryId})",ct);
-            return changed == 0 ? Results.Conflict() : Results.NoContent();
+            if(!await db.Database.SqlQuery<int>($"SELECT BusinessId AS Value FROM DemoBusinessProfiles WHERE BusinessId={id}").AnyAsync(ct))
+                return Results.Conflict(new{reason="profile_required"});
+            // Existing inactive services and their visits/bookings stay in their original category.
+            // A provider must explicitly deactivate incompatible active offers first.
+            if(await db.Database.SqlQuery<int>($"SELECT s.Id AS Value FROM DemoServices s WHERE s.BusinessId={id} AND s.CategoryId!={input.CategoryId} AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id)").AnyAsync(ct))
+                return Results.Conflict(new{reason="active_services"});
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBusinessProfiles SET CategoryId={input.CategoryId} WHERE BusinessId={id}",ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapGet("/businesses/{id:int}/clients", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
@@ -173,21 +182,30 @@ internal static class WorkspaceCatalog
             if (service is null) return Results.NotFound();
             if(input.Id is null && await db.Database.SqlQuery<int>($"SELECT ServiceId AS Value FROM LocalInactiveServices WHERE ServiceId={input.ServiceId}").AnyAsync(ct))return Results.NotFound();
             if (input.Id is null && await db.Database.SqlQuery<int>($"SELECT BusinessId AS Value FROM DemoBusinessProfiles WHERE BusinessId={id} AND CategoryId IS NOT NULL AND CategoryId!={service.CategoryId}").AnyAsync(ct)) return Results.NotFound();
-            var baseline=input.Date.AddDays(service.IntervalDays).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+            var interval=service.IntervalDays;
             var date=input.Date.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
-            var next=input.NextDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)??baseline;
             var note=input.Note??"";
             FieldDefinition[] definitions;
             FieldSnapshot[] previousSnapshots = [];
             if (input.Id is int existingId) {
-                var existing = await db.Database.SqlQuery<string>($"SELECT COALESCE(f.SnapshotJson,'[]') AS Value FROM DemoClientVisits v LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id WHERE v.Id={existingId} AND v.BusinessId={id} AND v.ServiceId={service.Id} AND ({WorkspaceConsent.IsLegacyProvider(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=v.ClientId))").SingleOrDefaultAsync(ct);
+                var existing = await db.Database.SqlQuery<HistoricVisit>($"SELECT v.Date,v.BaseDue,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson FROM DemoClientVisits v LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id WHERE v.Id={existingId} AND v.BusinessId={id} AND v.ServiceId={service.Id} AND ({WorkspaceConsent.IsLegacyProvider(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=v.ClientId))").SingleOrDefaultAsync(ct);
                 if (existing is null) return Results.NotFound();
-                previousSnapshots = ReadSnapshots(existing);
+                previousSnapshots = ReadSnapshots(existing.SnapshotJson);
+                // Recurrence changes apply to new visits. Historic edits retain their original
+                // interval from the saved dates instead of using today's service configuration.
+                var oldDate=DateOnly.ParseExact(existing.Date,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+                var oldDue=DateOnly.ParseExact(existing.BaseDue,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+                interval=oldDue.DayNumber-oldDate.DayNumber;
                 definitions = previousSnapshots.Select(f => new FieldDefinition(f.Id,service.CategoryId,f.Label,f.Type,f.Required,f.Options)).ToArray();
             } else {
                 var rows = await db.Database.SqlQuery<FieldRow>($"SELECT Id,CategoryId,Label,Type,Required,OptionsJson FROM DemoFieldDefinitions WHERE CategoryId={service.CategoryId} ORDER BY Id").ToListAsync(ct);
-                definitions = rows.Select(ToDefinition).ToArray();
+                var ownFields=await db.Database.SqlQuery<ServiceFieldRow>($"SELECT Id,ServiceId,Label,Type,OptionsJson,IsActive FROM LocalServiceVisitFields WHERE ServiceId={service.Id} AND IsActive=1 ORDER BY Id").ToListAsync(ct);
+                // Admin category field IDs are positive; service-specific definition IDs are
+                // projected negatively. Both are stored as immutable historical snapshots.
+                definitions = rows.Select(ToDefinition).Concat(ownFields.Select(f=>new FieldDefinition(-f.Id,service.CategoryId,f.Label,f.Type,false,JsonSerializer.Deserialize<string[]>(f.OptionsJson)??[]))).ToArray();
             }
+            var baseline=input.Date.AddDays(interval).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+            var next=input.NextDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)??baseline;
             var values = input.Fields ?? previousSnapshots.Select(f => new FieldValue(f.Id,f.Value)).ToArray();
             if (values.Length > 100 || values.Any(v => v is null) || values.Select(v => v.Id).Distinct().Count() != values.Length || values.Any(v => !definitions.Any(d => d.Id == v.Id))) return Results.BadRequest();
             var snapshots = new List<FieldSnapshot>();
@@ -222,20 +240,82 @@ internal static class WorkspaceCatalog
             if(input.IsActive is not bool active)return Results.BadRequest();
             await using var tx=await db.Database.BeginTransactionAsync(ct);
             if(!await Owns(db,id,user,ct)||!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE Id={serviceId} AND BusinessId={id}").AnyAsync(ct))return Results.NotFound();
+            if(active && await db.Database.SqlQuery<int>($"SELECT s.Id AS Value FROM DemoServices s JOIN DemoBusinessProfiles p ON p.BusinessId=s.BusinessId WHERE s.Id={serviceId} AND s.BusinessId={id} AND p.CategoryId IS NOT NULL AND p.CategoryId<>s.CategoryId").AnyAsync(ct))
+                return Results.Conflict(new{reason="service_category"});
             if(active)await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM LocalInactiveServices WHERE ServiceId={serviceId}",ct);
             else await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalInactiveServices(ServiceId) VALUES({serviceId}) ON CONFLICT(ServiceId) DO NOTHING",ct);
             await tx.CommitAsync(ct);return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("provider"));
         api.MapPost("/businesses/{id:int}/services", async Task<IResult> (int id, ServiceInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
-            if (!Valid(input.Name) || input.IntervalDays is < 1 or > 3650) return Results.BadRequest();
+            if (!Valid(input.Name) || input.Name!.Any(char.IsControl) || input.IntervalDays is < 1 or > 3650) return Results.BadRequest();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
             if (!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Id={input.CategoryId}").AnyAsync(ct)) return Results.BadRequest();
-            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE BusinessId={id} AND Name={input.Name!.Trim()}").AnyAsync(ct))return Results.Conflict();
+            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE BusinessId={id} AND CategoryId={input.CategoryId} AND Name={input.Name!.Trim()}").AnyAsync(ct))return Results.Conflict();
             var inserted=await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoServices(BusinessId,CategoryId,Name,IntervalDays) SELECT {id},{input.CategoryId},{input.Name!.Trim()},{input.IntervalDays} WHERE NOT EXISTS (SELECT 1 FROM DemoBusinessProfiles p WHERE p.BusinessId={id} AND p.CategoryId IS NOT NULL AND p.CategoryId!={input.CategoryId})",ct);
-            return inserted==1?Results.NoContent():Results.NotFound();
+            if(inserted!=1)return Results.NotFound();
+            await tx.CommitAsync(ct);return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
+        api.MapPost("/businesses/{id:int}/services/{serviceId:int}",async Task<IResult> (int id,int serviceId,ServiceEditInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            if(!Valid(input.Name)||input.Name!.Any(char.IsControl)||input.IntervalDays is <1 or >3650)return Results.BadRequest();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            if(!await Owns(db,id,user,ct))return Results.NotFound();
+            var service=await db.Database.SqlQuery<ServiceRow>($"SELECT Id,Name,CategoryId,IntervalDays FROM DemoServices WHERE Id={serviceId} AND BusinessId={id}").SingleOrDefaultAsync(ct);
+            if(service is null)return Results.NotFound();
+            if(!await IsOffered(db,id,serviceId,ct))return Results.Conflict(new{reason="service_category"});
+            var label=input.Name!.Trim();
+            // The booking list still joins the service label live. Do not silently rename
+            // any historical booking; recurrence can still change for future visits.
+            if(label!=service.Name&&await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBookings WHERE BusinessId={id} AND ServiceId={serviceId}").AnyAsync(ct))
+                return Results.Conflict(new{reason="booking_history"});
+            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE BusinessId={id} AND CategoryId={service.CategoryId} AND Name={label} AND Id<>{serviceId}").AnyAsync(ct))
+                return Results.Conflict(new{reason="duplicate_name"});
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoServices SET Name={label},IntervalDays={input.IntervalDays} WHERE Id={serviceId} AND BusinessId={id}",ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
+        api.MapGet("/businesses/{id:int}/service-visit-fields",async Task<IResult> (int id,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            if(!await Owns(db,id,user,ct))return Results.NotFound();
+            var rows=await db.Database.SqlQuery<ActiveServiceFieldRow>($"SELECT f.Id,s.Id AS ServiceId,s.CategoryId,f.Label,f.Type,f.OptionsJson FROM LocalServiceVisitFields f JOIN DemoServices s ON s.Id=f.ServiceId LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=s.BusinessId WHERE s.BusinessId={id} AND f.IsActive=1 AND (p.CategoryId IS NULL OR p.CategoryId=s.CategoryId) AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id) ORDER BY s.Id,f.Id").ToListAsync(ct);
+            return Results.Ok(rows.Select(f=>new{id=-f.Id,f.ServiceId,f.CategoryId,f.Label,f.Type,required=false,options=JsonSerializer.Deserialize<string[]>(f.OptionsJson)??[]}));
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
+        api.MapGet("/businesses/{id:int}/services/{serviceId:int}/fields",async Task<IResult> (int id,int serviceId,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            if(!await Owns(db,id,user,ct)||!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE Id={serviceId} AND BusinessId={id}").AnyAsync(ct))return Results.NotFound();
+            var rows=await db.Database.SqlQuery<ServiceFieldRow>($"SELECT Id,ServiceId,Label,Type,OptionsJson,IsActive FROM LocalServiceVisitFields WHERE ServiceId={serviceId} ORDER BY Id").ToListAsync(ct);
+            return Results.Ok(rows.Select(f=>new{f.Id,f.ServiceId,f.Label,f.Type,f.IsActive,required=false,options=JsonSerializer.Deserialize<string[]>(f.OptionsJson)??[]}));
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
+        api.MapPost("/businesses/{id:int}/services/{serviceId:int}/fields",async Task<IResult> (int id,int serviceId,ServiceFieldInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            if(!Valid(input.Label)||input.Label!.Any(char.IsControl)||input.Type is not ("text" or "number" or "select"))return Results.BadRequest();
+            var options=input.Options??[];
+            if(options.Length>30||options.Any(o=>!Valid(o)||o.Any(char.IsControl)))return Results.BadRequest();
+            options=options.Select(o=>o.Trim()).ToArray();
+            if(options.Distinct().Count()!=options.Length||(input.Type=="select"?options.Length<2:options.Length!=0))return Results.BadRequest();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            if(!await Owns(db,id,user,ct))return Results.NotFound();
+            var service=await db.Database.SqlQuery<ServiceRow>($"SELECT Id,Name,CategoryId,IntervalDays FROM DemoServices WHERE Id={serviceId} AND BusinessId={id}").SingleOrDefaultAsync(ct);
+            if(service is null)return Results.NotFound();
+            if(!await IsOffered(db,id,serviceId,ct))return Results.Conflict();
+            var label=input.Label!.Trim();
+            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoFieldDefinitions WHERE CategoryId={service.CategoryId} AND Label={label}").AnyAsync(ct))return Results.Conflict();
+            var total=await db.Database.SqlQuery<int>($"SELECT (SELECT COUNT(*) FROM DemoFieldDefinitions WHERE CategoryId={service.CategoryId})+(SELECT COUNT(*) FROM LocalServiceVisitFields WHERE ServiceId={serviceId}) AS Value").SingleAsync(ct);
+            if(total>=100)return Results.Conflict();
+            var json=JsonSerializer.Serialize(options);
+            var inserted=await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalServiceVisitFields(ServiceId,Label,Type,OptionsJson) VALUES({serviceId},{label},{input.Type},{json}) ON CONFLICT(ServiceId,Label) DO NOTHING",ct);
+            if(inserted==0)return Results.Conflict();
+            await tx.CommitAsync(ct);return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
+        api.MapPost("/businesses/{id:int}/services/{serviceId:int}/fields/{fieldId:int}/active",async Task<IResult> (int id,int serviceId,int fieldId,ServiceActiveInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            if(input.IsActive is not bool active)return Results.BadRequest();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            if(!await Owns(db,id,user,ct)||!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE Id={serviceId} AND BusinessId={id}").AnyAsync(ct))return Results.NotFound();
+            var field=await db.Database.SqlQuery<ServiceFieldRow>($"SELECT Id,ServiceId,Label,Type,OptionsJson,IsActive FROM LocalServiceVisitFields WHERE Id={fieldId} AND ServiceId={serviceId}").SingleOrDefaultAsync(ct);
+            if(field is null)return Results.NotFound();
+            if(active && (!await IsOffered(db,id,serviceId,ct) || await db.Database.SqlQuery<int>($"SELECT d.Id AS Value FROM DemoFieldDefinitions d JOIN DemoServices s ON s.CategoryId=d.CategoryId WHERE s.Id={serviceId} AND d.Label={field.Label}").AnyAsync(ct)))return Results.Conflict();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE LocalServiceVisitFields SET IsActive={active} WHERE Id={fieldId} AND ServiceId={serviceId}",ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("provider"));
     }
     private static Task<bool> Owns(WorkspaceDb db,int id,ClaimsPrincipal user,CancellationToken ct) => db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={Owner(user)}").AnyAsync(ct);
+    private static Task<bool> IsOffered(WorkspaceDb db,int id,int serviceId,CancellationToken ct)=>db.Database.SqlQuery<int>($"SELECT s.Id AS Value FROM DemoServices s JOIN DemoBusinessProfiles p ON p.BusinessId=s.BusinessId AND p.CategoryId=s.CategoryId WHERE s.Id={serviceId} AND s.BusinessId={id} AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id)").AnyAsync(ct);
     private static FieldDefinition ToDefinition(FieldRow row) => new(row.Id,row.CategoryId,row.Label,row.Type,row.Required,JsonSerializer.Deserialize<string[]>(row.OptionsJson) ?? []);
     private static FieldSnapshot[] ReadSnapshots(string json) => JsonSerializer.Deserialize<FieldSnapshot[]>(json) ?? [];
     private static bool ValidField(FieldDefinition field,string value) => value.Length == 0 ? !field.Required : value.Length <= 200 && (field.Type switch {
@@ -269,4 +349,9 @@ internal static class WorkspaceCatalog
     internal sealed record ServiceRow(int Id,string Name,int CategoryId,int IntervalDays);
     internal sealed record ServiceManagementRow(int Id,string Name,int CategoryId,int IntervalDays,bool IsActive);
     private sealed record ServiceActiveInput(bool? IsActive);
+    private sealed record HistoricVisit(string Date,string BaseDue,string SnapshotJson);
+    private sealed record ServiceEditInput(string? Name,int IntervalDays);
+    private sealed record ServiceFieldInput(string? Label,string? Type,string[]? Options);
+    private sealed record ServiceFieldRow(int Id,int ServiceId,string Label,string Type,string OptionsJson,bool IsActive);
+    private sealed record ActiveServiceFieldRow(int Id,int ServiceId,int CategoryId,string Label,string Type,string OptionsJson);
 }

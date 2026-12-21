@@ -83,6 +83,23 @@ Local check-in generates a business-bound one-use QR/passcode that expires
 after two minutes, is stored only as a digest, and can be redeemed by that
 business through scanning or manual entry while customer consent remains active.
 
+### First visit to each panel
+
+The **Getting started** card on each dashboard offers steps with direct links.
+It can be dismissed independently for each panel on the current browser and
+reopened from the dashboard without modifying any business or customer records.
+
+New provider: **Business profile → Category → Services → Work schedule → Invite
+customers**. A customer accepts the invitation in their own panel before using
+the business, booking a free time, or showing a check-in code.
+
+In the local SQLite catalog, a **category** is the business type (barber);
+a **service** is something bookable (groom haircut); a **visit field** records a
+detail for that service (hairstyle). Administrators manage category-wide fields
+and owners can add optional service fields without changing the historical
+visit snapshot. To change a business category, first deactivate incompatible
+active offerings explicitly. Previous appointments and history remain intact.
+
 ### Local business membership
 A provider opens **Request customer membership** on their dashboard or the
 client list, selects their own business and submits the customer's mobile.

@@ -5,6 +5,7 @@ import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi, type NamedRow, type VisitRow, toServiceVisit } from '../live/workspace-api';
 import type { Client, ServiceVisit } from '../design-preview/provider-client-model';
 import { BookingPanel } from '../shared/booking-panel';
+import { RoleGuide } from '../shared/role-guide';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -17,7 +18,7 @@ type DashboardClient=Omit<Client,'id'>&{id:DashboardId};
 type DashboardVisit=Omit<ServiceVisit,'id'|'clientId'|'customFields'>&{id:DashboardId;clientId:DashboardId;customFields:{id:DashboardId;label:string;value:string}[]};
 interface ProviderOperationVisit {id:string;clientId:string;service:string;date:string;nextDate:string;note:string;categoryId:string;serviceId:string;customFields:{id:DashboardId;label:string;value:string}[]}
 interface ProviderDue {visitId:string;relationshipId:string;serviceId:string;serviceName:string;visitedOn:string;effectiveDue:string}
-@Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel,WeeklyDueRing],templateUrl:'./provider-operations.html'})
+@Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel,WeeklyDueRing,RoleGuide],templateUrl:'./provider-operations.html'})
 export class ProviderOperationsPreview {
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';

@@ -93,12 +93,42 @@ with sync_playwright() as pw:
         assert replay.status==401
         return me["accountId"]
     customer=otp("customer","09000001001")
+    if args.sqlite:
+        guide=page.locator("pertime-role-guide")
+        expect(guide.get_by_text("به پنل مشتریان خوش آمدید",exact=True)).to_be_visible(timeout=30000)
+        expect(guide.get_by_role("heading",name="درخواست عضویت را بررسی کنید")).to_be_visible()
+        guide.get_by_role("button",name="بعدی",exact=True).click()
+        expect(guide.get_by_role("heading",name="کسب‌وکارهای خود را پیدا کنید")).to_be_visible()
+        guide.get_by_role("link",name="باز کردن فهرست کسب‌وکار").click()
+        expect(page).to_have_url(args.base+"/#/customer/businesses")
+        page.goto(args.base+"/#/customer/home")
+        expect(guide.get_by_role("heading",name="کسب‌وکارهای خود را پیدا کنید")).to_be_visible()
+        guide.get_by_role("button",name="بستن راهنما").click()
+        page.reload()
+        expect(guide.get_by_role("button",name="راهنمای شروع",exact=True)).to_be_visible()
+        guide.get_by_role("button",name="راهنمای شروع",exact=True).click()
+        expect(guide.get_by_role("heading",name="درخواست عضویت را بررسی کنید")).to_be_visible()
+        guide.get_by_role("button",name="فعلاً ادامه نمی‌دهم").click()
+        assert page.evaluate("localStorage.getItem('pertime.guide.v1.customer')")== "dismissed"
+        assert page.evaluate("localStorage.getItem('pertime.guide.v1.provider')") is None
     response=read(args.base+("/api/v1/workspace/customer/businesses" if args.sqlite else "/api/v1/operations/customer/businesses"))
     businesses=response.json()["businesses"] if args.sqlite else response.json()
     assert response.ok and len(businesses)==6, "Seeded customer should have real consent-scoped businesses"
     provider=otp("provider","09000002001",clear=not args.sqlite)
     assert provider!=customer
     if args.sqlite:
+        guide=page.locator("pertime-role-guide")
+        expect(guide.get_by_text("به پنل کسب‌وکار خوش آمدید",exact=True)).to_be_visible(timeout=30000)
+        expect(guide.get_by_role("heading",name="اطلاعات کسب‌وکار را ثبت کنید")).to_be_visible()
+        page.set_viewport_size({"width":320,"height":700})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+        page.set_viewport_size({"width":390,"height":844})
+        for _ in range(5):guide.get_by_role("button",name="بعدی",exact=True).click()
+        expect(guide.get_by_role("heading",name="نوبت‌ها و پذیرش مشتری را مدیریت کنید")).to_be_visible()
+        guide.get_by_role("button",name="پایان راهنما",exact=True).click()
+        page.reload()
+        expect(guide.get_by_role("button",name="راهنمای شروع",exact=True)).to_be_visible()
+        assert page.evaluate("localStorage.getItem('pertime.guide.v1.provider')")=="dismissed"
         response=read(args.base+"/api/v1/workspace/businesses",headers={"X-PerTime-Panel":"provider"})
         assert response.ok and len(response.json())==1, "Provider must own only their seeded business"
         business_id=str(response.json()[0]["id"])

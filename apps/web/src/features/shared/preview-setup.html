@@ -19,18 +19,75 @@
     @if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/category">ادامه</a>}
   }@else if(businessId()===null){<a class="menu" routerLink="/provider/setup">ثبت یا انتخاب کسب‌وکار</a>}
   @else if(key==='category'){
-    <div class="categories">@for(c of serverCategories();track c.id){<button type="button" [disabled]="busy()" [attr.aria-pressed]="serverCategory()===c.id" (click)="saveCategory(c.id)">{{categoryLabel(c)}}</button>}@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
-    @if(serverCategory()!==null){<a class="action" routerLink="/provider/services">ادامه</a>}
+    <section class="provider-category-picker">
+      <h2>دسته‌بندی کسب‌وکار</h2>
+      <p class="category-current">دسته فعلی: <strong>{{currentCategoryName()}}</strong></p>
+      <p>نوع فعالیت را انتخاب کنید و سپس ذخیره را بزنید.</p>
+      <div class="categories" aria-label="انتخاب دسته‌بندی">@for(c of serverCategories();track c.id){
+        <button class="category-card" type="button" [disabled]="busy()" [attr.aria-pressed]="draftCategory()===c.id" (click)="chooseServerCategory(c.id)">{{categoryLabel(c)}}</button>
+      }@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
+      @if(conflictingServices().length){
+        <div class="category-conflict" role="status"><h3>خدمات دسته قبلی</h3>
+          <p>برای تغییر دسته، خدمات فعال زیر را خودتان غیرفعال کنید. مراجعات و نوبت‌های ثبت‌شده حذف نمی‌شوند.</p>
+          @for(service of conflictingServices();track service.id){<article class="service-management"><strong>{{service.name}}</strong><button class="panel-link" type="button" [disabled]="busy()" (click)="setServiceActive(service)">غیرفعال‌سازی</button></article>}
+        </div>
+      }
+      <div class="category-actions"><button class="action" type="button" [disabled]="busy()||draftCategory()===null||conflictingServices().length>0" (click)="saveCategory()">ذخیره دسته‌بندی</button>
+       @if(serverCategory()!==null){<a class="panel-link" routerLink="/provider/services" [queryParams]="{businessId:businessId()}">مدیریت خدمات</a>}</div>
+      @if(notice()){<p role="status">{{notice()}}</p>}
+    </section>
   }@else if(key==='schedule'){
     @if(scheduleReady()){<ng-container *ngTemplateOutlet="hoursForm"/>}@if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/home">ادامه</a>}
   }@else if(key==='services'){
-    @if(serverCategory()===null){<a class="menu" routerLink="/provider/category">انتخاب دسته‌بندی</a>}@else{
-      <form (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120"></label><label>تناوب (روز)<input type="number" min="1" max="3650" [formControl]="interval" required></label><button type="submit" [disabled]="busy()">ثبت خدمت</button></form>
+    @if(serverCategory()===null){<a class="menu" routerLink="/provider/category" [queryParams]="{businessId:businessId()}">انتخاب دسته‌بندی</a>}@else{
+    <section class="provider-service-editor">
+      <h2>{{editingServiceId()===null?'ثبت خدمت جدید':'ویرایش خدمت'}}</h2>
+      <p>دسته‌بندی فعلی: <strong>{{currentCategoryName()}}</strong></p>
+      <form class="service-form" (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120" placeholder="مثلاً پیرایش داماد"></label><label>تناوب (روز)<input type="number" min="1" max="3650" [formControl]="interval" required></label>
+        <div class="category-actions"><button type="submit" [disabled]="busy()">{{editingServiceId()===null?'ثبت خدمت':'ذخیره ویرایش'}}</button>
+        @if(editingServiceId()!==null){<button class="panel-link" type="button" [disabled]="busy()" (click)="cancelServiceEdit()">انصراف</button>}</div>
+      </form>
+      @if(editingServiceId()!==null){<p class="service-hint">تناوب جدید برای مراجعات آینده است. نام خدمات دارای سابقه نوبت برای حفظ عنوان قبلی تغییر نمی‌کند.</p>}
       <section class="info" aria-label="خدمات ثبت‌شده"><h2>خدمات ثبت‌شده</h2>
-      @for(service of serverServices();track service.id){<article class="service-management"><div><strong>{{service.name}}</strong><small>هر {{service.intervalDays.toLocaleString('fa-IR')}} روز · {{service.isActive===false?'غیرفعال':'فعال'}}</small></div><button class="panel-link" type="button" [disabled]="busy()" (click)="setServiceActive(service)">{{service.isActive===false?'فعال‌سازی':'غیرفعال‌سازی'}}</button></article>}@empty{<p>خدمتی ثبت نشده است.</p>}
-      <p>غیرفعال‌سازی خدمت از ثبت نوبت یا مراجعه جدید جلوگیری می‌کند و اطلاعات قبلی حذف نمی‌شوند.</p>
-      @if(notice()){<p role="status">{{notice()}}</p>}</section>
-      @if(serverServices().length){<a class="action" routerLink="/provider/schedule">ادامه</a>}
+        @for(service of serverServices();track service.id){
+          <article class="service-management">
+            <div><strong>{{service.name}}</strong><small>{{categoryName(service.categoryId)}} · هر {{service.intervalDays.toLocaleString('fa-IR')}} روز · {{service.isActive===false?'غیرفعال':'فعال'}}</small></div>
+            <div class="service-actions">
+              <button class="panel-link" type="button" [disabled]="busy()||(service.isActive===false&&service.categoryId!==serverCategory())" (click)="setServiceActive(service)">{{service.isActive===false?'فعال‌سازی':'غیرفعال‌سازی'}}</button>
+              @if(!productionSchedule()){
+                <button class="panel-link" type="button" [disabled]="busy()||service.isActive===false||service.categoryId!==serverCategory()" (click)="editService(service)">ویرایش خدمت</button>
+                <button class="panel-link" type="button" [disabled]="busy()" (click)="openServiceFields(service)">فیلدهای اختصاصی</button>
+              }
+            </div>
+          </article>
+        }@empty{<p>خدمتی ثبت نشده است.</p>}
+        <p>غیرفعال‌سازی خدمت از ثبت نوبت یا مراجعه جدید جلوگیری می‌کند و اطلاعات قبلی حذف نمی‌شوند.</p>
+      </section>
+      @if(fieldService();as service){
+        <section class="service-fields info" aria-label="فیلدهای اختصاصی خدمت">
+          <div class="category-actions"><h2>فیلدهای {{service.name}}</h2><button class="panel-link" type="button" [disabled]="busy()" (click)="closeServiceFields()">بستن</button></div>
+          <p>فیلدهای دسته از طرف سامانه تعیین می‌شوند. فیلدهای جدید شما اختیاری و فقط متعلق به همین خدمت هستند.</p>
+          @if(inheritedFields().length){<h3>فیلدهای دسته‌بندی</h3><ul>@for(f of inheritedFields();track f.id){<li>{{f.label}} · {{fieldTypeName(f.type)}} · {{f.required?'الزامی':'اختیاری'}}</li>}</ul>}
+          <h3>فیلدهای اختصاصی این خدمت</h3>
+          @for(field of serviceFields();track field.id){
+            <article class="service-management"><div><strong>{{field.label}}</strong><small>{{fieldTypeName(field.type)}} · اختیاری · {{field.isActive?'فعال':'غیرفعال'}}</small>
+              @if(field.options.length){<small>{{field.options.join('، ')}}</small>}</div>
+              <button class="panel-link" type="button" [disabled]="busy()||(!field.isActive&&!canAddField())" (click)="setFieldActive(field)">{{field.isActive?'غیرفعال‌سازی فیلد':'فعال‌سازی فیلد'}}</button></article>
+          }@empty{<p>فیلد اختصاصی ثبت نشده است.</p>}
+          @if(canAddField()){
+            <form class="service-field-form" (submit)="$event.preventDefault();addServiceField()">
+              <label>عنوان فیلد<input [formControl]="fieldLabel" maxlength="120" required placeholder="مثلاً مدل پیرایش"></label>
+              <label>نوع فیلد<select [formControl]="fieldType"><option value="text">متنی</option><option value="number">عددی</option><option value="select">انتخابی</option></select></label>
+              @if(fieldType.value==='select'){<label>گزینه‌های فیلد<input [formControl]="fieldOptions" placeholder="با ویرگول جدا کنید"></label>}
+              <button type="submit" [disabled]="busy()">افزودن فیلد اختیاری</button>
+            </form>
+          }@else{<p>این خدمت در دسته فعال کسب‌وکار عرضه نمی‌شود؛ فقط می‌توانید فیلدهای قبلی را مشاهده یا غیرفعال کنید.</p>}
+          <p>تغییر وضعیت فیلد فقط بر فرم مراجعات جدید اثر می‌گذارد. اطلاعات مراجعات قبلی حفظ می‌شوند.</p>
+        </section>
+      }
+      @if(notice()){<p role="status">{{notice()}}</p>}
+      @if(hasActiveService()){<a class="action" routerLink="/provider/schedule" [queryParams]="{businessId:businessId()}">ادامه</a>}
+    </section>
     }
   }
 }@else{
