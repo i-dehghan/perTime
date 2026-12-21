@@ -6,6 +6,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
 {
     public DbSet<Account> Accounts=>Set<Account>();
     public DbSet<AccountRole> AccountRoles=>Set<AccountRole>();
+    public DbSet<AccountSession> AccountSessions=>Set<AccountSession>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
@@ -25,12 +26,18 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     {
         m.HasDefaultSchema("pertime");
         m.Entity<Account>(b=>{
-            b.ToTable("accounts",t=>t.HasCheckConstraint("ck_account_mobile","\"Mobile\" ~ '^09[0-9]{9}$'"));
-            b.HasKey(x=>x.Id);b.Property(x=>x.Mobile).HasMaxLength(11).IsRequired();b.HasIndex(x=>x.Mobile).IsUnique();b.Property(x=>x.DisplayName).HasMaxLength(120).IsRequired();
+            b.ToTable("accounts",t=>t.HasCheckConstraint("ck_account_mobile","\"Mobile\" ~ '^[+]989[0-9]{9}$'"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Mobile).HasMaxLength(13).IsRequired();b.HasIndex(x=>x.Mobile).IsUnique();b.Property(x=>x.DisplayName).HasMaxLength(120).IsRequired();
         });
         m.Entity<AccountRole>(b=>{
             b.ToTable("account_roles",t=>t.HasCheckConstraint("ck_account_role","\"Role\" IN ('customer','provider','admin')"));
             b.HasKey(x=>new{x.AccountId,x.Role});b.Property(x=>x.Role).HasMaxLength(20);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<AccountSession>(b=>{
+            b.ToTable("account_sessions",t=>t.HasCheckConstraint("ck_account_session_dates","\"ExpiresUtc\" > \"IssuedUtc\" AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\")"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Role).HasMaxLength(20);b.Property(x=>x.TokenDigest).HasMaxLength(64).IsRequired();
+            b.HasIndex(x=>x.TokenDigest).IsUnique();b.HasIndex(x=>new{x.AccountId,x.ExpiresUtc});
+            b.HasOne<AccountRole>().WithMany().HasForeignKey(x=>new{x.AccountId,x.Role}).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
             b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));
@@ -43,10 +50,10 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         });
         m.Entity<CustomerRelationship>(b=>{
             b.ToTable("customer_relationships",t=>{
-                t.HasCheckConstraint("ck_relationship_mobile","\"Mobile\" ~ '^09[0-9]{9}$'");
+                t.HasCheckConstraint("ck_relationship_mobile","\"Mobile\" ~ '^[+]989[0-9]{9}$'");
                 t.HasCheckConstraint("ck_relationship_consent","\"ConsentState\" IN ('pending','granted','revoked') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
             });
-            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Mobile).HasMaxLength(11);b.Property(x=>x.DisplayName).HasMaxLength(120);b.Property(x=>x.ConsentState).HasMaxLength(16);
+            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Mobile).HasMaxLength(13);b.Property(x=>x.DisplayName).HasMaxLength(120);b.Property(x=>x.ConsentState).HasMaxLength(16);
             b.HasIndex(x=>new{x.BusinessId,x.Mobile}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.CustomerAccountId}).IsUnique().HasFilter("\"CustomerAccountId\" IS NOT NULL");b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<BusinessService>(b=>{

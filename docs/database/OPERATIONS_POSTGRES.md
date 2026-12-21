@@ -55,3 +55,10 @@ consent state, cross-business foreign keys, interval/work-hour constraints and
 notification-source uniqueness using synthetic records. Never run this fixture
 against an existing operational database. Production migration and access
 policies require separate authorization.
+
+Stage 33A adds the `account_sessions` table and migrates Stage 32 mobile values
+losslessly from national 09... to the already-defined Identity E.164 format.
+Session tokens are generated randomly, stored only as digests, role-bound,
+time-limited by an explicit caller policy and revocable. The tested session store
+is not by itself a production authentication deployment. Do not execute OTP
+activation or deliver external SMS while the identity policy approval is pending.

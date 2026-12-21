@@ -12,8 +12,8 @@ await db.Database.MigrateAsync();await db.Database.MigrateAsync();
 if((await db.Database.GetPendingMigrationsAsync()).Any()||!(await db.Database.GetAppliedMigrationsAsync()).Any()) throw new Exception("Migration missing.");
 Console.WriteLine("Operations migrations applied twice; no pending migration.");
 var now=DateTimeOffset.UtcNow;
-var owner=new Account{Id=Guid.NewGuid(),Mobile="09000000001",DisplayName="Synthetic provider",CreatedUtc=now};
-var customer=new Account{Id=Guid.NewGuid(),Mobile="09000000002",DisplayName="Synthetic customer",CreatedUtc=now};
+var owner=new Account{Id=Guid.NewGuid(),Mobile="+989000000001",DisplayName="Synthetic provider",CreatedUtc=now};
+var customer=new Account{Id=Guid.NewGuid(),Mobile="+989000000002",DisplayName="Synthetic customer",CreatedUtc=now};
 var cat=new ServiceCategory{Id=Guid.NewGuid(),Name="Synthetic service"};
 var b1=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,CategoryId=cat.Id,Name="Synthetic one",CreatedUtc=now};
 var b2=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,CategoryId=cat.Id,Name="Synthetic two",CreatedUtc=now};
@@ -31,7 +31,7 @@ async Task Reject(object entity,string description)
 }
 await Reject(new Account{Id=Guid.NewGuid(),Mobile=owner.Mobile,DisplayName="Duplicate",CreatedUtc=now},"duplicate account mobile");
 await Reject(new AccountRole{AccountId=owner.Id,Role="unknown"},"unsupported role");
-await Reject(new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=b2.Id,Mobile="09000000003",DisplayName="Pending",ConsentState="granted",CreatedUtc=now},"granted consent without account/timestamp");
+await Reject(new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=b2.Id,Mobile="+989000000003",DisplayName="Pending",ConsentState="granted",CreatedUtc=now},"granted consent without account/timestamp");
 await Reject(new BusinessService{Id=Guid.NewGuid(),BusinessId=b1.Id,CategoryId=cat.Id,Name="Invalid interval",IntervalDays=0},"invalid service interval");
 await Reject(new ServiceVisit{Id=Guid.NewGuid(),BusinessId=b1.Id,CustomerRelationshipId=relation.Id,BusinessServiceId=svc2.Id,ServiceName="Cross tenant",VisitedOn=date,BaseDue=date.AddDays(1),ProviderDue=date.AddDays(1),CreatedUtc=now},"cross-business visit");
 var visit=new ServiceVisit{Id=Guid.NewGuid(),BusinessId=b1.Id,CustomerRelationshipId=relation.Id,BusinessServiceId=svc1.Id,ServiceName=svc1.Name,VisitedOn=date,BaseDue=date.AddDays(30),ProviderDue=date.AddDays(30),CreatedUtc=now};
@@ -43,3 +43,21 @@ db.Notifications.Add(msg);await db.SaveChangesAsync();db.ChangeTracker.Clear();
 await Reject(new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer.Id,BusinessId=b1.Id,SourceKey=msg.SourceKey,Kind="reminder",Message="Duplicate",CreatedUtc=now},"duplicate reminder source");
 if(await db.Visits.CountAsync()!=1||await db.Notifications.CountAsync()!=1)throw new Exception("Valid synthetic records not retained.");
 Console.WriteLine("PostgreSQL operations persistence, referential integrity and constraint checks passed.");
+db.AccountRoles.Add(new AccountRole{AccountId=customer.Id,Role="customer"});await db.SaveChangesAsync();
+var clock=new AdjustableClock(now);var store=new AccountSessions(db,clock);
+if(await store.IssueAsync(customer.Id,"admin",TimeSpan.FromHours(1),default) is not null)throw new Exception("Unassigned role issued.");
+var session=await store.IssueAsync(customer.Id,"customer",TimeSpan.FromHours(1),default)??throw new Exception("Session not issued.");
+var stored=await db.AccountSessions.AsNoTracking().SingleAsync(s=>s.Id==session.Identity.SessionId);
+if(stored.TokenDigest==session.Token||stored.TokenDigest.Length!=64||await store.ValidateAsync(session.Token,default) is null)throw new Exception("Session token persistence invalid.");
+if(await store.ValidateAsync("bad-token",default) is not null)throw new Exception("Invalid token accepted.");
+clock.Now=now.AddHours(2);
+if(await store.ValidateAsync(session.Token,default) is not null)throw new Exception("Expired session accepted.");
+clock.Now=now.AddMinutes(2);
+await store.RevokeAsync(session.Token,default);await store.RevokeAsync(session.Token,default);
+if(await store.ValidateAsync(session.Token,default) is not null)throw new Exception("Revoked session accepted.");
+Console.WriteLine("Opaque session issue, role validation, expiration, digest storage and revocation passed.");
+sealed class AdjustableClock(DateTimeOffset now):TimeProvider
+{
+    public DateTimeOffset Now {get;set;}=now;
+    public override DateTimeOffset GetUtcNow()=>Now;
+}

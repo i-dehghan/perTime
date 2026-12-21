@@ -159,3 +159,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 32 — PostgreSQL persistence
 - Add dependency-free operations domain, EF PostgreSQL schema and initial additive migration with scoped foreign keys and data constraints.
 - Add explicit local migration command and PostgreSQL persistence regression suite; preserve previous data and migrations.
+
+## Step 33A — Session persistence foundation (partial)
+- Add opaque account-session persistence, revocation and expiry checks with existing account-role membership.
+- Align stored mobile canonical format with Identity and preserve Stage 32 account/relationship rows through a verified non-destructive conversion. OTP/session activation remains approval-gated.

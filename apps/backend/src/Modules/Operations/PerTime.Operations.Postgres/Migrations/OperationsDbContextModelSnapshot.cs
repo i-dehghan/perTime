@@ -39,8 +39,8 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.Property<string>("Mobile")
                         .IsRequired()
-                        .HasMaxLength(11)
-                        .HasColumnType("character varying(11)");
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
 
                     b.HasKey("Id");
 
@@ -49,7 +49,7 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("accounts", "pertime", t =>
                         {
-                            t.HasCheckConstraint("ck_account_mobile", "\"Mobile\" ~ '^09[0-9]{9}$'");
+                            t.HasCheckConstraint("ck_account_mobile", "\"Mobile\" ~ '^[+]989[0-9]{9}$'");
                         });
                 });
 
@@ -67,6 +67,49 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("account_roles", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_account_role", "\"Role\" IN ('customer','provider','admin')");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.AccountSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RevokedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TokenDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenDigest")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "ExpiresUtc");
+
+                    b.HasIndex("AccountId", "Role");
+
+                    b.ToTable("account_sessions", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_account_session_dates", "\"ExpiresUtc\" > \"IssuedUtc\" AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\")");
                         });
                 });
 
@@ -272,8 +315,8 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.Property<string>("Mobile")
                         .IsRequired()
-                        .HasMaxLength(11)
-                        .HasColumnType("character varying(11)");
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
 
                     b.HasKey("Id");
 
@@ -290,7 +333,7 @@ namespace PerTime.Operations.Postgres.Migrations
                         {
                             t.HasCheckConstraint("ck_relationship_consent", "\"ConsentState\" IN ('pending','granted','revoked') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
 
-                            t.HasCheckConstraint("ck_relationship_mobile", "\"Mobile\" ~ '^09[0-9]{9}$'");
+                            t.HasCheckConstraint("ck_relationship_mobile", "\"Mobile\" ~ '^[+]989[0-9]{9}$'");
                         });
                 });
 
@@ -607,6 +650,15 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.AccountSession", b =>
+                {
+                    b.HasOne("PerTime.Operations.AccountRole", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "Role")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

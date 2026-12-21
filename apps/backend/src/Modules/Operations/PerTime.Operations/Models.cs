@@ -151,3 +151,14 @@ public sealed class Notification
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset? ReadUtc { get; set; }
 }
+
+public sealed class AccountSession
+{
+    public Guid Id { get; set; }
+    public Guid AccountId { get; set; }
+    public string Role { get; set; } = "";
+    public string TokenDigest { get; set; } = "";
+    public DateTimeOffset IssuedUtc { get; set; }
+    public DateTimeOffset ExpiresUtc { get; set; }
+    public DateTimeOffset? RevokedUtc { get; set; }
+}
