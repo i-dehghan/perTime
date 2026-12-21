@@ -202,3 +202,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 39 — Secure QR check-in
 - Add short-lived, business-scoped, one-time QR grants and atomic redemption with hashed token persistence and consent/role checks; additive check-in audit migration.
 - Add customer/provider Persian QR screens with local image encoding, camera scanning/manual fallback and actual database/HTTPS/QR image round-trip tests. No external delivery.
+
+## Step 40 — Subscription plans
+- Add configurable plan catalog and time-limited, auditable admin-recorded entitlements with idempotent renewals and price/duration snapshots.
+- Connect admin plan management and provider subscription history to PostgreSQL; no arbitrary seeded prices, actual payment or business suspension.

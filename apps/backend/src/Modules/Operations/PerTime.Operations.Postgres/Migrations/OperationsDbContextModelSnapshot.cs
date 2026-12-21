@@ -292,6 +292,65 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.BusinessSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("EndsUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GrantedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<long>("PriceRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartsUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GrantedByAccountId");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("BusinessId", "EndsUtc");
+
+                    b.HasIndex("BusinessId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("business_subscriptions", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_subscription_dates", "\"EndsUtc\" > \"StartsUtc\" AND \"StartsUtc\" >= \"CreatedUtc\"");
+
+                            t.HasCheckConstraint("ck_subscription_duration", "\"DurationDays\" BETWEEN 1 AND 3650");
+
+                            t.HasCheckConstraint("ck_subscription_price", "\"PriceRial\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.CustomerCheckIn", b =>
                 {
                     b.Property<Guid>("Id")
@@ -615,6 +674,47 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.SubscriptionPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<long>("PriceRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("subscription_plans", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_dates", "\"UpdatedUtc\" >= \"CreatedUtc\"");
+
+                            t.HasCheckConstraint("ck_plan_duration", "\"DurationDays\" BETWEEN 1 AND 3650");
+
+                            t.HasCheckConstraint("ck_plan_price", "\"PriceRial\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.VisitDueOverride", b =>
                 {
                     b.Property<Guid>("VisitId")
@@ -791,6 +891,27 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.ServiceCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.BusinessSubscription", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.SubscriptionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

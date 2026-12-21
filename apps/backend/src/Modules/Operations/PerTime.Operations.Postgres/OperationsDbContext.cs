@@ -8,6 +8,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<AccountRole> AccountRoles=>Set<AccountRole>();
     public DbSet<AccountSession> AccountSessions=>Set<AccountSession>();
     public DbSet<CustomerCheckIn> CustomerCheckIns=>Set<CustomerCheckIn>();
+    public DbSet<SubscriptionPlan> SubscriptionPlans=>Set<SubscriptionPlan>();
+    public DbSet<BusinessSubscription> BusinessSubscriptions=>Set<BusinessSubscription>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
@@ -50,6 +52,26 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RedeemedByAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<SubscriptionPlan>(b=>{
+            b.ToTable("subscription_plans",t=>{
+                t.HasCheckConstraint("ck_plan_duration","\"DurationDays\" BETWEEN 1 AND 3650");
+                t.HasCheckConstraint("ck_plan_price","\"PriceRial\" >= 0");
+                t.HasCheckConstraint("ck_plan_dates","\"UpdatedUtc\" >= \"CreatedUtc\"");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.HasIndex(x=>x.Name).IsUnique();
+        });
+        m.Entity<BusinessSubscription>(b=>{
+            b.ToTable("business_subscriptions",t=>{
+                t.HasCheckConstraint("ck_subscription_dates","\"EndsUtc\" > \"StartsUtc\" AND \"StartsUtc\" >= \"CreatedUtc\"");
+                t.HasCheckConstraint("ck_subscription_duration","\"DurationDays\" BETWEEN 1 AND 3650");
+                t.HasCheckConstraint("ck_subscription_price","\"PriceRial\" >= 0");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.PlanName).HasMaxLength(120).IsRequired();
+            b.HasIndex(x=>new{x.BusinessId,x.RequestId}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.EndsUtc});
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x=>x.PlanId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.GrantedByAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
             b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));

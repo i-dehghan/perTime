@@ -1,0 +1,31 @@
+<section class="subscription" dir="rtl">
+@if(!embedded()){<a routerLink="/provider/profile">بازگشت</a>}
+<h1>اشتراک و پلن‌های زمانی</h1>
+<p>مبالغ به ریال و صرفاً اطلاعات پلن‌اند؛ درگاه پرداخت هنوز فعال نیست.</p>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(success()){<p role="status">{{success()}}</p>}
+<button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
+@if(role()==='admin'){
+  <form (submit)="$event.preventDefault();savePlan()">
+    <h2>{{editId()?'ویرایش پلن':'ایجاد پلن'}}</h2>
+    <label>نام پلن<input maxlength="120" [value]="name()" (input)="name.set($any($event.target).value)" required></label>
+    <label>مدت اعتبار (روز)<input type="number" min="1" max="3650" [value]="duration()" (input)="duration.set($any($event.target).value)" required></label>
+    <label>قیمت (ریال)<input type="number" min="0" step="1" [value]="price()" (input)="price.set($any($event.target).value)" required></label>
+    <label><input type="checkbox" [checked]="active()" (change)="active.set($any($event.target).checked)"> پلن فعال</label>
+    <button [disabled]="busy()" type="submit">ذخیره پلن</button>@if(editId()){<button type="button" (click)="reset()">انصراف</button>}
+  </form>
+}
+<h2>پلن‌ها</h2>
+@for(p of plans();track p.id){<article><strong>{{p.name}}</strong><span>{{number.format(p.durationDays)}} روز · {{number.format(p.priceRial)}} ریال</span>
+@if(role()==='admin'){<span>{{p.isActive?'فعال':'غیرفعال'}}</span><button type="button" [disabled]="busy()" (click)="edit(p)">ویرایش</button>}</article>}@empty{<p>پلن فعالی ثبت نشده است.</p>}
+<label>کسب‌وکار<select [value]="business()" [disabled]="busy()||!!requestId()" (change)="chooseBusiness($any($event.target).value)">
+<option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+@if(role()==='admin'&&business()){
+<form (submit)="$event.preventDefault();grant()"><h2>ثبت اشتراک دستی</h2>
+<label>پلن<select [value]="selectedPlan()" [disabled]="busy()||!!requestId()" (change)="selectedPlan.set($any($event.target).value)"><option value="">انتخاب پلن</option>@for(p of plans();track p.id){@if(p.isActive){<option [value]="p.id">{{p.name}}</option>}}</select></label>
+<p>این عملیات فقط دسترسی زمانی ثبت می‌کند و هیچ وجهی دریافت نمی‌کند.</p>
+<button [disabled]="busy()||!selectedPlan()" type="submit">{{requestId()?'تکرار ثبت همین درخواست':'ثبت دسترسی زمانی'}}</button></form>
+}
+<h2>سابقه اشتراک</h2>
+@for(s of history();track s.id){<article><strong>{{s.planName}}</strong><p>{{states[s.state]}} · {{number.format(s.durationDays)}} روز</p><p>{{format(s.startsUtc)}} تا {{format(s.endsUtc)}}</p></article>}@empty{<p>اشتراکی ثبت نشده است.</p>}
+</section>

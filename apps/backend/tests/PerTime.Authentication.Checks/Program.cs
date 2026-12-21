@@ -32,7 +32,9 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
     var account = new Account { Id = Guid.NewGuid(), Mobile = "+989000000001", DisplayName = "Synthetic account", CreatedUtc = DateTimeOffset.UtcNow };
     var provider = new Account { Id = Guid.NewGuid(), Mobile = "+989000000002", DisplayName = "Synthetic provider", CreatedUtc = DateTimeOffset.UtcNow };
     var owner = new Account { Id = Guid.NewGuid(), Mobile = "+989000000005", DisplayName = "Synthetic owner", CreatedUtc = DateTimeOffset.UtcNow };
-    operations.Accounts.AddRange(account, provider, owner);
+    var administrator=new Account{Id=Guid.NewGuid(),Mobile="+989000000006",DisplayName="Synthetic admin",CreatedUtc=DateTimeOffset.UtcNow};
+    operations.Accounts.AddRange(account, provider, owner, administrator);
+    operations.AccountRoles.Add(new AccountRole{AccountId=administrator.Id,Role="admin"});
     operations.AccountRoles.Add(new AccountRole { AccountId = owner.Id, Role = "provider" });
     var category = new ServiceCategory { Id = Guid.NewGuid(), Name = "Synthetic category" };
     var grantedRelation = new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Synthetic account", ConsentState = "granted", ConsentedUtc = DateTimeOffset.UtcNow, CreatedUtc = DateTimeOffset.UtcNow };
@@ -68,7 +70,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints();
 await app.StartAsync();
 try
 {
@@ -202,7 +204,23 @@ try
     var redeemed=await client.PostAsJsonAsync(redeemPath,new{code=qr.Code});
     Check(redeemed.IsSuccessStatusCode,"Owner redeems QR");
     Check((await client.PostAsJsonAsync(redeemPath,new{code=qr.Code})).StatusCode==HttpStatusCode.NotFound,"QRCode replay denied");
-    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR and tenant-scoped customer/provider checks passed.");
+    var adminRoot=operationsRoot+"/admin";
+    Check((await client.GetAsync(adminRoot+"/plans")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin plans");
+    Check((await client.GetAsync(operationsRoot+"/provider/plans")).IsSuccessStatusCode,"Provider reads plans");
+    const string adminMobile="09000000006";
+    var adminChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=adminMobile});
+    var adminChallenge=await adminChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Admin challenge missing");
+    Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=adminMobile,adminChallenge.ChallengeId,code=delivery.Take(),role="admin"})).IsSuccessStatusCode,"Admin login");
+    var planResponse=await client.PostAsJsonAsync(adminRoot+"/plans",new{name="Synthetic monthly",durationDays=30,priceRial=1000,isActive=true});
+    var plan=await planResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Plan missing.");
+    Check(planResponse.IsSuccessStatusCode&&plan.Id!=Guid.Empty,"Admin creates plan");
+    var grantBody=new{planId=plan.Id,requestId=Guid.NewGuid()};
+    var grantsPath=adminRoot+$"/businesses/{allowedBusiness}/subscriptions";
+    Check((await client.PostAsJsonAsync(grantsPath,grantBody)).IsSuccessStatusCode,"Admin grants entitlement");
+    Check((await client.PostAsJsonAsync(grantsPath,grantBody)).IsSuccessStatusCode,"Identical grant retry");
+    var subscriptions=await client.GetFromJsonAsync<SubscriptionView[]>(grantsPath);
+    Check(subscriptions?.Length==1&&subscriptions[0].State=="active","Single active subscription");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR and subscription checks passed.");
 }
 finally { await app.StopAsync(); }
 

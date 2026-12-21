@@ -215,6 +215,31 @@ clock.Now+=TimeSpan.FromMinutes(2);
 if(await checkIns.RedeemAsync(owner.Id,bookBusiness.Id,expiringQr.Code,default)!=null)throw new Exception("Expired QR accepted");
 if(await checkIns.IssueAsync(customer.Id,b1.Id,default)!=null)throw new Exception("Revoked consent QR issued");
 Console.WriteLine("QR rotation, digest-only storage, tenant, role, atomic redemption, expiry and revoked consent checks passed.");
+var admin=new Account{Id=Guid.NewGuid(),Mobile="+989000000077",DisplayName="Synthetic administrator",CreatedUtc=now};
+db.AddRange(admin,new AccountRole{AccountId=admin.Id,Role="admin"});await db.SaveChangesAsync();
+var subscriptions=new Subscriptions(db,scope,clock);
+if((await subscriptions.SavePlanAsync(owner.Id,null,new("Forbidden",30,100,true),default)).Outcome!=SubscriptionOutcome.NotFound)throw new Exception("Provider modified plans.");
+var plan=(await subscriptions.SavePlanAsync(admin.Id,null,new("Synthetic plan",30,1000,true),default)).Id??throw new Exception("Plan not created.");
+var requestId=Guid.NewGuid();
+var grants=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new Subscriptions(separate,new TenantScope(separate),clock).GrantAsync(admin.Id,bookBusiness.Id,plan,requestId,default);
+}));
+if(grants.Any(r=>r.Outcome!=SubscriptionOutcome.Saved)||grants.Select(r=>r.Id).Distinct().Count()!=1)throw new Exception("Duplicate entitlement on idempotent retry.");
+var history=await subscriptions.HistoryAsync(owner.Id,bookBusiness.Id,false,default)??throw new Exception("Owner cannot see entitlement.");
+var original=history.Single();
+if(original.State!="active"||original.PriceRial!=1000||original.EndsUtc-original.StartsUtc!=TimeSpan.FromDays(30))throw new Exception("Invalid entitlement dates.");
+if((await subscriptions.SavePlanAsync(admin.Id,plan,new("Updated plan",60,2000,true),default)).Outcome!=SubscriptionOutcome.Saved)throw new Exception("Plan edit failed.");
+var extended=await subscriptions.GrantAsync(admin.Id,bookBusiness.Id,plan,Guid.NewGuid(),default);
+history=await subscriptions.HistoryAsync(owner.Id,bookBusiness.Id,false,default)??throw new Exception("History unavailable.");
+var next=history.Single(s=>s.Id==extended.Id);original=history.Single(s=>s.Id==original.Id);
+if(next.StartsUtc!=original.EndsUtc||next.EndsUtc-next.StartsUtc!=TimeSpan.FromDays(60)||original.PriceRial!=1000||next.PriceRial!=2000||next.State!="scheduled")
+    throw new Exception("Plan snapshot/renewal failed.");
+if(await subscriptions.HistoryAsync(customer.Id,bookBusiness.Id,false,default)!=null)throw new Exception("Cross-role subscription history.");
+clock.Now=original.EndsUtc;
+history=await subscriptions.HistoryAsync(owner.Id,bookBusiness.Id,false,default)??throw new Exception("History unavailable.");
+if(history.Single(s=>s.Id==original.Id).State!="expired"||history.Single(s=>s.Id==next.Id).State!="active")throw new Exception("Subscription boundary failed.");
+Console.WriteLine("Configurable plans, concurrent idempotent grants, snapshot renewal, expiry and access boundary passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

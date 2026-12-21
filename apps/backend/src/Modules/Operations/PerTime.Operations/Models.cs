@@ -179,3 +179,29 @@ public sealed class CustomerCheckIn
     public DateTimeOffset? RedeemedUtc { get; set; }
     public Guid? RedeemedByAccountId { get; set; }
 }
+
+public sealed class SubscriptionPlan
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public int DurationDays { get; set; }
+    public long PriceRial { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset UpdatedUtc { get; set; }
+}
+
+public sealed class BusinessSubscription
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid PlanId { get; set; }
+    public string PlanName { get; set; } = "";
+    public int DurationDays { get; set; }
+    public long PriceRial { get; set; }
+    public DateTimeOffset StartsUtc { get; set; }
+    public DateTimeOffset EndsUtc { get; set; }
+    public Guid GrantedByAccountId { get; set; }
+    public Guid RequestId { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}
