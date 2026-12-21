@@ -257,3 +257,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 51A — Security and privacy hardening
 - Harden CSV text encoding, logout/transient account state cleanup, and fail-closed enabled OTP configuration.
 - Add real privacy and write-guard regressions; document dependency findings and exact verified historical scanner false positives without disabling detection.
+
+## Step 52 — Recurrence performance
+- Use latest-row anti-join, targeted revalidation, worker keyset paging and two additive PostgreSQL indexes, retaining tenant and consent gates.
+- Verify multi-page reminder deduplication and record before/after measured synthetic lookup performance.

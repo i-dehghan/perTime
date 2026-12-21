@@ -13,16 +13,18 @@ public sealed class InternalReminderGenerator(OperationsDbContext db, RecurringD
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran")).DateTime);
         var created = 0;
         const int pageSize = 100;
-        for (var skip = 0; ; skip += pageSize)
+        DateOnly? afterDue=null;Guid afterId=default;
+        for (;;)
         {
             ct.ThrowIfCancellationRequested();
-            var candidates = await dues.ForWorker(skip, pageSize, ct);
+            var candidates = await dues.ForWorker(afterDue, afterId, pageSize, ct);
             foreach (var candidate in candidates)
             {
                 if (!IsDue(candidate, today)) continue;
                 created += await GenerateOneAsync(candidate, today, ct);
             }
             if (candidates.Count < pageSize) return created;
+            afterDue=candidates[^1].ProviderDue;afterId=candidates[^1].VisitId;
         }
     }
 
@@ -45,13 +47,7 @@ public sealed class InternalReminderGenerator(OperationsDbContext db, RecurringD
 
         // A fresh read inside the lock prevents a stale scheduled candidate from generating
         // notifications after changes to consent, lead days, preference or due override.
-        RecurringObligation? current = null;
-        for (var skip = 0; ; skip += 100)
-        {
-            var page = await dues.ForCustomer(account, candidate.BusinessId, skip, 100, ct);
-            current = page.FirstOrDefault(r => r.VisitId == candidate.VisitId);
-            if (current is not null || page.Count < 100) break;
-        }
+        var current = await dues.ForCustomerVisit(account,candidate.BusinessId,candidate.VisitId,ct);
         if (current is null || !IsDue(current, today)) return 0;
         var source = "recurring:" + current.VisitId.ToString("N") + ":" + current.EffectiveDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var message = $"موعد مراجعه برای {current.ServiceName}: {current.EffectiveDue.ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR"))}";

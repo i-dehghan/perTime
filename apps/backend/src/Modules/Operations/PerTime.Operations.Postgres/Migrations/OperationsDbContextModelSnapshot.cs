@@ -809,7 +809,14 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.HasIndex("BusinessId", "ProviderDue");
 
+                    b.HasIndex("ProviderDue", "Id")
+                        .HasDatabaseName("ix_visits_worker_cursor");
+
                     b.HasIndex("BusinessId", "CustomerRelationshipId", "VisitedOn");
+
+                    b.HasIndex("BusinessId", "CustomerRelationshipId", "BusinessServiceId", "VisitedOn", "CreatedUtc", "Id")
+                        .IsDescending(false, false, false, true, true, true)
+                        .HasDatabaseName("ix_visits_latest_lookup");
 
                     b.ToTable("visits", "pertime", t =>
                         {

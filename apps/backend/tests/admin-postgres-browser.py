@@ -60,6 +60,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text(field,exact=True)).to_be_visible(timeout=10000)
         page.goto(args.base+"/#/admin/settings")
         expect(page.get_by_label("تعداد روز قبل از موعد")).to_be_visible(timeout=10000)
+        expect(page.get_by_role("button",name="ذخیره تنظیمات")).to_be_enabled(timeout=10000)
         page.get_by_label("تعداد روز قبل از موعد").fill("6")
         page.get_by_role("button",name="ذخیره تنظیمات").click()
         expect(page.get_by_text("تغییرات ذخیره شد.",exact=True)).to_be_visible(timeout=10000)

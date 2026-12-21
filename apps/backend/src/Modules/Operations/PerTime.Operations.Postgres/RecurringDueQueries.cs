@@ -19,18 +19,25 @@ public sealed class RecurringDueQueries(OperationsDbContext db, TenantScope tena
     public Task<List<RecurringObligation>> ForProvider(Guid accountId, Guid businessId, int skip, int take, CancellationToken ct) =>
         Read(tenant.ProviderVisits(accountId, businessId), skip, take, ct);
 
-    internal Task<List<RecurringObligation>> ForWorker(int skip, int take, CancellationToken ct) =>
-        Read(tenant.ReminderVisits(), skip, take, ct);
+    internal Task<List<RecurringObligation>> ForWorker(DateOnly? afterDue, Guid afterId, int take, CancellationToken ct) =>
+        Read(tenant.ReminderVisits(), 0, take, ct, afterDue, afterId);
 
-    private async Task<List<RecurringObligation>> Read(IQueryable<ServiceVisit> scopedVisits, int skip, int take, CancellationToken ct)
+    internal async Task<RecurringObligation?> ForCustomerVisit(Guid accountId, Guid businessId, Guid visitId, CancellationToken ct) =>
+        (await Read(tenant.CustomerVisits(accountId,businessId),0,1,ct,visitId:visitId)).SingleOrDefault();
+
+    private async Task<List<RecurringObligation>> Read(IQueryable<ServiceVisit> scopedVisits, int skip, int take, CancellationToken ct,
+        DateOnly? afterDue=null, Guid afterId=default, Guid? visitId=null)
     {
-        // Pick the latest recorded visit per relationship/service using a deterministic tie breaker.
-        // Obsolete history is retained; it does not produce additional active recurring obligations.
-        var latestIds = scopedVisits.GroupBy(v => new { v.CustomerRelationshipId, v.BusinessServiceId })
-            .Select(g => g.OrderByDescending(v => v.VisitedOn).ThenByDescending(v => v.CreatedUtc).ThenByDescending(v => v.Id)
-                .Select(v => v.Id).First());
-        var rows = await (from v in scopedVisits
-            where latestIds.Contains(v.Id)
+        // Every member of a business/relationship/service group shares the same tenant and consent
+        // predicates. A correlated NOT EXISTS selects the latest with a deterministic tie breaker,
+        // without grouping all historical records before a single-visit revalidation.
+        var latest=scopedVisits.Where(v=>!db.Visits.Any(other=>other.BusinessId==v.BusinessId &&
+            other.CustomerRelationshipId==v.CustomerRelationshipId && other.BusinessServiceId==v.BusinessServiceId &&
+            (other.VisitedOn>v.VisitedOn || other.VisitedOn==v.VisitedOn &&
+                (other.CreatedUtc>v.CreatedUtc || other.CreatedUtc==v.CreatedUtc && other.Id.CompareTo(v.Id)>0))));
+        if(visitId is { } id)latest=latest.Where(v=>v.Id==id);
+        if(afterDue is { } due)latest=latest.Where(v=>v.ProviderDue>due || v.ProviderDue==due && v.Id.CompareTo(afterId)>0);
+        var rows = await (from v in latest
             join r in db.CustomerRelationships.AsNoTracking() on v.CustomerRelationshipId equals r.Id
             join service in db.BusinessServices.AsNoTracking() on v.BusinessServiceId equals service.Id
             where service.IsActive

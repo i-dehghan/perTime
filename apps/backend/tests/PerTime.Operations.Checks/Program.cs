@@ -404,6 +404,28 @@ var alerts=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
 if(alerts.Sum()!=1||await db.Notifications.CountAsync(n=>n.Kind=="capacity_open"&&n.RecipientAccountId==registered.Id)!=1)throw new Exception("Capacity alert deduplication failed.");
 if(await alertService.GenerateAsync(default)!=0)throw new Exception("Repeated capacity alert.");
 Console.WriteLine("Capacity full/available, opt-in, concurrent one-shot alert and duplicate request checks passed.");
+// More than one worker page with tied ProviderDue; each service has older history.
+var watchRelation=await db.CustomerRelationships.AsNoTracking().SingleAsync(r=>r.BusinessId==watchBusiness.Id&&r.CustomerAccountId==customer.Id);
+var dueToday=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.Now,TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran")).DateTime);
+var bulkIds=new HashSet<Guid>();
+for(var n=0;n<125;n++)
+{
+    var bulkService=new BusinessService{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,CategoryId=cat.Id,Name="Synthetic performance service "+n,IntervalDays=30};
+    var older=new ServiceVisit{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,CustomerRelationshipId=watchRelation.Id,BusinessServiceId=bulkService.Id,ServiceName=bulkService.Name,
+        VisitedOn=dueToday.AddDays(-40),BaseDue=dueToday.AddDays(-10),ProviderDue=dueToday.AddDays(-10),CreatedUtc=now.AddDays(-1)};
+    var latest=new ServiceVisit{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,CustomerRelationshipId=watchRelation.Id,BusinessServiceId=bulkService.Id,ServiceName=bulkService.Name,
+        VisitedOn=dueToday.AddDays(-29),BaseDue=dueToday.AddDays(1),ProviderDue=dueToday.AddDays(1),CreatedUtc=now};
+    bulkIds.Add(latest.Id);db.AddRange(bulkService,older,latest);
+}
+await db.SaveChangesAsync();
+var timer=System.Diagnostics.Stopwatch.StartNew();
+await new InternalReminderGenerator(db,recurring,scope,clock).GenerateAsync(default);
+timer.Stop();
+var bulkGenerated=await db.Notifications.AsNoTracking().Where(n=>n.BusinessId==watchBusiness.Id&&n.Kind=="recurring_due").Select(n=>n.SourceKey).ToListAsync();
+if(bulkGenerated.Count!=125||bulkIds.Any(id=>!bulkGenerated.Any(key=>key.StartsWith("recurring:"+id.ToString("N")+":",StringComparison.Ordinal))))
+    throw new Exception("Keyset worker failed to visit every latest obligation exactly once.");
+if((await new InternalReminderGenerator(db,recurring,scope,clock).GenerateAsync(default))!=0)throw new Exception("Repeated worker pass produced duplicate reminders.");
+Console.WriteLine($"Keyset reminder regression: {bulkGenerated.Count} of 125 latest obligations; first pass {timer.ElapsedMilliseconds} ms (isolated synthetic PostgreSQL).");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;
