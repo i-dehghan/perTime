@@ -89,7 +89,17 @@ try
     Check((await client.GetAsync(root + "/me")).StatusCode == HttpStatusCode.Unauthorized, "Session revoked");
     cookies.SetCookies(client.BaseAddress, cookie.Split(';')[0] + "; Path=/; Secure");
     Check((await client.GetAsync(root + "/me")).StatusCode == HttpStatusCode.Unauthorized, "Revoked cookie cannot be replayed");
-    Console.WriteLine("HTTPS OTP, cookie, authorization, replay, cooldown, provisioning and logout checks passed.");
+    const string registrationMobile = "09000000004";
+    var registration = await client.PostAsJsonAsync(root + "/otp/request", new { mobile = registrationMobile });
+    var registerChallenge = await registration.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("Registration challenge missing");
+    var registerCode = delivery.Take();
+    var invalid = registerCode == "000000" ? "000001" : "000000";
+    Check((await client.PostAsJsonAsync(root + "/customer/register", new { mobile = registrationMobile, registerChallenge.ChallengeId, code = invalid, displayName = "Synthetic registration" })).StatusCode == HttpStatusCode.Unauthorized, "Registration requires valid OTP");
+    Check((await client.PostAsJsonAsync(root + "/customer/register", new { mobile = registrationMobile, registerChallenge.ChallengeId, code = registerCode, displayName = "Synthetic registration", role = "admin" })).IsSuccessStatusCode, "Explicit customer registration");
+    var profile = await client.GetFromJsonAsync<Profile>(root + "/me");
+    Check(profile?.Role == "customer", "Registration ignores unchecked requested role");
+    Check((await client.PostAsJsonAsync(root + "/customer/register", new { mobile = registrationMobile, registerChallenge.ChallengeId, code = registerCode, displayName = "Synthetic registration" })).StatusCode == HttpStatusCode.Unauthorized, "Registration OTP replay denied");
+    Console.WriteLine("HTTPS OTP, cookie, authorization, replay, cooldown, provisioning, registration and logout checks passed.");
 }
 finally { await app.StopAsync(); }
 
@@ -99,6 +109,7 @@ static void Check(bool condition, string description)
 }
 
 internal sealed record Challenge(Guid ChallengeId);
+internal sealed record Profile(string Role);
 internal sealed class TestDelivery : IOtpDelivery
 {
     private string? code;

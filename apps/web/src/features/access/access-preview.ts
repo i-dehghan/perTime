@@ -63,6 +63,12 @@ export class AccessPreview {
       ) ? null : { mobile: true },
     ],
   });
+  protected readonly registration = signal(false);
+  protected readonly displayName = new FormControl('', {nonNullable: true, validators: [Validators.required, Validators.maxLength(120)]});
+  protected toggleRegistration(): void {
+    this.registration.update(value => !value);
+    this.demoError.set('');
+  }
   protected readonly visiblePhone = this.identity.pending?.role === this.role ? this.identity.pending.mobile : this.phone.value;
 
   constructor() {
@@ -105,10 +111,10 @@ export class AccessPreview {
 
   protected async goToCode(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (this.phone.invalid || this.demoBusy()) return;
+    if (this.phone.invalid || this.demoBusy() || (this.registration() && !this.displayName.value.trim())) return;
     this.demoBusy.set(true); this.demoError.set('');
     try {
-      await this.identity.request(normalizeDigits(this.phone.value), this.role);
+      await this.identity.request(normalizeDigits(this.phone.value), this.role, this.registration() ? this.displayName.value.trim() : undefined);
       await this.router.navigate(['/', this.role, 'code']);
     } catch (error) {
       this.demoError.set(this.errorMessage(error));
@@ -142,7 +148,7 @@ export class AccessPreview {
     if (this.remainingSeconds() > 0 || this.demoBusy() || !this.identity.pending) return;
     this.demoBusy.set(true); this.demoError.set(''); this.confirmation.set(null);
     try {
-      await this.identity.request(this.identity.pending.mobile, this.role);
+      await this.identity.request(this.identity.pending.mobile, this.role, this.identity.pending.displayName);
       this.code.set(''); this.startCountdown();
     } catch (error) { this.demoError.set(this.errorMessage(error)); }
     finally { this.demoBusy.set(false); }

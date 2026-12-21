@@ -56,6 +56,24 @@ clock.Now=now.AddMinutes(2);
 await store.RevokeAsync(session.Token,default);await store.RevokeAsync(session.Token,default);
 if(await store.ValidateAsync(session.Token,default) is not null)throw new Exception("Revoked session accepted.");
 Console.WriteLine("Opaque session issue, role validation, expiration, digest storage and revocation passed.");
+// Registration uses the unique account index as a concurrency arbiter.
+const string freshMobile = "+989000000055";
+var registrations = await Task.WhenAll(Enumerable.Range(0, 10).Select(async i =>
+{
+    await using var separate = new OperationsDbContext(OperationsDbContext.Configure(new(), connection).Options);
+    return await new CustomerAccounts(separate, clock).RegisterVerifiedAsync(freshMobile, "Synthetic registration", default);
+}));
+if (registrations.Distinct().Count() != 1) throw new Exception("Duplicate global accounts.");
+var registered = await db.Accounts.AsNoTracking().SingleAsync(a => a.Mobile == freshMobile);
+if (await db.AccountRoles.CountAsync(r => r.AccountId == registered.Id) != 1 ||
+    !await db.AccountRoles.AnyAsync(r => r.AccountId == registered.Id && r.Role == "customer"))
+    throw new Exception("Unexpected registration roles.");
+await new CustomerAccounts(db, clock).RegisterVerifiedAsync(freshMobile, "Do not replace name", default);
+if ((await db.Accounts.AsNoTracking().SingleAsync(a => a.Id == registered.Id)).DisplayName != "Synthetic registration")
+    throw new Exception("Registration changed an existing profile.");
+var originalId = await new CustomerAccounts(db, clock).RegisterVerifiedAsync(owner.Mobile, "Do not replace owner", default);
+if (originalId != owner.Id) throw new Exception("Registration duplicated existing account.");
+Console.WriteLine("Concurrent global customer registration, role restriction and profile preservation passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

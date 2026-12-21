@@ -12,18 +12,19 @@ export class IdentityApi {
   private readonly base = '/api/v1/identity';
   private readonly headers = new HttpHeaders({'X-PerTime-Identity': '1'});
   // Challenge/navigation state is deliberately memory-only, never localStorage or URL.
-  pending: { mobile: string; role: AccountRole; challengeId: string; resendAt: number } | null = null;
+  pending: { mobile: string; role: AccountRole; challengeId: string; resendAt: number; displayName?: string } | null = null;
 
-  async request(mobile: string, role: AccountRole): Promise<void> {
+  async request(mobile: string, role: AccountRole, displayName?: string): Promise<void> {
     const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile}, {headers: this.headers}).pipe(timeout(15000)));
-    this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000};
+    this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000, displayName};
   }
 
   async verify(code: string, role: AccountRole): Promise<AccountIdentity> {
     const pending = this.pending;
     if (!pending || pending.role !== role) throw new Error('No matching challenge.');
-    const result = await firstValueFrom(this.http.post<AccountIdentity>(this.base + '/otp/verify', {
-      mobile: pending.mobile, challengeId: pending.challengeId, code, role
+    const registration = role === 'customer' && pending.displayName !== undefined;
+    const result = await firstValueFrom(this.http.post<AccountIdentity>(this.base + (registration ? '/customer/register' : '/otp/verify'), {
+      mobile: pending.mobile, challengeId: pending.challengeId, code, role, displayName: pending.displayName
     }, {headers: this.headers}).pipe(timeout(15000)));
     this.pending = null;
     return result;

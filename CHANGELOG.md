@@ -167,3 +167,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 33B — Approved account authentication
 - Wire server-side six-digit OTP issue/verification to existing-role sessions, authenticated profile and logout, secure cookie and rate limits. Retain attempt counts across resends.
 - Connect the three access flows, preserve Persian Figma-based layout, add HTTPS integration checks with synthetic delivery only. Live SMS and production operations adapters remain disabled/pending.
+
+## Step 34A — Unique customer registration
+- Add explicit OTP-verified customer account creation with transactional unique-mobile registration and safe role grant; existing profile names remain unchanged.
+- Connect the customer registration form and HTTPS/PostgreSQL concurrent-registration tests. Consent workflow remains pending its required approval.

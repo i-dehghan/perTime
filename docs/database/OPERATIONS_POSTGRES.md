@@ -62,3 +62,8 @@ Session tokens are generated randomly, stored only as digests, role-bound,
 time-limited by an explicit caller policy and revocable. The tested session store
 is not by itself a production authentication deployment. Do not execute OTP
 activation or deliver external SMS while the identity policy approval is pending.
+
+Stage 34A uses the unique canonical-mobile index for transactional customer
+registration after OTP verification. Insertions are idempotent under concurrency;
+existing account identifiers and display names are preserved. Only the customer
+role can be self-registered. Business relationships are not granted implicitly.

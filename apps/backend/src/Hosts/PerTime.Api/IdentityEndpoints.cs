@@ -19,6 +19,7 @@ public static class IdentityEndpoints
             .WithSummary("Validate the syntax of an Iranian mobile number");
         group.MapPost("/otp/request", RequestOtp).RequireRateLimiting("otp-request");
         group.MapPost("/otp/verify", VerifyOtp).RequireRateLimiting("otp-verify");
+        group.MapPost("/customer/register", RegisterCustomer).RequireRateLimiting("otp-verify");
         group.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
         {
             accountId = user.FindFirstValue(ClaimTypes.NameIdentifier),
@@ -71,10 +72,36 @@ public static class IdentityEndpoints
         if (accountId is null) return Results.Unauthorized();
         var issued = await sessions.IssueAsync(accountId.Value, request.Role, TimeSpan.FromHours(24), ct);
         if (issued is null) return Results.Unauthorized();
+        return await SignIn(context, sessions, issued, ct);
+    }
+
+    private static async Task<IResult> RegisterCustomer(RegisterCustomerRequest request, HttpContext context, CancellationToken ct)
+    {
+        if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
+        if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile) || request.ChallengeId == Guid.Empty ||
+            request.DisplayName?.Trim() is not { Length: > 0 and <= 120 } name || name.Any(char.IsControl))
+            return Results.BadRequest();
+
+        var challenges = context.RequestServices.GetService<IOtpChallenges>();
+        var delivery = context.RequestServices.GetService<IOtpDelivery>();
+        var sessions = context.RequestServices.GetService<AccountSessions>();
+        var accounts = context.RequestServices.GetService<CustomerAccounts>();
+        if (challenges is null || delivery is null || sessions is null || accounts is null)
+            return Results.StatusCode(503);
+        if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
+            return Results.Unauthorized();
+        // Self-registration is an explicit customer-only action. It cannot grant provider/admin access.
+        var id = await accounts.RegisterVerifiedAsync(mobile.CanonicalValue, name, ct);
+        var issued = await sessions.IssueAsync(id, "customer", TimeSpan.FromHours(24), ct);
+        return issued is null ? Results.Unauthorized() : await SignIn(context, sessions, issued, ct);
+    }
+
+    private static async Task<IResult> SignIn(HttpContext context, AccountSessions sessions, IssuedSession issued, CancellationToken ct)
+    {
         await sessions.RevokeAsync(context.Request.Cookies[AccountAuthentication.Cookie], ct);
         context.Response.Cookies.Append(AccountAuthentication.Cookie, issued.Token,
             AccountAuthentication.CookieOptions(issued.Identity.ExpiresUtc));
-        return Results.Ok(new { accountId, role = issued.Identity.Role, expiresUtc = issued.Identity.ExpiresUtc });
+        return Results.Ok(new { accountId = issued.Identity.AccountId, role = issued.Identity.Role, expiresUtc = issued.Identity.ExpiresUtc });
     }
 
     private static async Task<IResult> Logout(HttpContext context, CancellationToken ct)
@@ -88,4 +115,5 @@ public static class IdentityEndpoints
 
     private sealed record MobileFormatRequest(string? Mobile);
     private sealed record VerifyOtpRequest(string? Mobile, Guid ChallengeId, string? Code, string? Role);
+    private sealed record RegisterCustomerRequest(string? Mobile, Guid ChallengeId, string? Code, string? DisplayName);
 }
