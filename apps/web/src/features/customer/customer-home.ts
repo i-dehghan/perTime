@@ -1,3 +1,4 @@
+import { CustomerConnected, CustomerConnection } from './customer-connected';
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PreviewNav } from '../shared/preview-nav';
@@ -7,8 +8,9 @@ import { jalaliFormat } from '../design-preview/jalali-date';
 import { availableBusinesses } from './business-directory-state';
 import { filterVisits, isInCurrentWeek, demoBusinesses, type DateFilter, type StatusFilter, type CustomerVisit } from './business-directory-model';
 
-@Component({selector:'pertime-customer-home',imports:[RouterLink,PreviewNav,PreviewDialog],templateUrl:'./customer-home.html',styleUrl:'./customer-home.scss'})
+@Component({selector:'pertime-customer-home',imports:[CustomerConnected,RouterLink,PreviewNav,PreviewDialog],templateUrl:'./customer-home.html',styleUrl:'./customer-home.scss'})
 export class CustomerHome {
+  readonly connection=new CustomerConnection();
   protected readonly query=signal('');
   protected readonly dateFilter=signal<DateFilter>('all');
   protected readonly statusFilter=signal<StatusFilter>('all');

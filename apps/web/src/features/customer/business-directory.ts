@@ -1,3 +1,4 @@
+import { CustomerConnected, CustomerConnection } from './customer-connected';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { activeBusinessCategories, availableBusinesses, savedBusinessIds } from './business-directory-state';
@@ -5,8 +6,9 @@ import { businessRating, filterBusinesses, type BusinessCard } from './business-
 import { customerReviews } from '../design-preview/preview-state';
 import { toggleSaved } from '../design-preview/preview-interactions';
 
-@Component({selector:'pertime-business-directory',imports:[RouterLink],templateUrl:'./business-directory.html',styleUrl:'./business-directory.scss'})
+@Component({selector:'pertime-business-directory',imports:[CustomerConnected,RouterLink],templateUrl:'./business-directory.html',styleUrl:'./business-directory.scss'})
 export class BusinessDirectory {
+  readonly connection=new CustomerConnection();
   private readonly route=inject(ActivatedRoute);
   readonly savedOnly=this.route.snapshot.data['screen']==='saved';
   readonly query=signal('');

@@ -17,11 +17,41 @@ internal static class DemoCatalog
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoClientVisits (Id INTEGER PRIMARY KEY AUTOINCREMENT, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), ClientId INTEGER NOT NULL REFERENCES DemoClients(Id), ServiceId INTEGER NOT NULL REFERENCES DemoServices(Id), CategoryId INTEGER NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, BaseDue TEXT NOT NULL, NextDate TEXT NOT NULL, Note TEXT NOT NULL)");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoFieldDefinitions (Id INTEGER PRIMARY KEY AUTOINCREMENT, CategoryId INTEGER NOT NULL REFERENCES DemoCategories(Id), Label TEXT NOT NULL, Type TEXT NOT NULL, Required INTEGER NOT NULL, OptionsJson TEXT NOT NULL, UNIQUE(CategoryId,Label))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoVisitFields (VisitId INTEGER PRIMARY KEY REFERENCES DemoClientVisits(Id), SnapshotJson TEXT NOT NULL)");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoCustomerBusinessSettings (CustomerId TEXT NOT NULL, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), Enabled INTEGER NOT NULL CHECK(Enabled IN (0,1)), PRIMARY KEY(CustomerId,BusinessId))");
     }
     private static bool Valid(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 120;
     private static string Owner(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
     public static void Map(RouteGroupBuilder api)
     {
+        // The existing demo login represents one synthetic identity only. Never accept a mobile from the caller.
+        api.MapGet("/customer/businesses", async Task<IResult> (ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+            var businesses = await db.Database.SqlQuery<CustomerBusinessRow>($"""
+                SELECT b.Id,b.Name,COALESCE(p.CategoryId,0) AS CategoryId,COALESCE(cat.Name,'') AS CategoryName,
+                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled
+                FROM DemoBusinesses b JOIN DemoClientMobiles m ON m.BusinessId=b.Id
+                JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=b.Id
+                LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id
+                LEFT JOIN DemoCategories cat ON cat.Id=p.CategoryId
+                LEFT JOIN DemoCustomerBusinessSettings s ON s.BusinessId=b.Id AND s.CustomerId={DemoCustomerId}
+                WHERE m.Mobile={DemoCustomerMobile} ORDER BY b.Name,b.Id
+                """).ToListAsync(ct);
+            var visits = await db.Database.SqlQuery<CustomerHistoryRow>($"""
+                SELECT v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.NextDate,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson
+                FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId
+                JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId
+                LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id
+                WHERE m.Mobile={DemoCustomerMobile} ORDER BY v.Date DESC,v.Id DESC
+                """).ToListAsync(ct);
+            return Results.Ok(new { businesses, visits=visits.Select(v => new { v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.NextDate,CustomFields=ReadSnapshots(v.SnapshotJson).Select(f=>new { f.Id,f.Label,f.Value }) }) });
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/businesses/{id:int}/enabled", async Task<IResult> (int id, CustomerEnabledInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+            if (input.Enabled is not bool enabled) return Results.BadRequest();
+            if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={DemoCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerBusinessSettings(CustomerId,BusinessId,Enabled) VALUES ({DemoCustomerId},{id},{enabled}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Enabled=excluded.Enabled",ct);
+            return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
         api.MapGet("/categories", async (DemoDb db, CancellationToken ct) => await db.Database.SqlQueryRaw<CategoryRow>("SELECT Id, Name FROM DemoCategories ORDER BY Name").ToListAsync(ct)).RequireAuthorization();
         api.MapPost("/categories", async Task<IResult> (NameInput input, DemoDb db, CancellationToken ct) => {
             if (!Valid(input.Name)) return Results.BadRequest();
@@ -170,6 +200,11 @@ internal static class DemoCatalog
         "select" => field.Options.Contains(value),
         _ => false
     });
+    private const string DemoCustomerId = "customer-demo";
+    private const string DemoCustomerMobile = "09120000000";
+    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled);
+    internal sealed record CustomerHistoryRow(int Id,int BusinessId,int ServiceId,string Service,string Date,string NextDate,string SnapshotJson);
+    internal sealed record CustomerEnabledInput(bool? Enabled);
     internal sealed record FieldRow(int Id,int CategoryId,string Label,string Type,bool Required,string OptionsJson);
     internal sealed record FieldDefinition(int Id,int CategoryId,string Label,string Type,bool Required,string[] Options);
     internal sealed record FieldInput(int CategoryId,string? Label,string? Type,bool Required,string[]? Options);

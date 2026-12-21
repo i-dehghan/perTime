@@ -1,3 +1,4 @@
+@if(connection.mode()==='connected'){<pertime-customer-connected [page]="key==='details'?'details':'other'" [businessId]="routeParams().get('business')"/>}@else if(connection.mode()==='preview'){
 @if(business();as b){
 @switch (screen.kind) {
 @case ('details') {
@@ -67,3 +68,5 @@
 }
 }@else{<p role="status">کسب‌وکار نمونه پیدا نشد یا غیرفعال است.</p><a class="action" routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>}
 @if(notice()){<p role="status">{{notice()}}</p>}
+
+}@else if(connection.mode()==='error'){<p role="alert">ارتباط با سرور برقرار نشد.</p><button type="button" (click)="connection.detect()">تلاش مجدد</button>}@else{<p role="status">در حال بارگذاری…</p>}

@@ -1,3 +1,4 @@
+import { CustomerConnected, CustomerConnection } from './customer-connected';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -12,8 +13,9 @@ import { toggleSaved } from '../design-preview/preview-interactions';
 import { availableBusinesses, savedBusinessIds } from './business-directory-state';
 import { businessRating, forBusiness, isBusinessOpen, resolveBusiness, weekdays } from './business-directory-model';
 
-@Component({selector:'pertime-customer-business',imports:[RouterLink,ReactiveFormsModule,JalaliPicker,PreviewDialog,IranMap],templateUrl:'./customer-business.html',styleUrl:'./customer-business.scss'})
+@Component({selector:'pertime-customer-business',imports:[CustomerConnected,RouterLink,ReactiveFormsModule,JalaliPicker,PreviewDialog,IranMap],templateUrl:'./customer-business.html',styleUrl:'./customer-business.scss'})
 export class CustomerBusinessPreview {
+  readonly connection=new CustomerConnection();
   private readonly route=inject(ActivatedRoute);
   readonly key=this.route.snapshot.data['screen'] as string;
   readonly screen=customer[this.key];

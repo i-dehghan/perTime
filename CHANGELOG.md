@@ -125,3 +125,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Connected provider dashboard customer/visit counts, upcoming and recent visits, business selection and refresh to the development SQLite demo API.
 - Added persistent category-scoped field creation in the demo admin panel and server-validated visit field snapshots; existing visits are preserved.
 - Added a loopback demo API regression script. Booking and wallet remain preview-only.
+
+### Step 25 — Connected customer panel
+
+- Connected the existing customer dashboard, related-business directory and service history to the development SQLite demo API.
+- Scoped reads and per-business enabled settings to the single synthetic customer account; excluded private provider notes and other customer records.
+- Added persisted business activation, Jalali dates, category/search filters, and loading/error/empty states. Booking, reviews and bookmarks remain unconnected.

@@ -1,0 +1,32 @@
+<section class="connected" dir="rtl">
+  <p class="hint">دموی متصل به دیتابیس؛ حساب مصنوعی مشتری (09120000000). فقط اطلاعات آزمایشی ثبت کنید.</p>
+  <button type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
+  @if(busy()){<p role="status">در حال دریافت یا ذخیره اطلاعات…</p>}
+  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(ready()){
+    @if(page()==='home'){
+      <section class="overview" aria-label="موعدهای این هفته">
+        <div class="ring"><svg class="ring-art" viewBox="0 0 340 340" aria-hidden="true"><circle cx="170" cy="170" r="153" fill="none" stroke="#fae8e4" stroke-width="34"/><circle cx="170" cy="170" r="153" fill="none" stroke="#ff6b5a" stroke-width="25"/></svg><div class="ring-inner"><strong>موعد مراجعه‌های این هفته</strong><small>{{number.format(week().length)}} موعد فعال این هفته</small><button type="button" (click)="todayOnly.set(!todayOnly())" [attr.aria-pressed]="todayOnly()">{{todayOnly()?'مشاهده همه موعدها':'مشاهده موعد امروز'}}</button></div><span class="count">{{number.format(weekServices().length)}} سرویس</span></div>
+        <div class="chips">@for(service of weekServices();track service){<button type="button" [attr.aria-pressed]="query()===service" (click)="query.set(query()===service?'':service)">{{service}}</button>}</div>
+      </section>
+      <div class="stats"><span>{{number.format(data().businesses.length)}} کسب‌وکار</span><span>{{number.format(data().visits.length)}} مراجعه ثبت‌شده</span><span>{{number.format(upcoming().length)}} موعد آینده</span></div>
+      <h3>موعدهای مراجعه آینده</h3>
+      <p class="hint">موعدهای ثبت‌شده در تاریخچه، نه نوبت رزروشده.</p>
+      <input type="search" aria-label="جستجوی موعدها" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
+      @for(v of shownDue();track v.id){<article><a routerLink="/customer/details" [queryParams]="{business:v.businessId}">{{name(v.businessId)}} — {{v.service}}</a><p>{{date(v.nextDate)}}</p></article>}@empty{<p>موعد فعالی وجود ندارد.</p>}
+      <a routerLink="/customer/businesses">کسب‌وکارهای من</a>
+    }@else if(page()==='directory'){
+      <h2>کسب‌وکارهای من</h2>
+      <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
+      <div class="filters"><button type="button" (click)="category.set('')" [attr.aria-pressed]="category()===''">همه</button>@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
+      @for(b of visible();track b.id){<article><a routerLink="/customer/details" [queryParams]="{business:b.id}">{{b.name}}</a><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button></article>}@empty{<p>کسب‌وکاری پیدا نشد.</p>}
+    }@else if(page()==='details'){
+      @if(business();as b){<h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><p>{{b.city}} {{b.address}}</p><button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>
+        <h3>تاریخچه خدمات</h3>
+        @if(history()[0];as latest){<p>آخرین مراجعه: {{date(latest.date)}}</p><p>موعد بعدی همان مراجعه: {{date(latest.nextDate)}}</p>}
+        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} — موعد بعدی: {{date(v.nextDate)}}</p>@for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}
+      }@else{<p>کسب‌وکار پیدا نشد یا به این حساب تعلق ندارد.</p>}
+      <a routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>
+    }@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
+  }
+</section>

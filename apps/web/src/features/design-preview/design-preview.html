@@ -5,7 +5,7 @@
   }@else{
     <header><a class="back" [routerLink]="backPath" [queryParams]="businessQuery()" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a><h1>{{screen.title}}</h1><img src="figma/logo-mark.png" alt="پرتایم" width="32" height="32"></header>
   }
-  <p class="preview">پیش‌نمایش تعاملی با داده‌های نمونه · بدون اتصال به سرور</p>
+  <p class="preview">نسخه آزمایشی؛ بخش‌های متصل و پیش‌نمایش در همین صفحه مشخص می‌شوند.</p>
   @switch (screen.kind) {
     @case ('intro') { <pertime-preview-setup/> }
     @case ('dashboard') { <pertime-provider-operations/> }
