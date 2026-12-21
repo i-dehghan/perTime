@@ -1,0 +1,13 @@
+PerTime admin design attribution
+
+Free Dark Admin Dashboards — Malik Ali (@malik_ali)
+https://www.figma.com/community/file/1325597018063319916/free-dark-admin-dashboards
+
+Dashdark X visual design reference — BRIX Templates
+https://brixtemplates.com/templates/devlink-dark-mode-dashboard-webflow-template/
+
+Adapted for Persian RTL, Angular, PerTime branding and dynamic management UI.
+Figma free Community file licensing: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+https://help.figma.com/hc/en-us/articles/360042296374-Figma-Community-copyright-and-licensing
+
+The file-specific terms should be confirmed before external redistribution.

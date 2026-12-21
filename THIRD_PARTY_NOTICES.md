@@ -1,0 +1,13 @@
+# Third-party design attribution
+
+## Administration dashboard
+
+The PerTime administration panel adapts the **Free Dark Admin Dashboards** Figma Community resource attributed to Malik Ali ([@malik_ali](https://www.figma.com/@malik_ali)):
+
+- Community source: https://www.figma.com/community/file/1325597018063319916/free-dark-admin-dashboards
+- The reference also incorporates the Dashdark X visual design associated with [BRIX Templates](https://brixtemplates.com/templates/devlink-dark-mode-dashboard-webflow-template/).
+- Figma's [Community copyright and licensing guidance](https://help.figma.com/hc/en-us/articles/360042296374-Figma-Community-copyright-and-licensing) states that free Community files use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original listing was not directly accessible at the time this notice was prepared; confirm its file-specific terms before external redistribution.
+
+PerTime adapts the design for Iranian Persian RTL, Angular, PerTime branding, dynamic charts, actual administrative workflows and responsive layouts. The eleven SVGs in `apps/web/public/admin-icons/` were obtained from the supplied Community design copy; the full reference screenshot and template data are not distributed. This notice does not change the license of PerTime or assert a license for other third-party assets.
+
+Attribution corroboration: [Uinkits resource listing](https://www.uinkits.com/blog-post/best-figma-templates-for-ui-ux-designers) and [ThemeWagon's DashdarkX credit](https://themewagon.com/themes/dashdarkx/).
