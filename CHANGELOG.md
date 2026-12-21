@@ -325,3 +325,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Add isolated opt-in test checkout with success/failure, immutable server-side decision/verification and actual return result.
 - Prevent sandbox activation in Production or use of synthetic wallet funds for live SMS; retain existing gateway-only policy.
 - Verify actual HTTPS production and Staging browser flows, concurrency and no-charge failure; beta.9 technical package.
+
+## Step 48E — Consistent Persian typography
+- Remove B Yekan/Dana overrides and prefer installed IranSans across all three panels; self-host OFL Vazirmatn as temporary fallback until authorized IranSans webfont is supplied.
+- Cache the fallback font and original license with the PWA shell; verify responsive font rendering and full checkout regression, beta.10.

@@ -15,7 +15,8 @@
     "@angular/service-worker": "21.2.26",
     "@zxing/browser": "0.2.1",
     "qrcode": "1.5.4",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "vazirmatn": "33.0.3"
   },
   "devDependencies": {
     "@angular/build": "21.2.26",

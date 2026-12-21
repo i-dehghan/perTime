@@ -28,6 +28,8 @@ with sync_playwright() as pw:
             expect(ring.locator("img")).to_have_count(8)
             assert ring.locator("img").evaluate_all("(images)=>images.every(i=>i.complete&&i.naturalWidth>0)")
             assert ring.evaluate("(e)=>e.getBoundingClientRect().width <= innerWidth")
+            font=page.evaluate("async()=>{const f=await document.fonts.load('400 16px Vazirmatn','پرتایم');return {loaded:f.some(x=>x.status==='loaded'),family:getComputedStyle(document.body).fontFamily}}")
+            assert font["loaded"] and "IRANSans" in font["family"] and "Vazirmatn" in font["family"] and "Yekan" not in font["family"],font
             today=ring.get_by_role("button",name="مشاهده موعد امروز")
             today.click();expect(ring.get_by_role("button",name="مشاهده همه موعدها")).to_have_attribute("aria-pressed","true")
             ring.get_by_role("button",name="مشاهده همه موعدها").click()

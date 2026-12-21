@@ -11,6 +11,8 @@
           "/manifest.webmanifest",
           "/*.css",
           "/*.js",
+          "/media/*.woff2",
+          "/fonts/vazirmatn/OFL.txt",
           "/icons/*.png",
           "/figma/**",
           "!/figma/onboarding/**",

@@ -26,3 +26,12 @@ native runtime assets. Exact packages are pinned in both backend lockfiles.
 The upstream native third-party notices and MIT license are included in each
 compiled product publish under `licenses/`. See the official package:
 https://www.nuget.org/packages/SkiaSharp/4.159.0.
+
+
+## Persian typography
+The owner selected IranSans. Its licensed webfont files have not been supplied;
+we do not redistribute unlicensed IranSans. The CSS prefers an installed
+IranSansX/IranSans and bundles the pinned Vazirmatn 33.0.3 variable font as the
+temporary local/offline fallback (SIL Open Font License 1.1). The built app
+includes the original OFL.txt at `fonts/vazirmatn/OFL.txt`. Source:
+https://github.com/rastikerdar/vazirmatn.

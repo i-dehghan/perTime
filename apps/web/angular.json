@@ -12,8 +12,8 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "styles": ["src/styles.scss"],
-            "assets": [{"glob": "**/*", "input": "public"}]
+            "styles": ["node_modules/vazirmatn/Vazirmatn-Variable-font-face.css", "src/styles.scss"],
+            "assets": [{"glob": "**/*", "input": "public"}, {"glob": "OFL.txt", "input": "node_modules/vazirmatn", "output": "fonts/vazirmatn"}]
           },
           "configurations": {
             "production": {"serviceWorker": "ngsw-config.json", "outputHashing": "all"},
