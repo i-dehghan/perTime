@@ -12,7 +12,7 @@ export class NotificationsPanel {
  readonly role=inject(ActivatedRoute).snapshot.data['role'] as 'customer'|'provider';
  readonly busy=signal(false);readonly error=signal('');readonly connected=signal(false);readonly notices=signal<Notice[]>([]);readonly onlyUnread=signal(false);
  readonly enabled=new FormControl(true,{nonNullable:true});readonly days=new FormControl(3,{nonNullable:true});
- readonly labels:Record<string,string>={created:'درخواست نوبت جدید',rescheduled:'تغییر نوبت',accepted:'تأیید نوبت',rejected:'رد درخواست',cancelled:'لغو نوبت',due:'یادآوری موعد مراجعه'};
+ readonly labels:Record<string,string>={created:'درخواست نوبت جدید',rescheduled:'تغییر نوبت',accepted:'تأیید نوبت',rejected:'رد درخواست',cancelled:'لغو نوبت',due:'یادآوری موعد مراجعه',capacity_open:'ظرفیت نوبت باز شد'};
  readonly visible=computed(()=>this.notices().filter(n=>!this.onlyUnread()||!n.isRead));readonly count=computed(()=>this.notices().filter(n=>!n.isRead).length);
  readonly number=new Intl.NumberFormat('fa-IR');
  constructor(){void this.load();}
@@ -23,7 +23,7 @@ export class NotificationsPanel {
   }this.connected.set(true);this.notices.set(await this.api.get<Notice[]>('/notifications'));if(this.role==='customer'){const p=await this.api.get<{enabled:boolean;days:number}>('/customer/reminder-preferences');this.enabled.setValue(p.enabled);this.days.setValue(p.days);}}catch{this.error.set('سرویس اعلان‌ها در دسترس نیست؛ ورود خود را بررسی کنید.');}finally{this.busy.set(false);}}
  private async loadOperations(){
     const rows=await this.operations.list<{id:string;kind:string;message:string;createdUtc:string;readUtc:string|null}>('/customer/notifications');
-    this.notices.set(rows.map(n=>({id:n.id,kind:n.kind,action:'due',message:n.message,businessName:'',service:'',date:n.createdUtc,createdUtc:n.createdUtc,isRead:n.readUtc!==null})));
+    this.notices.set(rows.map(n=>({id:n.id,kind:n.kind,action:n.kind==='capacity_open'?'capacity_open':'due',message:n.message,businessName:'',service:'',date:n.createdUtc,createdUtc:n.createdUtc,isRead:n.readUtc!==null})));
   }
   async simulate(){if(this.local())await this.mutate('/notifications/simulate',{});else await this.load();}
  async mark(n:Notice){

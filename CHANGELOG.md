@@ -237,3 +237,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 46C — Production service records
 - Connect provider customer list, visit registration/edit and history to real PostgreSQL with exact tenant consent and idempotent creation; store historical server-controlled dynamic field snapshots, automatic baseline due and valid overrides.
 - Connect customer service history fields without provider private notes; verify with production-shaped mobile browser and real PostgreSQL/HTTPS tests.
+
+## Step 47 — Available capacity notifications
+- Add tenant- and consent-scoped opt-in capacity watches, durable one-shot in-app alerts using actual schedule and booking capacity, and explicit stop/expiry.
+- Connect existing customer booking and notification panels, additive PostgreSQL persistence and concurrent integration checks; no automatic booking or SMS.

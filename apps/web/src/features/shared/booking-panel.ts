@@ -7,6 +7,7 @@ import { JalaliPicker } from '../design-preview/jalali-picker';
 import { isoDay,parseDay,jalaliFormat } from '../design-preview/jalali-date';
 type BookingId=number|string;
 interface Booking {id:BookingId;businessId:BookingId;businessName:string;serviceId:BookingId;service:string;date:string;start:string;end:string;status:string;customerName:string}
+interface CapacityWatch {id:string;businessServiceId:string;serviceName:string;date:string;start:string;end:string;isActive:boolean;fulfilledUtc:string|null}
 interface WorkDay {enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}
 interface Options {services:{id:BookingId;name:string}[];schedule:{days:WorkDay[];holidays:string[]}}
 @Component({selector:'pertime-booking-panel',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./booking-panel.html',styles:[`:host{display:block}.booking-panel{display:grid;gap:.75rem}.booking-panel article{border:1px solid #d5e0e0;border-radius:12px;padding:.7rem;display:grid;gap:.5rem}.booking-panel button,.booking-panel input,.booking-panel select{font:inherit;border:1px solid #9bb9b8;border-radius:8px;padding:.55rem;color:inherit;background:transparent}.booking-panel button:disabled{opacity:.5}.booking-panel label{display:grid;gap:.3rem}.time-row{display:flex;flex-wrap:wrap;gap:.5rem}.time-row>*{flex:1;min-width:0}.booking-panel p{margin:0}.booking-panel p[role=alert]{color:#b43e30}`]})
@@ -15,7 +16,7 @@ export class BookingPanel implements OnInit {
  readonly initialBusinessId=input<string|null>(null);
  private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);readonly local=signal(true);readonly capacity=new FormControl(1,{nonNullable:true});
  readonly businesses=signal<{id:BookingId;name:string;bookingCapacity?:number}[]>([]);readonly businessId=signal<BookingId|null>(null);
- readonly bookings=signal<Booking[]>([]);readonly options=signal<Options|null>(null);
+ readonly bookings=signal<Booking[]>([]);readonly watches=signal<CapacityWatch[]>([]);readonly options=signal<Options|null>(null);
  readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');
  readonly editing=signal<BookingId|null>(null);readonly filter=signal('all');readonly confirming=signal<BookingId|null>(null);
  readonly day=new FormControl('',{nonNullable:true});readonly start=new FormControl('',{nonNullable:true});readonly end=new FormControl('',{nonNullable:true});
@@ -45,10 +46,11 @@ export class BookingPanel implements OnInit {
    this.bookings.set((await Promise.all(selected.map(async b=>
      (await this.operations.list<OperationBooking>('/'+this.role()+'/businesses/'+encodeURIComponent(String(b.id))+'/bookings')).map(v=>({id:v.id,businessId:b.id,businessName:b.name,serviceId:v.businessServiceId,service:v.serviceName,date:v.date,start:v.start.slice(0,5),end:v.end.slice(0,5),status:v.status,customerName:v.customerName??''}))))).flat());
    if(this.role()==='provider'){this.capacity.setValue(this.businesses().find(b=>b.id===id)?.bookingCapacity??1);return;}
-   if(id===null){this.options.set(null);return;}
+   if(id===null){this.options.set(null);this.watches.set([]);return;}
    const opt=await this.operations.get<{services:{id:string;name:string}[];workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[]}>('/customer/businesses/'+encodeURIComponent(String(id))+'/booking-options');
    const days=Array.from({length:7},(_,i)=>{const a=opt.workIntervals.filter(w=>w.weekday===i).sort((a,b)=>a.ordinal-b.ordinal);return {enabled:a.length>0,start:a[0]?.start.slice(0,5)??'',end:a[0]?.end.slice(0,5)??'',second:a.length>1,start2:a[1]?.start.slice(0,5)??'',end2:a[1]?.end.slice(0,5)??''};});
    this.options.set({services:opt.services,schedule:{days,holidays:opt.holidays}});
+   this.watches.set(await this.operations.get<CapacityWatch[]>('/customer/businesses/'+encodeURIComponent(String(id))+'/capacity-watches'));
  }
  async select(value:string){if(this.busy())return;this.businessId.set(value?(this.local()?Number(value):value):null);this.reset();this.options.set(null);this.error.set('');this.notice.set('');this.busy.set(true);try{await this.refresh();}catch(e){this.error.set(this.errorText(e));}finally{this.busy.set(false);}}
  hoursLabel(){const date=parseDay(this.day.value),opts=this.options();if(!date||!opts)return 'ابتدا تاریخ انتخاب کنید.';if(opts.schedule.holidays.includes(this.day.value))return 'روز تعطیل است.';const d=opts.schedule.days[(date.getDay()+1)%7];return !d?.enabled?'روز غیرکاری':d.start+' تا '+d.end+(d.second?'، '+d.start2+' تا '+d.end2:'');}
@@ -58,6 +60,12 @@ export class BookingPanel implements OnInit {
    const base=this.local()?'/customer/bookings':'/customer/businesses/'+encodeURIComponent(String(id))+'/bookings';
    await this.mutate(edit===null?base:base+'/'+edit+'/reschedule',edit===null?{businessId:id,serviceId,date,start,end}:{date,start,end},'درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.');}
  async status(b:Booking,status:string){if(this.role()==='customer'){if(status==='cancelled')await this.mutate(this.local()?`/customer/bookings/${b.id}/cancel`:`/customer/businesses/${b.businessId}/bookings/${b.id}/cancel`,{},'نوبت لغو شد.');}else await this.mutate(this.local()?`/businesses/${b.businessId}/bookings/${b.id}/status`:`/provider/businesses/${b.businessId}/bookings/${b.id}/status`,{status},'وضعیت نوبت ذخیره شد.');}
+ async watch(){
+    const id=this.businessId(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.service.value;
+    if(this.local()||this.role()!=='customer'||id===null||!date||!start||!end||start>=end||!serviceId||this.busy())return;
+    await this.mutate('/customer/businesses/'+id+'/capacity-watches',{serviceId,date,start,end},'در صورت باز شدن این ظرفیت یک اعلان داخلی دریافت می‌کنید. نوبتی رزرو نشده است.');
+  }
+  async stopWatch(w:CapacityWatch){if(this.local()||!this.businessId()||!w.isActive)return;await this.mutate('/customer/businesses/'+this.businessId()+'/capacity-watches/'+w.id+'/stop',{},'اطلاع‌رسانی متوقف شد.');}
  async saveCapacity(){const id=this.businessId(),capacity=this.capacity.value;if(this.local()||id===null||!Number.isInteger(capacity)||capacity<1||capacity>100)return;
    if(await this.mutate('/provider/businesses/'+id+'/booking-capacity',{capacity},'ظرفیت نوبت ذخیره شد.'))await this.load();
  }

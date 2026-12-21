@@ -28,6 +28,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<WorkInterval> WorkIntervals=>Set<WorkInterval>();
     public DbSet<Holiday> Holidays=>Set<Holiday>();
     public DbSet<Booking> Bookings=>Set<Booking>();
+    public DbSet<CapacityWatch> CapacityWatches=>Set<CapacityWatch>();
     public DbSet<BookingEvent> BookingEvents=>Set<BookingEvent>();
     public DbSet<Notification> Notifications=>Set<Notification>();
     public static DbContextOptionsBuilder<OperationsDbContext> Configure(DbContextOptionsBuilder<OperationsDbContext> builder,string connection)=>builder.UseNpgsql(connection,options=>options.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory"));
@@ -185,6 +186,18 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.BusinessServiceId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x=>new{x.BusinessId,x.Date,x.Status,x.Start,x.End});
+        });
+        m.Entity<CapacityWatch>(b=>{
+            b.ToTable("capacity_watches",t=>{
+                t.HasCheckConstraint("ck_capacity_watch_time","\"Start\" < \"End\"");
+                t.HasCheckConstraint("ck_capacity_watch_fulfilled","\"FulfilledUtc\" IS NULL OR (\"FulfilledUtc\" >= \"CreatedUtc\" AND NOT \"IsActive\")");
+            });
+            b.HasKey(x=>x.Id);
+            b.HasIndex(x=>new{x.CustomerAccountId,x.BusinessId,x.BusinessServiceId,x.Date,x.Start,x.End}).IsUnique().HasFilter("\"IsActive\" AND \"FulfilledUtc\" IS NULL");
+            b.HasIndex(x=>new{x.IsActive,x.Date});
+            b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.BusinessServiceId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<BookingEvent>(b=>{
             b.ToTable("booking_events");b.HasKey(x=>x.Id);b.Property(x=>x.Action).HasMaxLength(40);b.HasOne<Booking>().WithMany().HasForeignKey(x=>x.BookingId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.ActorAccountId).OnDelete(DeleteBehavior.Restrict);b.HasIndex(x=>new{x.BookingId,x.CreatedUtc});

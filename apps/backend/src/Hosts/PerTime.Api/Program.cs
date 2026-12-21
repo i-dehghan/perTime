@@ -101,6 +101,7 @@ app.MapAdminReportEndpoints();
 app.MapCatalogEndpoints();
 app.MapProviderBusinessEndpoints();
 app.MapVisitEndpoints();
+app.MapCapacityEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

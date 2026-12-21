@@ -49,6 +49,7 @@ public static class AccountAuthentication
         services.AddScoped<AdminCatalog>();
         services.AddScoped<ProviderBusinesses>();
         services.AddScoped<ProviderVisits>();
+        services.AddScoped<CapacityAlerts>();
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
             services.AddHostedService<InternalReminderWorker>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;

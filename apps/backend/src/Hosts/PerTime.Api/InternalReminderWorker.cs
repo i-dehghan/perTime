@@ -18,6 +18,7 @@ internal sealed class InternalReminderWorker(
                 await using var scope = scopes.CreateAsyncScope();
                 var generator = scope.ServiceProvider.GetRequiredService<InternalReminderGenerator>();
                 var created = await generator.GenerateAsync(stoppingToken);
+                created += await scope.ServiceProvider.GetRequiredService<CapacityAlerts>().GenerateAsync(stoppingToken);
                 if (created > 0) logger.LogInformation("Generated {Count} internal reminders.", created);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

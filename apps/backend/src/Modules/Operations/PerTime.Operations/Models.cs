@@ -276,3 +276,18 @@ public sealed class PlatformSettings
     public Guid UpdatedByAccountId { get; set; }
     public DateTimeOffset UpdatedUtc { get; set; }
 }
+
+public sealed class CapacityWatch
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid CustomerRelationshipId { get; set; }
+    public Guid CustomerAccountId { get; set; }
+    public Guid BusinessServiceId { get; set; }
+    public DateOnly Date { get; set; }
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset? FulfilledUtc { get; set; }
+}

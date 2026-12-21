@@ -23,13 +23,13 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
             await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId && h.IsActive).Select(h=>h.Date).Order().ToListAsync(ct));
     }
 
-    private async Task LockAccount(Guid account,CancellationToken ct) =>
+    internal async Task LockAccount(Guid account,CancellationToken ct) =>
         _ = await db.Accounts.FromSql($"SELECT * FROM pertime.accounts WHERE \"Id\"={account} FOR UPDATE").AsNoTracking().ToListAsync(ct);
 
-    private async Task<Business?> LockBusiness(Guid business,CancellationToken ct) =>
+    internal async Task<Business?> LockBusiness(Guid business,CancellationToken ct) =>
         (await db.Businesses.FromSql($"SELECT * FROM pertime.businesses WHERE \"Id\"={business} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
 
-    private async Task<CustomerRelationship?> LockRelationship(Guid account,Guid business,CancellationToken ct)
+    internal async Task<CustomerRelationship?> LockRelationship(Guid account,Guid business,CancellationToken ct)
     {
         var rows=await db.CustomerRelationships.FromSql($"""
             SELECT * FROM pertime.customer_relationships r WHERE r."CustomerAccountId"={account} AND r."BusinessId"={business}
@@ -43,7 +43,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
 
     private static bool Active(string status)=>status is "pending" or "accepted";
 
-    private async Task<bool> Available(Business business,Guid customer,BookingSlot slot,Guid? exclude,CancellationToken ct)
+    internal async Task<bool> ValidScheduleSlot(Business business,BookingSlot slot,CancellationToken ct)
     {
         var now=TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
         var today=DateOnly.FromDateTime(now.DateTime);
@@ -53,6 +53,12 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         var weekday=((int)slot.Date.DayOfWeek+1)%7;
         if(await db.Holidays.AnyAsync(h=>h.BusinessId==business.Id&&h.Date==slot.Date&&h.IsActive,ct)||
            !await db.WorkIntervals.AnyAsync(i=>i.BusinessId==business.Id&&i.IsActive&&i.Weekday==weekday&&i.Start<=slot.Start&&i.End>=slot.End,ct))return false;
+        return true;
+    }
+
+    internal async Task<bool> Available(Business business,Guid customer,BookingSlot slot,Guid? exclude,CancellationToken ct)
+    {
+        if(!await ValidScheduleSlot(business,slot,ct))return false;
         var active=db.Bookings.AsNoTracking().Where(b=>b.Id!=exclude&&b.Date==slot.Date&&
             (b.Status=="pending"||b.Status=="accepted")&&b.Start<slot.End&&b.End>slot.Start);
         if(await active.AnyAsync(b=>db.CustomerRelationships.Any(r=>r.Id==b.CustomerRelationshipId&&r.CustomerAccountId==customer),ct))return false;

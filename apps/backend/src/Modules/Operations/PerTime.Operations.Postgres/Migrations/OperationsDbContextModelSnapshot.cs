@@ -370,6 +370,62 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.CapacityWatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessServiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CustomerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerRelationshipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<DateTimeOffset?>("FulfilledUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "BusinessServiceId");
+
+                    b.HasIndex("BusinessId", "CustomerRelationshipId");
+
+                    b.HasIndex("IsActive", "Date");
+
+                    b.HasIndex("CustomerAccountId", "BusinessId", "BusinessServiceId", "Date", "Start", "End")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" AND \"FulfilledUtc\" IS NULL");
+
+                    b.ToTable("capacity_watches", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_capacity_watch_fulfilled", "\"FulfilledUtc\" IS NULL OR (\"FulfilledUtc\" >= \"CreatedUtc\" AND NOT \"IsActive\")");
+
+                            t.HasCheckConstraint("ck_capacity_watch_time", "\"Start\" < \"End\"");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.ConsentEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1183,6 +1239,29 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.SubscriptionPlan", null)
                         .WithMany()
                         .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.CapacityWatch", b =>
+                {
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.BusinessService", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "BusinessServiceId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.CustomerRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CustomerRelationshipId")
+                        .HasPrincipalKey("BusinessId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

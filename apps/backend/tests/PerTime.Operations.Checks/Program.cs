@@ -380,6 +380,30 @@ var customerHistory=await providerVisits.CustomerHistoryAsync(customer.Id,profil
 if(customerHistory?.Single().CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456")throw new Exception("Customer field history missing");
 if(await providerVisits.CustomerHistoryAsync(registered.Id,profile.Id.Value,0,50,default)!=null)throw new Exception("Cross-customer history.");
 Console.WriteLine("Production visit registration, numeric validation, immutable field version snapshots, idempotency and scoped history passed.");
+// Isolated future booking slot; fill and then cancel to trigger a one-shot watch.
+clock.Now=now;
+var watchDate=date.AddDays(75);var weekday=((int)watchDate.DayOfWeek+1)%7;
+var watchBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Capacity alert fixture",CreatedUtc=now};
+var watchService=new BusinessService{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,CategoryId=cat.Id,Name="Capacity alert service",IntervalDays=30};
+db.AddRange(watchBusiness,watchService,new WorkInterval{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,Weekday=weekday,Ordinal=1,Start=new(9,0),End=new(12,0)},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,CustomerAccountId=registered.Id,Mobile=registered.Mobile,DisplayName=registered.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now});
+await db.SaveChangesAsync();
+var watchSlot=new BookingSlot(watchDate,new(9,0),new(10,0));
+var reservation=await bookingEngine.CreateAsync(customer.Id,watchBusiness.Id,watchService.Id,watchSlot,default);
+if(reservation.BookingId==null)throw new Exception("Capacity fixture booking missing.");
+var alertService=new CapacityAlerts(db,scope,bookingEngine,clock);
+var interest=await alertService.WatchAsync(registered.Id,watchBusiness.Id,watchService.Id,watchSlot,default);
+if(interest.BookingId==null||(await alertService.WatchAsync(registered.Id,watchBusiness.Id,watchService.Id,watchSlot,default)).BookingId!=interest.BookingId)throw new Exception("Duplicate capacity watch.");
+if(await alertService.GenerateAsync(default)!=0)throw new Exception("Alert sent for full slot.");
+if((await bookingEngine.ChangeAsync(customer.Id,false,watchBusiness.Id,reservation.BookingId.Value,"cancelled",null,default)).Outcome!=BookingOutcome.Saved)throw new Exception("Capacity slot not released.");
+var alerts=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    var scoped=new TenantScope(separate);return await new CapacityAlerts(separate,scoped,new BookingEngine(separate,scoped,clock),clock).GenerateAsync(default);
+}));
+if(alerts.Sum()!=1||await db.Notifications.CountAsync(n=>n.Kind=="capacity_open"&&n.RecipientAccountId==registered.Id)!=1)throw new Exception("Capacity alert deduplication failed.");
+if(await alertService.GenerateAsync(default)!=0)throw new Exception("Repeated capacity alert.");
+Console.WriteLine("Capacity full/available, opt-in, concurrent one-shot alert and duplicate request checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

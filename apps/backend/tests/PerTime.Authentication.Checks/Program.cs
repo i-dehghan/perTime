@@ -90,7 +90,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapVisitEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapVisitEndpoints(); app.MapCapacityEndpoints();
 await app.StartAsync();
 try
 {
@@ -150,6 +150,12 @@ try
     var booked=await client.PostAsJsonAsync(bookingPath,bookingBody);
     Check(booked.IsSuccessStatusCode,"Customer booking accepted as pending");
     var booking=await booked.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Missing booking ID");
+    var watchPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/capacity-watches";
+    var watchResponse=await client.PostAsJsonAsync(watchPath,bookingBody);
+    var watch=await watchResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Watch missing.");
+    Check(watchResponse.IsSuccessStatusCode,"Customer explicitly opts into capacity watch");
+    Check((await client.GetStringAsync(watchPath)).Contains(watch.Id.ToString()),"Customer sees own watch");
+    Check((await client.PostAsJsonAsync(watchPath+$"/{watch.Id}/stop",new{})).IsSuccessStatusCode,"Customer can stop watch");
     var bookingRead = await client.GetStringAsync(bookingPath);
     Check(bookingRead.Contains("Synthetic service")&&!bookingRead.Contains("customerName"),"Customer booking label without customer identifier");
     Check((await client.PostAsJsonAsync(bookingPath,bookingBody)).StatusCode==HttpStatusCode.Conflict,"Duplicate booking denied");
