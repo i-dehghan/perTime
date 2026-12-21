@@ -241,3 +241,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 47 — Available capacity notifications
 - Add tenant- and consent-scoped opt-in capacity watches, durable one-shot in-app alerts using actual schedule and booking capacity, and explicit stop/expiry.
 - Connect existing customer booking and notification panels, additive PostgreSQL persistence and concurrent integration checks; no automatic booking or SMS.
+
+## Step 48A — Production dashboard Figma alignment
+- Use locally exported Figma weekly ring/marker assets and live weekly totals, Tehran date and today filter in both customer and provider panels; adjust card layout and navigation.
+- Show actual business category labels from scoped PostgreSQL API and verify production-shaped browser layouts; document remaining full-frame fidelity work.

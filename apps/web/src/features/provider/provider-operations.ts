@@ -1,3 +1,5 @@
+import { WeeklyDueRing } from '../shared/weekly-due-ring';
+import { isInCurrentWeek } from '../customer/business-directory-model';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi, type NamedRow, type VisitRow, toServiceVisit } from '../live/workspace-api';
@@ -15,7 +17,7 @@ type DashboardClient=Omit<Client,'id'>&{id:DashboardId};
 type DashboardVisit=Omit<ServiceVisit,'id'|'clientId'|'customFields'>&{id:DashboardId;clientId:DashboardId;customFields:{id:DashboardId;label:string;value:string}[]};
 interface ProviderOperationVisit {id:string;clientId:string;service:string;date:string;nextDate:string;note:string;categoryId:string;serviceId:string;customFields:{id:DashboardId;label:string;value:string}[]}
 interface ProviderDue {visitId:string;relationshipId:string;serviceId:string;serviceName:string;visitedOn:string;effectiveDue:string}
-@Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel],templateUrl:'./provider-operations.html'})
+@Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel,WeeklyDueRing],templateUrl:'./provider-operations.html'})
 export class ProviderOperationsPreview {
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
@@ -27,6 +29,10 @@ export class ProviderOperationsPreview {
   readonly notice=signal('');
   readonly formatDate=(date:Date)=>jalaliFormat.format(date);
   readonly upcomingVisits=computed(()=>(this.local()?this.clientVisits():this.productionDue()).filter(v=>v.nextDate>=this.todayIso).slice().sort((a,b)=>a.nextDate.localeCompare(b.nextDate)));
+  readonly todayOnly=signal(false);
+  readonly weekVisits=computed(()=>this.upcomingVisits().filter(v=>{const day=parseDay(v.nextDate);return !!day&&isInCurrentWeek(day,new Date());}));
+  readonly weekCustomers=computed(()=>new Set(this.weekVisits().map(v=>v.clientId)).size);
+  readonly shownUpcoming=computed(()=>this.upcomingVisits().filter(v=>!this.todayOnly()||v.nextDate===this.todayIso));
   readonly dashboardClients=computed(()=>this.clients().filter(c=>`${c.name} ${c.mobile}`.includes(this.query().trim())));
   readonly pendingBookings=signal(0);
   readonly clients=signal<DashboardClient[]>([]);

@@ -8,6 +8,8 @@ namespace PerTime.Operations.Postgres;
 /// account and have active consent to expose customer data.</summary>
 public sealed class TenantScope(OperationsDbContext db)
 {
+    public IQueryable<ServiceCategory> Categories => db.Categories.AsNoTracking();
+
     public IQueryable<Business> OwnedBusinesses(Guid providerId) =>
         db.Businesses.AsNoTracking().Where(b => b.OwnerAccountId == providerId &&
             db.AccountRoles.Any(role => role.AccountId == providerId && role.Role == "provider"));

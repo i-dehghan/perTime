@@ -61,7 +61,7 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
     var service = new BusinessService { Id = allowedService, BusinessId = allowedBusiness, CategoryId = category.Id, Name = "Synthetic service", IntervalDays = 30 };
     var date = DateOnly.FromDateTime(DateTime.UtcNow);
     operations.AddRange(category,
-        new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CreatedUtc = DateTimeOffset.UtcNow },
+        new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CategoryId=category.Id, CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = otherBusiness, OwnerAccountId = provider.Id, Name = "Other business", CreatedUtc = DateTimeOffset.UtcNow },
         grantedRelation,
@@ -210,7 +210,7 @@ try
     var ownerChallenge = await ownerChallengeResponse.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("Owner challenge missing");
     Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile = ownerMobile, ownerChallenge.ChallengeId, code = delivery.Take(), role = "provider" })).IsSuccessStatusCode, "Owner login");
     var owned = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/provider/businesses");
-    Check(owned?.Length == 1 && owned[0].Id == allowedBusiness, "Provider sees only owned businesses");
+    Check(owned?.Length == 1 && owned[0].Id == allowedBusiness && owned[0].CategoryName=="Synthetic category", "Provider sees only owned businesses with real category");
     Check((await client.GetAsync(operationsRoot + $"/provider/businesses/{otherBusiness}/customers")).StatusCode == HttpStatusCode.NotFound, "Cross-business lookup denied");
     var ownedCustomers=await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/customers");
     var ownCustomerId=System.Text.Json.JsonDocument.Parse(ownedCustomers).RootElement[0].GetProperty("id").GetGuid();
@@ -330,7 +330,7 @@ static void Check(bool condition, string description)
 
 internal sealed record Challenge(Guid ChallengeId);
 internal sealed record Profile(string Role);
-internal sealed record BusinessResult(Guid Id);
+internal sealed record BusinessResult(Guid Id,string? CategoryName);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery
 {
