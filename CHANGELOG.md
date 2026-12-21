@@ -365,3 +365,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Remove unrelated categories from the new provider visit form. Derive the category and its dynamic fields from the chosen owned service, preserving historical field snapshots. Enforce configured business/service category consistency in SQLite.
 - Connect the temporary SQLite local acceptance to provider membership requests, explicit mobile-account customer accept/reject/revoke, masked pending requests and scoped client/visit/booking access. Preserve existing records with an additive consent table and backfill of the explicitly consented seed. No actual SMS or automatic membership without consent.
 - Add actual SQLite API/browser membership, provider category and UI control geometry checks, and tighten the production privacy browser assertion to wait for the customer view and check its actual API.
+
+## Stage 34C follow-up — Preserve existing local customer labels
+- Reuse the pre-existing local client on consent without replacing its saved name. Verify the name and visit history persist after revoke and restart.
+- The browser regression performs supplementary API mutations through the browser's own HTTPS fetch transport instead of Playwright's separate Node API client; no write retry. This avoids stale proxy-socket artifacts while still testing the real origin and cookies.

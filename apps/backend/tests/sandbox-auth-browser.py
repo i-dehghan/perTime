@@ -1,5 +1,6 @@
 """Browser acceptance for the explicitly isolated sample-account sign-in flow."""
-import argparse, os, re
+import argparse, json, os, re
+from types import SimpleNamespace
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
@@ -25,17 +26,29 @@ with sync_playwright() as pw:
     page=context.new_page()
     page.set_default_timeout(30000)
     errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
+    def through_browser(url,method,headers=None,data=None):
+        # Use the actual browser network stack on its own origin instead of
+        # Playwright's separate Node API transport, which can reuse a closed
+        # Angular development proxy socket. No mutation is retried.
+        try:
+            result=page.evaluate("""async ({url,method,headers,data})=>{
+                const options={method,credentials:'same-origin',cache:'no-store',headers:headers||{}};
+                if(method!=='GET'){options.headers['Content-Type']='application/json';options.body=JSON.stringify(data||{});}
+                const response=await fetch(url,options);
+                return {status:response.status,ok:response.ok,headers:Object.fromEntries(response.headers),body:await response.text()};
+            }""",{"url":url,"method":method,"headers":headers,"data":data})
+            return SimpleNamespace(status=result["status"],ok=result["ok"],headers=result["headers"],json=lambda:json.loads(result["body"]))
+        except Exception:
+            raise RuntimeError(f"Browser {method} transport failed; not retried") from None
     def read(url,**kwargs):
+        if page.url.startswith(args.base+"/"):
+            return through_browser(url,"GET",**kwargs)
         try:
             return page.request.get(url,max_retries=2,**kwargs)
         except Exception:
-            # APIRequestContext errors include request cookies; never log them.
-            raise RuntimeError("Browser API read transport failed") from None
+            raise RuntimeError("Browser initial API read transport failed") from None
     def write(url,**kwargs):
-        try:
-            return page.request.post(url,**kwargs)
-        except Exception:
-            raise RuntimeError("Browser API write transport failed; not retried") from None
+        return through_browser(url,"POST",**kwargs)
     mode=read(api+"/access-mode")
     assert mode.json()==({"testAuthentication":True,"adminPasswordEnabled":True,"independentSessions":True} if args.sqlite else {"testAuthentication":True,"adminPasswordEnabled":True})
     assert "no-store" in mode.headers.get("cache-control","")

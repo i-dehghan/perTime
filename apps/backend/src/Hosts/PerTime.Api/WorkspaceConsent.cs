@@ -63,12 +63,7 @@ internal static class WorkspaceConsent
                     clientId=await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync(ct);
                     await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoClientMobiles(ClientId,BusinessId,Mobile) VALUES({clientId.Value},{request.BusinessId},{mobile})",ct);
                 }
-                else
-                {
-                    // A previously entered unverified display name is not authoritative.
-                    var name=user.FindFirstValue(ClaimTypes.Name)??"کاربر پرتایم";
-                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoClients SET Name={name} WHERE Id={clientId.Value} AND BusinessId={request.BusinessId}",ct);
-                }
+                // Existing local client names and history are retained; only consent changes.
                 await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalGrantedClients(ClientId) VALUES({clientId.Value}) ON CONFLICT(ClientId) DO NOTHING",ct);
             }
             else if(input.State=="revoked"&&clientId is int grantedClient)

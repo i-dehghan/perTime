@@ -73,7 +73,17 @@ for table,count in [('LocalAcceptanceAccounts',12),('DemoBusinesses',6),('DemoSe
     assert c.execute('SELECT count(*) FROM '+table).fetchone()[0]==count,table
 PY
 echo "SQLite API: 20 immediate OTP requests, role-bound challenge, independent role cookies, scoped logout, account data and persistence checks passed."
-python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url"
+# Fixture for an existing ungranted client from a previous local version.
+# The granted relationship must reuse this row and not replace its saved label.
+python3 - "$scratch/sqlite/pertime.db" <<'PYEXISTING'
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+business=c.execute("SELECT Id FROM DemoBusinesses ORDER BY Id LIMIT 1").fetchone()[0]
+row=c.execute("INSERT INTO DemoClients(BusinessId,Name) VALUES(?,?)",(business,"Existing local client")).lastrowid
+c.execute("INSERT INTO DemoClientMobiles(ClientId,BusinessId,Mobile) VALUES(?,?,?)",(row,business,"09000001977"))
+c.commit()
+PYEXISTING
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url" --expect-existing
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
 start
 python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url" --verify-only
@@ -82,6 +92,7 @@ import sqlite3,sys
 c=sqlite3.connect(sys.argv[1])
 assert c.execute("SELECT COUNT(*) FROM DemoClientVisits WHERE Note='Synthetic consent history'").fetchone()[0]==1
 assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL").fetchone()[0]==1
+assert c.execute("SELECT Name FROM DemoClients c JOIN DemoClientMobiles m ON m.ClientId=c.Id WHERE m.Mobile='09000001977'").fetchone()[0]=="Existing local client"
 PYTEST
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$url")

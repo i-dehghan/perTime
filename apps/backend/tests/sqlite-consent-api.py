@@ -4,6 +4,7 @@ base=sys.argv[1].rstrip('/')
 address=urllib.parse.urlsplit(base)
 assert address.scheme=='https' and address.hostname in ('localhost','127.0.0.1')
 verify_only='--verify-only' in sys.argv
+expect_existing='--expect-existing' in sys.argv
 class Client:
     def __init__(self,role,mobile):
         self.role=role
@@ -56,6 +57,7 @@ customer.call(decision,{'state':'granted'},204)
 assert state_for(new)['state']=='granted'
 assert any(b['id']==bid for b in customer_businesses(customer))
 client=next(c for c in provider.call(records) if c['mobile']==new)
+if expect_existing: assert client['name']=='Existing local client'
 customer.call(f'/workspace/customer/businesses/{bid}/booking-options')
 service=provider.call(path+'/services')[0]
 visit={'clientId':client['id'],'serviceId':service['id'],'date':datetime.date.today().isoformat(),'nextDate':None,'note':'Synthetic consent history','fields':[]}

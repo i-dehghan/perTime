@@ -43,7 +43,7 @@ client list, selects their own business and submits the customer's mobile.
 The customer signs in using that mobile and opens **Membership and relationship
 requests** from their business directory or profile. Acceptance adds the business
 to their list and enables scoped services/visits; rejection or revocation blocks
-access without deleting the relationship or historical records. Pending requests
+access without deleting the relationship or historical records. Previously entered client names are retained when a customer grants consent. Pending requests
 reveal only a masked phone to the provider, never actual account/profile data.
 The local SQLite workflow does not send SMS. Production PostgreSQL uses the
 same approved explicit-consent policy. New visits choose a service from the
