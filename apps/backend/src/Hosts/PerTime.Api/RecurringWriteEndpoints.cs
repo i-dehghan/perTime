@@ -20,7 +20,7 @@ public static class RecurringWriteEndpoints
             if (!TryResolve(context, out var account, out var writes)) return Results.StatusCode(503);
             if (request.LeadDays is null || request.Enabled is null || request.Weekdays is null) return Results.BadRequest();
             return Result(await writes!.SavePreferencesAsync(account, businessId, request.Weekdays.Value,
-                request.Enabled.Value, request.LeadDays.Value, ct));
+                request.Enabled.Value, request.LeadDays.Value, ct,request.SmsEnabled));
         });
         group.MapPost("/visits/{visitId:guid}/due-date", async (Guid businessId, Guid visitId, OverrideRequest request, HttpContext context, CancellationToken ct) =>
         {
@@ -44,6 +44,6 @@ public static class RecurringWriteEndpoints
         _ => Results.BadRequest()
     };
 
-    private sealed record PreferencesRequest(int? Weekdays, bool? Enabled, int? LeadDays);
+    private sealed record PreferencesRequest(int? Weekdays, bool? Enabled, int? LeadDays,bool? SmsEnabled);
     private sealed record OverrideRequest(DateOnly? OverrideDate, bool? Reset);
 }

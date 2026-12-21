@@ -7,18 +7,23 @@ namespace PerTime.Api;
 /// <summary>Adapter for the Kavenegar HTTPS REST API. The provider puts the API key
 /// in the path, so never log request URIs, response bodies, destination or message.
 /// A transport failure may represent an accepted message and must not be blindly retried.</summary>
-public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTemplate, string? sender) : IOtpDelivery, IDisposable
+public interface IReminderSmsDelivery
+{
+    Task<long> SendReminderAsync(IranianMobileNumber destination,string message,long localId,CancellationToken ct);
+}
+
+public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTemplate, string? sender) : IOtpDelivery, IReminderSmsDelivery, IDisposable
 {
     public void Dispose()=>http.Dispose();
     public async Task SendAsync(IranianMobileNumber destination,string code,CancellationToken ct)
     {
-        if(code.Length!=6||!code.All(char.IsAsciiDigit))throw new SmsTransportException("Invalid OTP format.");
+        if(string.IsNullOrWhiteSpace(otpTemplate)||code.Length!=6||!code.All(char.IsAsciiDigit))throw new SmsTransportException("Invalid OTP format.");
         _=await PostAsync("verify/lookup.json/",new Dictionary<string,string>{
             ["receptor"]=National(destination),["token"]=code,["template"]=otpTemplate,["type"]="sms"
         },ct);
     }
 
-    // Only a future authorized, durable SMS outbox worker may call this capability.
+    // Only an explicitly enabled, durable SMS outbox worker may call this capability.
     public Task<long> SendReminderAsync(IranianMobileNumber destination,string message,long localId,CancellationToken ct)
     {
         if(string.IsNullOrWhiteSpace(sender)||string.IsNullOrWhiteSpace(message)||localId<=0)
@@ -33,8 +38,7 @@ public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTempl
 
     private async Task<long> PostAsync(string action,Dictionary<string,string> values,CancellationToken ct)
     {
-        if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||
-           string.IsNullOrWhiteSpace(otpTemplate))throw new SmsTransportException("Kavenegar configuration invalid.");
+        if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit))throw new SmsTransportException("Kavenegar configuration invalid.");
         using var request=new HttpRequestMessage(HttpMethod.Post,new Uri("https://api.kavenegar.com/v1/"+apiKey+"/"+action));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Content=new FormUrlEncodedContent(values);

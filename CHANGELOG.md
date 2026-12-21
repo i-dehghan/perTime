@@ -270,3 +270,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Verify production database migrations in readiness checks; add privacy-safe reminder metrics.
 - Add explicitly authorized private backup and non-destructive synthetic restore drill, verify actual restored row digests and schema history.
 - Fix inaccurate browser online state with uncached status probe and reconnect retry, preserving private-data cache boundaries.
+
+## Step 42B — Durable SMS reminder delivery and wallet hold
+- Add explicit SMS opt-in, current consent/recurrence/cutover checks, durable unique outbox claim and available-balance reservation.
+- Wire gated Kavenegar dispatch with exactly-once acknowledged debit settlement, unknown-outcome hold/no retry, and scoped delivery status and reserved/available wallet UI. No external activation or billing.

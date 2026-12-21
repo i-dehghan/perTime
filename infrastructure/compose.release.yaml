@@ -28,6 +28,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${PERTIME_TLS_PASSWORD:?Set the certificate password outside Git}
       # External vendor activation deliberately disabled; credentials never embedded.
       Kavenegar__OtpEnabled: "false"
+      Kavenegar__ReminderEnabled: "false"
       Operations__InternalReminderWorkerEnabled: "false"
     volumes:
       - "${PERTIME_TLS_PFX:?Set path to a readable TLS certificate}:/run/pertime/tls.pfx:ro"

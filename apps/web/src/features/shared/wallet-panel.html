@@ -6,7 +6,9 @@
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(wallet();as w){
-<article><p>موجودی قابل استفاده</p><h2>{{money(w.balanceRial)}} ریال</h2></article>
+<article><p>موجودی قابل استفاده</p><h2>{{money(w.availableRial)}} ریال</h2><p>موجودی کل: {{money(w.balanceRial)}} ریال</p><p>اعتبار رزروشده: {{money(w.reservedRial)}} ریال</p></article>
+<h2>وضعیت ارسال پیامک (۵۰ مورد آخر)</h2>
+@for(item of w.deliveries;track item.id){<article><strong>{{deliveryLabel(item.state)}}</strong><span>شناسه پیگیری: <bdi>{{item.localId}}</bdi></span><span>{{money(item.chargeRial)}} ریال · {{format(item.createdUtc)}}</span>@if(item.providerMessageId){<span>شناسه پذیرش سرویس: <bdi>{{item.providerMessageId}}</bdi></span>}</article>}@empty{<p>هنوز پیامکی برای ارسال ثبت نشده است.</p>}
 <h2>تراکنش‌ها</h2>
 @for(entry of w.entries;track entry.id){<article><strong>{{entry.kind==='credit'?'شارژ تأییدشده':'مصرف پیامک'}}</strong><span>{{money(entry.amountRial)}} ریال</span><p>{{format(entry.createdUtc)}} · موجودی پس از تراکنش: {{money(entry.balanceAfterRial)}} ریال</p></article>}@empty{<p>تراکنشی ثبت نشده است.</p>}
 <button [disabled]="busy()||page()===1" (click)="changePage(-1)">صفحه قبل</button><button [disabled]="busy()||w.entries.length<50" (click)="changePage(1)">صفحه بعد</button>

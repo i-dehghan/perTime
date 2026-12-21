@@ -30,11 +30,12 @@ public static class AccountAuthentication
             options.AddPolicy("check-in", context => SourceLimit(context, 30));
         });
         var otpEnabled=configuration.GetValue<bool>("Kavenegar:OtpEnabled");
+        var reminderEnabled=configuration.GetValue<bool>("Kavenegar:ReminderEnabled");
         if(otpEnabled&&string.IsNullOrWhiteSpace(configuration["Identity:OtpKey"]))
             throw new InvalidOperationException("Enabled OTP delivery requires the Identity OTP key.");
         if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection)
         {
-            if(otpEnabled)throw new InvalidOperationException("Enabled OTP delivery requires PostgreSQL.");
+            if(otpEnabled||reminderEnabled)throw new InvalidOperationException("Enabled SMS delivery requires PostgreSQL.");
             return;
         }
 
@@ -50,6 +51,7 @@ public static class AccountAuthentication
         services.AddScoped<CheckInTokens>();
         services.AddScoped<Subscriptions>();
         services.AddScoped<SmsWallet>();
+        services.AddScoped<SmsOutbox>();
         services.AddScoped<CustomerConsent>();
         services.AddScoped<SupportTickets>();
         services.AddScoped<AdminReports>();
@@ -61,6 +63,21 @@ public static class AccountAuthentication
         {
             services.AddSingleton<ReminderWorkerMetrics>();
             services.AddHostedService<InternalReminderWorker>();
+        }
+        if(reminderEnabled)
+        {
+            var apiKey=configuration["Kavenegar:ApiKey"];
+            var sender=configuration["Kavenegar:Sender"];
+            var cutoverText=configuration["Kavenegar:ReminderCutoverUtc"];
+            var charge=configuration.GetValue<long?>("Kavenegar:ReminderChargeRial");
+            var interval=configuration.GetValue<int?>("Kavenegar:ReminderPollSeconds");
+            if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||string.IsNullOrWhiteSpace(sender)||
+               !DateTimeOffset.TryParse(cutoverText,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var cutover)||
+               cutover.Offset!=TimeSpan.Zero||charge is null or <=0||interval is null or <30 or >86400)
+                throw new InvalidOperationException("Enabled SMS reminders require approved sender, secret, cutover, charge and polling interval.");
+            services.AddSingleton(new SmsDispatchSettings(cutover,charge.Value,interval.Value));
+            services.AddSingleton<IReminderSmsDelivery>(_=>new KavenegarSms(CreateSmsClient(),apiKey,"",sender));
+            services.AddHostedService<SmsDispatchWorker>();
         }
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
         byte[] key;
@@ -79,11 +96,13 @@ public static class AccountAuthentication
             if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||string.IsNullOrWhiteSpace(template))
                 throw new InvalidOperationException("Kavenegar OTP requires secret key and approved template.");
             // Singleton direct client: no HttpClientFactory URI logging, redirect forwarding or insecure TLS override.
-            services.AddSingleton<IOtpDelivery>(_=>new KavenegarSms(new HttpClient(new SocketsHttpHandler{AllowAutoRedirect=false,UseCookies=false,
-                PooledConnectionLifetime=TimeSpan.FromMinutes(5),ConnectTimeout=TimeSpan.FromSeconds(10),
-                ActivityHeadersPropagator=null}){Timeout=TimeSpan.FromSeconds(20)},apiKey,template,configuration["Kavenegar:Sender"]));
+            services.AddSingleton<IOtpDelivery>(_=>new KavenegarSms(CreateSmsClient(),apiKey,template,configuration["Kavenegar:Sender"]));
         }
     }
+
+    private static HttpClient CreateSmsClient()=>new(new SocketsHttpHandler{AllowAutoRedirect=false,UseCookies=false,
+        PooledConnectionLifetime=TimeSpan.FromMinutes(5),ConnectTimeout=TimeSpan.FromSeconds(10),
+        ActivityHeadersPropagator=null}){Timeout=TimeSpan.FromSeconds(20)};
 
     private static RateLimitPartition<string> SourceLimit(HttpContext context, int permitLimit) =>
         RateLimitPartition.GetSlidingWindowLimiter(context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",

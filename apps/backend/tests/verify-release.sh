@@ -73,7 +73,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout 
 openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$scratch/cert.pem" -passout "pass:$pass"
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 url="https://127.0.0.1:$port"
-ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll > "$scratch/host.log" 2>&1 & host_pid=$!
+ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll > "$scratch/host.log" 2>&1 & host_pid=$!
 for attempt in {1..30}; do
   if curl -ksf "$url/health/ready" >/dev/null; then break; fi
   kill -0 "$host_pid" 2>/dev/null || exit 1

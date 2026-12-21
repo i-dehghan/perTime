@@ -31,8 +31,8 @@ export class CustomerConnected {
   private readonly operations=inject(OperationsApi);
   private readonly identity=inject(IdentityApi);
   readonly local=signal(true);
-  readonly preferences=signal<{weekdays:number;enabled:boolean;leadDays:number|null}|null>(null);
-  readonly preferenceDraft=signal<{weekdays:number;enabled:boolean;leadDays:number|null}>({weekdays:0,enabled:true,leadDays:null});
+  readonly preferences=signal<{weekdays:number;enabled:boolean;leadDays:number|null;smsEnabled:boolean}|null>(null);
+  readonly preferenceDraft=signal<{weekdays:number;enabled:boolean;leadDays:number|null;smsEnabled:boolean}>({weekdays:0,enabled:true,leadDays:null,smsEnabled:false});
   readonly data=signal<CustomerData>({businesses:[],visits:[]});
   readonly busy=signal(false);
   readonly error=signal('');
@@ -97,7 +97,7 @@ export class CustomerConnected {
       const businessId=this.businessId()!;
       const [history,preferences]=await Promise.all([
         this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visit-history'),
-        this.operations.get<{weekdays:number;enabled:boolean;leadDays:number|null}>('/customer/businesses/'+encodeURIComponent(businessId)+'/preferences')
+        this.operations.get<{weekdays:number;enabled:boolean;leadDays:number|null;smsEnabled:boolean}>('/customer/businesses/'+encodeURIComponent(businessId)+'/preferences')
       ]);
       this.preferences.set(preferences);this.preferenceDraft.set(preferences);
       this.data.set({businesses:rows,visits:history.map(v=>{const current=due.find(r=>r.id===v.id);return current?{...current,customFields:v.customFields??[]}:{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:v.customFields??[]};})});

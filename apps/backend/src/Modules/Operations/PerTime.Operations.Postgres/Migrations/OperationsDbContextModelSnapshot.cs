@@ -718,6 +718,9 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<int>("LeadDays")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("SmsEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Weekdays")
                         .HasColumnType("integer");
 
@@ -821,6 +824,68 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("visits", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_visit_dates", "\"BaseDue\" > \"VisitedOn\" AND \"ProviderDue\" > \"VisitedOn\"");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SmsDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ChargeRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("CompletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LocalId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("LocalId"));
+
+                    b.Property<Guid>("NotificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ProviderMessageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RecipientAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocalId")
+                        .IsUnique();
+
+                    b.HasIndex("NotificationId")
+                        .IsUnique();
+
+                    b.HasIndex("ProviderMessageId")
+                        .IsUnique()
+                        .HasFilter("\"ProviderMessageId\" IS NOT NULL");
+
+                    b.HasIndex("RecipientAccountId");
+
+                    b.HasIndex("BusinessId", "State");
+
+                    b.ToTable("sms_deliveries", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_sms_delivery_charge", "\"ChargeRial\" > 0 AND \"LocalId\" > 0");
+
+                            t.HasCheckConstraint("ck_sms_delivery_state", "(\"State\" IN ('sending','unknown') AND \"ProviderMessageId\" IS NULL AND \"CompletedUtc\" IS NULL) OR (\"State\" = 'accepted' AND \"ProviderMessageId\" IS NOT NULL AND \"ProviderMessageId\" > 0 AND \"CompletedUtc\" IS NOT NULL AND \"CompletedUtc\" >= \"CreatedUtc\")");
                         });
                 });
 
@@ -1395,6 +1460,27 @@ namespace PerTime.Operations.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("BusinessId", "CustomerRelationshipId")
                         .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SmsDelivery", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Notification", null)
+                        .WithMany()
+                        .HasForeignKey("NotificationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

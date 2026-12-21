@@ -199,6 +199,12 @@ try
     Check((await client.PostAsJsonAsync(preferencesPath,new {weekdays=1,enabled=false,leadDays=4})).StatusCode == HttpStatusCode.NoContent, "Preferences persisted");
     var prefs = await client.GetFromJsonAsync<DuePreferences>(preferencesPath);
     Check(prefs is {Weekdays:1, Enabled:false, LeadDays:4}, "Read persisted preferences");
+    Check(prefs?.SmsEnabled==false,"External SMS defaults to opted out");
+    Check((await client.PostAsJsonAsync(preferencesPath,new{weekdays=1,enabled=true,leadDays=4,smsEnabled=true})).StatusCode==HttpStatusCode.NoContent,"Explicit SMS opt-in saved");
+    Check((await client.GetFromJsonAsync<DuePreferences>(preferencesPath))?.SmsEnabled==true,"External SMS opt-in read");
+    Check((await client.PostAsJsonAsync(preferencesPath,new{weekdays=1,enabled=false,leadDays=4})).StatusCode==HttpStatusCode.NoContent,"Disabling reminders succeeds");
+    Check((await client.GetFromJsonAsync<DuePreferences>(preferencesPath))?.SmsEnabled==false,"Disabling reminders clears SMS opt-in");
+
     var visitId = System.Text.Json.JsonDocument.Parse(permittedVisits).RootElement[0].GetProperty("id").GetGuid();
     var overridePath = operationsRoot + $"/customer/businesses/{allowedBusiness}/visits/{visitId}/due-date";
     var nextDue = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(45);

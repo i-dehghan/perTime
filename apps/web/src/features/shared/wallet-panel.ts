@@ -4,7 +4,8 @@ import { IdentityApi } from '../access/identity-api';
 import { OperationsApi } from '../live/operations-api';
 
 interface WalletMovement {id:string;sequence:number;kind:string;amountRial:string;balanceAfterRial:string;createdUtc:string}
-interface Wallet {balanceRial:string;entries:WalletMovement[]}
+interface SmsDelivery {id:string;localId:string;state:string;chargeRial:string;providerMessageId:string|null;createdUtc:string}
+interface Wallet {balanceRial:string;availableRial:string;reservedRial:string;entries:WalletMovement[];deliveries:SmsDelivery[]}
 interface Business {id:string;name:string}
 @Component({selector:'pertime-wallet-panel',imports:[RouterLink],templateUrl:'./wallet-panel.html',
  styles:[`:host{display:block;color:inherit}section{display:grid;gap:12px;padding:12px}article{display:grid;gap:8px;border:1px solid #71829a;border-radius:12px;padding:14px}select,button{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}p{margin:0}p[role=alert]{color:#e06757}`]})
@@ -22,6 +23,7 @@ export class WalletPanel implements OnInit{
   readonly page=signal(1);
   readonly number=new Intl.NumberFormat('fa-IR');
   ngOnInit(){void this.load();}
+  deliveryLabel(state:string){return state==='accepted'?'پذیرش تأییدشده سرویس پیامک':state==='unknown'?'وضعیت نامشخص؛ نیازمند پیگیری':'در انتظار نتیجه پذیرش';}
   money(value:string){return this.number.format(BigInt(value));}
   format(value:string){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(value));}
   async load(){

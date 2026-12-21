@@ -26,7 +26,8 @@
         <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="isPreferred(b,d.bit)" (click)="setWeekday(b,d.bit)">{{d.label}}</button>}</div>}@else if(preferences()){
         <h3>روزهای ترجیحی و یادآوری</h3>
         <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="draftPreferred(d.bit)" (click)="toggleDraft(d.bit)">{{d.label}}</button>}</div>
-        <label><input type="checkbox" [checked]="preferenceDraft().enabled" (change)="preferenceDraft.set({...preferenceDraft(),enabled:$any($event.target).checked})"> یادآوری فعال</label>
+        <label><input type="checkbox" [checked]="preferenceDraft().enabled" (change)="preferenceDraft.set({...preferenceDraft(),enabled:$any($event.target).checked,smsEnabled:$any($event.target).checked&&preferenceDraft().smsEnabled})"> یادآوری فعال</label>
+        <label><input type="checkbox" [disabled]="!preferenceDraft().enabled" [checked]="preferenceDraft().smsEnabled" (change)="preferenceDraft.set({...preferenceDraft(),smsEnabled:$any($event.target).checked})"> دریافت یادآوری این کسب‌وکار از طریق پیامک (پس از فعال‌سازی سرویس)</label>
         <label>چند روز قبل یادآوری شود؟ <input type="number" min="1" max="30" [value]="preferenceDraft().leadDays??''" (input)="setLead($any($event.target).value)"></label>
         <button type="button" [disabled]="busy() || preferenceDraft().leadDays===null" (click)="savePreferences()">ذخیره تنظیمات</button>
       }

@@ -3,7 +3,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record DuePreferences(int Weekdays, bool Enabled, int? LeadDays);
+public sealed record DuePreferences(int Weekdays, bool Enabled, int? LeadDays, bool SmsEnabled=false);
 public enum DueWriteResult { Saved, NotFound, Invalid }
 
 public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenant, TimeProvider clock)
@@ -14,7 +14,7 @@ public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenan
             .Select(r => (Guid?)r.Id).SingleOrDefaultAsync(ct);
         if (relationship is null) return null;
         return await db.ReminderPreferences.AsNoTracking().Where(p => p.CustomerRelationshipId == relationship)
-            .Select(p => new DuePreferences(p.Weekdays, p.Enabled, p.LeadDays)).SingleOrDefaultAsync(ct)
+            .Select(p => new DuePreferences(p.Weekdays, p.Enabled, p.LeadDays,p.SmsEnabled)).SingleOrDefaultAsync(ct)
             ?? new DuePreferences(0, true, await db.PlatformSettings.AsNoTracking().Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefaultAsync(ct));
     }
 
@@ -33,17 +33,18 @@ public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenan
         return rows.SingleOrDefault();
     }
 
-    public async Task<DueWriteResult> SavePreferencesAsync(Guid account, Guid business, int weekdays, bool enabled, int leadDays, CancellationToken ct)
+    public async Task<DueWriteResult> SavePreferencesAsync(Guid account, Guid business, int weekdays, bool enabled, int leadDays, CancellationToken ct,bool? smsEnabled=null)
     {
         if (weekdays is < 0 or > 127 || leadDays is < 1 or > 30) return DueWriteResult.Invalid;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var relation = await LockGrantedAsync(account, business, ct);
         if (relation is null) return DueWriteResult.NotFound;
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO pertime.reminder_preferences ("CustomerRelationshipId","Weekdays","Enabled","LeadDays")
-            VALUES ({relation.Id},{weekdays},{enabled},{leadDays})
+            INSERT INTO pertime.reminder_preferences ("CustomerRelationshipId","Weekdays","Enabled","LeadDays","SmsEnabled")
+            VALUES ({relation.Id},{weekdays},{enabled},{leadDays},{enabled&&smsEnabled==true})
             ON CONFLICT ("CustomerRelationshipId") DO UPDATE SET "Weekdays"=EXCLUDED."Weekdays",
-                "Enabled"=EXCLUDED."Enabled","LeadDays"=EXCLUDED."LeadDays"
+                "Enabled"=EXCLUDED."Enabled","LeadDays"=EXCLUDED."LeadDays",
+                "SmsEnabled"=CASE WHEN NOT EXCLUDED."Enabled" THEN FALSE ELSE COALESCE({smsEnabled},reminder_preferences."SmsEnabled") END
             """, ct);
         await tx.CommitAsync(ct);
         return DueWriteResult.Saved;

@@ -426,6 +426,43 @@ if(bulkGenerated.Count!=125||bulkIds.Any(id=>!bulkGenerated.Any(key=>key.StartsW
     throw new Exception("Keyset worker failed to visit every latest obligation exactly once.");
 if((await new InternalReminderGenerator(db,recurring,scope,clock).GenerateAsync(default))!=0)throw new Exception("Repeated worker pass produced duplicate reminders.");
 Console.WriteLine($"Keyset reminder regression: {bulkGenerated.Count} of 125 latest obligations; first pass {timer.ElapsedMilliseconds} ms (isolated synthetic PostgreSQL).");
+// Durable external SMS claims: no real transport or payment. Customer must explicitly opt in.
+var smsNotifications=await db.Notifications.AsNoTracking().Where(n=>n.BusinessId==watchBusiness.Id&&n.Kind=="recurring_due").OrderBy(n=>n.Id).Take(3).ToListAsync();
+var smsOutbox=new SmsOutbox(db,bookingEngine,recurring,wallet,clock);
+if(await smsOutbox.ClaimAsync(smsNotifications[0].Id,300,now.AddDays(-1),default)!=null)throw new Exception("SMS claimed without opt-in.");
+var syntheticSmsReceipt=new VerifiedWalletPayment{Id=Guid.NewGuid(),BusinessId=watchBusiness.Id,Gateway="synthetic-verifier",Reference="fixture-sms-outbox",AmountRial=1000,VerifiedUtc=now};
+db.VerifiedWalletPayments.Add(syntheticSmsReceipt);await db.SaveChangesAsync();
+if((await wallet.CreditVerifiedPaymentAsync(syntheticSmsReceipt.Id,default)).Outcome!=WalletOutcome.Saved)throw new Exception("SMS fixture funding failed.");
+if(await writes.SavePreferencesAsync(customer.Id,watchBusiness.Id,0,true,4,default,true)!=DueWriteResult.Saved||
+    (await writes.PreferencesAsync(customer.Id,watchBusiness.Id,default))?.SmsEnabled!=true)throw new Exception("Explicit SMS opt-in missing.");
+if(await smsOutbox.ClaimAsync(smsNotifications[0].Id,300,now.AddDays(1),default)!=null)throw new Exception("Pre-cutover notification claimed.");
+var claims=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    var scoped=new TenantScope(separate);var ledger=new SmsWallet(separate,scoped,clock);
+    return await new SmsOutbox(separate,new BookingEngine(separate,scoped,clock),new RecurringDueQueries(separate,scoped),ledger,clock)
+        .ClaimAsync(smsNotifications[0].Id,300,now.AddDays(-1),default);
+}));
+var claimed=claims.OfType<SmsClaim>().Single();
+if(claimed.LocalId<=0)throw new Exception("Provider local ID not allocated.");
+var held=await wallet.ReadAsync(owner.Id,watchBusiness.Id,false,1,50,default);
+if(held?.BalanceRial!="1000"||held.AvailableRial!="700"||held.ReservedRial!="300"||
+   (await wallet.DebitAsync(watchBusiness.Id,Guid.NewGuid(),701,default)).Outcome!=WalletOutcome.Insufficient)
+    throw new Exception("Reserved funds spent.");
+await smsOutbox.MarkUnknownAsync(claimed.Id,default);
+if(await smsOutbox.ClaimAsync(smsNotifications[0].Id,300,now.AddDays(-1),default)!=null)throw new Exception("Uncertain message retried.");
+if(await smsOutbox.AcceptAsync(claimed.Id,777,default)!=WalletOutcome.Saved||
+   await smsOutbox.AcceptAsync(claimed.Id,777,default)!=WalletOutcome.Saved||
+   await smsOutbox.AcceptAsync(claimed.Id,778,default)!=WalletOutcome.Conflict)throw new Exception("Acknowledgement settlement not idempotent.");
+var settled=await wallet.ReadAsync(owner.Id,watchBusiness.Id,false,1,50,default);
+if(settled?.BalanceRial!="700"||settled.AvailableRial!="700"||settled.ReservedRial!="0"||
+    settled.Entries.Count!=2||settled.Deliveries.Single().State!="accepted")throw new Exception("Accepted SMS did not settle once.");
+var secondSms=await smsOutbox.ClaimAsync(smsNotifications[1].Id,500,now.AddDays(-1),default)??throw new Exception("Second SMS claim missing.");
+await smsOutbox.MarkUnknownAsync(secondSms.Id,default);
+if((await wallet.DebitAsync(watchBusiness.Id,Guid.NewGuid(),201,default)).Outcome!=WalletOutcome.Insufficient)throw new Exception("Uncertain reservation released.");
+if(await writes.SavePreferencesAsync(customer.Id,watchBusiness.Id,0,true,4,default,false)!=DueWriteResult.Saved||
+    await smsOutbox.ClaimAsync(smsNotifications[2].Id,100,now.AddDays(-1),default)!=null)
+    throw new Exception("SMS opt-out not honored.");
+Console.WriteLine("SMS durable claim, explicit opt-in/cutover, concurrent reserve, unknown outcome hold and exactly-once settlement passed; no real messages.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

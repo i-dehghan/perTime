@@ -12,6 +12,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<BusinessSubscription> BusinessSubscriptions=>Set<BusinessSubscription>();
     public DbSet<VerifiedWalletPayment> VerifiedWalletPayments=>Set<VerifiedWalletPayment>();
     public DbSet<SmsWalletEntry> SmsWalletEntries=>Set<SmsWalletEntry>();
+    public DbSet<SmsDelivery> SmsDeliveries=>Set<SmsDelivery>();
     public DbSet<SupportTicket> SupportTickets=>Set<SupportTicket>();
     public DbSet<SupportMessage> SupportMessages=>Set<SupportMessage>();
     public DbSet<PlatformSettings> PlatformSettings=>Set<PlatformSettings>();
@@ -96,6 +97,19 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>new{x.BusinessId,x.Sequence}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.SourceId}).IsUnique();
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<VerifiedWalletPayment>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.VerifiedPaymentId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<SmsDelivery>(b=>{
+            b.ToTable("sms_deliveries",t=>{
+                t.HasCheckConstraint("ck_sms_delivery_charge","\"ChargeRial\" > 0 AND \"LocalId\" > 0");
+                t.HasCheckConstraint("ck_sms_delivery_state","(\"State\" IN ('sending','unknown') AND \"ProviderMessageId\" IS NULL AND \"CompletedUtc\" IS NULL) OR (\"State\" = 'accepted' AND \"ProviderMessageId\" IS NOT NULL AND \"ProviderMessageId\" > 0 AND \"CompletedUtc\" IS NOT NULL AND \"CompletedUtc\" >= \"CreatedUtc\")");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.LocalId).UseIdentityByDefaultColumn();b.Property(x=>x.State).HasMaxLength(16);
+            b.HasIndex(x=>x.LocalId).IsUnique();b.HasIndex(x=>x.NotificationId).IsUnique();
+            b.HasIndex(x=>x.ProviderMessageId).IsUnique().HasFilter("\"ProviderMessageId\" IS NOT NULL");
+            b.HasIndex(x=>new{x.BusinessId,x.State});
+            b.HasOne<Notification>().WithMany().HasForeignKey(x=>x.NotificationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RecipientAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<SupportTicket>(b=>{
             b.ToTable("support_tickets",t=>{
