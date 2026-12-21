@@ -86,9 +86,32 @@ if (await scope.ProviderCustomers(owner.Id,b1.Id).CountAsync()!=1 ||
     await scope.CustomerVisits(customer.Id,b2.Id).AnyAsync() ||
     await scope.CustomerVisits(customer.Id,b1.Id).CountAsync()!=1)
     throw new Exception("Tenant/consent scope failed.");
+var recurring = new RecurringDueQueries(db, scope);
+var newer = new ServiceVisit{Id=Guid.NewGuid(), BusinessId=b1.Id, CustomerRelationshipId=relation.Id, BusinessServiceId=svc1.Id, ServiceName=svc1.Name, VisitedOn=date.AddDays(1), BaseDue=date.AddDays(31), ProviderDue=date.AddDays(32), CreatedUtc=now.AddDays(1)};
+db.Visits.Add(newer);
+db.ReminderPreferences.Add(new ReminderPreference { CustomerRelationshipId=relation.Id, Weekdays=1 << (int)DayOfWeek.Saturday, Enabled=false, LeadDays=4 });
+db.DueOverrides.AddRange(
+    new VisitDueOverride { AccountId=customer.Id, VisitId=newer.Id, OverrideDate=date.AddDays(45), UpdatedUtc=now },
+    new VisitDueOverride { AccountId=owner.Id, VisitId=newer.Id, OverrideDate=date.AddDays(46), UpdatedUtc=now });
+await db.SaveChangesAsync();
+var obligation=(await recurring.ForCustomer(customer.Id,b1.Id,0,50,default)).Single();
+if(obligation.VisitId!=newer.Id || obligation.BaseDue!=date.AddDays(31) || obligation.ProviderDue!=date.AddDays(32) ||
+   obligation.SuggestedDue.DayOfWeek!=DayOfWeek.Saturday || obligation.EffectiveDue!=date.AddDays(45) ||
+   obligation.RemindersEnabled || obligation.LeadDays!=4)
+    throw new Exception("Recurring calculation, latest-visit grouping or override precedence failed.");
+if((await recurring.ForProvider(owner.Id,b1.Id,0,50,default)).Single().VisitId!=newer.Id ||
+   (await recurring.ForProvider(customer.Id,b1.Id,0,50,default)).Count!=0 ||
+   (await recurring.ForCustomer(customer.Id,b2.Id,0,50,default)).Count!=0)
+    throw new Exception("Recurring tenant isolation failed.");
+if(RecurringDue.Suggest(new DateOnly(2024,2,29),1 << (int)DayOfWeek.Saturday)!=new DateOnly(2024,3,2) ||
+   RecurringDue.Suggest(new DateOnly(2024,2,29),0)!=new DateOnly(2024,2,29) ||
+   RecurringDue.Effective(new DateOnly(2024,2,29),new DateOnly(2024,3,2),new DateOnly(2024,2,28))!=new DateOnly(2024,3,2))
+    throw new Exception("Calendar boundary or invalid override failed.");
+Console.WriteLine("Recurring latest visit, calendar, preference, override, role and consent checks passed.");
 await db.CustomerRelationships.Where(r=>r.Id==relation.Id).ExecuteUpdateAsync(set=>set.SetProperty(r=>r.ConsentState,"revoked"));
 if(await scope.CustomerVisits(customer.Id,b1.Id).AnyAsync() || await scope.ProviderVisits(owner.Id,b1.Id).AnyAsync())
     throw new Exception("Revocation did not hide private records.");
+if((await recurring.ForCustomer(customer.Id,b1.Id,0,50,default)).Count!=0) throw new Exception("Revoked recurring obligation visible.");
 if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation deleted historical visit.");
 Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider

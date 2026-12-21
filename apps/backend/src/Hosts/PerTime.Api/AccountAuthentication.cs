@@ -34,6 +34,7 @@ public static class AccountAuthentication
         services.AddScoped<AccountSessions>();
         services.AddScoped<CustomerAccounts>();
         services.AddScoped<TenantScope>();
+        services.AddScoped<RecurringDueQueries>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
         byte[] key;
         try { key = Convert.FromBase64String(encodedKey); }

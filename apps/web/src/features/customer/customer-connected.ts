@@ -3,12 +3,15 @@ import { BookingPanel } from '../shared/booking-panel';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { RouterLink } from '@angular/router';
+import { OperationsApi, OperationBusiness, CustomerRecurring, OperationVisit, OperationBooking } from '../live/operations-api';
+import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi } from '../live/workspace-api';
 import { isInCurrentWeek } from './business-directory-model';
 import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
-interface Business { id:number; name:string; categoryId:number; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number }
-interface History { id:number; businessId:number; serviceId:number; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:number;label:string;value:string}[] }
+type RowId=number|string;
+interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number }
+interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:number;label:string;value:string}[]; remindersEnabled?:boolean }
 interface CustomerData { businesses:Business[]; visits:History[] }
 
 // Keep the static design preview separate from the connected demo.
@@ -16,7 +19,7 @@ export class CustomerConnection {
   readonly mode=signal<'loading'|'preview'|'connected'|'error'>('loading');
   private readonly api=inject(WorkspaceApi);
   constructor(){void this.detect();}
-  async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.workspace?'connected':'error');}catch(error){this.mode.set('error');}}
+  async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.workspace||status.ready?'connected':'error');}catch(error){this.mode.set('error');}}
 }
 
 @Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
@@ -24,6 +27,10 @@ export class CustomerConnected {
   readonly page=input.required<string>();
   readonly businessId=input<string|null>(null);
   private readonly api=inject(WorkspaceApi);
+  private readonly operations=inject(OperationsApi);
+  private readonly identity=inject(IdentityApi);
+  readonly local=signal(true);
+  readonly bookings=signal<(OperationBooking&{businessName:string})[]>([]);
   readonly data=signal<CustomerData>({businesses:[],visits:[]});
   readonly busy=signal(false);
   readonly error=signal('');
@@ -35,23 +42,47 @@ export class CustomerConnected {
   readonly categories=computed(()=>[...new Map(this.data().businesses.map(b=>[b.categoryId,b.categoryName||'بدون دسته‌بندی'])).entries()]);
   readonly visible=computed(()=>this.data().businesses.filter(b=>(!this.category()||String(b.categoryId)===this.category())&&`${b.name} ${b.categoryName}`.includes(this.query().trim())));
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
-  readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
+  readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
   readonly todayOnly=signal(false);
   readonly week=computed(()=>this.upcoming().filter(v=>{const d=parseDay(v.effectiveDue);return !!d&&isInCurrentWeek(d,new Date());}));
   readonly weekServices=computed(()=>[...new Set(this.week().map(v=>v.service))]);
   readonly shownDue=computed(()=>this.upcoming().filter(v=>(!this.todayOnly()||v.effectiveDue===isoDay(new Date()))&&`${this.name(v.businessId)} ${v.service}`.includes(this.query().trim())));
   readonly weekdays=[{label:'شنبه',bit:6},{label:'یکشنبه',bit:0},{label:'دوشنبه',bit:1},{label:'سه‌شنبه',bit:2},{label:'چهارشنبه',bit:3},{label:'پنجشنبه',bit:4},{label:'جمعه',bit:5}];
-  readonly editing=signal<number|null>(null);
+  readonly editing=signal<RowId|null>(null);
   readonly overrideDate=new FormControl('',{nonNullable:true});
   minDate(v:History){const next=parseDay(v.date);if(next)next.setDate(next.getDate()+1);return [isoDay(new Date()),next?isoDay(next):''].sort().at(-1)??'';}
   edit(v:History){this.editing.set(v.id);this.overrideDate.setValue(v.customerOverride??v.effectiveDue);}
   isPreferred(b:Business,bit:number){return (b.weekdays & (1<<bit))!==0;}
   async setWeekday(b:Business,bit:number){await this.save('/customer/businesses/'+b.id+'/weekdays',{weekdays:b.weekdays^(1<<bit)});}
   async saveDue(v:History,reset=false){const value=reset?null:this.overrideDate.value;if(!reset&&(!value||value<this.minDate(v)))return;await this.save('/customer/visits/'+v.id+'/due-date',{overrideDate:value});}
-  private async save(path:string,body:object){if(this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post(path,body);this.data.set(await this.api.get<CustomerData>('/customer/businesses'));this.editing.set(null);}catch{this.error.set('ذخیره موعد یا روز ترجیحی ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
+  private async save(path:string,body:object){if(!this.local()||this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post(path,body);this.data.set(await this.api.get<CustomerData>('/customer/businesses'));this.editing.set(null);}catch{this.error.set('ذخیره موعد یا روز ترجیحی ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
   constructor(){void this.reload();}
   date(value:string){const day=parseDay(value);return day?jalaliFormat.format(day):'—';}
-  name(id:number){return this.data().businesses.find(b=>b.id===id)?.name??'—';}
-  async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});try{this.data.set(await this.api.get<CustomerData>('/customer/businesses'));this.ready.set(true);}catch{this.error.set('دریافت اطلاعات ناموفق بود. ورود با نقش مشتری را بررسی کنید.');}finally{this.busy.set(false);}}
-  async toggle(b:Business){if(this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post('/customer/businesses/'+b.id+'/enabled',{enabled:!b.enabled});this.data.update(d=>({...d,businesses:d.businesses.map(x=>x.id===b.id?{...x,enabled:!b.enabled}:x)}));}catch{this.error.set('ذخیره وضعیت ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
+  name(id:RowId){return this.data().businesses.find(b=>b.id===id)?.name??'—';}
+  async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});try{
+    const status=await this.api.status();this.local.set(status.workspace===true);
+    if(this.local())this.data.set(await this.api.get<CustomerData>('/customer/businesses'));
+    else await this.loadOperations();
+    this.ready.set(true);
+  }catch{this.error.set('دریافت اطلاعات ناموفق بود. ورود با نقش مشتری را بررسی کنید.');}finally{this.busy.set(false);}}
+  private async loadOperations(){
+    if((await this.identity.me()).role!=='customer')throw new Error('Wrong role');
+    const businesses=await this.operations.list<OperationBusiness>('/customer/businesses');
+    const obligations=await this.operations.list<CustomerRecurring>('/customer/recurring');
+    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:'',city:b.city,address:b.address,enabled:true,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
+    const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled}));
+    if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
+      const businessId=this.businessId()!;
+      const history=await this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visits');
+      this.data.set({businesses:rows,visits:history.map(v=>due.find(r=>r.id===v.id)??{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:[]})});
+    }else{
+      this.data.set({businesses:rows,visits:due});
+    }
+    if(this.page()==='appointments'||this.page()==='booking'){
+      const selected=businesses.filter(b=>!this.businessId()||b.id===this.businessId());
+      const bookings=await Promise.all(selected.map(async b=>(await this.operations.list<OperationBooking>('/customer/businesses/'+encodeURIComponent(b.id)+'/bookings')).map(v=>({...v,businessName:b.name}))));
+      this.bookings.set(bookings.flat());
+    }
+  }
+  async toggle(b:Business){if(!this.local()||this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post('/customer/businesses/'+b.id+'/enabled',{enabled:!b.enabled});this.data.update(d=>({...d,businesses:d.businesses.map(x=>x.id===b.id?{...x,enabled:!b.enabled}:x)}));}catch{this.error.set('ذخیره وضعیت ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
 }

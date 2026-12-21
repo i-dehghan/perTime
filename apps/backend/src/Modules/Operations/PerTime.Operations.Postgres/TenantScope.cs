@@ -32,9 +32,12 @@ public sealed class TenantScope(OperationsDbContext db)
         db.Visits.AsNoTracking().Where(v => v.BusinessId == businessId &&
             ProviderCustomers(providerId, businessId).Any(r => r.Id == v.CustomerRelationshipId));
 
+    public IQueryable<ServiceVisit> CustomerVisits(Guid customerId) =>
+        db.Visits.AsNoTracking().Where(v => CustomerRelationships(customerId).Any(r =>
+            r.BusinessId == v.BusinessId && r.Id == v.CustomerRelationshipId));
+
     public IQueryable<ServiceVisit> CustomerVisits(Guid customerId, Guid businessId) =>
-        db.Visits.AsNoTracking().Where(v => v.BusinessId == businessId &&
-            CustomerRelationships(customerId).Any(r => r.BusinessId == businessId && r.Id == v.CustomerRelationshipId));
+        CustomerVisits(customerId).Where(v => v.BusinessId == businessId);
 
     public IQueryable<Booking> ProviderBookings(Guid providerId, Guid businessId) =>
         db.Bookings.AsNoTracking().Where(v => v.BusinessId == businessId &&

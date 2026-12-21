@@ -36,6 +36,20 @@ public static class OperationsReadEndpoints
                 await scope.CustomerVisits(account, businessId).OrderByDescending(v => v.VisitedOn).ThenBy(v => v.Id).Skip(skip).Take(take)
                     .Select(v => new CustomerVisitView(v.Id, v.ServiceName, v.VisitedOn, v.BaseDue, v.ProviderDue)).ToListAsync(ct)));
 
+        customer.MapGet("/recurring", (HttpContext http, int? page, int? size, CancellationToken ct) =>
+            Scoped(http, page, size, async (_, account, skip, take) =>
+                (await http.RequestServices.GetRequiredService<RecurringDueQueries>().ForCustomer(account, skip, take, ct))
+                    .Select(ToCustomerRecurring).ToList()));
+
+        provider.MapGet("/businesses/{businessId:guid}/recurring", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, false, page, size, ct, async (_, account, skip, take) =>
+                await http.RequestServices.GetRequiredService<RecurringDueQueries>().ForProvider(account, businessId, skip, take, ct)));
+
+        customer.MapGet("/businesses/{businessId:guid}/recurring", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, true, page, size, ct, async (_, account, skip, take) =>
+                (await http.RequestServices.GetRequiredService<RecurringDueQueries>().ForCustomer(account, businessId, skip, take, ct))
+                    .Select(ToCustomerRecurring).ToList()));
+
         provider.MapGet("/businesses/{businessId:guid}/bookings", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
             BusinessScoped(http, businessId, false, page, size, ct, async (scope, account, skip, take) =>
                 await scope.ProviderBookings(account, businessId).OrderByDescending(v => v.Date).ThenBy(v => v.Id).Skip(skip).Take(take)
@@ -74,5 +88,9 @@ public static class OperationsReadEndpoints
     private sealed record ProviderVisitView(Guid Id, Guid CustomerRelationshipId, string ServiceName, DateOnly VisitedOn, DateOnly ProviderDue, string Note);
     private sealed record CustomerVisitView(Guid Id, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue);
     private sealed record ProviderBookingView(Guid Id, Guid CustomerRelationshipId, Guid BusinessServiceId, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
+    private static CustomerRecurringView ToCustomerRecurring(RecurringObligation r) =>
+        new(r.BusinessId, r.VisitId, r.ServiceId, r.ServiceName, r.VisitedOn, r.BaseDue, r.ProviderDue, r.SuggestedDue,
+            r.EffectiveDue, r.RemindersEnabled, r.LeadDays, r.Weekdays, r.CustomerOverride);
+    private sealed record CustomerRecurringView(Guid BusinessId, Guid VisitId, Guid ServiceId, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue, DateOnly SuggestedDue, DateOnly EffectiveDue, bool RemindersEnabled, int? LeadDays, int Weekdays, DateOnly? CustomerOverride);
     private sealed record CustomerBookingView(Guid Id, Guid BusinessServiceId, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
 }

@@ -175,3 +175,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 35A — Scoped operational read API
 - Add role, ownership and granted-consent predicates to PostgreSQL business, customer, visit and booking reads.
 - Expose authenticated bounded-paging read endpoints without leaking provider notes or unrelated customer identifiers. Add live PostgreSQL and HTTPS isolation tests. Relationship mutations and production UI adapters remain pending.
+
+## Step 36A — Recurring services and production dashboard reads
+- Calculate one active recurring obligation per granted relationship/active service using the latest visit, preferred weekdays and a valid account-specific override.
+- Connect authenticated PostgreSQL reads to customer and business dashboard surfaces, retain local workspace, limit pagination and avoid fabricated totals or successful writes. Add calendar and tenant recurrence checks.

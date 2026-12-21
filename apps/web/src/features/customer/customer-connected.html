@@ -9,7 +9,7 @@
         <div class="ring"><svg class="ring-art" viewBox="0 0 340 340" aria-hidden="true"><circle cx="170" cy="170" r="153" fill="none" stroke="#fae8e4" stroke-width="34"/><circle cx="170" cy="170" r="153" fill="none" stroke="#ff6b5a" stroke-width="25"/></svg><div class="ring-inner"><strong>موعد مراجعه‌های این هفته</strong><small>{{number.format(week().length)}} موعد فعال این هفته</small><button type="button" (click)="todayOnly.set(!todayOnly())" [attr.aria-pressed]="todayOnly()">{{todayOnly()?'مشاهده همه موعدها':'مشاهده موعد امروز'}}</button></div><span class="count">{{number.format(weekServices().length)}} سرویس</span></div>
         <div class="chips">@for(service of weekServices();track service){<button type="button" [attr.aria-pressed]="query()===service" (click)="query.set(query()===service?'':service)">{{service}}</button>}</div>
       </section>
-      <div class="stats"><span>{{number.format(data().businesses.length)}} کسب‌وکار</span><span>{{number.format(data().visits.length)}} مراجعه ثبت‌شده</span><span>{{number.format(upcoming().length)}} موعد آینده</span></div>
+      <div class="stats"><span>{{number.format(data().businesses.length)}} کسب‌وکار</span><span>{{number.format(data().visits.length)}} {{local()?'مراجعه ثبت‌شده':'خدمت دوره‌ای'}}</span><span>{{number.format(upcoming().length)}} موعد آینده</span></div>
       <h3>موعدهای مراجعه آینده</h3>
       <p class="hint">موعدهای ثبت‌شده در تاریخچه، نه نوبت رزروشده.</p>
       <input type="search" aria-label="جستجوی موعدها" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
@@ -19,19 +19,23 @@
       <h2>کسب‌وکارهای من</h2>
       <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
       <div class="filters"><button type="button" (click)="category.set('')" [attr.aria-pressed]="category()===''">همه</button>@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
-      @for(b of visible();track b.id){<article><a routerLink="/customer/details" [queryParams]="{business:b.id}">{{b.name}}</a><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button></article>}@empty{<p>کسب‌وکاری پیدا نشد.</p>}
+      @for(b of visible();track b.id){<article><a routerLink="/customer/details" [queryParams]="{business:b.id}">{{b.name}}</a><p>{{b.categoryName||'بدون دسته‌بندی'}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}</article>}@empty{<p>کسب‌وکاری پیدا نشد.</p>}
     }@else if(page()==='details'){
-      @if(business();as b){<h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><p>{{b.city}} {{b.address}}</p><button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>
-        <a routerLink="/customer/booking" [queryParams]="{business:b.id}">رزرو نوبت</a><a routerLink="/customer/appointments" [queryParams]="{business:b.id}">نوبت‌های من</a><h3>روزهای ترجیحی مراجعه</h3><p class="hint">اولین روز انتخابی پس از موعد خدمات‌دهنده پیشنهاد می‌شود. بدون انتخاب، همان موعد ثبت‌شده است.</p>
-        <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="isPreferred(b,d.bit)" (click)="setWeekday(b,d.bit)">{{d.label}}</button>}</div>
+      @if(business();as b){<h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><p>{{b.city}} {{b.address}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}
+        @if(local()){<a routerLink="/customer/booking" [queryParams]="{business:b.id}">رزرو نوبت</a>}<a routerLink="/customer/appointments" [queryParams]="{business:b.id}">نوبت‌های من</a>@if(local()){<h3>روزهای ترجیحی مراجعه</h3><p class="hint">اولین روز انتخابی پس از موعد خدمات‌دهنده پیشنهاد می‌شود. بدون انتخاب، همان موعد ثبت‌شده است.</p>
+        <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="isPreferred(b,d.bit)" (click)="setWeekday(b,d.bit)">{{d.label}}</button>}</div>}
         <h3>تاریخچه خدمات</h3>
         @if(history()[0];as latest){<p>آخرین مراجعه: {{date(latest.date)}}</p><p>موعد بعدی همان مراجعه: {{date(latest.effectiveDue)}}</p>}
-        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} — موعد پیشنهادی: {{date(v.suggestedDue)}} — موعد انتخابی: {{date(v.effectiveDue)}}</p><button type="button" [disabled]="busy()" (click)="edit(v)">تغییر موعد مراجعه</button>
+        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} — موعد پیشنهادی: {{date(v.suggestedDue)}} — موعد انتخابی: {{date(v.effectiveDue)}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="edit(v)">تغییر موعد مراجعه</button>
           @if(editing()===v.id){<pertime-jalali-picker label="تاریخ جدید مراجعه" [control]="overrideDate" [min]="minDate(v)" max="2100-12-31"/><button type="button" [disabled]="busy() || !overrideDate.value || overrideDate.value<minDate(v)" (click)="saveDue(v)">ذخیره موعد</button><button type="button" (click)="editing.set(null)">انصراف</button>}
-          @if(v.customerOverride){<button type="button" [disabled]="busy()" (click)="saveDue(v,true)">بازگشت به موعد پیشنهادی</button>}
+          @if(v.customerOverride){<button type="button" [disabled]="busy()" (click)="saveDue(v,true)">بازگشت به موعد پیشنهادی</button>}}
           @for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}
       }@else{<p>کسب‌وکار پیدا نشد یا به این حساب تعلق ندارد.</p>}
       <a routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>
-    }@else if(page()==='booking'||page()==='appointments'){<pertime-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
+    }@else if(page()==='booking'||page()==='appointments'){@if(local()){<pertime-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{
+      <h2>نوبت‌های ثبت‌شده</h2>
+      @for(b of bookings();track b.id){<article><strong>{{b.businessName}}</strong><p>{{date(b.date)}} · <bdi>{{b.start}} تا {{b.end}}</bdi></p><p>{{b.status==='pending'?'در انتظار':b.status==='accepted'?'تأیید شده':b.status==='rejected'?'رد شده':'لغو شده'}}</p></article>}@empty{<p>نوبتی ثبت نشده است.</p>}
+      <p class="hint">ثبت و تغییر نوبت از طریق این سرویس هنوز فعال نیست.</p>
+    }}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
   }
 </section>

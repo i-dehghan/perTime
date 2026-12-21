@@ -98,6 +98,11 @@ try
     Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness, "Only granted customer businesses visible");
     var permittedVisits = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/visits");
     Check(permittedVisits.Contains("Synthetic service") && !permittedVisits.Contains("Private provider note") && !permittedVisits.Contains("customerRelationshipId"), "Customer visits exclude private provider data");
+    var recurring = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/recurring");
+    var aggregate = await client.GetStringAsync(operationsRoot + "/customer/recurring");
+    Check(aggregate.Contains(allowedBusiness.ToString()) && !aggregate.Contains(pendingBusiness.ToString()) && !aggregate.Contains(otherBusiness.ToString()), "Aggregate recurrence only includes permitted businesses");
+    Check(recurring.Contains("effectiveDue") && !recurring.Contains("relationshipId"), "Customer recurrence view contains effective due and no relationship identifier");
+    Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{pendingBusiness}/recurring")).StatusCode == HttpStatusCode.NotFound, "Pending recurring scope denied");
     Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{pendingBusiness}/visits")).StatusCode == HttpStatusCode.NotFound, "Pending business inaccessible");
     Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{otherBusiness}/visits")).StatusCode == HttpStatusCode.NotFound, "Revoked business inaccessible");
     Check((await client.GetAsync(operationsRoot + "/provider/businesses")).StatusCode == HttpStatusCode.Forbidden, "Customer cannot use provider endpoints");

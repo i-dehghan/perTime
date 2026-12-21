@@ -1,3 +1,5 @@
+import { OperationsApi, OperationBusiness } from '../live/operations-api';
+import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi, type NamedRow, type VisitRow, toServiceVisit } from '../live/workspace-api';
 import type { Client, ServiceVisit } from '../design-preview/provider-client-model';
 import { BookingPanel } from '../shared/booking-panel';
@@ -8,6 +10,11 @@ import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
 import { customer, provider } from '../design-preview/preview-screens';
 import { ledger, bookingRequests } from '../design-preview/preview-state';
 
+type DashboardId=number|string;
+type DashboardClient=Omit<Client,'id'>&{id:DashboardId};
+type DashboardVisit=Omit<ServiceVisit,'id'|'clientId'>&{id:DashboardId;clientId:DashboardId};
+interface ProviderOperationVisit {id:string;customerRelationshipId:string;serviceName:string;visitedOn:string;providerDue:string;note:string}
+interface ProviderDue {visitId:string;relationshipId:string;serviceId:string;serviceName:string;visitedOn:string;effectiveDue:string}
 @Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel],templateUrl:'./provider-operations.html'})
 export class ProviderOperationsPreview {
   private readonly route=inject(ActivatedRoute);
@@ -19,29 +26,67 @@ export class ProviderOperationsPreview {
   readonly query=signal('');
   readonly notice=signal('');
   readonly formatDate=(date:Date)=>jalaliFormat.format(date);
-  readonly upcomingVisits=computed(()=>this.clientVisits().filter(v=>v.nextDate>=this.todayIso).slice().sort((a,b)=>a.nextDate.localeCompare(b.nextDate)));
+  readonly upcomingVisits=computed(()=>(this.local()?this.clientVisits():this.productionDue()).filter(v=>v.nextDate>=this.todayIso).slice().sort((a,b)=>a.nextDate.localeCompare(b.nextDate)));
   readonly dashboardClients=computed(()=>this.clients().filter(c=>`${c.name} ${c.mobile}`.includes(this.query().trim())));
   readonly pendingBookings=signal(0);
-  readonly clients=signal<Client[]>([]);
-  readonly clientVisits=signal<ServiceVisit[]>([]);
-  readonly businesses=signal<NamedRow[]>([]);
-  readonly businessId=signal<number|null>(null);
+  readonly clients=signal<DashboardClient[]>([]);
+  readonly clientVisits=signal<DashboardVisit[]>([]);
+  readonly productionDue=signal<DashboardVisit[]>([]);
+  readonly local=signal(true);
+  readonly businesses=signal<{id:DashboardId;name:string}[]>([]);
+  readonly businessId=signal<DashboardId|null>(null);
   readonly busy=signal(false);
   readonly ready=signal(false);
   readonly dashboardError=signal('');
   private readonly api=inject(WorkspaceApi);
-  readonly recentVisits=computed(()=>this.clientVisits().slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,5));
+  private readonly operations=inject(OperationsApi);
+  private readonly identity=inject(IdentityApi);
+  readonly recentVisits=computed(()=>this.clientVisits().slice().sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id))).slice(0,5));
   readonly requestMode=signal<'loading'|'demo'|'preview'|'error'>('loading');
   async detectRequests(){try{const status=await this.api.status();this.requestMode.set(status.workspace?'demo':'error');}catch(e){this.requestMode.set('error');}}
   constructor(){if(this.screen.kind==='dashboard')void this.initializeDashboard();if(this.screen.kind==='provider-requests')void this.detectRequests();}
-  async initializeDashboard(){if(this.busy())return;this.busy.set(true);this.dashboardError.set('');this.ready.set(false);this.clients.set([]);this.clientVisits.set([]);try{const businesses=await this.api.get<NamedRow[]>('/businesses');this.businesses.set(businesses);const selected=this.businessId()??(Number(this.route.snapshot.queryParamMap.get('businessId'))||this.api.selectedBusinessId);this.businessId.set(businesses.some(b=>b.id===selected)?selected:businesses.length===1?businesses[0].id:null);}catch{this.dashboardError.set('دریافت کسب‌وکارها ناموفق بود.');}finally{this.busy.set(false);}const id=this.businessId();if(id!==null&&!this.dashboardError())await this.loadDashboard(id);}
-  async loadDashboard(id:number){if(this.busy()||!this.businesses().some(b=>b.id===id))return;this.businessId.set(id);this.api.selectedBusinessId=id;this.busy.set(true);this.ready.set(false);this.dashboardError.set('');this.clients.set([]);this.clientVisits.set([]);try{const base='/businesses/'+id;const [clients,visits,bookings]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<VisitRow[]>(base+'/customer-visits'),this.api.get<{status:string}[]>(base+'/bookings')]);this.pendingBookings.set(bookings.filter(b=>b.status==='pending').length);this.clients.set(clients);this.clientVisits.set(visits.map(toServiceVisit));this.ready.set(true);}catch{this.dashboardError.set('دریافت اطلاعات داشبورد ناموفق بود.');}finally{this.busy.set(false);}}
+  async initializeDashboard(){
+    if(this.busy())return;
+    this.busy.set(true);this.dashboardError.set('');this.ready.set(false);this.clients.set([]);this.clientVisits.set([]);this.productionDue.set([]);
+    try{
+      const status=await this.api.status();this.local.set(status.workspace===true);
+      if(!this.local()&&(await this.identity.me()).role!=='provider')throw new Error('Wrong role');
+      const businesses=this.local()?await this.api.get<NamedRow[]>('/businesses'):await this.operations.list<OperationBusiness>('/provider/businesses');
+      this.businesses.set(businesses);
+      const query=this.route.snapshot.queryParamMap.get('businessId');
+      const selected=this.businessId()??(this.local()?(Number(query)||this.api.selectedBusinessId):query);
+      this.businessId.set(businesses.some(b=>b.id===selected)?selected:businesses.length===1?businesses[0].id:null);
+    }catch{this.dashboardError.set('دریافت کسب‌وکارها ناموفق بود.');}finally{this.busy.set(false);}
+    const id=this.businessId();if(id!==null&&!this.dashboardError())await this.loadDashboard(id);
+  }
+  async loadDashboard(value:DashboardId){
+    const id=this.local()?Number(value):String(value);
+    if(this.busy()||!this.businesses().some(b=>b.id===id))return;
+    this.businessId.set(id);if(typeof id==='number')this.api.selectedBusinessId=id;
+    this.busy.set(true);this.ready.set(false);this.dashboardError.set('');this.clients.set([]);this.clientVisits.set([]);this.productionDue.set([]);
+    try{
+      if(this.local()){
+        const base='/businesses/'+id;
+        const [clients,visits,bookings]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<VisitRow[]>(base+'/customer-visits'),this.api.get<{status:string}[]>(base+'/bookings')]);
+        this.pendingBookings.set(bookings.filter(b=>b.status==='pending').length);this.clients.set(clients);this.clientVisits.set(visits.map(toServiceVisit));
+      }else{
+        const base='/provider/businesses/'+encodeURIComponent(String(id));
+        const [clients,visits,bookings,due]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ProviderOperationVisit>(base+'/visits'),this.operations.list<{status:string}>(base+'/bookings'),this.operations.list<ProviderDue>(base+'/recurring')]);
+        this.clients.set(clients.map(c=>({id:c.id,name:c.displayName,mobile:c.mobile,confirmed:true})));
+        this.clientVisits.set(visits.map(v=>({id:v.id,clientId:v.customerRelationshipId,service:v.serviceName,date:v.visitedOn,nextDate:v.providerDue,categoryId:'',serviceId:'',customFields:[],note:v.note})));
+        this.productionDue.set(due.map(v=>({id:v.visitId,clientId:v.relationshipId,service:v.serviceName,date:v.visitedOn,nextDate:v.effectiveDue,categoryId:'',serviceId:v.serviceId,customFields:[],note:''})));
+        this.pendingBookings.set(bookings.filter(b=>b.status==='pending').length);
+      }
+      this.ready.set(true);
+    }catch{this.dashboardError.set('دریافت اطلاعات داشبورد ناموفق بود.');}finally{this.busy.set(false);}
+  }
+
 
   readonly clientId=signal<number|null>(null);
   readonly nextDate=new FormControl('',{nonNullable:true});
   localDate(d:Date){return isoDay(d);}
   persianDate(value:string){if(!value)return 'تعیین نشده';const d=parseDay(value);return d?this.formatDate(d):'تاریخ نامعتبر';}
-  clientLabel(id:number){return this.clients().find(c=>c.id===id)?.name??'مشتری نامشخص';}
+  clientLabel(id:DashboardId){return this.clients().find(c=>c.id===id)?.name??'مشتری نامشخص';}
   readonly date=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(new Date());
   readonly todayIso=this.localDate(new Date());
   readonly ledger=ledger;

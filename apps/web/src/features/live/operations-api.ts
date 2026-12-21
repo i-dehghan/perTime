@@ -1,0 +1,33 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom, timeout } from 'rxjs';
+
+export interface OperationBusiness {
+  id: string; name: string; categoryId: string | null; province: string; city: string; address: string;
+}
+export interface CustomerRecurring {
+  businessId: string; visitId: string; serviceId: string; serviceName: string; visitedOn: string;
+  baseDue: string; providerDue: string; suggestedDue: string; effectiveDue: string;
+  remindersEnabled: boolean; leadDays: number | null; weekdays: number; customerOverride: string | null;
+}
+export interface OperationVisit {
+  id: string; serviceName: string; visitedOn: string; baseDue: string; providerDue: string;
+}
+export interface OperationBooking {
+  id: string; businessServiceId: string; date: string; start: string; end: string; status: string;
+}
+@Injectable({providedIn: 'root'})
+export class OperationsApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/operations';
+  async list<T>(path: string): Promise<T[]> {
+    const all: T[] = [];
+    // A bounded page loop prevents accidental unbounded client allocations; do not silently truncate.
+    for (let page = 1; page <= 100; page++) {
+      const rows = await firstValueFrom(this.http.get<T[]>(this.base + path, {params: {page, size: 100}}).pipe(timeout(8000)));
+      all.push(...rows);
+      if (rows.length < 100) return all;
+    }
+    throw new Error('Result exceeds the portal page limit.');
+  }
+}
