@@ -65,7 +65,8 @@ with sync_playwright() as pw:
     page.reload()
     page.get_by_label("کسب‌وکار",exact=True).select_option(label=store)
     row=page.get_by_role("button",name="ویرایش شنبه",exact=True)
-    expect(row).to_contain_text("۰۹:۰۰ تا ۱۳:۰۰",timeout=10000)
+    # The persisted hours are shown in the Persian 12-hour clock after reload.
+    expect(row.locator("bdi")).to_have_text("۹:۰۰ صبح تا ۱:۰۰ ظهر",timeout=10000)
     assert row.locator("img").evaluate("(i)=>i.complete&&i.naturalWidth>0")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
     out=Path(args.output);out.mkdir(parents=True,exist_ok=True)

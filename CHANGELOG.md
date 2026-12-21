@@ -390,3 +390,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Manage service-specific optional fields and adjust eligible services in the local provider panel. Category defaults still come from the administrator; visit snapshots keep their historical values.
 - Added first-use, skippable guides with actual actions for customer and provider panels, accessible again from the dashboard.
 - Use stable ISO date attributes in browser regressions instead of matching localized Jalali display text.
+
+- Updated the PostgreSQL provider browser check to verify saved hours with the Persian morning/noon labels shown in the schedule.
