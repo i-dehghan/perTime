@@ -115,7 +115,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapVisitEndpoints(); app.MapCapacityEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapPaymentReadEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapVisitEndpoints(); app.MapCapacityEndpoints();
 await app.StartAsync();
 try
 {
@@ -242,6 +242,10 @@ try
     Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile = ownerMobile, ownerChallenge.ChallengeId, code = delivery.Take(), role = "provider" })).IsSuccessStatusCode, "Owner login");
     var owned = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/provider/businesses");
     Check(owned?.Length == 1 && owned[0].Id == allowedBusiness && owned[0].CategoryName=="Synthetic category", "Provider sees only owned businesses with real category");
+    var paymentPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/payments";
+    Check((await client.GetAsync(paymentPath)).IsSuccessStatusCode,"Owned payment history read");
+    Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/payments")).StatusCode==HttpStatusCode.NotFound,"Foreign payment history denied");
+    Check((await client.PostAsJsonAsync(paymentPath,new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"Unconfigured gateway has no payment mutation endpoint");
     Check((await client.GetAsync(operationsRoot + $"/provider/businesses/{otherBusiness}/customers")).StatusCode == HttpStatusCode.NotFound, "Cross-business lookup denied");
     var ownedCustomers=await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/customers");
     var ownCustomerId=System.Text.Json.JsonDocument.Parse(ownedCustomers).RootElement[0].GetProperty("id").GetGuid();

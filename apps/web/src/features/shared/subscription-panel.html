@@ -27,5 +27,5 @@
 <button [disabled]="busy()||!selectedPlan()" type="submit">{{requestId()?'تکرار ثبت همین درخواست':'ثبت دسترسی زمانی'}}</button></form>
 }
 <h2>سابقه اشتراک</h2>
-@for(s of history();track s.id){<article><strong>{{s.planName}}</strong><p>{{states[s.state]}} · {{number.format(s.durationDays)}} روز</p><p>{{format(s.startsUtc)}} تا {{format(s.endsUtc)}}</p></article>}@empty{<p>اشتراکی ثبت نشده است.</p>}
+@for(s of history();track s.id){<article><strong>{{s.planName}}</strong><p>{{states[s.state]}} · {{number.format(s.durationDays)}} روز</p><p>{{format(s.startsUtc)}} تا {{format(s.endsUtc)}}</p><p>{{s.source==='verified-payment'?'پرداخت تأییدشده':'دسترسی زمانی ثبت‌شده توسط مدیریت'}}</p></article>}@empty{<p>اشتراکی ثبت نشده است.</p>}
 </section>

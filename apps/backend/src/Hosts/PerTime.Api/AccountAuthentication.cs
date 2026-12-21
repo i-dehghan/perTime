@@ -52,6 +52,7 @@ public static class AccountAuthentication
         services.AddScoped<Subscriptions>();
         services.AddScoped<SmsWallet>();
         services.AddScoped<SmsOutbox>();
+        services.AddScoped<PaymentSettlement>();
         services.AddScoped<CustomerConsent>();
         services.AddScoped<SupportTickets>();
         services.AddScoped<AdminReports>();

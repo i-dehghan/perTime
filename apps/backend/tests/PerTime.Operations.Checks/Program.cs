@@ -463,8 +463,59 @@ if(await writes.SavePreferencesAsync(customer.Id,watchBusiness.Id,0,true,4,defau
     await smsOutbox.ClaimAsync(smsNotifications[2].Id,100,now.AddDays(-1),default)!=null)
     throw new Exception("SMS opt-out not honored.");
 Console.WriteLine("SMS durable claim, explicit opt-in/cutover, concurrent reserve, unknown outcome hold and exactly-once settlement passed; no real messages.");
+// Provider-neutral payment verification: real PostgreSQL, fake verifier, no external charge.
+var paymentCore=new PaymentSettlement(db,scope,bookingEngine,wallet,clock);
+var payRequest=Guid.NewGuid();
+var intent=await paymentCore.CreateWalletIntentAsync(owner.Id,watchBusiness.Id,payRequest,"test-verified-gateway",123,default);
+if(intent.Id is null||intent.Outcome!=PaymentOutcome.Saved||
+   (await paymentCore.CreateWalletIntentAsync(owner.Id,watchBusiness.Id,payRequest,"test-verified-gateway",123,default)).Id!=intent.Id||
+   (await paymentCore.CreateWalletIntentAsync(owner.Id,watchBusiness.Id,payRequest,"test-verified-gateway",124,default)).Outcome!=PaymentOutcome.Conflict||
+   (await paymentCore.CreateWalletIntentAsync(customer.Id,watchBusiness.Id,Guid.NewGuid(),"test-verified-gateway",123,default)).Outcome!=PaymentOutcome.NotFound)
+    throw new Exception("Payment intent ownership/idempotency failed.");
+if(await paymentCore.VerifyAndSettleAsync(intent.Id.Value,new SyntheticPaymentVerifier(null),default)!=PaymentOutcome.Unverified||
+   await paymentCore.BindGatewayAuthorityAsync(customer.Id,intent.Id.Value,"fixture-authority-one",default)!=PaymentOutcome.NotFound||
+   await paymentCore.BindGatewayAuthorityAsync(owner.Id,intent.Id.Value,"fixture-authority-one",default)!=PaymentOutcome.Saved||
+   await paymentCore.BindGatewayAuthorityAsync(owner.Id,intent.Id.Value,"fixture-other-authority",default)!=PaymentOutcome.Conflict)
+    throw new Exception("Unbound or foreign payment initiation accepted.");
+var proof=new PaymentVerification("test-verified-gateway","fixture-authority-one","fixture-reference-one",123,"IRR");
+foreach(var wrong in new[]{proof with {AmountRial=124},proof with {Currency="USD"},proof with {Authority="wrong"},proof with {Gateway="wrong"}})
+    if(await paymentCore.VerifyAndSettleAsync(intent.Id.Value,new SyntheticPaymentVerifier(wrong),default)!=PaymentOutcome.Unverified)
+        throw new Exception("Mismatched gateway receipt accepted.");
+if(await db.VerifiedWalletPayments.AnyAsync(p=>p.Id==intent.Id))throw new Exception("Unverified payment credited.");
+var paymentResults=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    var scoped=new TenantScope(separate);var ledger=new SmsWallet(separate,scoped,clock);
+    return await new PaymentSettlement(separate,scoped,new BookingEngine(separate,scoped,clock),ledger,clock)
+        .VerifyAndSettleAsync(intent.Id.Value,new SyntheticPaymentVerifier(proof),default);
+}));
+if(paymentResults.Any(r=>r!=PaymentOutcome.Saved)||await db.VerifiedWalletPayments.CountAsync(p=>p.Id==intent.Id)!=1||
+   await db.SmsWalletEntries.CountAsync(x=>x.BusinessId==watchBusiness.Id&&x.SourceId==intent.Id)!=1)
+    throw new Exception("Verified wallet payment not settled exactly once.");
+var paidPlan=await new Subscriptions(db,scope,clock).SavePlanAsync(admin.Id,null,new PlanInput("Synthetic paid plan",20,2000,true),default);
+if(paidPlan.Id is null)throw new Exception("Paid plan fixture missing.");
+var subIntent=await paymentCore.CreateSubscriptionIntentAsync(owner.Id,watchBusiness.Id,Guid.NewGuid(),"test-verified-gateway",paidPlan.Id.Value,default);
+if(subIntent.Id is null||await paymentCore.BindGatewayAuthorityAsync(owner.Id,subIntent.Id.Value,"fixture-authority-two",default)!=PaymentOutcome.Saved)
+    throw new Exception("Subscription intent missing.");
+await new Subscriptions(db,scope,clock).SavePlanAsync(admin.Id,paidPlan.Id,new PlanInput("Edited paid plan",30,3000,true),default);
+var subProof=new PaymentVerification("test-verified-gateway","fixture-authority-two","fixture-reference-two",2000,"IRR");
+if(await paymentCore.VerifyAndSettleAsync(subIntent.Id.Value,new SyntheticPaymentVerifier(subProof with {Reference=proof.Reference}),default)!=PaymentOutcome.Conflict||
+   await paymentCore.VerifyAndSettleAsync(subIntent.Id.Value,new SyntheticPaymentVerifier(subProof),default)!=PaymentOutcome.Saved||
+   await paymentCore.VerifyAndSettleAsync(subIntent.Id.Value,new SyntheticPaymentVerifier(subProof),default)!=PaymentOutcome.Saved)
+    throw new Exception("Subscription receipt verification failed.");
+var paidGrant=await db.BusinessSubscriptions.AsNoTracking().SingleAsync(s=>s.VerifiedPaymentIntentId==subIntent.Id);
+if(paidGrant.DurationDays!=20||paidGrant.PriceRial!=2000||paidGrant.PlanName!="Synthetic paid plan"||
+   await db.VerifiedWalletPayments.AnyAsync(p=>p.Id==subIntent.Id))throw new Exception("Purchased subscription snapshot incorrect or wallet credited.");
+var paymentHistory=await paymentCore.HistoryAsync(owner.Id,watchBusiness.Id,false,1,50,default);
+if(paymentHistory?.Count!=2||paymentHistory.Any(p=>p.State!="settled")||await paymentCore.HistoryAsync(customer.Id,watchBusiness.Id,false,1,50,default)!=null)
+    throw new Exception("Payment history tenant scope failed.");
+Console.WriteLine("Verified-only payment intent ownership, currency/amount/authority checks, concurrent atomic wallet credit and purchased subscription snapshot passed; no real charge.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;
     public override DateTimeOffset GetUtcNow()=>Now;
+}
+
+sealed class SyntheticPaymentVerifier(PaymentVerification? proof):IPaymentVerifier
+{
+    public Task<PaymentVerification?> VerifyAsync(string authority,CancellationToken ct)=>Task.FromResult(proof);
 }

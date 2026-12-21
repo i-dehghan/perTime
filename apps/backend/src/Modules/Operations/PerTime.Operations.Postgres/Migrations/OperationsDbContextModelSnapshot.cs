@@ -349,16 +349,25 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<DateTimeOffset>("StartsUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("VerifiedPaymentIntentId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("GrantedByAccountId");
 
                     b.HasIndex("PlanId");
 
+                    b.HasIndex("VerifiedPaymentIntentId")
+                        .IsUnique()
+                        .HasFilter("\"VerifiedPaymentIntentId\" IS NOT NULL");
+
                     b.HasIndex("BusinessId", "EndsUtc");
 
                     b.HasIndex("BusinessId", "RequestId")
                         .IsUnique();
+
+                    b.HasIndex("BusinessId", "VerifiedPaymentIntentId");
 
                     b.ToTable("business_subscriptions", "pertime", t =>
                         {
@@ -681,6 +690,90 @@ namespace PerTime.Operations.Postgres.Migrations
                         .IsUnique();
 
                     b.ToTable("notifications", "pertime");
+                });
+
+            modelBuilder.Entity("PerTime.Operations.PaymentIntent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Authority")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("OwnerAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PlanName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("SettledUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("VerifiedReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerAccountId");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("BusinessId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("Gateway", "Authority")
+                        .IsUnique()
+                        .HasFilter("\"Authority\" IS NOT NULL");
+
+                    b.HasIndex("Gateway", "VerifiedReference")
+                        .IsUnique()
+                        .HasFilter("\"VerifiedReference\" IS NOT NULL");
+
+                    b.ToTable("payment_intents", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_intent_amount", "\"AmountRial\" > 0");
+
+                            t.HasCheckConstraint("ck_payment_intent_purpose", "(\"Purpose\" = 'wallet' AND \"PlanId\" IS NULL AND \"PlanName\" IS NULL AND \"DurationDays\" IS NULL) OR (\"Purpose\" = 'subscription' AND \"PlanId\" IS NOT NULL AND \"PlanName\" IS NOT NULL AND \"DurationDays\" IS NOT NULL AND \"DurationDays\" BETWEEN 1 AND 3650)");
+
+                            t.HasCheckConstraint("ck_payment_intent_state", "(\"State\" = 'created' AND \"Authority\" IS NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL) OR (\"State\" = 'bound' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL) OR (\"State\" = 'settled' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NOT NULL AND \"SettledUtc\" IS NOT NULL AND \"SettledUtc\" >= \"CreatedUtc\")");
+                        });
                 });
 
             modelBuilder.Entity("PerTime.Operations.PlatformSettings", b =>
@@ -1313,6 +1406,12 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("PerTime.Operations.PaymentIntent", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "VerifiedPaymentIntentId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PerTime.Operations.CapacityWatch", b =>
@@ -1419,6 +1518,26 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasForeignKey("RecipientAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.PaymentIntent", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.SubscriptionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PerTime.Operations.PlatformSettings", b =>

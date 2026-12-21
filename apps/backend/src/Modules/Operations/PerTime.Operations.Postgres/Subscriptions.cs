@@ -6,7 +6,7 @@ namespace PerTime.Operations.Postgres;
 
 public sealed record PlanInput(string Name,int DurationDays,long PriceRial,bool IsActive);
 public sealed record PlanView(Guid Id,string Name,int DurationDays,long PriceRial,bool IsActive);
-public sealed record SubscriptionView(Guid Id,Guid PlanId,string PlanName,int DurationDays,long PriceRial,DateTimeOffset StartsUtc,DateTimeOffset EndsUtc,string State);
+public sealed record SubscriptionView(Guid Id,Guid PlanId,string PlanName,int DurationDays,long PriceRial,DateTimeOffset StartsUtc,DateTimeOffset EndsUtc,string State,string Source);
 public sealed record SubscriptionBusiness(Guid Id,string Name);
 public enum SubscriptionOutcome { Saved, NotFound, Invalid, Conflict }
 public sealed record SubscriptionResult(SubscriptionOutcome Outcome,Guid? Id=null);
@@ -49,7 +49,7 @@ public sealed class Subscriptions(OperationsDbContext db,TenantScope tenant,Time
         var businesses=await db.Businesses.FromSql($"SELECT * FROM pertime.businesses WHERE \"Id\"={business} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         if(businesses.Count!=1)return new(SubscriptionOutcome.NotFound);
         var replay=await db.BusinessSubscriptions.AsNoTracking().SingleOrDefaultAsync(r=>r.BusinessId==business&&r.RequestId==requestId,ct);
-        if(replay is not null)return replay.PlanId==planId?new(SubscriptionOutcome.Saved,replay.Id):new(SubscriptionOutcome.Conflict);
+        if(replay is not null)return replay.PlanId==planId&&replay.VerifiedPaymentIntentId==null?new(SubscriptionOutcome.Saved,replay.Id):new(SubscriptionOutcome.Conflict);
         var plan=await db.SubscriptionPlans.AsNoTracking().SingleOrDefaultAsync(p=>p.Id==planId&&p.IsActive,ct);
         if(plan is null)return new(SubscriptionOutcome.NotFound);
         var now=clock.GetUtcNow();
@@ -68,6 +68,6 @@ public sealed class Subscriptions(OperationsDbContext db,TenantScope tenant,Time
         var now=clock.GetUtcNow();
         return await db.BusinessSubscriptions.AsNoTracking().Where(s=>s.BusinessId==business).OrderByDescending(s=>s.StartsUtc)
             .Select(s=>new SubscriptionView(s.Id,s.PlanId,s.PlanName,s.DurationDays,s.PriceRial,s.StartsUtc,s.EndsUtc,
-                s.StartsUtc>now?"scheduled":s.EndsUtc<=now?"expired":"active")).ToListAsync(ct);
+                s.StartsUtc>now?"scheduled":s.EndsUtc<=now?"expired":"active",s.VerifiedPaymentIntentId==null?"admin-entitlement":"verified-payment")).ToListAsync(ct);
     }
 }

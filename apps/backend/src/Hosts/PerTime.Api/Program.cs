@@ -104,6 +104,7 @@ app.MapBookingEndpoints();
 app.MapCheckInEndpoints();
 app.MapSubscriptionEndpoints();
 app.MapWalletEndpoints();
+app.MapPaymentReadEndpoints();
 app.MapConsentEndpoints();
 app.MapSupportEndpoints();
 app.MapAdminReportEndpoints();

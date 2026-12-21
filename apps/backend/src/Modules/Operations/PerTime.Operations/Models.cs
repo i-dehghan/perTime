@@ -196,6 +196,27 @@ public sealed class SubscriptionPlan
     public DateTimeOffset UpdatedUtc { get; set; }
 }
 
+/// <summary>Server-recorded intent and immutable purchased plan/price snapshot.
+/// Only a trusted gateway verification can settle this record.</summary>
+public sealed class PaymentIntent
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid OwnerAccountId { get; set; }
+    public Guid RequestId { get; set; }
+    public string Purpose { get; set; } = "";
+    public string Gateway { get; set; } = "";
+    public string? Authority { get; set; }
+    public string? VerifiedReference { get; set; }
+    public long AmountRial { get; set; }
+    public Guid? PlanId { get; set; }
+    public string? PlanName { get; set; }
+    public int? DurationDays { get; set; }
+    public string State { get; set; } = "created";
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset? SettledUtc { get; set; }
+}
+
 public sealed class BusinessSubscription
 {
     public Guid Id { get; set; }
@@ -207,6 +228,7 @@ public sealed class BusinessSubscription
     public DateTimeOffset StartsUtc { get; set; }
     public DateTimeOffset EndsUtc { get; set; }
     public Guid GrantedByAccountId { get; set; }
+    public Guid? VerifiedPaymentIntentId { get; set; }
     public Guid RequestId { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
 }

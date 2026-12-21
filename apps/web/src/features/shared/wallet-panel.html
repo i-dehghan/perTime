@@ -7,6 +7,8 @@
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(wallet();as w){
 <article><p>موجودی قابل استفاده</p><h2>{{money(w.availableRial)}} ریال</h2><p>موجودی کل: {{money(w.balanceRial)}} ریال</p><p>اعتبار رزروشده: {{money(w.reservedRial)}} ریال</p></article>
+<h2>سوابق پرداخت درگاه (۵۰ مورد آخر)</h2>
+@for(item of payments();track item.id){<article><strong>{{item.purpose==='wallet'?'شارژ کیف پول':'اشتراک'}}</strong><span>{{paymentLabel(item.state)}} · {{money(item.amountRial)}} ریال</span><p>{{format(item.createdUtc)}}</p></article>}@empty{<p>پرداختی ثبت نشده است.</p>}
 <h2>وضعیت ارسال پیامک (۵۰ مورد آخر)</h2>
 @for(item of w.deliveries;track item.id){<article><strong>{{deliveryLabel(item.state)}}</strong><span>شناسه پیگیری: <bdi>{{item.localId}}</bdi></span><span>{{money(item.chargeRial)}} ریال · {{format(item.createdUtc)}}</span>@if(item.providerMessageId){<span>شناسه پذیرش سرویس: <bdi>{{item.providerMessageId}}</bdi></span>}</article>}@empty{<p>هنوز پیامکی برای ارسال ثبت نشده است.</p>}
 <h2>تراکنش‌ها</h2>

@@ -6,6 +6,7 @@ import { OperationsApi } from '../live/operations-api';
 interface WalletMovement {id:string;sequence:number;kind:string;amountRial:string;balanceAfterRial:string;createdUtc:string}
 interface SmsDelivery {id:string;localId:string;state:string;chargeRial:string;providerMessageId:string|null;createdUtc:string}
 interface Wallet {balanceRial:string;availableRial:string;reservedRial:string;entries:WalletMovement[];deliveries:SmsDelivery[]}
+interface Payment {id:string;purpose:string;gateway:string;amountRial:string;state:string;createdUtc:string;settledUtc:string|null}
 interface Business {id:string;name:string}
 @Component({selector:'pertime-wallet-panel',imports:[RouterLink],templateUrl:'./wallet-panel.html',
  styles:[`:host{display:block;color:inherit}section{display:grid;gap:12px;padding:12px}article{display:grid;gap:8px;border:1px solid #71829a;border-radius:12px;padding:14px}select,button{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}p{margin:0}p[role=alert]{color:#e06757}`]})
@@ -18,17 +19,19 @@ export class WalletPanel implements OnInit{
   readonly businesses=signal<Business[]>([]);
   readonly business=signal('');
   readonly wallet=signal<Wallet|null>(null);
+  readonly payments=signal<Payment[]>([]);
   readonly busy=signal(false);
   readonly error=signal('');
   readonly page=signal(1);
   readonly number=new Intl.NumberFormat('fa-IR');
   ngOnInit(){void this.load();}
   deliveryLabel(state:string){return state==='accepted'?'پذیرش تأییدشده سرویس پیامک':state==='unknown'?'وضعیت نامشخص؛ نیازمند پیگیری':'در انتظار نتیجه پذیرش';}
+  paymentLabel(state:string){return state==='settled'?'پرداخت تأییدشده':state==='bound'?'در انتظار تأیید درگاه':'درخواست ثبت‌شده';}
   money(value:string){return this.number.format(BigInt(value));}
   format(value:string){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(value));}
   async load(){
     if(this.busy())return;
-    this.busy.set(true);this.error.set('');
+    this.busy.set(true);this.error.set('');this.wallet.set(null);this.payments.set([]);
     try{
       const role=this.role();if((await this.identity.me()).role!==role)throw new Error('Role mismatch');
       const businesses=role==='admin'?await this.api.get<Business[]>('/admin/subscription-businesses'):await this.api.list<Business>('/provider/businesses');
@@ -41,6 +44,11 @@ export class WalletPanel implements OnInit{
   async choose(id:string){if(this.busy())return;this.business.set(id);this.page.set(1);await this.load();}
   async changePage(step:number){if(this.busy()||this.page()+step<1)return;this.page.update(p=>p+step);this.busy.set(true);this.error.set('');try{await this.refresh();}catch{this.error.set('دریافت تراکنش‌ها ناموفق بود.');}finally{this.busy.set(false);}}
   private async refresh(){
-    this.wallet.set(this.business()?await this.api.get<Wallet>('/'+this.role()+'/businesses/'+encodeURIComponent(this.business())+'/sms-wallet?page='+this.page()+'&size=50'):null);
+    const business=this.business();
+    if(!business){this.wallet.set(null);this.payments.set([]);return;}
+    const base='/'+this.role()+'/businesses/'+encodeURIComponent(business);
+    const [wallet,payments]=await Promise.all([this.api.get<Wallet>(base+'/sms-wallet?page='+this.page()+'&size=50'),
+      this.api.get<Payment[]>(base+'/payments?page=1&size=50')]);
+    this.wallet.set(wallet);this.payments.set(payments);
   }
 }

@@ -274,3 +274,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 42B — Durable SMS reminder delivery and wallet hold
 - Add explicit SMS opt-in, current consent/recurrence/cutover checks, durable unique outbox claim and available-balance reservation.
 - Wire gated Kavenegar dispatch with exactly-once acknowledged debit settlement, unknown-outcome hold/no retry, and scoped delivery status and reserved/available wallet UI. No external activation or billing.
+
+## Step 43A — Verified payment settlement core
+- Add server-side payment intents with immutable authorized amount/plan, unique gateway authority/reference, exact verifier checks and atomic wallet/paid-subscription settlement.
+- Add real scoped read-only payment history and paid entitlement source; no public mutation, external gateway or live transaction.
