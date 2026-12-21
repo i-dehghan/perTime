@@ -3,6 +3,7 @@
 <p>رزرو نوبت پس از تأیید کسب‌وکار ثبت نهایی می‌شود.</p>
 <label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
+@if(role()==='provider'&&!local()&&businessId()!==null){<label>ظرفیت همزمان<input type="number" min="1" max="100" [formControl]="capacity"></label><button type="button" [disabled]="busy()||capacity.value<1||capacity.value>100" (click)="saveCapacity()">ذخیره ظرفیت</button>}
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(busy()){<p role="status">در حال دریافت یا ذخیره…</p>}

@@ -128,6 +128,8 @@ try
     var booked=await client.PostAsJsonAsync(bookingPath,bookingBody);
     Check(booked.IsSuccessStatusCode,"Customer booking accepted as pending");
     var booking=await booked.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Missing booking ID");
+    var bookingRead = await client.GetStringAsync(bookingPath);
+    Check(bookingRead.Contains("Synthetic service")&&!bookingRead.Contains("customerName"),"Customer booking label without customer identifier");
     Check((await client.PostAsJsonAsync(bookingPath,bookingBody)).StatusCode==HttpStatusCode.Conflict,"Duplicate booking denied");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/bookings",bookingBody)).StatusCode==HttpStatusCode.NotFound,"Pending relationship cannot book");
     var preferencesPath = operationsRoot + $"/customer/businesses/{allowedBusiness}/preferences";
@@ -184,6 +186,9 @@ try
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NoContent,"Provider capacity saved");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NotFound,"Cross-tenant capacity denied");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings/{booking.Id}/status",new{status="accepted"})).IsSuccessStatusCode,"Provider accepts booking");
+    var providerBookingRead = await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings");
+    Check(providerBookingRead.Contains("Synthetic service")&&providerBookingRead.Contains("Synthetic account")&&providerBookingRead.Contains("accepted"),"Provider booking labels and status");
+
     Console.WriteLine("HTTPS authentication, registration, booking and tenant-scoped customer/provider checks passed.");
 }
 finally { await app.StopAsync(); }

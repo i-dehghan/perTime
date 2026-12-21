@@ -43,7 +43,7 @@ export class ProviderOperationsPreview {
   private readonly identity=inject(IdentityApi);
   readonly recentVisits=computed(()=>this.clientVisits().slice().sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id))).slice(0,5));
   readonly requestMode=signal<'loading'|'demo'|'preview'|'error'>('loading');
-  async detectRequests(){try{const status=await this.api.status();this.requestMode.set(status.workspace?'demo':'error');}catch(e){this.requestMode.set('error');}}
+  async detectRequests(){try{const status=await this.api.status();this.requestMode.set(status.workspace||status.ready?'demo':'error');}catch(e){this.requestMode.set('error');}}
   constructor(){if(this.screen.kind==='dashboard')void this.initializeDashboard();if(this.screen.kind==='provider-requests')void this.detectRequests();}
   async initializeDashboard(){
     if(this.busy())return;

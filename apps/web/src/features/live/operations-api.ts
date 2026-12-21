@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 
 export interface OperationBusiness {
-  id: string; name: string; categoryId: string | null; province: string; city: string; address: string;
+  id: string; name: string; categoryId: string | null; province: string; city: string; address: string; bookingCapacity: number;
 }
 export interface CustomerRecurring {
   businessId: string; visitId: string; serviceId: string; serviceName: string; visitedOn: string;
@@ -14,7 +14,7 @@ export interface OperationVisit {
   id: string; serviceName: string; visitedOn: string; baseDue: string; providerDue: string;
 }
 export interface OperationBooking {
-  id: string; businessServiceId: string; date: string; start: string; end: string; status: string;
+  id: string; businessServiceId: string; serviceName: string; customerName?: string; date: string; start: string; end: string; status: string;
 }
 @Injectable({providedIn: 'root'})
 export class OperationsApi {

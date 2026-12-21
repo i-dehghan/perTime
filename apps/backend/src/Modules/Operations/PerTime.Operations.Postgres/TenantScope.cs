@@ -44,6 +44,12 @@ public sealed class TenantScope(OperationsDbContext db)
             r.Id == v.CustomerRelationshipId && r.BusinessId == v.BusinessId &&
             db.ReminderPreferences.Any(p => p.CustomerRelationshipId == r.Id && p.Enabled)));
 
+    public IQueryable<BusinessService> ProviderServices(Guid provider, Guid businessId) =>
+        db.BusinessServices.AsNoTracking().Where(s => s.BusinessId == businessId && OwnedBusinesses(provider).Any(b => b.Id == s.BusinessId));
+
+    public IQueryable<BusinessService> CustomerServices(Guid customer, Guid businessId) =>
+        db.BusinessServices.AsNoTracking().Where(s => s.BusinessId == businessId && CustomerBusinesses(customer).Any(b => b.Id == s.BusinessId));
+
     public IQueryable<Booking> ProviderBookings(Guid providerId, Guid businessId) =>
         db.Bookings.AsNoTracking().Where(v => v.BusinessId == businessId &&
             ProviderCustomers(providerId, businessId).Any(r => r.Id == v.CustomerRelationshipId));

@@ -15,11 +15,11 @@ public static class OperationsReadEndpoints
         provider.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (scope, account, skip, take) =>
                 await scope.OwnedBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)
-                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address)).ToListAsync(ct)));
+                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address, b.BookingCapacity)).ToListAsync(ct)));
         customer.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (scope, account, skip, take) =>
                 await scope.CustomerBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)
-                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address)).ToListAsync(ct)));
+                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address, b.BookingCapacity)).ToListAsync(ct)));
 
         provider.MapGet("/businesses/{businessId:guid}/customers", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
             BusinessScoped(http, businessId, false, page, size, ct, async (scope, account, skip, take) =>
@@ -52,13 +52,18 @@ public static class OperationsReadEndpoints
 
         provider.MapGet("/businesses/{businessId:guid}/bookings", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
             BusinessScoped(http, businessId, false, page, size, ct, async (scope, account, skip, take) =>
-                await scope.ProviderBookings(account, businessId).OrderByDescending(v => v.Date).ThenBy(v => v.Id).Skip(skip).Take(take)
-                    .Select(v => new ProviderBookingView(v.Id, v.CustomerRelationshipId, v.BusinessServiceId, v.Date, v.Start, v.End, v.Status)).ToListAsync(ct)));
+                await (from v in scope.ProviderBookings(account, businessId)
+                    join s in scope.ProviderServices(account,businessId) on v.BusinessServiceId equals s.Id
+                    join r in scope.ProviderCustomers(account,businessId) on v.CustomerRelationshipId equals r.Id
+                    orderby v.Date descending, v.Id
+                    select new ProviderBookingView(v.Id, v.CustomerRelationshipId, v.BusinessServiceId, s.Name, r.DisplayName, v.Date, v.Start, v.End, v.Status)).Skip(skip).Take(take).ToListAsync(ct)));
 
         customer.MapGet("/businesses/{businessId:guid}/bookings", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
             BusinessScoped(http, businessId, true, page, size, ct, async (scope, account, skip, take) =>
-                await scope.CustomerBookings(account, businessId).OrderByDescending(v => v.Date).ThenBy(v => v.Id).Skip(skip).Take(take)
-                    .Select(v => new CustomerBookingView(v.Id, v.BusinessServiceId, v.Date, v.Start, v.End, v.Status)).ToListAsync(ct)));
+                await (from v in scope.CustomerBookings(account, businessId)
+                    join s in scope.CustomerServices(account,businessId) on v.BusinessServiceId equals s.Id
+                    orderby v.Date descending, v.Id
+                    select new CustomerBookingView(v.Id, v.BusinessServiceId, s.Name, v.Date, v.Start, v.End, v.Status)).Skip(skip).Take(take).ToListAsync(ct)));
     }
 
     private static async Task<IResult> Scoped<T>(HttpContext http, int? page, int? size,
@@ -83,14 +88,14 @@ public static class OperationsReadEndpoints
         return await Scoped(http, page, size, read);
     }
 
-    private sealed record BusinessView(Guid Id, string Name, Guid? CategoryId, string Province, string City, string Address);
+    private sealed record BusinessView(Guid Id, string Name, Guid? CategoryId, string Province, string City, string Address, int BookingCapacity);
     private sealed record CustomerView(Guid Id, string DisplayName, string Mobile);
     private sealed record ProviderVisitView(Guid Id, Guid CustomerRelationshipId, string ServiceName, DateOnly VisitedOn, DateOnly ProviderDue, string Note);
     private sealed record CustomerVisitView(Guid Id, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue);
-    private sealed record ProviderBookingView(Guid Id, Guid CustomerRelationshipId, Guid BusinessServiceId, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
+    private sealed record ProviderBookingView(Guid Id, Guid CustomerRelationshipId, Guid BusinessServiceId, string ServiceName, string CustomerName, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
     private static CustomerRecurringView ToCustomerRecurring(RecurringObligation r) =>
         new(r.BusinessId, r.VisitId, r.ServiceId, r.ServiceName, r.VisitedOn, r.BaseDue, r.ProviderDue, r.SuggestedDue,
             r.EffectiveDue, r.RemindersEnabled, r.LeadDays, r.Weekdays, r.CustomerOverride);
     private sealed record CustomerRecurringView(Guid BusinessId, Guid VisitId, Guid ServiceId, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue, DateOnly SuggestedDue, DateOnly EffectiveDue, bool RemindersEnabled, int? LeadDays, int Weekdays, DateOnly? CustomerOverride);
-    private sealed record CustomerBookingView(Guid Id, Guid BusinessServiceId, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
+    private sealed record CustomerBookingView(Guid Id, Guid BusinessServiceId, string ServiceName, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
 }

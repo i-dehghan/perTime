@@ -191,3 +191,6 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 38A — Production booking lifecycle
 - Add authenticated provider/customer booking mutation API, working-hour/holiday validation, globally scoped customer overlap prevention, per-business configurable capacity with transaction locks and atomic booking audit events.
 - Add non-destructive PostgreSQL capacity migration (default one; prevent capacity reduction below active demand) and real concurrent PostgreSQL/HTTPS checks.
+
+## Step 38B — Connected booking forms
+- Connect the existing Persian customer/provider booking and capacity forms to authenticated production operations, including UUID handling, Jalali date selection and scoped booking display labels; retain local workspace behavior.

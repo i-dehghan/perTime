@@ -3,7 +3,7 @@ import { BookingPanel } from '../shared/booking-panel';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { RouterLink } from '@angular/router';
-import { OperationsApi, OperationBusiness, CustomerRecurring, OperationVisit, OperationBooking } from '../live/operations-api';
+import { OperationsApi, OperationBusiness, CustomerRecurring, OperationVisit } from '../live/operations-api';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi } from '../live/workspace-api';
 import { isInCurrentWeek } from './business-directory-model';
@@ -32,7 +32,6 @@ export class CustomerConnected {
   readonly local=signal(true);
   readonly preferences=signal<{weekdays:number;enabled:boolean;leadDays:number|null}|null>(null);
   readonly preferenceDraft=signal<{weekdays:number;enabled:boolean;leadDays:number|null}>({weekdays:0,enabled:true,leadDays:null});
-  readonly bookings=signal<(OperationBooking&{businessName:string})[]>([]);
   readonly data=signal<CustomerData>({businesses:[],visits:[]});
   readonly busy=signal(false);
   readonly error=signal('');
@@ -104,11 +103,7 @@ export class CustomerConnected {
     }else{
       this.data.set({businesses:rows,visits:due});
     }
-    if(this.page()==='appointments'||this.page()==='booking'){
-      const selected=businesses.filter(b=>!this.businessId()||b.id===this.businessId());
-      const bookings=await Promise.all(selected.map(async b=>(await this.operations.list<OperationBooking>('/customer/businesses/'+encodeURIComponent(b.id)+'/bookings')).map(v=>({...v,businessName:b.name}))));
-      this.bookings.set(bookings.flat());
-    }
+
   }
   async toggle(b:Business){if(!this.local()||this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post('/customer/businesses/'+b.id+'/enabled',{enabled:!b.enabled});this.data.update(d=>({...d,businesses:d.businesses.map(x=>x.id===b.id?{...x,enabled:!b.enabled}:x)}));}catch{this.error.set('ذخیره وضعیت ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
 }
