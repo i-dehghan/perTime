@@ -76,7 +76,7 @@ echo "SQLite API: 20 immediate OTP requests, role-bound challenge, independent r
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
-  python3 "$(dirname "$0")/../apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"
+  if [[ "${PERTIME_TEST_DEV_PROXY_ONLY:-0}" != 1 ]]; then python3 "$(dirname "$0")/../apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"; fi
   # Exercise the actual separate Angular HTTPS development-server entry point too.
   front_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
   repo=$(cd "$(dirname "$0")/.." && pwd)

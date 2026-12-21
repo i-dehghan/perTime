@@ -25,7 +25,18 @@ with sync_playwright() as pw:
     page=context.new_page()
     page.set_default_timeout(30000)
     errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
-    mode=page.request.get(api+"/access-mode")
+    def read(url,**kwargs):
+        try:
+            return page.request.get(url,max_retries=2,**kwargs)
+        except Exception:
+            # APIRequestContext errors include request cookies; never log them.
+            raise RuntimeError("Browser API read transport failed") from None
+    def write(url,**kwargs):
+        try:
+            return page.request.post(url,**kwargs)
+        except Exception:
+            raise RuntimeError("Browser API write transport failed; not retried") from None
+    mode=read(api+"/access-mode")
     assert mode.json()==({"testAuthentication":True,"adminPasswordEnabled":True,"independentSessions":True} if args.sqlite else {"testAuthentication":True,"adminPasswordEnabled":True})
     assert "no-store" in mode.headers.get("cache-control","")
     def portal(role,clear=True):
@@ -52,42 +63,42 @@ with sync_playwright() as pw:
         code.fill("000000" if payload["testCode"]!="000000" else "111111")
         page.get_by_role("button",name="تأیید",exact=True).click()
         expect(page.get_by_role("alert")).to_contain_text("کد نامعتبر")
-        assert page.request.get(api+"/me",headers=role_headers).status==401
+        assert read(api+"/me",headers=role_headers).status==401
         code.fill(payload["testCode"])
         with page.expect_response(lambda r:r.url==api+"/otp/verify" and r.request.method=="POST", timeout=30000) as verification:
             page.get_by_role("button",name="تأیید",exact=True).click()
         assert verification.value.ok, "Valid server-generated code was not verified"
         expect(page).to_have_url(args.base+f"/#/{role}/home")
-        me=page.request.get(api+"/me",headers=role_headers).json()
+        me=read(api+"/me",headers=role_headers).json()
         assert me["role"]==role
         if args.sqlite:
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible(timeout=30000)
             page.reload()
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible(timeout=30000)
-        replay=page.request.post(api+"/otp/verify",headers=headers,data={
+        replay=write(api+"/otp/verify",headers=headers,data={
             "mobile":mobile,"role":role,"challengeId":payload["challengeId"],"code":payload["testCode"]})
         assert replay.status==401
         return me["accountId"]
     customer=otp("customer","09000001001")
-    response=page.request.get(args.base+("/api/v1/workspace/customer/businesses" if args.sqlite else "/api/v1/operations/customer/businesses"))
+    response=read(args.base+("/api/v1/workspace/customer/businesses" if args.sqlite else "/api/v1/operations/customer/businesses"))
     businesses=response.json()["businesses"] if args.sqlite else response.json()
     assert response.ok and len(businesses)==6, "Seeded customer should have real consent-scoped businesses"
     provider=otp("provider","09000002001",clear=not args.sqlite)
     assert provider!=customer
     if args.sqlite:
-        response=page.request.get(args.base+"/api/v1/workspace/businesses",headers={"X-PerTime-Panel":"provider"})
+        response=read(args.base+"/api/v1/workspace/businesses",headers={"X-PerTime-Panel":"provider"})
         assert response.ok and len(response.json())==1, "Provider must own only their seeded business"
     if args.sqlite:
-        assert page.request.get(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==customer
-        assert page.request.post(api+"/logout",headers={**headers,"X-PerTime-Panel":"customer"},data={}).ok
+        assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==customer
+        assert write(api+"/logout",headers={**headers,"X-PerTime-Panel":"customer"},data={}).ok
     newcomer=otp("customer","09000001988",clear=not args.sqlite)
     assert newcomer not in (customer,provider)
     if args.sqlite:
-        response=page.request.get(args.base+"/api/v1/workspace/customer/businesses",headers={"X-PerTime-Panel":"customer"})
+        response=read(args.base+"/api/v1/workspace/customer/businesses",headers={"X-PerTime-Panel":"customer"})
         assert response.ok and not response.json()["businesses"], "Unrelated new customer must not see seeded businesses"
     if args.skip_admin:
         for role,expected in [("customer",newcomer),("provider",provider)]:
-            assert page.request.get(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
+            assert read(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
             page.goto(args.base+f"/#/{role}/login")
             expect(page).to_have_url(args.base+f"/#/{role}/home")
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible()
@@ -104,17 +115,17 @@ with sync_playwright() as pw:
     page.get_by_label("رمز عبور").fill(password+"-wrong")
     page.get_by_role("button",name="ورود",exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text("صحیح نیست")
-    assert page.request.get(api+"/me",headers=admin_headers).status==401
+    assert read(api+"/me",headers=admin_headers).status==401
     page.get_by_label("رمز عبور").fill(password)
     page.get_by_role("button",name="ورود",exact=True).click()
     expect(page).to_have_url(args.base+"/#/admin")
-    assert page.request.get(api+"/me",headers=admin_headers).json()["role"]=="admin"
+    assert read(api+"/me",headers=admin_headers).json()["role"]=="admin"
     expect(page.locator(".metrics .metric")).to_have_count(4)
     if args.sqlite:
         # All three roles coexist in the same browser; saved sessions survive refresh/re-entry.
         assert {c["name"] for c in context.cookies()} >= {"__Host-pertime-local-customer","__Host-pertime-local-provider","__Host-pertime-local-admin"}
         for role,expected in [("customer",newcomer),("provider",provider)]:
-            assert page.request.get(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
+            assert read(api+"/me",headers={"X-PerTime-Panel":role}).json()["accountId"]==expected
             page.goto(args.base+f"/#/{role}/login")
             expect(page).to_have_url(args.base+f"/#/{role}/home")
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible()
@@ -123,9 +134,9 @@ with sync_playwright() as pw:
         expect(page.locator(".metrics .metric")).to_have_count(4)
         page.get_by_role("button",name="خروج از حساب").click()
         expect(page.get_by_role("link",name="ورود به پنل مدیریت")).to_be_visible()
-        assert page.request.get(api+"/me",headers=admin_headers).status==401
-        assert page.request.get(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==newcomer
-        assert page.request.get(api+"/me",headers={"X-PerTime-Panel":"provider"}).json()["accountId"]==provider
+        assert read(api+"/me",headers=admin_headers).status==401
+        assert read(api+"/me",headers={"X-PerTime-Panel":"customer"}).json()["accountId"]==newcomer
+        assert read(api+"/me",headers={"X-PerTime-Panel":"provider"}).json()["accountId"]==provider
         page.goto(args.base+"/#/admin/users")
         expect(page).to_have_url(args.base+"/#/admin/login")
     assert not errors,errors
