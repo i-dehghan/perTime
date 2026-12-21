@@ -20,6 +20,8 @@ if (parsed.Host != "127.0.0.1" || parsed.Database is null || !parsed.Database.St
 var identityOptions = new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(connection).Options;
 await using (var identity = new IdentityDbContext(identityOptions)) await identity.Database.MigrateAsync();
 var allowedBusiness = Guid.NewGuid();
+var allowedService = Guid.NewGuid();
+var bookingDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
 var pendingBusiness = Guid.NewGuid();
 var otherBusiness = Guid.NewGuid();
 var ownNotification = Guid.NewGuid();
@@ -34,7 +36,7 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
     operations.AccountRoles.Add(new AccountRole { AccountId = owner.Id, Role = "provider" });
     var category = new ServiceCategory { Id = Guid.NewGuid(), Name = "Synthetic category" };
     var grantedRelation = new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Synthetic account", ConsentState = "granted", ConsentedUtc = DateTimeOffset.UtcNow, CreatedUtc = DateTimeOffset.UtcNow };
-    var service = new BusinessService { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CategoryId = category.Id, Name = "Synthetic service", IntervalDays = 30 };
+    var service = new BusinessService { Id = allowedService, BusinessId = allowedBusiness, CategoryId = category.Id, Name = "Synthetic service", IntervalDays = 30 };
     var date = DateOnly.FromDateTime(DateTime.UtcNow);
     operations.AddRange(category,
         new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CreatedUtc = DateTimeOffset.UtcNow },
@@ -44,6 +46,7 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
         new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = pendingBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Pending", ConsentState = "pending", CreatedUtc = DateTimeOffset.UtcNow },
         new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = otherBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Revoked", ConsentState = "revoked", CreatedUtc = DateTimeOffset.UtcNow },
         service,
+        new WorkInterval {Id=Guid.NewGuid(),BusinessId=allowedBusiness,Weekday=((int)bookingDate.DayOfWeek+1)%7,Ordinal=1,Start=new(9,0),End=new(12,0)},
         new ServiceVisit { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerRelationshipId = grantedRelation.Id, BusinessServiceId = service.Id, ServiceName = service.Name, VisitedOn = date, BaseDue = date.AddDays(30), ProviderDue = date.AddDays(30), Note = "Private provider note", CreatedUtc = DateTimeOffset.UtcNow });
     operations.AccountRoles.Add(new AccountRole { AccountId = provider.Id, Role = "provider" });
     operations.Notifications.AddRange(
@@ -65,7 +68,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints();
 await app.StartAsync();
 try
 {
@@ -119,6 +122,14 @@ try
     Check((await client.PostAsJsonAsync(notesPath+$"/{ownNotification}/read",new{})).StatusCode==HttpStatusCode.NoContent,"Mark notification read");
     var noticeRows=await client.GetFromJsonAsync<NoticeResult[]>(notesPath);
     Check(noticeRows?.Single().ReadUtc is not null,"Read state persisted");
+    var bookingPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/bookings";
+    Check((await client.GetAsync(operationsRoot+$"/customer/businesses/{allowedBusiness}/booking-options")).IsSuccessStatusCode,"Booking options authorized");
+    var bookingBody=new{serviceId=allowedService,date=bookingDate,start=new TimeOnly(9,0),end=new TimeOnly(10,0)};
+    var booked=await client.PostAsJsonAsync(bookingPath,bookingBody);
+    Check(booked.IsSuccessStatusCode,"Customer booking accepted as pending");
+    var booking=await booked.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Missing booking ID");
+    Check((await client.PostAsJsonAsync(bookingPath,bookingBody)).StatusCode==HttpStatusCode.Conflict,"Duplicate booking denied");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/bookings",bookingBody)).StatusCode==HttpStatusCode.NotFound,"Pending relationship cannot book");
     var preferencesPath = operationsRoot + $"/customer/businesses/{allowedBusiness}/preferences";
     var pendingPrefs = operationsRoot + $"/customer/businesses/{pendingBusiness}/preferences";
     Check((await client.PostAsJsonAsync(pendingPrefs,new {weekdays=1,enabled=true,leadDays=4})).StatusCode == HttpStatusCode.NotFound, "Pending preference writes denied");
@@ -170,7 +181,10 @@ try
     var providerVisits = await client.GetStringAsync(operationsRoot + $"/provider/businesses/{allowedBusiness}/visits");
     Check(providerVisits.Contains("Private provider note"), "Owner can see own granted customer visit");
     Check((await client.GetAsync(operationsRoot + "/customer/businesses")).StatusCode == HttpStatusCode.Forbidden, "Provider cannot use customer endpoints");
-    Console.WriteLine("HTTPS authentication, registration and tenant-scoped customer/provider read checks passed.");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NoContent,"Provider capacity saved");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NotFound,"Cross-tenant capacity denied");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings/{booking.Id}/status",new{status="accepted"})).IsSuccessStatusCode,"Provider accepts booking");
+    Console.WriteLine("HTTPS authentication, registration, booking and tenant-scoped customer/provider checks passed.");
 }
 finally { await app.StopAsync(); }
 

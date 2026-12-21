@@ -1,0 +1,128 @@
+using Microsoft.EntityFrameworkCore;
+using PerTime.Operations;
+
+namespace PerTime.Operations.Postgres;
+
+public enum BookingOutcome { Saved, NotFound, Invalid, Conflict }
+public sealed record BookingResult(BookingOutcome Outcome, Guid? BookingId = null);
+public sealed record BookingSlot(DateOnly Date, TimeOnly Start, TimeOnly End);
+public sealed record BookingServiceOption(Guid Id,string Name);
+public sealed record BookingInterval(int Weekday,int Ordinal,TimeOnly Start,TimeOnly End);
+public sealed record BookingOptions(int Capacity,List<BookingServiceOption> Services,List<BookingInterval> WorkIntervals,List<DateOnly> Holidays);
+
+public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, TimeProvider clock)
+{
+    public async Task<BookingOptions?> OptionsAsync(Guid account, Guid businessId, CancellationToken ct)
+    {
+        var business = await tenant.CustomerBusinesses(account).SingleOrDefaultAsync(b => b.Id == businessId, ct);
+        if (business is null) return null;
+        return new(business.BookingCapacity,
+            await db.BusinessServices.AsNoTracking().Where(s => s.BusinessId == businessId && s.IsActive)
+                .OrderBy(s => s.Name).Select(s => new BookingServiceOption(s.Id,s.Name)).ToListAsync(ct),
+            await db.WorkIntervals.AsNoTracking().Where(i => i.BusinessId == businessId).OrderBy(i => i.Weekday).ThenBy(i => i.Ordinal).Select(i=>new BookingInterval(i.Weekday,i.Ordinal,i.Start,i.End)).ToListAsync(ct),
+            await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId).Select(h=>h.Date).Order().ToListAsync(ct));
+    }
+
+    private async Task LockAccount(Guid account,CancellationToken ct) =>
+        _ = await db.Accounts.FromSql($"SELECT * FROM pertime.accounts WHERE \"Id\"={account} FOR UPDATE").AsNoTracking().ToListAsync(ct);
+
+    private async Task<Business?> LockBusiness(Guid business,CancellationToken ct) =>
+        (await db.Businesses.FromSql($"SELECT * FROM pertime.businesses WHERE \"Id\"={business} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+
+    private async Task<CustomerRelationship?> LockRelationship(Guid account,Guid business,CancellationToken ct)
+    {
+        var rows=await db.CustomerRelationships.FromSql($"""
+            SELECT * FROM pertime.customer_relationships r WHERE r."CustomerAccountId"={account} AND r."BusinessId"={business}
+            AND r."ConsentState"='granted' AND r."ConsentedUtc" IS NOT NULL
+            AND EXISTS (SELECT 1 FROM pertime.accounts a WHERE a."Id"={account} AND a."Mobile"=r."Mobile")
+            AND EXISTS (SELECT 1 FROM pertime.account_roles a WHERE a."AccountId"={account} AND a."Role"='customer')
+            FOR UPDATE
+            """).AsNoTracking().ToListAsync(ct);
+        return rows.SingleOrDefault();
+    }
+
+    private static bool Active(string status)=>status is "pending" or "accepted";
+
+    private async Task<bool> Available(Business business,Guid customer,BookingSlot slot,Guid? exclude,CancellationToken ct)
+    {
+        var now=TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
+        var today=DateOnly.FromDateTime(now.DateTime);
+        if(slot.Date<today||slot.Date.Year>2100||slot.Start>=slot.End||
+           (slot.Date==today&&slot.Start<=TimeOnly.FromDateTime(now.DateTime)))return false;
+        // Calendar schedule uses Saturday=0 as the approved existing Persian UI.
+        var weekday=((int)slot.Date.DayOfWeek+1)%7;
+        if(await db.Holidays.AnyAsync(h=>h.BusinessId==business.Id&&h.Date==slot.Date,ct)||
+           !await db.WorkIntervals.AnyAsync(i=>i.BusinessId==business.Id&&i.Weekday==weekday&&i.Start<=slot.Start&&i.End>=slot.End,ct))return false;
+        var active=db.Bookings.AsNoTracking().Where(b=>b.Id!=exclude&&b.Date==slot.Date&&
+            (b.Status=="pending"||b.Status=="accepted")&&b.Start<slot.End&&b.End>slot.Start);
+        if(await active.AnyAsync(b=>db.CustomerRelationships.Any(r=>r.Id==b.CustomerRelationshipId&&r.CustomerAccountId==customer),ct))return false;
+        var intersect=await active.Where(b=>b.BusinessId==business.Id).Select(b=>new{b.Start,b.End}).ToListAsync(ct);
+        return BookingCapacity.Peak(intersect.Select(i=>(i.Start<slot.Start?slot.Start:i.Start,i.End>slot.End?slot.End:i.End)).Append((slot.Start,slot.End)))<=business.BookingCapacity;
+    }
+
+    public async Task<BookingResult> CreateAsync(Guid account,Guid businessId,Guid service,BookingSlot slot,CancellationToken ct)
+    {
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        // All capacity mutations acquire account then business lock in this order; concurrent
+        // cross-business requests cannot double-book one global customer.
+        await LockAccount(account,ct);
+        var business=await LockBusiness(businessId,ct);
+        var relationship=await LockRelationship(account,businessId,ct);
+        if(business is null||relationship is null||!await db.BusinessServices.AnyAsync(s=>s.Id==service&&s.BusinessId==businessId&&s.IsActive,ct))
+            return new(BookingOutcome.NotFound);
+        if(!await Available(business,account,slot,null,ct))return new(BookingOutcome.Conflict);
+        var booking=new Booking{Id=Guid.NewGuid(),BusinessId=businessId,CustomerRelationshipId=relationship.Id,BusinessServiceId=service,
+            Date=slot.Date,Start=slot.Start,End=slot.End,Status="pending",CreatedUtc=clock.GetUtcNow()};
+        db.Bookings.Add(booking);Event(booking,account,"created");await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+        return new(BookingOutcome.Saved,booking.Id);
+    }
+
+    public async Task<BookingResult> ChangeAsync(Guid actor,bool provider,Guid businessId,Guid bookingId,string action,BookingSlot? slot,CancellationToken ct)
+    {
+        if(provider && action is not ("accepted" or "rejected" or "cancelled") ||
+            !provider && action is not ("cancelled" or "rescheduled") || action=="rescheduled"&&slot is null)return new(BookingOutcome.Invalid);
+        // An initial scoped lookup identifies the customer account solely to establish lock order.
+        var scoped=provider?tenant.ProviderBookings(actor,businessId):tenant.CustomerBookings(actor,businessId);
+        var customer=await (from b in scoped.Where(b=>b.Id==bookingId)
+            join r in db.CustomerRelationships.AsNoTracking() on b.CustomerRelationshipId equals r.Id
+            select r.CustomerAccountId).SingleOrDefaultAsync(ct);
+        if(customer is null)return new(BookingOutcome.NotFound);
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        await LockAccount(customer.Value,ct);
+        var business=await LockBusiness(businessId,ct);
+        var relation=await LockRelationship(customer.Value,businessId,ct);
+        if(business is null||relation is null||provider&&!await tenant.OwnedBusinesses(actor).AnyAsync(b=>b.Id==businessId,ct)||
+           !provider&&customer!=actor)return new(BookingOutcome.NotFound);
+        var row=await db.Bookings.SingleOrDefaultAsync(b=>b.Id==bookingId&&b.BusinessId==businessId&&b.CustomerRelationshipId==relation.Id,ct);
+        if(row is null)return new(BookingOutcome.NotFound);
+        if(row.Status==action)return new(BookingOutcome.Saved,row.Id);
+        if(!Active(row.Status)||provider&&action!="cancelled"&&row.Status!="pending")return new(BookingOutcome.Conflict);
+        if(action is "rescheduled" or "accepted")
+        {
+            if(!await db.BusinessServices.AnyAsync(s=>s.Id==row.BusinessServiceId&&s.BusinessId==businessId&&s.IsActive,ct))return new(BookingOutcome.Conflict);
+            var proposed=slot??new BookingSlot(row.Date,row.Start,row.End);
+            if(!await Available(business,customer.Value,proposed,row.Id,ct))return new(BookingOutcome.Conflict);
+            if(action=="rescheduled"){row.Date=proposed.Date;row.Start=proposed.Start;row.End=proposed.End;row.Status="pending";}
+            else row.Status="accepted";
+        }
+        else row.Status=action;
+        Event(row,actor,action);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+        return new(BookingOutcome.Saved,row.Id);
+    }
+
+    private void Event(Booking row,Guid actor,string action)=>db.BookingEvents.Add(new BookingEvent{Id=Guid.NewGuid(),BookingId=row.Id,ActorAccountId=actor,
+        Action=action,Date=row.Date,Start=row.Start,End=row.End,CreatedUtc=clock.GetUtcNow()});
+
+    public async Task<BookingOutcome> SetCapacityAsync(Guid owner,Guid businessId,int capacity,CancellationToken ct)
+    {
+        if(capacity is <1 or >100)return BookingOutcome.Invalid;
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        if(await LockBusiness(businessId,ct) is null||!await tenant.OwnedBusinesses(owner).AnyAsync(b=>b.Id==businessId,ct))return BookingOutcome.NotFound;
+        var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran")).DateTime);
+        var future=await db.Bookings.AsNoTracking().Where(b=>b.BusinessId==businessId&&b.Date>=today&&(b.Status=="pending"||b.Status=="accepted"))
+            .Select(b=>new{b.Date,b.Start,b.End}).ToListAsync(ct);
+        if(future.GroupBy(b=>b.Date).Any(day=>BookingCapacity.Peak(day.Select(b=>(b.Start,b.End)))>capacity))return BookingOutcome.Conflict;
+        await db.Businesses.Where(b=>b.Id==businessId&&b.OwnerAccountId==owner).ExecuteUpdateAsync(set=>set.SetProperty(b=>b.BookingCapacity,capacity),ct);
+        await tx.CommitAsync(ct);return BookingOutcome.Saved;
+    }
+}

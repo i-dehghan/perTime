@@ -91,6 +91,7 @@ app.MapIdentityEndpoints();
 app.MapOperationsReadEndpoints();
 app.MapRecurringWriteEndpoints();
 app.MapNotificationEndpoints();
+app.MapBookingEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

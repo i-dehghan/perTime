@@ -37,6 +37,7 @@ public static class AccountAuthentication
         services.AddScoped<RecurringDueQueries>();
         services.AddScoped<RecurringDueWrites>();
         services.AddScoped<InternalReminderGenerator>();
+        services.AddScoped<BookingEngine>();
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
             services.AddHostedService<InternalReminderWorker>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;

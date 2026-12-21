@@ -75,3 +75,11 @@ account. Pending, revoked, mismatched and unassigned relationships are excluded
 at SQL query time. This is not a database row-level-security policy; later
 operations writes must authorize under the same predicates and enforce
 concurrency in a transaction.
+
+Stage 38A adds `BookingCapacity` to the business table (default 1, bounded
+1–100). The migration preserves existing records and prohibits automatic
+destructive downgrade. The booking engine locks the global customer account
+then business and checks matching granted relationship, approved schedule,
+active service and peak active-booking overlap before writing. All lifecycle
+changes append an event in the same transaction. Capacity changes acquire the
+business lock and cannot strand existing future bookings.

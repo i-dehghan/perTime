@@ -133,6 +133,52 @@ if((await recurring.ForCustomer(customer.Id,b1.Id,0,50,default)).Count!=0) throw
 if(await worker.GenerateAsync(default)!=0)throw new Exception("Revoked reminder generated.");
 if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation deleted historical visit.");
 Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");
+// Real booking engine capacity and global-account concurrency on separate DB contexts.
+var bookingDate=date.AddDays(60);var bookingWeekday=((int)bookingDate.DayOfWeek+1)%7;
+var bookBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Booking fixture",CreatedUtc=now};
+var crossBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Cross booking fixture",CreatedUtc=now};
+var bookingService=new BusinessService{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CategoryId=cat.Id,Name="Booking service",IntervalDays=30};
+var crossService=new BusinessService{Id=Guid.NewGuid(),BusinessId=crossBusiness.Id,CategoryId=cat.Id,Name="Cross service",IntervalDays=30};
+var third=new Account{Id=Guid.NewGuid(),Mobile="+989000000066",DisplayName="Third",CreatedUtc=now};
+db.AddRange(bookBusiness,crossBusiness,bookingService,crossService,third,new AccountRole{AccountId=third.Id,Role="customer"},
+    new WorkInterval{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,Weekday=bookingWeekday,Ordinal=1,Start=new(9,0),End=new(12,0)},
+    new WorkInterval{Id=Guid.NewGuid(),BusinessId=crossBusiness.Id,Weekday=bookingWeekday,Ordinal=1,Start=new(9,0),End=new(12,0)},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CustomerAccountId=registered.Id,Mobile=registered.Mobile,DisplayName=registered.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CustomerAccountId=third.Id,Mobile=third.Mobile,DisplayName=third.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=crossBusiness.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now});
+await db.SaveChangesAsync();
+var bookedSlot=new BookingSlot(bookingDate,new(9,0),new(10,0));
+async Task<BookingResult> Compete(Guid accountId,Guid businessId,Guid serviceId,BookingSlot slot)
+{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new BookingEngine(separate,new TenantScope(separate),clock).CreateAsync(accountId,businessId,serviceId,slot,default);
+}
+var race=await Task.WhenAll(Compete(customer.Id,bookBusiness.Id,bookingService.Id,bookedSlot),Compete(registered.Id,bookBusiness.Id,bookingService.Id,bookedSlot));
+if(race.Count(r=>r.Outcome==BookingOutcome.Saved)!=1||race.Count(r=>r.Outcome==BookingOutcome.Conflict)!=1)throw new Exception("Capacity-one race failed.");
+var bookingEngine=new BookingEngine(db,scope,clock);
+if(await bookingEngine.SetCapacityAsync(owner.Id,bookBusiness.Id,2,default)!=BookingOutcome.Saved)throw new Exception("Capacity update failed.");
+var loser=race[0].Outcome==BookingOutcome.Saved?registered.Id:customer.Id;
+var second=await Compete(loser,bookBusiness.Id,bookingService.Id,bookedSlot);
+if(second.Outcome!=BookingOutcome.Saved|| (await Compete(third.Id,bookBusiness.Id,bookingService.Id,bookedSlot)).Outcome!=BookingOutcome.Conflict)
+    throw new Exception("Capacity-two limit not enforced.");
+if(await bookingEngine.SetCapacityAsync(owner.Id,bookBusiness.Id,1,default)!=BookingOutcome.Conflict)throw new Exception("Capacity reduction invalidated bookings.");
+if((await Compete(customer.Id,crossBusiness.Id,crossService.Id,bookedSlot)).Outcome!=BookingOutcome.Conflict)throw new Exception("Cross-business customer clash accepted.");
+var boundary=await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(10,0),new(11,0)));
+if(boundary.Outcome!=BookingOutcome.Saved)throw new Exception("Adjacent booking incorrectly rejected.");
+if((await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(11,30),new(12,30)))).Outcome!=BookingOutcome.Conflict)throw new Exception("Outside work hours accepted.");
+if((await bookingEngine.ChangeAsync(owner.Id,true,bookBusiness.Id,second.BookingId!.Value,"accepted",null,default)).Outcome!=BookingOutcome.Saved)
+    throw new Exception("Owner approval failed.");
+if((await bookingEngine.ChangeAsync(loser,false,bookBusiness.Id,second.BookingId.Value,"rescheduled",new(bookingDate,new(11,0),new(12,0)),default)).Outcome!=BookingOutcome.Saved)
+    throw new Exception("Customer reschedule failed.");
+if((await bookingEngine.ChangeAsync(third.Id,false,bookBusiness.Id,second.BookingId.Value,"cancelled",null,default)).Outcome!=BookingOutcome.NotFound)
+    throw new Exception("Other customer altered booking.");
+if((await bookingEngine.ChangeAsync(loser,false,bookBusiness.Id,second.BookingId.Value,"cancelled",null,default)).Outcome!=BookingOutcome.Saved)
+    throw new Exception("Customer cancelled booking.");
+if(await db.BookingEvents.CountAsync(e=>e.BookingId==second.BookingId)!=4)throw new Exception("Missing booking audit events.");
+if(BookingCapacity.Peak(new[]{(new TimeOnly(9,0),new TimeOnly(10,0)),(new TimeOnly(10,0),new TimeOnly(11,0)),(new TimeOnly(9,30),new TimeOnly(10,30))})!=2)
+    throw new Exception("Capacity sweep violated interval boundaries.");
+Console.WriteLine("Booking concurrency, configurable capacity, cross-business customer conflicts, working hours, adjacency, transitions and audit checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

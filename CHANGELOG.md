@@ -187,3 +187,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 37A — Internal reminder background worker
 - Generate persistent, deduplicated internal recurring due-date notifications with consent, preference and latest-visit checks, opt-in periodic background execution and safe retry.
 - Connect authenticated customer notification list/read state and Persian UI. Actual PostgreSQL concurrency and hosted worker checks; no external SMS.
+
+## Step 38A — Production booking lifecycle
+- Add authenticated provider/customer booking mutation API, working-hour/holiday validation, globally scoped customer overlap prevention, per-business configurable capacity with transaction locks and atomic booking audit events.
+- Add non-destructive PostgreSQL capacity migration (default one; prevent capacity reduction below active demand) and real concurrent PostgreSQL/HTTPS checks.

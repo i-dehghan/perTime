@@ -210,6 +210,11 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int>("BookingCapacity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
 
@@ -248,6 +253,8 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("businesses", "pertime", t =>
                         {
+                            t.HasCheckConstraint("ck_business_capacity", "\"BookingCapacity\" BETWEEN 1 AND 100");
+
                             t.HasCheckConstraint("ck_business_coordinates", "(\"Latitude\" IS NULL AND \"Longitude\" IS NULL) OR (\"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180 AND \"Latitude\" IS NOT NULL AND \"Longitude\" IS NOT NULL)");
                         });
                 });
