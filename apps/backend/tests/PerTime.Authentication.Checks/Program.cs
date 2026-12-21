@@ -154,6 +154,15 @@ try
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
     Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category", "Only granted customer businesses visible with actual category");
+    var savedPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/saved";
+    Check(customerBusinesses?[0].IsSaved==false,"New business bookmark not implicitly saved");
+    Check((await client.PostAsJsonAsync(savedPath,new{saved=true})).StatusCode==HttpStatusCode.NoContent&&
+        (await client.PostAsJsonAsync(savedPath,new{saved=true})).StatusCode==HttpStatusCode.NoContent,"Customer bookmark idempotently saved");
+    Check((await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/customer/businesses"))?.Single().IsSaved==true,"Scoped saved preference persisted");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/saved",new{saved=true})).StatusCode==HttpStatusCode.NotFound,"Pending business bookmark denied");
+    Check((await client.PostAsJsonAsync(savedPath,new{saved=false})).StatusCode==HttpStatusCode.NoContent&&
+        (await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/customer/businesses"))?.Single().IsSaved==false,"Unsave persisted");
+
     var permittedVisits = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/visits");
     Check(permittedVisits.Contains("Synthetic service") && !permittedVisits.Contains("Private provider note") && !permittedVisits.Contains("customerRelationshipId"), "Customer visits exclude private provider data");
     var recurring = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/recurring");
@@ -371,7 +380,7 @@ static void Check(bool condition, string description)
 
 internal sealed record Challenge(Guid ChallengeId);
 internal sealed record Profile(string Role);
-internal sealed record BusinessResult(Guid Id,string? CategoryName);
+internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery
 {

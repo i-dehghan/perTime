@@ -82,7 +82,7 @@ export class PreviewSetup {
     if(this.busy())return;
     this.businessId.set(id);this.serverCategory.set(null);this.serverServices.set([]);this.notice.set('');this.error.set('');
     for(const field of this.fields)field.control.setValue('');this.selectedLocation.set(null);
-    this.holidays.set([]);this.scheduleReady.set(false);
+    this.holidays.set([]);this.scheduleReady.set(false);this.editingDay.set(null);
     if(this.key==='schedule')this.setDays(workHours().map(d=>({...d,enabled:false,second:false})));
     if(id===null)return;
     if(typeof id==='number')this.api.selectedBusinessId=id;else this.operations.selectedBusinessId=id;
@@ -140,6 +140,8 @@ export class PreviewSetup {
   toggleService(id:string){if(!this.availableServices().some(row=>String(row.id)===id))return;this.selectedServices.update(items=>items.includes(id)?items.filter(item=>item!==id):[...items,id]);}
   readonly nextRoute:Record<string,string>={setup:'/provider/category',category:'/provider/services',services:'/provider/schedule',schedule:'/provider/home'};
   readonly days=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((label,i)=>{const d=workHours()[i];return {label,enabled:new FormControl(d.enabled,{nonNullable:true}),start:new FormControl(d.start,{nonNullable:true}),end:new FormControl(d.end,{nonNullable:true}),second:new FormControl(d.second,{nonNullable:true}),start2:new FormControl(d.start2,{nonNullable:true}),end2:new FormControl(d.end2,{nonNullable:true})};});
+  readonly editingDay=signal<string|null>(null);
+  displayTime(value:string){return value.replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);}
   readonly hoursError=signal('');
   readonly holidays=signal<string[]>([]);
   readonly holidayDate=new FormControl('',{nonNullable:true});

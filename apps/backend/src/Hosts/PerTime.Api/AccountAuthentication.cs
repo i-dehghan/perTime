@@ -43,6 +43,7 @@ public static class AccountAuthentication
         services.AddScoped<AccountSessions>();
         services.AddScoped<CustomerAccounts>();
         services.AddScoped<TenantScope>();
+        services.AddScoped<SavedBusinessPreferences>();
         services.AddScoped<RecurringDueQueries>();
         services.AddScoped<RecurringDueWrites>();
         services.AddScoped<InternalReminderGenerator>();

@@ -20,6 +20,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<PlatformSettings> PlatformSettings=>Set<PlatformSettings>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
+    public DbSet<CustomerSavedBusiness> CustomerSavedBusinesses=>Set<CustomerSavedBusiness>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
     public DbSet<ConsentEvent> ConsentEvents=>Set<ConsentEvent>();
     public DbSet<BusinessService> BusinessServices=>Set<BusinessService>();
@@ -170,6 +171,12 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>new{x.OwnerAccountId,x.CreationRequestId}).IsUnique().HasFilter("\"CreationRequestId\" IS NOT NULL");
             b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.Property(x=>x.Province).HasMaxLength(120);b.Property(x=>x.City).HasMaxLength(120);b.Property(x=>x.Address).HasMaxLength(500);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.OwnerAccountId).OnDelete(DeleteBehavior.Restrict);b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<CustomerSavedBusiness>(b=>{
+            b.ToTable("customer_saved_businesses");
+            b.HasKey(x=>new{x.AccountId,x.BusinessId});
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<CustomerRelationship>(b=>{
             b.ToTable("customer_relationships",t=>{

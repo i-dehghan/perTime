@@ -38,6 +38,16 @@ public sealed class Business
     public double? Longitude { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
 }
+/// <summary>Customer-owned bookmark for a connected business. Removing a bookmark
+/// changes state without deleting historical preference data.</summary>
+public sealed class CustomerSavedBusiness
+{
+    public Guid AccountId { get; set; }
+    public Guid BusinessId { get; set; }
+    public bool IsSaved { get; set; }
+    public DateTimeOffset UpdatedUtc { get; set; }
+}
+
 public sealed class CustomerRelationship
 {
     public Guid Id { get; set; }

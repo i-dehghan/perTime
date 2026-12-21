@@ -290,3 +290,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 56 — Formal release readiness (beta.2)
 - Add one-time operator-only audited initial administrator bootstrap for an existing verified account; no public role grant or actual production provisioning.
 - Verify protected bootstrap flow on disposable PostgreSQL and publish the technical beta.2 candidate package with explicit official-release go/no-go checklist.
+
+## Step 48B — Real business directory and Figma working-hours/visit details
+- Align customer business cards with approved Figma layout and persist account-scoped saved businesses in PostgreSQL.
+- Reuse original bookmark and schedule-edit assets, align collapsible schedule and visit fields; verify responsive geometry and actual persistence.
+- Bump technical candidate to beta.3; no official publication.

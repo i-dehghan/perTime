@@ -44,3 +44,22 @@ pertime-design-preview .dashboard-client{background:white;border:0;border-radius
 pertime-design-preview .dashboard-client div{flex:1;min-width:0;overflow-wrap:anywhere}
 pertime-design-preview .dashboard-client small{display:block;font-size:12px;color:#525256}
 pertime-design-preview .dashboard-client .avatar{font-size:18px;font-weight:600;flex:none}
+
+/* Figma 2074:6829: outlined field surfaces and reassuring next-due block. */
+pertime-design-preview .provider-visit-form{gap:16px}
+pertime-design-preview .provider-visit-form label{font-size:12px;color:#62656b;gap:4px}
+pertime-design-preview .provider-visit-form label :is(input,textarea,select){border-radius:16px;border:1px solid #b8b8ba;padding:12px;color:#27262c;background:white;min-height:44px;box-sizing:border-box}
+pertime-design-preview .provider-visit-form .info{background:white;border:1px solid #eaeaea;border-radius:16px;margin:0;padding:14px}
+pertime-design-preview .provider-visit-form .actions{gap:10px}.provider-visit-form .actions button{flex:1;min-height:44px}.provider-visit-form .actions .panel-link{border:1px solid #1c263e;border-radius:14px;text-align:center;color:#1c263e;background:white}
+
+/* Figma provider work-hours 2047:8078. Keep the actual working-hour form and
+   holiday operations, but present compact edit rows with the original edit icon. */
+pertime-design-preview .schedule-form{gap:14px;background:white;border-radius:20px;padding:12px;margin-block:12px}
+pertime-design-preview .schedule-hint{margin:0;color:#62656b;font-size:13px;line-height:1.75}
+pertime-design-preview .schedule-form .hours-card{border:1px solid #d4d4d5;border-radius:16px;padding:0;overflow:hidden;background:white}
+pertime-design-preview .schedule-form .hours-card.closed{background:#f7f7f7}
+pertime-design-preview .hours-row{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:start;padding:10px 14px;min-height:64px;border:0;border-radius:16px;background:transparent;color:#27262c}
+pertime-design-preview .hours-row span{display:grid;gap:4px;min-width:0}.hours-row small{color:#62656b;font-size:12px;line-height:1.6}
+pertime-design-preview .hours-edit{display:grid;place-items:center;inline-size:36px;block-size:36px;flex:none;border-radius:10px;background:#fff0ee}
+pertime-design-preview .hours-editor{padding:10px 12px;border-top:1px solid #eaeaea;display:grid;gap:10px}.hours-editor .panel-link{text-align:center;border-radius:10px;background:#f4f4f4}
+pertime-design-preview .schedule-form .action{margin:0;width:100%;min-height:44px}

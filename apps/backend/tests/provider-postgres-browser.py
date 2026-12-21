@@ -1,10 +1,12 @@
 """Browser acceptance for PostgreSQL provider profile and catalog, synthetic session only."""
 import argparse, os, uuid
+from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 parser=argparse.ArgumentParser()
 parser.add_argument("--chromium",required=True)
 parser.add_argument("--base",default="https://127.0.0.1:5081")
+parser.add_argument("--output",default="/tmp/pertime-provider-schedule")
 args=parser.parse_args()
 address=urlparse(args.base)
 if address.scheme!="https" or address.hostname not in ("127.0.0.1","localhost"):
@@ -31,6 +33,21 @@ with sync_playwright() as pw:
     page.get_by_label("تناوب (روز)",exact=True).fill("30")
     page.get_by_role("button",name="ثبت خدمت").click()
     expect(page.get_by_text(service+" — 30 روز",exact=True)).to_be_visible(timeout=10000)
+    page.goto(args.base+"/#/provider/schedule")
+    expect(page.get_by_role("button",name="ویرایش شنبه",exact=True)).to_be_visible(timeout=10000)
+    page.get_by_role("button",name="ویرایش شنبه",exact=True).click()
+    page.get_by_label("شنبه فعال باشد",exact=True).check()
+    page.get_by_role("button",name="تأیید و بستن",exact=True).click()
+    page.get_by_role("button",name="ذخیره برنامه کاری",exact=True).click()
+    expect(page.get_by_text("برنامه کاری و تعطیلات ذخیره شدند.",exact=True)).to_be_visible(timeout=10000)
+    page.reload()
+    page.get_by_label("کسب‌وکار",exact=True).select_option(label=store)
+    row=page.get_by_role("button",name="ویرایش شنبه",exact=True)
+    expect(row).to_contain_text("۰۹:۰۰ تا ۱۳:۰۰",timeout=10000)
+    assert row.locator("img").evaluate("(i)=>i.complete&&i.naturalWidth>0")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+    out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
+    page.screenshot(path=str(out/"provider-schedule.png"),full_page=True)
     page.goto(args.base+"/#/provider/home")
     expect(page.get_by_label("کسب‌وکار")).to_be_visible(timeout=10000)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")

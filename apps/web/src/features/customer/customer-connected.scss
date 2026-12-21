@@ -4,3 +4,23 @@
 .connected{padding:0;gap:12px}.connected>.overview{padding:0}.connected>.overview .chips{margin-block-start:8px}.connected>button:first-child{justify-self:end;background:transparent;border-color:#d4d4d5;min-height:44px;color:#3d3c41}.connected input[type=search]{background:white;border:1px solid #e0e0e0;border-radius:16px;min-height:44px}.connected .due-card,.connected .directory-card{display:flex;align-items:center;gap:12px;border:0;border-radius:18px;background:white;padding:12px;margin:0}.connected .visit-copy,.connected .directory-card>div{flex:1;min-width:0;overflow-wrap:anywhere}.connected .due-card a,.connected .directory-card a{text-decoration:none}.connected .due-card .detail-link{display:grid;place-items:center;font-size:24px;min-width:44px;min-height:44px}.connected .avatar{background:#e8e9ec;color:#3d3c41;font-size:22px;font-weight:600}.connected .heading span{font-size:12px}.connected .stats span{background:white;border-color:#eaeaea;font-size:12px}
 .connected>button:first-child{font-size:12px;padding:4px 10px;min-height:44px}
 .connected>.overview .chips:empty{display:none}
+
+/* Figma directory 2155:6115: two rounded columns, honest live data. The approved
+ * stock images are reference business images, not actual covers for real businesses.
+ */
+.directory-filters{flex-wrap:nowrap;overflow-x:auto;padding-block:4px;scrollbar-width:thin}
+.directory-filters button{flex:none;border:0;background:#f0f1f1;color:#27262c;font-size:12px;border-radius:8px;min-height:44px}
+.directory-filters button[aria-pressed=true]{background:#087e80;color:white;font-weight:600}
+.directory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.connected-business-card{position:relative;display:grid;align-content:end;aspect-ratio:176/209;min-height:150px;padding:12px;border:0;border-radius:16px;overflow:hidden;background:linear-gradient(145deg,#2c7d80,#1c263e);color:white;isolation:isolate}
+.connected-business-card:nth-child(even){background:linear-gradient(145deg,#427f8a,#173347)}
+.business-card-mark{position:absolute;inset-block-start:18px;inset-inline-start:50%;transform:translateX(50%);font-size:clamp(35px,8vw,56px);font-weight:700;color:#fff4;line-height:1}
+.bookmark{display:grid;place-items:center;position:absolute;inset-block-start:8px;inset-inline-end:8px;z-index:2;inline-size:42px;block-size:42px;min-height:42px;border:0;border-radius:50%;padding:0;background:#ffffffd9}
+.bookmark[aria-pressed=true]{background:#bce9e8;outline:2px solid #fff}
+.business-card-copy{position:relative;display:grid;gap:6px;min-width:0;color:white;text-decoration:none!important;overflow-wrap:anywhere;line-height:1.55}
+.business-card-copy::after{content:'';position:absolute;inset:0}.business-card-copy strong{font-size:14px}.business-card-copy small{color:#e2f5f4;font-size:12px}
+.business-card-copy span{background:#e7f7f7;color:#075b5d;border-radius:16px;padding:3px 8px;justify-self:start;font-size:11px;max-width:100%}
+.directory-empty{grid-column:1/-1;text-align:center;padding:24px;color:#62656b}.relationship-link{font-size:13px;color:#087e80;text-align:start}
+@media(max-width:360px){.directory-grid{gap:10px}.connected-business-card{padding:9px}.business-card-copy strong{font-size:12px}}
+.connected-business-card .business-card-copy{position:absolute;inset:0;z-index:1;padding:12px;align-content:end}.business-card-mark{pointer-events:none}
+@media(max-width:360px){.connected-business-card .business-card-copy{padding:9px}}

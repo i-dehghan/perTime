@@ -7,11 +7,11 @@ import { RouterLink } from '@angular/router';
 import { OperationsApi, OperationBusiness, CustomerRecurring, OperationVisit } from '../live/operations-api';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi } from '../live/workspace-api';
-import { isInCurrentWeek } from './business-directory-model';
+import { isInCurrentWeek, normalizeSearch } from './business-directory-model';
 import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
 type RowId=number|string;
-interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number }
+interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number;isSaved?:boolean }
 interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:RowId;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
 interface CustomerData { businesses:Business[]; visits:History[] }
 
@@ -39,10 +39,11 @@ export class CustomerConnected {
   readonly ready=signal(false);
   readonly query=signal('');
   readonly category=signal('');
+  readonly savedOnly=signal(false);
   readonly number=new Intl.NumberFormat('fa-IR');
   readonly business=computed(()=>this.data().businesses.find(b=>String(b.id)===this.businessId()));
   readonly categories=computed(()=>[...new Map(this.data().businesses.map(b=>[b.categoryId,b.categoryName||'بدون دسته‌بندی'])).entries()]);
-  readonly visible=computed(()=>this.data().businesses.filter(b=>(!this.category()||String(b.categoryId)===this.category())&&`${b.name} ${b.categoryName}`.includes(this.query().trim())));
+  readonly visible=computed(()=>this.data().businesses.filter(b=>(!this.category()||String(b.categoryId)===this.category())&&(!this.savedOnly()||b.isSaved===true)&&normalizeSearch(`${b.name} ${b.categoryName} ${b.city}`).includes(normalizeSearch(this.query()))));
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
   readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
   readonly todayOnly=signal(false);
@@ -91,7 +92,7 @@ export class CustomerConnected {
     if((await this.identity.me()).role!=='customer')throw new Error('Wrong role');
     const businesses=await this.operations.list<OperationBusiness>('/customer/businesses');
     const obligations=await this.operations.list<CustomerRecurring>('/customer/recurring');
-    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',city:b.city,address:b.address,enabled:true,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
+    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',isSaved:b.isSaved===true,city:b.city,address:b.address,enabled:true,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
     const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled,recurringActive:true}));
     if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
       const businessId=this.businessId()!;
@@ -105,6 +106,15 @@ export class CustomerConnected {
       this.data.set({businesses:rows,visits:due});
     }
 
+  }
+  async toggleSaved(b:Business){
+    if(this.local()||this.busy()||!this.ready())return;
+    this.busy.set(true);this.error.set('');
+    const saved=!b.isSaved;
+    try{await this.operations.post('/customer/businesses/'+encodeURIComponent(String(b.id))+'/saved',{saved});
+      this.data.update(d=>({...d,businesses:d.businesses.map(x=>x.id===b.id?{...x,isSaved:saved}:x)}));
+    }catch{this.error.set('ذخیره نشان کسب‌وکار ناموفق بود.');}
+    finally{this.busy.set(false);}
   }
   async toggle(b:Business){if(!this.local()||this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post('/customer/businesses/'+b.id+'/enabled',{enabled:!b.enabled});this.data.update(d=>({...d,businesses:d.businesses.map(x=>x.id===b.id?{...x,enabled:!b.enabled}:x)}));}catch{this.error.set('ذخیره وضعیت ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
 }

@@ -97,6 +97,6 @@ python3 apps/backend/tests/dashboard-design-browser.py --chromium "$PERTIME_CHRO
 PERTIME_TEST_TOKEN="$PERTIME_TEST_ADMIN_TOKEN" python3 apps/backend/tests/admin-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out" --catalog
 python3 apps/backend/tests/visits-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
 python3 apps/backend/tests/pwa-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
-PERTIME_TEST_TOKEN="$PERTIME_TEST_PROVIDER_TOKEN" python3 apps/backend/tests/provider-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
+PERTIME_TEST_TOKEN="$PERTIME_TEST_PROVIDER_TOKEN" python3 apps/backend/tests/provider-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out"
 bash infrastructure/package-release.sh "$release_dir" "$repo/apps/web/dist/admin/browser" "$out/release-package"
 printf 'Full release regression passed. Synthetic screenshots and verified archive: %s\n' "$out"

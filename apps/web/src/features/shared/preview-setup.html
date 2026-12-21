@@ -45,4 +45,25 @@
 
 }
 
-<ng-template #hoursForm>      <form (submit)="$event.preventDefault();saveHours()">@for(day of days;track day.label){<article class="day hours-card"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}}</label>@if(day.enabled.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start2"></label><label>تا <input type="time" [formControl]="day.end2"></label></div>}}</article>}@if(hoursError()){<p role="alert">{{hoursError()}}</p>}@if(mode()==='demo'){<h2>تعطیلات و روزهای استثنا</h2><pertime-jalali-picker label="تاریخ تعطیلی" [control]="holidayDate" min="2000-01-01" max="2100-12-31"/><button type="button" [disabled]="!holidayDate.value || busy()" (click)="addHoliday()">افزودن تعطیلی</button>@for(d of holidays();track d){<p>{{holidayLabel(d)}} <button type="button" [disabled]="busy()" (click)="removeHoliday(d)">برداشتن از برنامه</button></p>}<p>فاصله میان دو بازه کاری، زمان استراحت است.</p>}<button type="submit" [disabled]="busy() || (mode()==='demo' && !scheduleReady())">{{mode()==='demo'?'ذخیره برنامه کاری':'ذخیره ساعات نمونه'}}</button></form></ng-template>
+<ng-template #hoursForm>
+  <form class="schedule-form" (submit)="$event.preventDefault();saveHours()">
+    <p class="schedule-hint">روز و ساعات کاری خود را انتخاب کنید. حداقل یک روز و یک بازه زمانی باید فعال باشد.</p>
+    @for(day of days;track day.label){
+      <article class="hours-card" [class.closed]="!day.enabled.value">
+        @if(productionSchedule()){
+          <button type="button" class="hours-row" [attr.aria-expanded]="editingDay()===day.label" [attr.aria-label]="'ویرایش '+day.label" (click)="editingDay.set(editingDay()===day.label?null:day.label)">
+            <span><strong>{{day.label}}‌ها</strong><small>@if(day.enabled.value){<bdi>{{displayTime(day.start.value)}} تا {{displayTime(day.end.value)}}</bdi>@if(day.second.value){ · <bdi>{{displayTime(day.start2.value)}} تا {{displayTime(day.end2.value)}}</bdi>}}@else{غیرفعال}</small></span><i class="hours-edit"><img src="assets/figma/edit-hours.svg" alt=""></i>
+          </button>
+        }
+        @if(!productionSchedule()||editingDay()===day.label){
+          <div class="hours-editor"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}} فعال باشد</label>
+          @if(day.enabled.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start2"></label><label>تا <input type="time" [formControl]="day.end2"></label></div>}}
+          @if(productionSchedule()){<button type="button" class="panel-link" (click)="editingDay.set(null)">تأیید و بستن</button>}</div>
+        }
+      </article>
+    }
+    @if(hoursError()){<p role="alert">{{hoursError()}}</p>}
+    @if(mode()==='demo'){<h2>تعطیلات و روزهای استثنا</h2><pertime-jalali-picker label="تاریخ تعطیلی" [control]="holidayDate" min="2000-01-01" max="2100-12-31"/><button type="button" [disabled]="!holidayDate.value || busy()" (click)="addHoliday()">افزودن تعطیلی</button>@for(d of holidays();track d){<p>{{holidayLabel(d)}} <button type="button" [disabled]="busy()" (click)="removeHoliday(d)">برداشتن از برنامه</button></p>}<p>فاصله میان دو بازه کاری، زمان استراحت است.</p>}
+    <button class="action" type="submit" [disabled]="busy() || (mode()==='demo' && !scheduleReady())">{{mode()==='demo'?'ذخیره برنامه کاری':'ذخیره ساعات نمونه'}}</button>
+  </form>
+</ng-template>

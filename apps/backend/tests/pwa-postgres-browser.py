@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     assert page.evaluate("fetch('/api/v1/identity/me').then(r=>r.ok&&r.headers.get('cache-control')==='no-store')")
     assert page.evaluate("fetch('/api/v1/operations/customer/businesses').then(r=>r.ok&&r.headers.get('cache-control')==='no-store')")
     page.goto(args.base+"/#/customer/businesses")
-    expect(page.get_by_role("link",name="Allowed business",exact=True)).to_be_visible(timeout=15000)
+    expect(page.get_by_role("link",name="Allowed business",exact=False)).to_be_visible(timeout=15000)
     cached=page.evaluate("async()=>{const out=[];for(const k of await caches.keys())for(const r of await (await caches.open(k)).keys())out.push(new URL(r.url).pathname);return out}")
     assert cached and "/index.html" in cached
     assert not any(p.startswith(("/api/","/health/","/openapi/","/swagger/")) for p in cached)
@@ -37,15 +37,15 @@ with sync_playwright() as pw:
     expect(page.get_by_role("heading",name="پرتایم",exact=True)).to_be_visible(timeout=15000)
     expect(page.locator("pertime-pwa-status .offline")).to_be_visible(timeout=10000)
     page.goto(args.base+"/#/customer/businesses")
-    expect(page.get_by_role("link",name="Allowed business",exact=True)).to_have_count(0)
+    expect(page.get_by_role("link",name="Allowed business",exact=False)).to_have_count(0)
     context.set_offline(False)
     expect(page.locator("pertime-pwa-status .offline")).to_have_count(0,timeout=15000)
     page.reload()
-    expect(page.get_by_role("link",name="Allowed business",exact=True)).to_be_visible(timeout=15000)
+    expect(page.get_by_role("link",name="Allowed business",exact=False)).to_be_visible(timeout=15000)
     logout=context.request.post(args.base+"/api/v1/identity/logout",headers={"X-PerTime-Identity":"1"},data={})
     assert logout.status==204
     assert context.request.get(args.base+"/api/v1/identity/me").status==401
     page.reload()
-    expect(page.get_by_role("link",name="Allowed business",exact=True)).to_have_count(0)
+    expect(page.get_by_role("link",name="Allowed business",exact=False)).to_have_count(0)
     browser.close()
 print("Production PWA service worker, offline shell, API cache exclusion, reconnect and post-logout privacy checks passed.")

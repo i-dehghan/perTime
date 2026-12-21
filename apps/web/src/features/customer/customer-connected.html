@@ -16,10 +16,20 @@
       @for(v of shownDue();track v.id){<article class="visit due-card"><span class="avatar" aria-hidden="true">{{name(v.businessId).slice(0,1)}}</span><div class="visit-copy"><a routerLink="/customer/details" [queryParams]="{business:v.businessId}"><strong>{{name(v.businessId)}}</strong></a><p>موعد مراجعه: {{date(v.effectiveDue)}}</p><div class="tags"><span>{{v.service}}</span></div></div><a class="detail-link" routerLink="/customer/details" [queryParams]="{business:v.businessId}" aria-label="مشاهده جزئیات">‹</a></article>}@empty{<p>موعد فعالی وجود ندارد.</p>}
       <a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a>
     }@else if(page()==='directory'){
-      <h2>کسب‌وکارهای من</h2>@if(!local()){<a routerLink="/customer/relationships">درخواست‌های ارتباط جدید</a>}
+      <h2>کسب‌وکارهای من</h2>@if(!local()){<a class="relationship-link" routerLink="/customer/relationships">درخواست‌های ارتباط جدید</a>}
       <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
-      <div class="filters"><button type="button" (click)="category.set('')" [attr.aria-pressed]="category()===''">همه</button>@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
-      @for(b of visible();track b.id){<article class="directory-card"><span class="avatar" aria-hidden="true">{{b.name.slice(0,1)}}</span><div><a routerLink="/customer/details" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong></a><p>{{b.categoryName||'بدون دسته‌بندی'}}</p></div>@if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}</article>}@empty{<p>کسب‌وکاری پیدا نشد.</p>}
+      <div class="filters directory-filters"><button type="button" (click)="category.set('');savedOnly.set(false)" [attr.aria-pressed]="category()===''&&!savedOnly()">همه</button>@if(!local()){<button type="button" (click)="savedOnly.set(!savedOnly())" [attr.aria-pressed]="savedOnly()">نشان‌شده‌ها</button>}@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
+      @if(!local()){
+        <div class="directory-grid">
+        @for(b of visible();track b.id){<article class="connected-business-card">
+          <span class="business-card-mark" aria-hidden="true">{{b.name.slice(0,1)}}</span>
+          <button type="button" class="bookmark" [disabled]="busy()" [attr.aria-label]="(b.isSaved?'حذف نشان ':'نشان کردن ')+b.name" [attr.aria-pressed]="b.isSaved===true" (click)="toggleSaved(b)"><img src="assets/figma/bookmark.svg" alt="" width="17" height="21"></button>
+          <a class="business-card-copy" routerLink="/customer/details" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span></a>
+        </article>}@empty{<p class="directory-empty">{{savedOnly()?'کسب‌وکار نشان‌شده‌ای وجود ندارد.':'کسب‌وکاری پیدا نشد.'}}</p>}
+        </div>
+      }@else{
+        @for(b of visible();track b.id){<article class="directory-card"><span class="avatar" aria-hidden="true">{{b.name.slice(0,1)}}</span><div><a routerLink="/customer/details" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong></a><p>{{b.categoryName||'بدون دسته‌بندی'}}</p></div><button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button></article>}@empty{<p>کسب‌وکاری پیدا نشد.</p>}
+      }
     }@else if(page()==='details'){
       @if(business();as b){<h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><p>{{b.city}} {{b.address}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}
         <a routerLink="/customer/booking" [queryParams]="{business:b.id}">رزرو نوبت</a><a routerLink="/customer/appointments" [queryParams]="{business:b.id}">نوبت‌های من</a>@if(local()){<h3>روزهای ترجیحی مراجعه</h3><p class="hint">اولین روز انتخابی پس از موعد خدمات‌دهنده پیشنهاد می‌شود. بدون انتخاب، همان موعد ثبت‌شده است.</p>

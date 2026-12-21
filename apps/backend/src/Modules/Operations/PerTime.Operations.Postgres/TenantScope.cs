@@ -27,6 +27,10 @@ public sealed class TenantScope(OperationsDbContext db)
     public IQueryable<CustomerRelationship> CustomerRelationships(Guid customerId) =>
         GrantedRelationships.Where(r => r.CustomerAccountId == customerId);
 
+    public IQueryable<CustomerSavedBusiness> SavedBusinesses(Guid customerId) =>
+        db.CustomerSavedBusinesses.AsNoTracking().Where(s=>s.AccountId==customerId&&s.IsSaved&&
+            CustomerBusinesses(customerId).Any(b=>b.Id==s.BusinessId));
+
     public IQueryable<Business> CustomerBusinesses(Guid customerId) =>
         db.Businesses.AsNoTracking().Where(b => CustomerRelationships(customerId).Any(r => r.BusinessId == b.Id));
 
