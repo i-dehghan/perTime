@@ -1,3 +1,4 @@
+import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { WorkspaceApi, NamedRow, ServiceRow } from '../live/workspace-api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -42,8 +43,10 @@ export class PreviewSetup {
   readonly mode=signal<'loading'|'preview'|'demo'|'error'>('loading');
   readonly busy=signal(false);
   readonly error=signal('');
-  readonly businesses=signal<NamedRow[]>([]);
-  readonly businessId=signal<number|null>(null);
+  readonly productionSchedule=signal(false);
+  private readonly operations=inject(OperationsApi);
+  readonly businesses=signal<{id:number|string;name:string}[]>([]);
+  readonly businessId=signal<number|string|null>(null);
   readonly serverCategories=signal<NamedRow[]>([]);
   readonly serverCategory=signal<number|null>(null);
   readonly serverServices=signal<ServiceRow[]>([]);
@@ -55,7 +58,15 @@ export class PreviewSetup {
     this.mode.set('loading');this.error.set('');
     try{
       const status=await this.api.status();
-      if(!status.workspace){this.mode.set('error');this.error.set('سرویس کسب‌وکار در دسترس نیست.');return;}
+      if(!status.workspace){
+        if(this.key!=='schedule'){this.mode.set('error');this.error.set('سرویس کسب‌وکار در دسترس نیست.');return;}
+        this.productionSchedule.set(true);
+        this.businesses.set(await this.operations.list<OperationBusiness>('/provider/businesses'));
+        this.mode.set('demo');
+        if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);
+        return;
+      }
+      this.productionSchedule.set(false);
       this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));
       this.serverCategories.set(await this.api.get<NamedRow[]>('/categories'));
       this.mode.set('demo');
@@ -63,17 +74,18 @@ export class PreviewSetup {
       if(selected!==null&&this.businesses().some(b=>b.id===selected))await this.selectBusiness(selected);else if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);
     }catch(error){this.mode.set('error');this.error.set('دریافت اطلاعات ناموفق بود. ورود خدمات‌دهنده و اتصال سرور را بررسی کنید.');}
   }
-  async selectBusiness(id:number|null){
+  async selectBusiness(value:number|string|null){
+    const id=value===null?null:this.productionSchedule()?String(value):Number(value);
     if(this.busy())return;
     this.businessId.set(id);this.serverCategory.set(null);this.serverServices.set([]);this.notice.set('');this.error.set('');
     for(const field of this.fields)field.control.setValue('');this.selectedLocation.set(null);
     this.holidays.set([]);this.scheduleReady.set(false);
     if(this.key==='schedule')this.setDays(workHours().map(d=>({...d,enabled:false,second:false})));
     if(id===null)return;
-    this.api.selectedBusinessId=id;
+    if(typeof id==='number')this.api.selectedBusinessId=id;
     this.busy.set(true);
     try{
-      if(this.key==='schedule'){const schedule=await this.api.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/businesses/${id}/work-schedule`);this.setDays(schedule.days);this.holidays.set(schedule.holidays);this.scheduleReady.set(true);return;}
+      if(this.key==='schedule'){const schedule=this.productionSchedule()?await this.operations.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/provider/businesses/${id}/work-schedule`):await this.api.get<{days:ReturnType<typeof workHours>;holidays:string[]}>(`/businesses/${id}/work-schedule`);this.setDays(schedule.days);this.holidays.set(schedule.holidays);this.scheduleReady.set(true);return;}
       const profile=await this.api.get<{firstName:string;lastName:string;province:string;city:string;address:string;latitude:number|null;longitude:number|null;categoryId:number|null}|null>(`/businesses/${id}/profile`);
       const values=[profile?.firstName,profile?.lastName,this.businesses().find(b=>b.id===id)?.name,profile?.province,profile?.city,profile?.address];
       this.fields.forEach((f,i)=>f.control.setValue(values[i]??''));
@@ -123,6 +135,6 @@ export class PreviewSetup {
   addHoliday(){const value=this.holidayDate.value;if(!parseDay(value)||this.holidays().includes(value)||this.holidays().length>=366)return;this.holidays.update(x=>[...x,value].sort());this.holidayDate.setValue('');this.notice.set('');}
   removeHoliday(value:string){this.holidays.update(x=>x.filter(d=>d!==value));this.notice.set('');}
   private setDays(values:ReturnType<typeof workHours>){this.days.forEach((d,i)=>{const v=values[i];if(v){d.enabled.setValue(v.enabled);d.start.setValue(v.start);d.end.setValue(v.end);d.second.setValue(v.second);d.start2.setValue(v.start2);d.end2.setValue(v.end2);}});}
-  async saveHours(){const values=this.days.map(d=>({enabled:d.enabled.value,start:d.start.value,end:d.end.value,second:d.second.value,start2:d.start2.value,end2:d.end2.value}));if(!validWorkHours(values)){this.hoursError.set('بازه‌های کاری باید معتبر و بدون هم‌پوشانی باشند.');this.notice.set('');return;}this.hoursError.set('');if(this.mode()==='demo'){const id=this.businessId();if(id===null||this.busy()||!this.scheduleReady())return;if(!values.some(v=>v.enabled)){this.hoursError.set('حداقل یک روز کاری انتخاب کنید.');return;}this.busy.set(true);this.error.set('');this.notice.set('');try{await this.api.post(`/businesses/${id}/work-schedule`,{days:values,holidays:this.holidays()});this.notice.set('برنامه کاری و تعطیلات ذخیره شدند.');}catch{this.hoursError.set('ذخیره برنامه کاری ناموفق بود.');}finally{this.busy.set(false);}return;}workHours.set(values);this.save();}
+  async saveHours(){const values=this.days.map(d=>({enabled:d.enabled.value,start:d.start.value,end:d.end.value,second:d.second.value,start2:d.start2.value,end2:d.end2.value}));if(!validWorkHours(values)){this.hoursError.set('بازه‌های کاری باید معتبر و بدون هم‌پوشانی باشند.');this.notice.set('');return;}this.hoursError.set('');if(this.mode()==='demo'){const id=this.businessId();if(id===null||this.busy()||!this.scheduleReady())return;if(!values.some(v=>v.enabled)){this.hoursError.set('حداقل یک روز کاری انتخاب کنید.');return;}this.busy.set(true);this.error.set('');this.notice.set('');try{if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/work-schedule`,{days:values,holidays:this.holidays()});else await this.api.post(`/businesses/${id}/work-schedule`,{days:values,holidays:this.holidays()});this.notice.set('برنامه کاری و تعطیلات ذخیره شدند.');}catch{this.hoursError.set('ذخیره برنامه کاری ناموفق بود. تداخل با نوبت‌های ثبت‌شده یا ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}return;}workHours.set(values);this.save();}
   save(){this.notice.set('تغییرات فقط در پیش‌نمایش ثبت شدند و به سرور ارسال نشدند.');}
 }

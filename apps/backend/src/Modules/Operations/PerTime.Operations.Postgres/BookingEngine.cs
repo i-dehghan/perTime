@@ -19,8 +19,8 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         return new(business.BookingCapacity,
             await db.BusinessServices.AsNoTracking().Where(s => s.BusinessId == businessId && s.IsActive)
                 .OrderBy(s => s.Name).Select(s => new BookingServiceOption(s.Id,s.Name)).ToListAsync(ct),
-            await db.WorkIntervals.AsNoTracking().Where(i => i.BusinessId == businessId).OrderBy(i => i.Weekday).ThenBy(i => i.Ordinal).Select(i=>new BookingInterval(i.Weekday,i.Ordinal,i.Start,i.End)).ToListAsync(ct),
-            await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId).Select(h=>h.Date).Order().ToListAsync(ct));
+            await db.WorkIntervals.AsNoTracking().Where(i => i.BusinessId == businessId && i.IsActive).OrderBy(i => i.Weekday).ThenBy(i => i.Ordinal).Select(i=>new BookingInterval(i.Weekday,i.Ordinal,i.Start,i.End)).ToListAsync(ct),
+            await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId && h.IsActive).Select(h=>h.Date).Order().ToListAsync(ct));
     }
 
     private async Task LockAccount(Guid account,CancellationToken ct) =>
@@ -51,8 +51,8 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
            (slot.Date==today&&slot.Start<=TimeOnly.FromDateTime(now.DateTime)))return false;
         // Calendar schedule uses Saturday=0 as the approved existing Persian UI.
         var weekday=((int)slot.Date.DayOfWeek+1)%7;
-        if(await db.Holidays.AnyAsync(h=>h.BusinessId==business.Id&&h.Date==slot.Date,ct)||
-           !await db.WorkIntervals.AnyAsync(i=>i.BusinessId==business.Id&&i.Weekday==weekday&&i.Start<=slot.Start&&i.End>=slot.End,ct))return false;
+        if(await db.Holidays.AnyAsync(h=>h.BusinessId==business.Id&&h.Date==slot.Date&&h.IsActive,ct)||
+           !await db.WorkIntervals.AnyAsync(i=>i.BusinessId==business.Id&&i.IsActive&&i.Weekday==weekday&&i.Start<=slot.Start&&i.End>=slot.End,ct))return false;
         var active=db.Bookings.AsNoTracking().Where(b=>b.Id!=exclude&&b.Date==slot.Date&&
             (b.Status=="pending"||b.Status=="accepted")&&b.Start<slot.End&&b.End>slot.Start);
         if(await active.AnyAsync(b=>db.CustomerRelationships.Any(r=>r.Id==b.CustomerRelationshipId&&r.CustomerAccountId==customer),ct))return false;

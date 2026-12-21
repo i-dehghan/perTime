@@ -87,9 +87,9 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         });
         m.Entity<WorkInterval>(b=>{
             b.ToTable("work_intervals",t=>t.HasCheckConstraint("ck_work_interval","\"Weekday\" BETWEEN 0 AND 6 AND \"Ordinal\" BETWEEN 1 AND 2 AND \"Start\" < \"End\""));
-            b.HasKey(x=>x.Id);b.HasIndex(x=>new{x.BusinessId,x.Weekday,x.Ordinal}).IsUnique();b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(x=>x.IsActive).HasDefaultValue(true);b.HasKey(x=>x.Id);b.HasIndex(x=>new{x.BusinessId,x.Weekday,x.Ordinal}).IsUnique();b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
         });
-        m.Entity<Holiday>(b=>{b.ToTable("holidays");b.HasKey(x=>new{x.BusinessId,x.Date});b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);});
+        m.Entity<Holiday>(b=>{b.ToTable("holidays");b.Property(x=>x.IsActive).HasDefaultValue(true);b.HasKey(x=>new{x.BusinessId,x.Date});b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);});
         m.Entity<Booking>(b=>{
             b.ToTable("bookings",t=>{t.HasCheckConstraint("ck_booking_status","\"Status\" IN ('pending','accepted','rejected','cancelled')");t.HasCheckConstraint("ck_booking_time","\"Start\" < \"End\"");});
             b.HasKey(x=>x.Id);b.Property(x=>x.Status).HasMaxLength(16);

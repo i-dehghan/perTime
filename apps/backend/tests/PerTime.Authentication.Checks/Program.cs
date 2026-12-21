@@ -189,7 +189,12 @@ try
     var providerBookingRead = await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings");
     Check(providerBookingRead.Contains("Synthetic service")&&providerBookingRead.Contains("Synthetic account")&&providerBookingRead.Contains("accepted"),"Provider booking labels and status");
 
-    Console.WriteLine("HTTPS authentication, registration, booking and tenant-scoped customer/provider checks passed.");
+    var schedulePath=operationsRoot+$"/provider/businesses/{allowedBusiness}/work-schedule";
+    var savedSchedule=await client.GetFromJsonAsync<WorkSchedule>(schedulePath)??throw new Exception("Schedule unavailable.");
+    Check((await client.PostAsJsonAsync(schedulePath,savedSchedule with {Holidays=[bookingDate]})).StatusCode==HttpStatusCode.Conflict,"Schedule cannot strand booking");
+    Check((await client.PostAsJsonAsync(schedulePath,savedSchedule with {Holidays=[bookingDate.AddDays(7)]})).StatusCode==HttpStatusCode.NoContent,"Schedule holiday saved");
+    Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/work-schedule")).StatusCode==HttpStatusCode.NotFound,"Cross-tenant schedule read denied");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule and tenant-scoped customer/provider checks passed.");
 }
 finally { await app.StopAsync(); }
 

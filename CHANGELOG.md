@@ -194,3 +194,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 
 ## Step 38B — Connected booking forms
 - Connect the existing Persian customer/provider booking and capacity forms to authenticated production operations, including UUID handling, Jalali date selection and scoped booking display labels; retain local workspace behavior.
+
+## Step 38C — PostgreSQL schedule management
+- Connect the existing Persian work-hour and holiday form to authorized production schedule APIs, rejecting changes that break existing active bookings.
+- Add active flags for non-destructive schedule/holiday removal, retain old entries and test actual database migration and booking constraints.

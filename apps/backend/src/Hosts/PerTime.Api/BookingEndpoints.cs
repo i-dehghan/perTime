@@ -34,6 +34,15 @@ public static class BookingEndpoints
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
             return Result(await engine!.ChangeAsync(actor,true,businessId,id,input.Status??"",null,ct));
         });
+        provider.MapGet("/work-schedule",async (Guid businessId,HttpContext context,CancellationToken ct)=>{
+            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<BusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
+            var value=await schedule.ReadAsync(owner,businessId,ct);return value is null?Results.NotFound():Results.Ok(value);
+        });
+        provider.MapPost("/work-schedule",async (Guid businessId,WorkSchedule input,HttpContext context,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
+            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<BusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
+            return Result(new(await schedule.SaveAsync(owner,businessId,input,ct)));
+        });
         provider.MapPost("/booking-capacity",async (Guid businessId,CapacityInput input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);

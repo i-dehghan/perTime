@@ -403,6 +403,11 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.HasKey("BusinessId", "Date");
 
                     b.ToTable("holidays", "pertime");
@@ -631,6 +636,11 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.Property<TimeOnly>("End")
                         .HasColumnType("time without time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<int>("Ordinal")
                         .HasColumnType("integer");

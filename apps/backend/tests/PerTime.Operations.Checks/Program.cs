@@ -179,6 +179,23 @@ if(await db.BookingEvents.CountAsync(e=>e.BookingId==second.BookingId)!=4)throw 
 if(BookingCapacity.Peak(new[]{(new TimeOnly(9,0),new TimeOnly(10,0)),(new TimeOnly(10,0),new TimeOnly(11,0)),(new TimeOnly(9,30),new TimeOnly(10,30))})!=2)
     throw new Exception("Capacity sweep violated interval boundaries.");
 Console.WriteLine("Booking concurrency, configurable capacity, cross-business customer conflicts, working hours, adjacency, transitions and audit checks passed.");
+var scheduler = new BusinessSchedule(db,scope,clock);
+var oldSchedule = await scheduler.ReadAsync(owner.Id,bookBusiness.Id,default)??throw new Exception("Schedule missing.");
+if(await scheduler.SaveAsync(owner.Id,bookBusiness.Id,oldSchedule with {Holidays=[bookingDate]},default)!=BookingOutcome.Conflict)
+    throw new Exception("Holiday stranded active appointment.");
+if(await scheduler.SaveAsync(customer.Id,bookBusiness.Id,oldSchedule,default)!=BookingOutcome.NotFound)
+    throw new Exception("Customer changed business schedule.");
+var additional=bookingDate.AddDays(7);
+var scheduleWithHoliday=oldSchedule with {Holidays=[additional]};
+if(await scheduler.SaveAsync(owner.Id,bookBusiness.Id,scheduleWithHoliday,default)!=BookingOutcome.Saved ||
+    (await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(additional,new(9,0),new(10,0)))).Outcome!=BookingOutcome.Conflict)
+    throw new Exception("Holiday did not block booking.");
+if(await scheduler.SaveAsync(owner.Id,bookBusiness.Id,oldSchedule,default)!=BookingOutcome.Saved||
+    !await db.Holidays.AnyAsync(h=>h.BusinessId==bookBusiness.Id&&h.Date==additional&&!h.IsActive))
+    throw new Exception("Holiday removal deleted history.");
+if((await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(additional,new(9,0),new(10,0)))).Outcome!=BookingOutcome.Saved)
+    throw new Exception("Inactive holiday still blocks booking.");
+Console.WriteLine("Schedule ownership, booking-preserving updates and non-destructive holiday lifecycle passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

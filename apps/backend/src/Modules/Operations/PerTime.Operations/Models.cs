@@ -110,11 +110,13 @@ public sealed class WorkInterval
     public Guid BusinessId { get; set; }
     public int Weekday { get; set; }
     public int Ordinal { get; set; }
+    public bool IsActive { get; set; } = true;
     public TimeOnly Start { get; set; }
     public TimeOnly End { get; set; }
 }
 public sealed class Holiday
 {
+    public bool IsActive { get; set; } = true;
     public Guid BusinessId { get; set; }
     public DateOnly Date { get; set; }
 }
