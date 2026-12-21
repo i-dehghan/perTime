@@ -4,18 +4,22 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
-internal static class DemoHost
+internal static class LocalWorkspaceHost
 {
     public static async Task RunAsync(WebApplicationBuilder builder)
     {
-        if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Demo requires Development.");
+        if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Local workspace requires Development.");
         builder.WebHost.UseUrls("http://127.0.0.1:5080");
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerTime", "demo");
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerTime");
+        // Preserve the original local database when upgrading; fresh installs use the workspace path.
+        var existing = Path.Combine(root,"demo","pertime-demo.db");
+        var folder = Path.Combine(root,"workspace");
         Directory.CreateDirectory(folder);
-        builder.Services.AddDbContext<DemoDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = Path.Combine(folder, "pertime-demo.db") }.ToString()));
+        var databasePath = File.Exists(existing) ? existing : Path.Combine(folder,"pertime.db");
+        builder.Services.AddDbContext<WorkspaceDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = databasePath }.ToString()));
         builder.Services.AddProblemDetails();
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => {
-            o.Cookie.Name = "PerTime.Demo"; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
+            o.Cookie.Name = "PerTime.Session"; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
             o.ExpireTimeSpan = TimeSpan.FromHours(4); o.SlidingExpiration = false;
             o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
             o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
@@ -27,56 +31,56 @@ internal static class DemoHost
             if (ctx.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip) || ctx.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]")) { ctx.Response.StatusCode = 403; return; }
             if (ctx.Request.Path.StartsWithSegments("/api")) {
                 ctx.Response.Headers.CacheControl = "no-store";
-                if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers["X-PerTime-Demo"] != "1") { ctx.Response.StatusCode = 403; return; }
+                if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers["X-PerTime-Workspace"] != "1") { ctx.Response.StatusCode = 403; return; }
             }
             await next();
         });
         await using (var scope = app.Services.CreateAsyncScope()) {
-            var db = scope.ServiceProvider.GetRequiredService<DemoDb>();
+            var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
             await db.Database.EnsureCreatedAsync();
-            await DemoCatalog.Initialize(db);
-            await DemoWorkSchedules.Initialize(db);
-            await DemoBookings.Initialize(db);
-            await DemoNotifications.Initialize(db);
-            await DemoAdministration.Initialize(db);
+            await WorkspaceCatalog.Initialize(db);
+            await WorkspaceSchedules.Initialize(db);
+            await WorkspaceBookings.Initialize(db);
+            await WorkspaceNotifications.Initialize(db);
+            await WorkspaceAdministration.Initialize(db);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoPreferences (Id INTEGER PRIMARY KEY, Weekdays INTEGER NOT NULL, Enabled INTEGER NOT NULL)");
         }
         app.UseAuthentication(); app.UseAuthorization();
-        var api = app.MapGroup("/api/v1/demo");
-        DemoCatalog.Map(api);
-        DemoWorkSchedules.Map(api);
-        DemoBookings.Map(api);
-        DemoNotifications.Map(api);
-        DemoAdministration.Map(api);
+        var api = app.MapGroup("/api/v1/workspace");
+        WorkspaceCatalog.Map(api);
+        WorkspaceSchedules.Map(api);
+        WorkspaceBookings.Map(api);
+        WorkspaceNotifications.Map(api);
+        WorkspaceAdministration.Map(api);
         api.MapPost("/login/{role}", async Task<IResult> (string role, HttpContext ctx) => {
             if (role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
             var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, role + "-demo"), new Claim(ClaimTypes.Role, role) }, CookieAuthenticationDefaults.AuthenticationScheme);
             await ctx.SignInAsync(new ClaimsPrincipal(identity));
-            return Results.Ok(new { role, demo = true });
+            return Results.Ok(new { role, workspace = true });
         });
         api.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new { id = user.FindFirstValue(ClaimTypes.NameIdentifier), role = user.FindFirstValue(ClaimTypes.Role) })).RequireAuthorization();
         api.MapPost("/logout", async (HttpContext ctx) => { await ctx.SignOutAsync(); return Results.NoContent(); }).RequireAuthorization();
-        api.MapGet("/visits", async (DemoDb db, CancellationToken ct) => {
+        api.MapGet("/visits", async (WorkspaceDb db, CancellationToken ct) => {
             var preference = await db.Preferences.FindAsync(new object[] { 1 }, ct);
             var visits = await db.Visits.AsNoTracking().OrderByDescending(x => x.Date).ToListAsync(ct);
-            return visits.Select(x => new { x.Id, x.Service, x.Date, x.IntervalDays, x.NextDue, suggestedDue = DemoSchedule.Suggest(x.NextDue, preference?.Weekdays ?? 0), remindersEnabled = preference?.Enabled ?? true });
+            return visits.Select(x => new { x.Id, x.Service, x.Date, x.IntervalDays, x.NextDue, suggestedDue = WorkspaceSchedule.Suggest(x.NextDue, preference?.Weekdays ?? 0), remindersEnabled = preference?.Enabled ?? true });
         }).RequireAuthorization(p => p.RequireRole("customer", "provider", "admin"));
-        api.MapPost("/visits", async Task<IResult> (VisitInput input, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/visits", async Task<IResult> (VisitInput input, WorkspaceDb db, CancellationToken ct) => {
             if (string.IsNullOrWhiteSpace(input.Service) || input.Service.Length > 120 || input.IntervalDays is < 1 or > 3650 || input.Date.Year is < 2000 or > 2090) return Results.BadRequest();
-            var visit = new DemoVisit { Service = input.Service.Trim(), Date = input.Date, IntervalDays = input.IntervalDays, NextDue = input.Date.AddDays(input.IntervalDays) };
+            var visit = new WorkspaceVisit { Service = input.Service.Trim(), Date = input.Date, IntervalDays = input.IntervalDays, NextDue = input.Date.AddDays(input.IntervalDays) };
             db.Visits.Add(visit); await db.SaveChangesAsync(ct);
             return Results.Ok(new { visit.Id, visit.NextDue });
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapGet("/preference", async (DemoDb db, CancellationToken ct) => {
+        api.MapGet("/preference", async (WorkspaceDb db, CancellationToken ct) => {
             var p = await db.Preferences.FindAsync(new object[] { 1 }, ct);
             return Results.Ok(new { weekdays = p?.Weekdays ?? 0, enabled = p?.Enabled ?? true });
         }).RequireAuthorization(p => p.RequireRole("customer", "provider", "admin"));
-        api.MapPut("/preference", async Task<IResult> (PreferenceInput input, DemoDb db, CancellationToken ct) => {
+        api.MapPut("/preference", async Task<IResult> (PreferenceInput input, WorkspaceDb db, CancellationToken ct) => {
             if (input.Weekdays is < 0 or > 127) return Results.ValidationProblem(new Dictionary<string, string[]> { ["weekdays"] = ["Invalid weekday mask."] });
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoPreferences (Id, Weekdays, Enabled) VALUES (1, {input.Weekdays}, {input.Enabled}) ON CONFLICT(Id) DO UPDATE SET Weekdays=excluded.Weekdays, Enabled=excluded.Enabled", ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("customer"));
-        app.MapGet("/api/v1/status", () => Results.Ok(new { ready = true, demo = true }));
+        app.MapGet("/api/v1/status", () => Results.Ok(new { ready = true, workspace = true }));
         app.MapGet("/health/live", () => Results.Ok());
         var preview = builder.Configuration["Preview:WebRoot"];
         if (!string.IsNullOrWhiteSpace(preview)) {
@@ -88,12 +92,12 @@ internal static class DemoHost
         await app.RunAsync();
     }
 }
-internal sealed class DemoDb(DbContextOptions<DemoDb> options) : DbContext(options)
+internal sealed class WorkspaceDb(DbContextOptions<WorkspaceDb> options) : DbContext(options)
 {
-    public DbSet<DemoVisit> Visits => Set<DemoVisit>();
-    public DbSet<DemoPreference> Preferences => Set<DemoPreference>();
+    public DbSet<WorkspaceVisit> Visits => Set<WorkspaceVisit>();
+    public DbSet<WorkspacePreference> Preferences => Set<WorkspacePreference>();
 }
-internal sealed class DemoVisit
+internal sealed class WorkspaceVisit
 {
     public int Id { get; set; }
     public string Service { get; set; } = "";
@@ -103,14 +107,14 @@ internal sealed class DemoVisit
 }
 internal sealed record VisitInput(string Service, DateOnly Date, int IntervalDays);
 
-internal sealed class DemoPreference
+internal sealed class WorkspacePreference
 {
     public int Id { get; set; }
     public int Weekdays { get; set; }
     public bool Enabled { get; set; }
 }
 internal sealed record PreferenceInput(int Weekdays, bool Enabled);
-internal static class DemoSchedule
+internal static class WorkspaceSchedule
 {
     public static DateOnly Suggest(DateOnly baseline, int weekdays)
     {

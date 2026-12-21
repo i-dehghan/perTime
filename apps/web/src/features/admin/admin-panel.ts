@@ -1,7 +1,7 @@
 import { Component,computed,inject,signal } from '@angular/core';
 import { ActivatedRoute,RouterLink } from '@angular/router';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
-import { DemoCatalogApi,NamedRow,FieldDefinition } from '../live/demo-catalog-api';
+import { WorkspaceApi,NamedRow,FieldDefinition } from '../live/workspace-api';
 import { splitOptions } from '../shared/preview-catalog-model';
 import { parseDay,jalaliFormat } from '../design-preview/jalali-date';
 interface Row{id:number;name:string;detail:string;status:string;date:string}
@@ -10,7 +10,7 @@ interface Count{label:string;total:number}
 interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
 @Component({selector:'pertime-admin-panel',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./admin-panel.html',styleUrl:'./admin-panel.scss'})
 export class AdminPanel {
- private readonly api=inject(DemoCatalogApi);
+ private readonly api=inject(WorkspaceApi);
  readonly key=inject(ActivatedRoute).snapshot.data['screen'] as string;
  readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'}];
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
@@ -26,7 +26,7 @@ export class AdminPanel {
  date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
  label(v:string){return this.status[v]??v;}
  categoryName(id:number){return this.categories().find(c=>c.id===id)?.name??'—';}
- async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.demo){this.state.set('error');this.error.set('سرویس مدیریت هنوز در این محیط فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
+ async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.state.set('error');this.error.set('سرویس مدیریت هنوز در این محیط فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
  async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{await this.api.post('/login/admin',{});this.state.set('ready');await this.refresh();}catch{this.error.set('ورود مدیر ناموفق بود.');}finally{this.busy.set(false);}}
  private async refresh(){if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
  async mutate(path:string,body:object){if(this.busy()||this.state()!=='ready')return;this.busy.set(true);this.error.set('');this.notice.set('');try{await this.api.post(path,body);await this.refresh();this.reset();this.notice.set('تغییرات ذخیره شد.');}catch{this.error.set('ذخیره ناموفق بود؛ مقادیر و ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}}

@@ -1,7 +1,7 @@
 """Loopback Development demo only; test persisted provider schedule and validation."""
 from pathlib import Path
 import runpy
-fixture=runpy.run_path(str(Path(__file__).with_name('demo-step25.py')))
+fixture=runpy.run_path(str(Path(__file__).with_name('workspace-step25.py')))
 call,session=fixture['call'],fixture['session']
 provider,customer,admin,anonymous=(fixture[k] for k in ('provider','customer','admin','anonymous'))
 bid,other=(fixture[k] for k in ('bid','other'))

@@ -1,57 +1,56 @@
-# PerTime
+# PerTime | پرتایم
 
-PerTime manages recurring services, visits and reminders.
+Recurring services, customers, business schedules, bookings, reminders and operations.
+Angular PWA and ASP.NET Core/.NET 10; Persian RTL and Jalali dates.
 
-Run the API from the repository root with .NET SDK 10.0.115.
+## Three panels
+- Customer: `/#/customer`
+- Business: `/#/provider`
+- Administration: `/#/admin`
+
+The root portal links to three panels. The application API uses `/api/v1/workspace`
+for connected local development. No public preview or separate sample application route
+is included in the product.
+
+## Run locally
+Use the SDK pinned by `global.json` and Node pinned by `.nvmrc`.
 
 ```sh
 dotnet restore --locked-mode
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project apps/backend/src/Hosts/PerTime.Api --urls http://127.0.0.1:5080
-PERTIME_TEST_URL=http://127.0.0.1:5080 bash apps/backend/tests/smoke.sh
+dotnet build --no-restore
+(cd apps/web && npm ci && npm run build)
+ASPNETCORE_ENVIRONMENT=Development \
+  Workspace__Enabled=true \
+  Preview__WebRoot="$PWD/apps/web/dist/admin/browser" \
+  dotnet run --no-build --project apps/backend/src/Hosts/PerTime.Api
 ```
 
-Set `ConnectionStrings__PerTime` locally to enable PostgreSQL readiness. The
-Compose service in `infrastructure/compose.yaml` reads development credentials
-from the environment. The smoke test defaults to readiness HTTP 503. Set
-`PERTIME_EXPECTED_READINESS=200` when the database is running and configured.
+Open http://127.0.0.1:5080/. The local workspace uses SQLite, only loopback access
+and isolated local role sessions. Use synthetic data only. It is not production
+authentication; actual OTP, consent, production PostgreSQL models and tenancy are
+separate development milestones. Never enable the local workspace in production.
+Existing local SQLite data is retained on upgrade; newly created local databases
+use the PerTime workspace location.
 
-The Angular admin shell is in `apps/web`. Use the Node version from `.nvmrc`
-and run `npm ci` followed by `npm run build` in the workspace.
+## Verification
+```sh
+dotnet run --no-build --project apps/backend/tests/PerTime.Identity.Checks
+(cd apps/web && node --test tests/preview-models.test.mjs)
+```
+Run `apps/backend/tests/workspace-step24.py` through `workspace-step30.py` against
+a fresh, disposable local workspace. They seed synthetic data and assert permissions,
+persistence, due-date calculation, scheduling, booking concurrency, notifications and
+admin management. Use a fresh data directory for tests of default settings.
 
-The active client delivery path is Angular PWA. Native Flutter work is paused.
-
-To preview the installable build with the API, build Angular with `npm run build`
-from `apps/web`. Then run the combined preview from the repository root and open
-`http://127.0.0.1:5080/`.
+With Playwright and a Chromium executable, run the connected browser acceptance:
 
 ```sh
-ASPNETCORE_ENVIRONMENT=Development \
-  Preview__WebRoot="$PWD/apps/web/dist/admin/browser" \
-  dotnet run --project apps/backend/src/Hosts/PerTime.Api --urls http://127.0.0.1:5080
+python apps/backend/tests/admin-browser.py --chromium /path/to/chromium
+python apps/backend/tests/portal-browser.py --chromium /path/to/chromium
 ```
 
-The preview serves the app and versioned API from one origin. The status panel
-shows PostgreSQL readiness and can retry the connection. The app shell is cached
-by the service worker. API responses are fetched live. The Angular development
-server proxies API requests to the same loopback API port.
+The previous static design-only browser audit describes historical UI reference
+routes and is not the release acceptance harness. Deployment tooling and Docker
+are deferred to the approved infrastructure phase. Flutter remains paused.
 
-For the combined local browser preview, build .NET and Angular, then run
-`bash infrastructure/preview.sh` from the repository root.
-
-- Angular: `http://127.0.0.1:5082/`
-- Swagger UI: `http://127.0.0.1:5082/swagger/index.html`
-- Adminer: `http://127.0.0.1:5083/`
-
-In Adminer select PostgreSQL, use host `postgres`, database `pertime` and
-username `pertime`. The preview generates the password in the owner-readable
-`.tooling/browser-preview.env` file. The Compose project uses a dedicated
-database volume and the preview applies the identity migration before serving.
-
-Run the full backend integration check after `dotnet build` with
-`bash apps/backend/tests/integration.sh`. It uses Docker Compose and a temporary
-PostgreSQL database, checks readiness before and after stopping PostgreSQL,
-and removes the isolated test environment.
-
-The versioned API exposes `POST /api/v1/identity/mobile-format` with a
-`{"mobile":"..."}` body. HTTP 204 indicates valid syntax. HTTP 400 carries
-the `mobile` field error. Account verification is a separate step.
+See `PROJECT_STATE.md`, `ROADMAP.md`, `CHANGELOG.md` and `AGENTS.md`.

@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from pathlib import Path
 import runpy
 
-fixture = runpy.run_path(str(Path(__file__).with_name('demo-step25.py')))
+fixture = runpy.run_path(str(Path(__file__).with_name('workspace-step25.py')))
 call, session = fixture['call'], fixture['session']
 customer, provider, anonymous = fixture['customer'], fixture['provider'], fixture['anonymous']
 bid, other, vid, hidden = (fixture[k] for k in ('bid','other','vid','hidden'))

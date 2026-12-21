@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 // Isolated development catalog; existing demo visit tables remain untouched.
-internal static class DemoCatalog
+internal static class WorkspaceCatalog
 {
-    public static async Task Initialize(DemoDb db)
+    public static async Task Initialize(WorkspaceDb db)
     {
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoCategories (Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL UNIQUE)");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoBusinesses (Id INTEGER PRIMARY KEY AUTOINCREMENT, Owner TEXT NOT NULL, Name TEXT NOT NULL)");
@@ -26,8 +26,8 @@ internal static class DemoCatalog
     public static void Map(RouteGroupBuilder api)
     {
         // The existing demo login represents one synthetic identity only. Never accept a mobile from the caller.
-        api.MapGet("/customer/businesses", async Task<IResult> (ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
-            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+        api.MapGet("/customer/businesses", async Task<IResult> (ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
+            if (Owner(user) != WorkspaceCustomerId) return Results.Forbid();
             var businesses = await db.Database.SqlQuery<CustomerBusinessRow>($"""
                 SELECT b.Id,b.Name,COALESCE(p.CategoryId,0) AS CategoryId,COALESCE(cat.Name,'') AS CategoryName,
                        COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled, COALESCE(w.Weekdays,0) AS Weekdays
@@ -35,59 +35,59 @@ internal static class DemoCatalog
                 JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=b.Id
                 LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id
                 LEFT JOIN DemoCategories cat ON cat.Id=p.CategoryId
-                LEFT JOIN DemoCustomerBusinessSettings s ON s.BusinessId=b.Id AND s.CustomerId={DemoCustomerId}
-                LEFT JOIN DemoCustomerWeekdays w ON w.BusinessId=b.Id AND w.CustomerId={DemoCustomerId}
-                WHERE m.Mobile={DemoCustomerMobile} ORDER BY b.Name,b.Id
+                LEFT JOIN DemoCustomerBusinessSettings s ON s.BusinessId=b.Id AND s.CustomerId={WorkspaceCustomerId}
+                LEFT JOIN DemoCustomerWeekdays w ON w.BusinessId=b.Id AND w.CustomerId={WorkspaceCustomerId}
+                WHERE m.Mobile={WorkspaceCustomerMobile} ORDER BY b.Name,b.Id
                 """).ToListAsync(ct);
             var visits = await db.Database.SqlQuery<CustomerHistoryRow>($"""
                 SELECT v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.BaseDue,v.NextDate,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson, o.OverrideDate
                 FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId
                 JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId
                 LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id
-                LEFT JOIN DemoCustomerDueOverrides o ON o.VisitId=v.Id AND o.CustomerId={DemoCustomerId}
-                WHERE m.Mobile={DemoCustomerMobile} ORDER BY v.Date DESC,v.Id DESC
+                LEFT JOIN DemoCustomerDueOverrides o ON o.VisitId=v.Id AND o.CustomerId={WorkspaceCustomerId}
+                WHERE m.Mobile={WorkspaceCustomerMobile} ORDER BY v.Date DESC,v.Id DESC
                 """).ToListAsync(ct);
             var weekdays = businesses.ToDictionary(b=>b.Id,b=>b.Weekdays);
             return Results.Ok(new { businesses, visits=visits.Select(v => {
-                var suggested = DemoSchedule.Suggest(DateOnly.ParseExact(v.NextDate,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),weekdays[v.BusinessId]).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+                var suggested = WorkspaceSchedule.Suggest(DateOnly.ParseExact(v.NextDate,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),weekdays[v.BusinessId]).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
                 var manual = v.OverrideDate is not null && string.CompareOrdinal(v.OverrideDate,v.Date)>0 ? v.OverrideDate : null;
                 return new { v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.BaseDue,v.NextDate,SuggestedDue=suggested,CustomerOverride=manual,EffectiveDue=manual??suggested,CustomFields=ReadSnapshots(v.SnapshotJson).Select(f=>new { f.Id,f.Label,f.Value }) };
             }) });
         }).RequireAuthorization(p=>p.RequireRole("customer"));
-        api.MapPost("/customer/businesses/{id:int}/enabled", async Task<IResult> (int id, CustomerEnabledInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
-            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+        api.MapPost("/customer/businesses/{id:int}/enabled", async Task<IResult> (int id, CustomerEnabledInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
+            if (Owner(user) != WorkspaceCustomerId) return Results.Forbid();
             if (input.Enabled is not bool enabled) return Results.BadRequest();
-            if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={DemoCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerBusinessSettings(CustomerId,BusinessId,Enabled) VALUES ({DemoCustomerId},{id},{enabled}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Enabled=excluded.Enabled",ct);
+            if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={WorkspaceCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerBusinessSettings(CustomerId,BusinessId,Enabled) VALUES ({WorkspaceCustomerId},{id},{enabled}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Enabled=excluded.Enabled",ct);
             return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer"));
-        api.MapPost("/customer/businesses/{id:int}/weekdays", async Task<IResult> (int id, CustomerWeekdaysInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
-            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+        api.MapPost("/customer/businesses/{id:int}/weekdays", async Task<IResult> (int id, CustomerWeekdaysInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
+            if (Owner(user) != WorkspaceCustomerId) return Results.Forbid();
             if (input.Weekdays is not int mask || mask is < 0 or > 127) return Results.BadRequest();
-            if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={DemoCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerWeekdays(CustomerId,BusinessId,Weekdays) VALUES ({DemoCustomerId},{id},{mask}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Weekdays=excluded.Weekdays",ct);
+            if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={WorkspaceCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerWeekdays(CustomerId,BusinessId,Weekdays) VALUES ({WorkspaceCustomerId},{id},{mask}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Weekdays=excluded.Weekdays",ct);
             return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer"));
-        api.MapPost("/customer/visits/{id:int}/due-date", async Task<IResult> (int id, CustomerDueInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
-            if (Owner(user) != DemoCustomerId) return Results.Forbid();
-            var visited = await db.Database.SqlQuery<string>($"SELECT v.Date AS Value FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId WHERE v.Id={id} AND m.Mobile={DemoCustomerMobile}").SingleOrDefaultAsync(ct);
+        api.MapPost("/customer/visits/{id:int}/due-date", async Task<IResult> (int id, CustomerDueInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
+            if (Owner(user) != WorkspaceCustomerId) return Results.Forbid();
+            var visited = await db.Database.SqlQuery<string>($"SELECT v.Date AS Value FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId WHERE v.Id={id} AND m.Mobile={WorkspaceCustomerMobile}").SingleOrDefaultAsync(ct);
             if (visited is null) return Results.NotFound();
             if (input.OverrideDate is DateOnly date && (date < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3.5)) || date <= DateOnly.ParseExact(visited,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture) || date.Year>2100)) return Results.BadRequest();
             var value = input.OverrideDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerDueOverrides(CustomerId,VisitId,OverrideDate) VALUES ({DemoCustomerId},{id},{value}) ON CONFLICT(CustomerId,VisitId) DO UPDATE SET OverrideDate=excluded.OverrideDate",ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerDueOverrides(CustomerId,VisitId,OverrideDate) VALUES ({WorkspaceCustomerId},{id},{value}) ON CONFLICT(CustomerId,VisitId) DO UPDATE SET OverrideDate=excluded.OverrideDate",ct);
             return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer"));
-        api.MapGet("/categories", async (DemoDb db, CancellationToken ct) => await db.Database.SqlQueryRaw<CategoryRow>("SELECT Id, Name FROM DemoCategories ORDER BY Name").ToListAsync(ct)).RequireAuthorization();
-        api.MapPost("/categories", async Task<IResult> (NameInput input, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/categories", async (WorkspaceDb db, CancellationToken ct) => await db.Database.SqlQueryRaw<CategoryRow>("SELECT Id, Name FROM DemoCategories ORDER BY Name").ToListAsync(ct)).RequireAuthorization();
+        api.MapPost("/categories", async Task<IResult> (NameInput input, WorkspaceDb db, CancellationToken ct) => {
             if (!Valid(input.Name)) return Results.BadRequest();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCategories(Name) VALUES ({input.Name!.Trim()}) ON CONFLICT(Name) DO NOTHING", ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("admin"));
-        api.MapGet("/fields", async (DemoDb db, CancellationToken ct) => {
+        api.MapGet("/fields", async (WorkspaceDb db, CancellationToken ct) => {
             var rows = await db.Database.SqlQueryRaw<FieldRow>("SELECT Id,CategoryId,Label,Type,Required,OptionsJson FROM DemoFieldDefinitions ORDER BY Id").ToListAsync(ct);
             return rows.Select(ToDefinition).ToArray();
         }).RequireAuthorization(p => p.RequireRole("admin", "provider"));
-        api.MapPost("/fields", async Task<IResult> (FieldInput input, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/fields", async Task<IResult> (FieldInput input, WorkspaceDb db, CancellationToken ct) => {
             if (!Valid(input.Label) || input.Type is not ("text" or "number" or "select")) return Results.BadRequest();
             var options = input.Options ?? [];
             if (options.Length > 30 || options.Any(o => !Valid(o)) || options.Distinct().Count() != options.Length || (input.Type == "select" ? options.Length < 2 : options.Length != 0)) return Results.BadRequest();
@@ -96,18 +96,18 @@ internal static class DemoCatalog
             var changed = await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoFieldDefinitions(CategoryId,Label,Type,Required,OptionsJson) VALUES ({input.CategoryId},{input.Label!.Trim()},{input.Type},{input.Required},{json}) ON CONFLICT(CategoryId,Label) DO NOTHING",ct);
             return changed == 0 ? Results.Conflict() : Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("admin"));
-        api.MapGet("/businesses", async (ClaimsPrincipal user, DemoDb db, CancellationToken ct) => await db.Database.SqlQuery<BusinessRow>($"SELECT Id, Name FROM DemoBusinesses WHERE Owner = {Owner(user)} ORDER BY Id").ToListAsync(ct)).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses", async Task<IResult> (NameInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/businesses", async (ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => await db.Database.SqlQuery<BusinessRow>($"SELECT Id, Name FROM DemoBusinesses WHERE Owner = {Owner(user)} ORDER BY Id").ToListAsync(ct)).RequireAuthorization(p => p.RequireRole("provider"));
+        api.MapPost("/businesses", async Task<IResult> (NameInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!Valid(input.Name)) return Results.BadRequest();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBusinesses(Owner,Name) VALUES ({Owner(user)},{input.Name!.Trim()})", ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapGet("/businesses/{id:int}/profile", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/businesses/{id:int}/profile", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             var rows = await db.Database.SqlQuery<ProfileRow>($"SELECT FirstName, LastName, Province, City, Address, Latitude, Longitude, CategoryId FROM DemoBusinessProfiles WHERE BusinessId={id}").ToListAsync(ct);
             return Results.Ok(rows.SingleOrDefault());
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses/profile", async Task<IResult> (ProfileInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/businesses/profile", async Task<IResult> (ProfileInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!Valid(input.Name) || !Valid(input.FirstName) || !Valid(input.LastName) || !Valid(input.Province) || !Valid(input.City) || string.IsNullOrWhiteSpace(input.Address) || input.Address.Length > 500) return Results.BadRequest();
             if (input.Latitude.HasValue != input.Longitude.HasValue || input.Latitude is < -90 or > 90 || input.Longitude is < -180 or > 180) return Results.BadRequest();
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -124,27 +124,27 @@ internal static class DemoCatalog
             await tx.CommitAsync(ct);
             return Results.Ok(new { id });
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses/{id:int}/category", async Task<IResult> (int id, CategoryInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/businesses/{id:int}/category", async Task<IResult> (int id, CategoryInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             if (!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Id={input.CategoryId}").AnyAsync(ct)) return Results.BadRequest();
             var changed = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBusinessProfiles SET CategoryId={input.CategoryId} WHERE BusinessId={id}",ct);
             return changed == 0 ? Results.Conflict() : Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapGet("/businesses/{id:int}/clients", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/businesses/{id:int}/clients", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             return Results.Ok(await db.Database.SqlQuery<ClientRow>($"SELECT Id, Name FROM DemoClients WHERE BusinessId={id} ORDER BY Id").ToListAsync(ct));
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses/{id:int}/clients", async Task<IResult> (int id, NameInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/businesses/{id:int}/clients", async Task<IResult> (int id, NameInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             if (!Valid(input.Name)) return Results.BadRequest();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoClients(BusinessId,Name) VALUES ({id},{input.Name!.Trim()})",ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapGet("/businesses/{id:int}/customer-records", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/businesses/{id:int}/customer-records", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             return Results.Ok(await db.Database.SqlQuery<CustomerRecord>($"SELECT c.Id,c.Name,COALESCE(m.Mobile,'') AS Mobile FROM DemoClients c LEFT JOIN DemoClientMobiles m ON m.ClientId=c.Id WHERE c.BusinessId={id} ORDER BY c.Id").ToListAsync(ct));
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses/{id:int}/customer-records", async Task<IResult> (int id, CustomerInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/businesses/{id:int}/customer-records", async Task<IResult> (int id, CustomerInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             if (!Valid(input.Name) || input.Mobile is null || !System.Text.RegularExpressions.Regex.IsMatch(input.Mobile,@"\A09(?![46])[0-9]{9}\z")) return Results.BadRequest();
             await using var tx=await db.Database.BeginTransactionAsync(ct);
@@ -155,12 +155,12 @@ internal static class DemoCatalog
             await tx.CommitAsync(ct);
             return Results.Ok(new { id=clientId });
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapGet("/businesses/{id:int}/customer-visits", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/businesses/{id:int}/customer-visits", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             var rows = await db.Database.SqlQuery<CustomerVisit>($"SELECT v.Id,v.ClientId,v.ServiceId,v.CategoryId,v.Service,v.Date,v.BaseDue,v.NextDate,v.Note,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson FROM DemoClientVisits v LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id WHERE v.BusinessId={id} ORDER BY v.Date DESC,v.Id DESC").ToListAsync(ct);
             return Results.Ok(rows.Select(v => new { v.Id,v.ClientId,v.ServiceId,v.CategoryId,v.Service,v.Date,v.BaseDue,v.NextDate,v.Note,CustomFields=ReadSnapshots(v.SnapshotJson) }));
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses/{id:int}/customer-visits", async Task<IResult> (int id, VisitInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/businesses/{id:int}/customer-visits", async Task<IResult> (int id, VisitInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             if (input.Date.Year is < 2000 or > 2090 || input.Date > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3.5)) || input.NextDate <= input.Date || input.Note?.Length > 1000) return Results.BadRequest();
             if (!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoClients WHERE Id={input.ClientId} AND BusinessId={id}").AnyAsync(ct)) return Results.NotFound();
@@ -204,11 +204,11 @@ internal static class DemoCatalog
             await tx.CommitAsync(ct);
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapGet("/businesses/{id:int}/services", async Task<IResult> (int id, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapGet("/businesses/{id:int}/services", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             return Results.Ok(await db.Database.SqlQuery<ServiceRow>($"SELECT Id, Name, CategoryId, IntervalDays FROM DemoServices WHERE BusinessId={id} ORDER BY Id").ToListAsync(ct));
         }).RequireAuthorization(p => p.RequireRole("provider"));
-        api.MapPost("/businesses/{id:int}/services", async Task<IResult> (int id, ServiceInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+        api.MapPost("/businesses/{id:int}/services", async Task<IResult> (int id, ServiceInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
             if (!Valid(input.Name) || input.IntervalDays is < 1 or > 3650) return Results.BadRequest();
             if (!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Id={input.CategoryId}").AnyAsync(ct)) return Results.BadRequest();
@@ -216,7 +216,7 @@ internal static class DemoCatalog
             return Results.NoContent();
         }).RequireAuthorization(p => p.RequireRole("provider"));
     }
-    private static Task<bool> Owns(DemoDb db,int id,ClaimsPrincipal user,CancellationToken ct) => db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={Owner(user)}").AnyAsync(ct);
+    private static Task<bool> Owns(WorkspaceDb db,int id,ClaimsPrincipal user,CancellationToken ct) => db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={Owner(user)}").AnyAsync(ct);
     private static FieldDefinition ToDefinition(FieldRow row) => new(row.Id,row.CategoryId,row.Label,row.Type,row.Required,JsonSerializer.Deserialize<string[]>(row.OptionsJson) ?? []);
     private static FieldSnapshot[] ReadSnapshots(string json) => JsonSerializer.Deserialize<FieldSnapshot[]>(json) ?? [];
     private static bool ValidField(FieldDefinition field,string value) => value.Length == 0 ? !field.Required : value.Length <= 200 && (field.Type switch {
@@ -225,8 +225,8 @@ internal static class DemoCatalog
         "select" => field.Options.Contains(value),
         _ => false
     });
-    private const string DemoCustomerId = "customer-demo";
-    private const string DemoCustomerMobile = "09120000000";
+    private const string WorkspaceCustomerId = "customer-demo";
+    private const string WorkspaceCustomerMobile = "09120000000";
     internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled,int Weekdays);
     internal sealed record CustomerHistoryRow(int Id,int BusinessId,int ServiceId,string Service,string Date,string BaseDue,string NextDate,string SnapshotJson,string? OverrideDate);
     internal sealed record CustomerWeekdaysInput(int? Weekdays);

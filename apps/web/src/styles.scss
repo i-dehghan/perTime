@@ -48,3 +48,11 @@ pertime-admin-preview button:enabled {
 
 /* Owner-selected Persian typeface; local installation until redistribution is cleared. */
 body, button, input, select, textarea { font-family: 'B Yekan', 'BYekan', 'Yekan', Tahoma, sans-serif !important; }
+
+pertime-portal{display:block;background:linear-gradient(140deg,#f3fbfb,#fff 50%,#f7f0ff);min-height:100svh;color:#1c263e}
+.portal{display:grid;max-width:1120px;padding:clamp(20px,5vw,70px) 20px;gap:40px;margin:auto;min-height:100svh;box-sizing:border-box;align-content:center}
+.portal-hero{display:flex;align-items:center;gap:22px}.portal-hero h1{font-size:clamp(32px,5vw,48px);margin:0}.portal-hero p{margin:8px 0;color:#586777}.portal-hero .eyebrow{letter-spacing:2px;color:#008b89;font-weight:bold}
+.portal-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.portal-card{background:white;border:1px solid #dfe9eb;box-shadow:0 12px 35px #1c263e0d;padding:25px;border-radius:20px;display:grid;gap:12px;color:inherit;text-decoration:none;min-height:220px;transition:transform .18s}.portal-card:hover{transform:translateY(-3px)}.portal-card h2,.portal-card p{margin:0}.portal-card p{color:#586777;line-height:1.75}.portal-card strong{color:#008b89}.portal-card.admin{background:#081028;color:white;border-color:#26314f}.portal-card.admin p{color:#aeb9e1}.portal-card.admin strong{color:#cb3cff}
+.portal-symbol{width:42px;height:42px;border-radius:13px;border:6px solid #1bc5bd;box-sizing:border-box}.portal-symbol.customer{border-radius:50%;border-color:#ff6b5a}.portal-symbol.manager{border-color:#cb3cff}
+.portal footer{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#586777;flex-wrap:wrap}.portal footer button{font:inherit;background:white;border:1px solid #b8c6ce;border-radius:8px;padding:10px 14px;cursor:pointer}.portal a:focus-visible,.portal button:focus-visible{outline:2px solid #008b89;outline-offset:3px}
+@media(max-width:720px){.portal-panels{grid-template-columns:1fr}.portal-card{min-height:unset}.portal{gap:25px}}

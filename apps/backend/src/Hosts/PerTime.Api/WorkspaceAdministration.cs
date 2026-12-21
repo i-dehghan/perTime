@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
-internal static class DemoAdministration
+internal static class WorkspaceAdministration
 {
     internal sealed record DefaultReminder(int Days);
     private sealed record CountRow(string Label,int Total);
@@ -10,16 +10,16 @@ internal static class DemoAdministration
     private sealed record CategoryInput(string? Name);
     private sealed record ServiceInput(string? Name,int IntervalDays);
     private sealed record FieldEdit(string? Label,bool Required,string[]? Options);
-    public static Task<int> Initialize(DemoDb db)=>db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoAdminSettings (Id INTEGER PRIMARY KEY CHECK(Id=1), ReminderDays INTEGER NOT NULL CHECK(ReminderDays BETWEEN 1 AND 30))");
-    internal static async Task<int> ReminderDays(DemoDb db,CancellationToken ct){var days=await db.Database.SqlQueryRaw<int>("SELECT ReminderDays AS Value FROM DemoAdminSettings WHERE Id=1").SingleOrDefaultAsync(ct);return days>=1?days:3;}
-    private static Task<int> Count(DemoDb db,string sql,CancellationToken ct)=>db.Database.SqlQueryRaw<int>(sql).SingleAsync(ct);
+    public static Task<int> Initialize(WorkspaceDb db)=>db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoAdminSettings (Id INTEGER PRIMARY KEY CHECK(Id=1), ReminderDays INTEGER NOT NULL CHECK(ReminderDays BETWEEN 1 AND 30))");
+    internal static async Task<int> ReminderDays(WorkspaceDb db,CancellationToken ct){var days=await db.Database.SqlQueryRaw<int>("SELECT ReminderDays AS Value FROM DemoAdminSettings WHERE Id=1").SingleOrDefaultAsync(ct);return days>=1?days:3;}
+    private static Task<int> Count(WorkspaceDb db,string sql,CancellationToken ct)=>db.Database.SqlQueryRaw<int>(sql).SingleAsync(ct);
     private static bool Valid(string? s)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=120;
     private static string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
     private const string BookingList="SELECT q.Id,s.Name AS Name,b.Name AS Detail,q.Status,q.Date FROM DemoBookings q JOIN DemoBusinesses b ON b.Id=q.BusinessId JOIN DemoServices s ON s.Id=q.ServiceId AND s.BusinessId=q.BusinessId ORDER BY q.Date DESC,q.Id DESC";
     public static void Map(RouteGroupBuilder api)
     {
         var admin=api.MapGroup("/admin").RequireAuthorization(p=>p.RequireRole("admin"));
-        admin.MapGet("/summary",async (DemoDb db,CancellationToken ct)=>{
+        admin.MapGet("/summary",async (WorkspaceDb db,CancellationToken ct)=>{
             var customers=await Count(db,"SELECT COUNT(*) AS Value FROM DemoClients",ct);
             var businesses=await Count(db,"SELECT COUNT(*) AS Value FROM DemoBusinesses",ct);
             var visits=await Count(db,"SELECT COUNT(*) AS Value FROM DemoClientVisits",ct);
@@ -33,7 +33,7 @@ internal static class DemoAdministration
             var recent=await db.Database.SqlQueryRaw<Entry>(BookingList+" LIMIT 8").ToListAsync(ct);
             return Results.Ok(new {customers,businesses,visits,bookings,series,statuses,cities,recent});
         });
-        admin.MapGet("/records/{kind}",async Task<IResult> (string kind,DemoDb db,CancellationToken ct)=>{
+        admin.MapGet("/records/{kind}",async Task<IResult> (string kind,WorkspaceDb db,CancellationToken ct)=>{
             var sql=kind switch{
                 "users"=>"SELECT c.Id,c.Name,b.Name AS Detail,'customer' AS Status,'' AS Date FROM DemoClients c JOIN DemoBusinesses b ON b.Id=c.BusinessId ORDER BY c.Id DESC LIMIT 250",
                 "businesses"=>"SELECT b.Id,b.Name,COALESCE(p.City,'') AS Detail,COALESCE(c.Name,'') AS Status,'' AS Date FROM DemoBusinesses b LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id LEFT JOIN DemoCategories c ON c.Id=p.CategoryId ORDER BY b.Id DESC LIMIT 250",
@@ -45,16 +45,16 @@ internal static class DemoAdministration
             };
             return sql is null?Results.NotFound():Results.Ok(await db.Database.SqlQueryRaw<Entry>(sql).ToListAsync(ct));
         });
-        admin.MapPost("/categories/{id:int}",async Task<IResult> (int id,CategoryInput input,DemoDb db,CancellationToken ct)=>{
+        admin.MapPost("/categories/{id:int}",async Task<IResult> (int id,CategoryInput input,WorkspaceDb db,CancellationToken ct)=>{
             if(!Valid(input.Name))return Results.BadRequest();
             var name=input.Name!.Trim();
             if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Name={name} AND Id<>{id}").AnyAsync(ct))return Results.Conflict();
             var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoCategories SET Name={name} WHERE Id={id}",ct);
             return changed==0?Results.NotFound():Results.NoContent();
         });
-        admin.MapPost("/fields/{id:int}",async Task<IResult> (int id,FieldEdit input,DemoDb db,CancellationToken ct)=>{
+        admin.MapPost("/fields/{id:int}",async Task<IResult> (int id,FieldEdit input,WorkspaceDb db,CancellationToken ct)=>{
             if(!Valid(input.Label))return Results.BadRequest();
-            var current=await db.Database.SqlQuery<DemoCatalog.FieldRow>($"SELECT Id,CategoryId,Label,Type,Required,OptionsJson FROM DemoFieldDefinitions WHERE Id={id}").SingleOrDefaultAsync(ct);
+            var current=await db.Database.SqlQuery<WorkspaceCatalog.FieldRow>($"SELECT Id,CategoryId,Label,Type,Required,OptionsJson FROM DemoFieldDefinitions WHERE Id={id}").SingleOrDefaultAsync(ct);
             if(current is null)return Results.NotFound();
             var options=input.Options??[];if(options.Length>30||options.Any(x=>!Valid(x))||options.Distinct().Count()!=options.Length||(current.Type=="select"?options.Length<2:options.Length!=0))return Results.BadRequest();
             var label=input.Label!.Trim();
@@ -63,13 +63,13 @@ internal static class DemoAdministration
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoFieldDefinitions SET Label={label},Required={input.Required},OptionsJson={json} WHERE Id={id}",ct);
             return Results.NoContent();
         });
-        admin.MapPost("/services/{id:int}",async Task<IResult> (int id,ServiceInput input,DemoDb db,CancellationToken ct)=>{
+        admin.MapPost("/services/{id:int}",async Task<IResult> (int id,ServiceInput input,WorkspaceDb db,CancellationToken ct)=>{
             if(!Valid(input.Name)||input.IntervalDays is <1 or >3650)return Results.BadRequest();
             var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoServices SET Name={input.Name!.Trim()},IntervalDays={input.IntervalDays} WHERE Id={id}",ct);
             return changed==0?Results.NotFound():Results.NoContent();
         });
-        admin.MapGet("/reminder-default",async (DemoDb db,CancellationToken ct)=>new DefaultReminder(await ReminderDays(db,ct)));
-        admin.MapPost("/reminder-default",async Task<IResult> (DefaultReminder input,DemoDb db,CancellationToken ct)=>{
+        admin.MapGet("/reminder-default",async (WorkspaceDb db,CancellationToken ct)=>new DefaultReminder(await ReminderDays(db,ct)));
+        admin.MapPost("/reminder-default",async Task<IResult> (DefaultReminder input,WorkspaceDb db,CancellationToken ct)=>{
             if(input.Days is <1 or >30)return Results.BadRequest();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoAdminSettings(Id,ReminderDays) VALUES (1,{input.Days}) ON CONFLICT(Id) DO UPDATE SET ReminderDays=excluded.ReminderDays",ct);
             return Results.NoContent();

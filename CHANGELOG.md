@@ -151,3 +151,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 30 — PerTime administration
 - Add responsive Figma-inspired dark admin panel at /admin with real database counts, activity charts, booking/status and city reports, nine database-backed management sections, CSV and catalog editing.
 - Add admin-only endpoints, default reminder preferences, role/record and connected browser acceptance tests.
+
+## Step 31 — Unified product portal
+- Present three PerTime panels through stable product routes; remove exposed sample/preview and direct-chat routes.
+- Use the workspace API namespace, retain local database compatibility, remove simulated local OTP success, add real session profile/logout and connected browser acceptance.

@@ -1,5 +1,5 @@
 <section class="connected" dir="rtl">
-  <p class="hint">دموی متصل به دیتابیس؛ حساب مصنوعی مشتری (09120000000). فقط اطلاعات آزمایشی ثبت کنید.</p>
+
   <button type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
   @if(busy()){<p role="status">در حال دریافت یا ذخیره اطلاعات…</p>}
   @if(error()){<p role="alert">{{error()}}</p>}
@@ -32,6 +32,6 @@
           @for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}
       }@else{<p>کسب‌وکار پیدا نشد یا به این حساب تعلق ندارد.</p>}
       <a routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>
-    }@else if(page()==='booking'||page()==='appointments'){<pertime-demo-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
+    }@else if(page()==='booking'||page()==='appointments'){<pertime-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
   }
 </section>

@@ -1,4 +1,4 @@
-import { DemoCatalogApi, type NamedRow, type FieldDefinition } from '../live/demo-catalog-api';
+import { WorkspaceApi, type NamedRow, type FieldDefinition } from '../live/workspace-api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -23,11 +23,11 @@ export class AdminPreview {
  readonly route=inject(ActivatedRoute); readonly key=this.route.snapshot.data['screen'] as string;
  readonly pages=Object.entries(pages); readonly page: {title:string; fields:Field[]} | undefined = pages[this.key]; readonly data=data;
  readonly query=signal(''); readonly editing=signal<number|null>(null); readonly open=signal(false); readonly error=signal('');
- private readonly api=inject(DemoCatalogApi);
+ private readonly api=inject(WorkspaceApi);
  readonly connected=signal(false); readonly checking=signal(true); readonly busy=signal(false);
  readonly serverRows=signal<NamedRow[]>([]); readonly serverError=signal(''); readonly serverName=new FormControl('',{nonNullable:true});
  constructor(){if(this.key==='categories'||this.key==='fields')void this.detect();else this.checking.set(false);}
- private async detect(){try{const status=await this.api.status();if(status.demo===true){this.connected.set(true);await this.loadServer();}}catch{this.serverError.set('وضعیت سرور مشخص نیست.');}finally{this.checking.set(false);}}
+ private async detect(){try{const status=await this.api.status();if(status.workspace===true){this.connected.set(true);await this.loadServer();}}catch{this.serverError.set('وضعیت سرور مشخص نیست.');}finally{this.checking.set(false);}}
  async loadServer(){if(this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.serverFields.set(await this.api.get<FieldDefinition[]>('/fields'));}catch{this.serverError.set('دریافت دسته‌بندی‌ها ناموفق بود.');}finally{this.busy.set(false);}}
  async addServer(){const name=this.serverName.value.trim();if(!name||name.length>120||this.busy())return;this.busy.set(true);this.serverError.set('');try{await this.api.post('/login/admin',{});await this.api.post('/categories',{name});this.serverName.reset();this.serverRows.set(await this.api.get<NamedRow[]>('/categories'));}catch{this.serverError.set('ثبت یا دریافت دسته‌بندی ناموفق بود.');}finally{this.busy.set(false);}}
  serverCategoryLabel(id:number){return this.serverRows().find(c=>c.id===id)?.name??String(id);}

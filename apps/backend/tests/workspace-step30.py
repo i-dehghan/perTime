@@ -1,7 +1,7 @@
 """Loopback Development only: database-backed admin reporting and catalog management."""
 from pathlib import Path
 import runpy
-fixture=runpy.run_path(str(Path(__file__).with_name('demo-step25.py')))
+fixture=runpy.run_path(str(Path(__file__).with_name('workspace-step25.py')))
 call=fixture['call'];admin,customer,provider,anonymous=(fixture[k] for k in ('admin','customer','provider','anonymous'))
 bid,cid,sid,fid=(fixture[k] for k in ('bid','cid','sid','fid'))
 for path in ('/admin/summary','/admin/records/users','/admin/reminder-default'):

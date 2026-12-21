@@ -1,6 +1,6 @@
 <section class="booking-panel" dir="rtl">
 <h2>{{role()==='customer'?'رزرو و نوبت‌های من':'مدیریت درخواست‌های نوبت'}}</h2>
-<p>نسخه آزمایشی؛ رزرو به صورت داخلی و بدون پیامک یا پرداخت است.</p>
+<p>رزرو نوبت پس از تأیید کسب‌وکار ثبت نهایی می‌شود.</p>
 <label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
 @if(error()){<p role="alert">{{error()}}</p>}
@@ -8,9 +8,9 @@
 @if(busy()){<p role="status">در حال دریافت یا ذخیره…</p>}
 @if(role()==='customer' && options() && businessId()!==null){
 <form (submit)="$event.preventDefault();submit()"><h3>{{editing()===null?'ثبت درخواست':'تغییر نوبت'}}</h3>
-@if(editing()===null){<label>خدمت<select [formControl]="service"><option value="">انتخاب کنید</option>@for(s of options()!.services;track s.id){<option [value]="s.id">{{s.name}}</option>}</select></label>}
+@if(editing()===null){<label>خدمت<select aria-label="خدمت" [formControl]="service"><option value="">انتخاب کنید</option>@for(s of options()!.services;track s.id){<option [value]="s.id">{{s.name}}</option>}</select></label>}
 <pertime-jalali-picker label="تاریخ شمسی" [control]="day" [min]="today" max="2100-12-31"/>
-<p>{{hoursLabel()}}</p><div class="time-row"><label>ساعت شروع <input type="time" [formControl]="start"></label><label>ساعت پایان <input type="time" [formControl]="end"></label></div>
+<p>{{hoursLabel()}}</p><div class="time-row"><label>ساعت شروع <input type="time" aria-label="ساعت شروع" [formControl]="start"></label><label>ساعت پایان <input type="time" aria-label="ساعت پایان" [formControl]="end"></label></div>
 <button type="submit" [disabled]="busy() || !day.value || !start.value || !end.value || start.value>=end.value || (editing()===null && !service.value)">ارسال درخواست</button>
 @if(editing()!==null){<button type="button" (click)="reset()">انصراف از تغییر</button>}
 </form>}

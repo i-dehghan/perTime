@@ -2,22 +2,22 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 
-internal static class DemoNotifications
+internal static class WorkspaceNotifications
 {
     private const string Customer="customer-demo";
     private const string Mobile="09120000000";
     private sealed record Preference(bool Enabled,int Days);
     private sealed record Notice(int Id,string Kind,string Action,string BusinessName,string Service,string Date,string CreatedUtc,bool IsRead);
     private sealed record Reminder(int VisitId,string BusinessName,string Service,string VisitDate,string NextDate,int Weekdays,string? OverrideDate);
-    public static async Task Initialize(DemoDb db)
+    public static async Task Initialize(WorkspaceDb db)
     {
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoNotificationPreferences (CustomerId TEXT PRIMARY KEY, Enabled INTEGER NOT NULL CHECK(Enabled IN (0,1)), Days INTEGER NOT NULL CHECK(Days BETWEEN 1 AND 30))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoNotifications (Id INTEGER PRIMARY KEY AUTOINCREMENT, Recipient TEXT NOT NULL, SourceKey TEXT NOT NULL, Kind TEXT NOT NULL, Action TEXT NOT NULL, BusinessName TEXT NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, CreatedUtc TEXT NOT NULL, IsRead INTEGER NOT NULL DEFAULT 0 CHECK(IsRead IN (0,1)), UNIQUE(Recipient,SourceKey))");
     }
     private static string Owner(ClaimsPrincipal user)=>user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    private static async Task<Preference> Preferences(DemoDb db,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Customer}").SingleOrDefaultAsync(ct)??new(true,await DemoAdministration.ReminderDays(db,ct));
+    private static async Task<Preference> Preferences(WorkspaceDb db,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Customer}").SingleOrDefaultAsync(ct)??new(true,await WorkspaceAdministration.ReminderDays(db,ct));
     private static string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
-    private static async Task Sync(DemoDb db,ClaimsPrincipal user,CancellationToken ct)
+    private static async Task Sync(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)
     {
         var owner=Owner(user);
         var isCustomer=user.IsInRole("customer");
@@ -48,7 +48,7 @@ internal static class DemoNotifications
                   """).ToListAsync(ct);
                 foreach(var row in rows)
                 {
-                    var due=DemoSchedule.Suggest(DateOnly.ParseExact(row.NextDate,"yyyy-MM-dd",CultureInfo.InvariantCulture),row.Weekdays);
+                    var due=WorkspaceSchedule.Suggest(DateOnly.ParseExact(row.NextDate,"yyyy-MM-dd",CultureInfo.InvariantCulture),row.Weekdays);
                     if(row.OverrideDate is not null&&string.CompareOrdinal(row.OverrideDate,row.VisitDate)>0)due=DateOnly.ParseExact(row.OverrideDate,"yyyy-MM-dd",CultureInfo.InvariantCulture);
                     if(due<today||due>today.AddDays(prefs.Days))continue;
                     var date=Iso(due);var key=$"reminder:{row.VisitId}:{date}";
@@ -60,14 +60,14 @@ internal static class DemoNotifications
     }
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/notifications",async (ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>await db.Database.SqlQuery<Notice>($"SELECT Id,Kind,Action,BusinessName,Service,Date,CreatedUtc,IsRead FROM DemoNotifications WHERE Recipient={Owner(user)} ORDER BY CreatedUtc DESC,Id DESC").ToListAsync(ct)).RequireAuthorization(p=>p.RequireRole("customer","provider"));
-        api.MapPost("/notifications/simulate",async (ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{await Sync(db,user,ct);return Results.NoContent();}).RequireAuthorization(p=>p.RequireRole("customer","provider"));
-        api.MapPost("/notifications/{id:int}/read",async Task<IResult> (int id,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+        api.MapGet("/notifications",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>await db.Database.SqlQuery<Notice>($"SELECT Id,Kind,Action,BusinessName,Service,Date,CreatedUtc,IsRead FROM DemoNotifications WHERE Recipient={Owner(user)} ORDER BY CreatedUtc DESC,Id DESC").ToListAsync(ct)).RequireAuthorization(p=>p.RequireRole("customer","provider"));
+        api.MapPost("/notifications/simulate",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{await Sync(db,user,ct);return Results.NoContent();}).RequireAuthorization(p=>p.RequireRole("customer","provider"));
+        api.MapPost("/notifications/{id:int}/read",async Task<IResult> (int id,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoNotifications SET IsRead=1 WHERE Id={id} AND Recipient={Owner(user)}",ct);
             return changed==0?Results.NotFound():Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer","provider"));
-        api.MapGet("/customer/reminder-preferences",async (DemoDb db,CancellationToken ct)=>await Preferences(db,ct)).RequireAuthorization(p=>p.RequireRole("customer"));
-        api.MapPost("/customer/reminder-preferences",async Task<IResult> (Preference input,DemoDb db,CancellationToken ct)=>{
+        api.MapGet("/customer/reminder-preferences",async (WorkspaceDb db,CancellationToken ct)=>await Preferences(db,ct)).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/reminder-preferences",async Task<IResult> (Preference input,WorkspaceDb db,CancellationToken ct)=>{
             if(input.Days is <1 or >30)return Results.BadRequest();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoNotificationPreferences(CustomerId,Enabled,Days) VALUES ({Customer},{input.Enabled},{input.Days}) ON CONFLICT(CustomerId) DO UPDATE SET Enabled=excluded.Enabled,Days=excluded.Days",ct);
             return Results.NoContent();

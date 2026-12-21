@@ -22,9 +22,9 @@ if (migrateIdentity)
     await database.Database.MigrateAsync();
     return;
 }
-if (builder.Configuration.GetValue<bool>("Demo:Enabled"))
+if (builder.Configuration.GetValue<bool>("Workspace:Enabled") || builder.Configuration.GetValue<bool>("Demo:Enabled"))
 {
-    await DemoHost.RunAsync(builder);
+    await LocalWorkspaceHost.RunAsync(builder);
     return;
 }
 builder.Logging.ClearProviders();

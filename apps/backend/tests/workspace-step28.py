@@ -2,7 +2,7 @@
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 import runpy
-fixture=runpy.run_path(str(Path(__file__).with_name('demo-step25.py')))
+fixture=runpy.run_path(str(Path(__file__).with_name('workspace-step25.py')))
 call,session=fixture['call'],fixture['session']
 provider,customer,admin,anonymous=(fixture[k] for k in ('provider','customer','admin','anonymous'))
 bid,other,sid=(fixture[k] for k in ('bid','other','sid'))
@@ -59,7 +59,7 @@ import urllib.request
 import urllib.error
 def reserve(_):
     opener=session();call(opener,'/login/customer',{})
-    req=urllib.request.Request('http://127.0.0.1:5080/api/v1/demo'+route,data=json.dumps(payload(tomorrow,'16:00','17:00')).encode(),headers={'Content-Type':'application/json','X-PerTime-Demo':'1'})
+    req=urllib.request.Request('http://127.0.0.1:5080/api/v1/workspace'+route,data=json.dumps(payload(tomorrow,'16:00','17:00')).encode(),headers={'Content-Type':'application/json','X-PerTime-Workspace':'1'})
     try:
         with opener.open(req,timeout=15) as response:return response.code
     except urllib.error.HTTPError as error:return error.code

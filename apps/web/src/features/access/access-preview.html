@@ -29,11 +29,13 @@
         }
       </div>
       @if (demoReady()) {
-        <button class="primary" type="button" [disabled]="demoBusy()" (click)="demoLogin()">ورود آزمایشی بدون پیامک</button>
-        @if (demoError()) { <p role="alert">{{demoError()}}</p> }
+        <p>ورود محلی توسعه؛ سرویس احراز هویت سازمانی هنوز فعال نشده است.</p>
+        <button class="primary" type="button" [disabled]="demoBusy()" (click)="demoLogin()">ورود به محیط توسعه</button>
+
       } @else {
-        <button class="primary" type="submit" [disabled]="phone.invalid">ورود</button>
+        <button class="primary" type="submit" [disabled]="phone.invalid">دریافت کد ورود</button>
       }
+      @if (demoError()) { <p role="alert">{{demoError()}}</p> }
     </form>
   }
 
@@ -44,7 +46,7 @@
         <h1>تأیید کد ورود</h1>
         <p>
           @if (visiblePhone) {
-            کد ۴ رقمی ارسال شده به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
+            کد ۴ رقمی مربوط به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
           } @else {
             کد ۴ رقمی را وارد کنید.
           }
@@ -76,16 +78,16 @@
       </div>
       @switch (confirmation()) {
         @case ('matched') {
-          <p role="status">کد آزمایشی تأیید شد.</p>
+          <p role="status">ورود انجام شد.</p>
           @if (role === 'customer') {
-            <a [routerLink]="['/customer/home']">ورود به پیش‌نمایش داشبورد</a>
+            <a [routerLink]="['/customer/home']">ورود به داشبورد</a>
           }
         }
         @case ('mismatch') {
-          <p role="alert">کد آزمایشی واردشده درست نیست.</p>
+          <p role="alert">کد واردشده درست نیست.</p>
         }
         @case ('unavailable') {
-          <p role="status">تأیید آزمایشی فقط در پیش‌نمایش محلی در دسترس است.</p>
+          <p role="status">سرویس تأیید کد هنوز فعال نیست.</p>
         }
       }
     </form>

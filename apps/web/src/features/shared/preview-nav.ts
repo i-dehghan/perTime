@@ -3,12 +3,12 @@ import { RouterLink } from '@angular/router';
 
 type Tab={key:string;label:string;icon:string};
 const home:Tab={key:'home',label:'خانه',icon:'M3 10 12 3l9 7v11h-6v-7H9v7H3z'};
-const messages:Tab={key:'messages',label:'گفتگو',icon:'M3 4h18v13H9l-6 4z'};
+const messages:Tab={key:'notifications',label:'اعلان‌ها',icon:'M3 4h18v13H9l-6 4z'};
 const profile:Tab={key:'profile',label:'پروفایل',icon:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2'};
 const customerTabs:Tab[]=[
   {key:'home',label:'خانه',icon:'M3 8 12 2l9 6-2 12H5z M9 15q3 3 6 0'},
   {key:'businesses',label:'کسب‌وکارها',icon:'M12 21a9 9 0 1 1 9-9 M12 6v6l4 2 M15 16v6l6-3z'},
-  {key:'messages',label:'گفتگو',icon:'M14 4a8 8 0 1 0-5 15l-4 2 1-5 M14 10a6 6 0 0 1 6 8l2 3-4-1a6 6 0 1 1-4-10z'},
+  {key:'notifications',label:'اعلان‌ها',icon:'M14 4a8 8 0 1 0-5 15l-4 2 1-5 M14 10a6 6 0 0 1 6 8l2 3-4-1a6 6 0 1 1-4-10z'},
   {key:'profile',label:'پروفایل',icon:'M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 19c0-4 4-6 8-6s8 2 8 6c0 3-16 3-16 0z'},
 ];
 const providerTabs:Tab[]=[home,{key:'clients',label:'مشتریان',icon:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M3 21v-3a6 6 0 0 1 12 0v3 M17 4a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 5v2'},{key:'requests',label:'درخواست‌ها',icon:'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5'},messages,profile];

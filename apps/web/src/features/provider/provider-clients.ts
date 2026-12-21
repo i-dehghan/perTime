@@ -1,4 +1,4 @@
-import { DemoCatalogApi, type NamedRow, type ServiceRow, type FieldDefinition, type VisitRow, toServiceVisit } from '../live/demo-catalog-api';
+import { WorkspaceApi, type NamedRow, type ServiceRow, type FieldDefinition, type VisitRow, toServiceVisit } from '../live/workspace-api';
 import type { Client } from '../design-preview/provider-client-model';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -28,7 +28,7 @@ export class ProviderClientsPreview {
   readonly businessId=signal<number|null>(null);
   readonly busy=signal(false);
   readonly ready=signal(false);
-  private readonly api=inject(DemoCatalogApi);
+  private readonly api=inject(WorkspaceApi);
   constructor(){void this.initialize();}
   async initialize(){try{this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));const selected=Number(this.route.snapshot.queryParamMap.get('businessId'))||this.api.selectedBusinessId;if(selected!==null&&this.businesses().some(b=>b.id===selected))await this.selectBusiness(selected);else if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);}catch{this.providerError.set('دریافت کسب‌وکار ناموفق بود.');}}
   async selectBusiness(id:number){if(this.busy())return;this.busy.set(true);this.ready.set(false);this.businessId.set(id);this.api.selectedBusinessId=id;this.clients.set([]);this.clientVisits.set([]);this.clientId.set(null);this.visitClient.reset();this.providerEditId.set(null);try{const base='/businesses/'+id;const [clients,visits,services,categories,fields]=await Promise.all([this.api.get<Client[]>(base+'/customer-records'),this.api.get<VisitRow[]>(base+'/customer-visits'),this.api.get<ServiceRow[]>(base+'/services'),this.api.get<NamedRow[]>('/categories'),this.api.get<FieldDefinition[]>('/fields')]);this.clients.set(clients.map(c=>({...c,confirmed:false})));this.clientVisits.set(visits.map(toServiceVisit));this.catalogFields.set(fields);this.catalogServices.set(services);this.catalogCategories.set(categories);this.chooseVisitCategory('');this.ready.set(true);this.providerError.set('');const requested=Number(this.route.snapshot.queryParamMap.get('clientId'));if(this.key==='clients'&&this.clients().some(c=>c.id===requested))this.openClient(requested);}catch{this.providerError.set('دریافت اطلاعات ناموفق بود.');}finally{this.busy.set(false);}}
@@ -64,8 +64,8 @@ export class ProviderClientsPreview {
   persianDate(value:string){if(!value)return 'تعیین نشده';const d=parseDay(value);return d?this.formatDate(d):'تاریخ نامعتبر';}
   openProviderPanel(panel:'list'|'add'|'confirm'|'detail'|'visit'|'history'){this.providerError.set('');this.notice.set('');this.providerPanel.set(panel);}
   startAddClient(){this.clientName.reset();this.clientMobile.reset();this.consent.reset();this.openProviderPanel('add');}
-  prepareClient(){const mobile=canonicalMobile(this.clientMobile.value);if(!mobile||!this.clientName.value.trim()){this.providerError.set('نام و شماره موبایل معتبر وارد کنید.');return;}if(this.clients().some(c=>c.mobile===mobile)){this.providerError.set('این شماره در فهرست نمونه موجود است.');return;}this.openProviderPanel('confirm');}
-  async confirmClient(){const mobile=canonicalMobile(this.clientMobile.value);const name=this.clientName.value.trim();if(!mobile||!name||!this.consent.value||!this.ready()||this.busy())return;this.busy.set(true);try{const result=await this.api.post(this.base()+'/customer-records',{name,mobile}) as {id:number};this.clients.update(c=>[...c,{id:result.id,name,mobile,confirmed:false}]);this.openClient(result.id);this.notice.set('مشتری آزمایشی ذخیره شد.');}catch{this.providerError.set('ذخیره مشتری ناموفق بود؛ شماره تکراری یا خطای ارتباط.');}finally{this.busy.set(false);}}
+  prepareClient(){const mobile=canonicalMobile(this.clientMobile.value);if(!mobile||!this.clientName.value.trim()){this.providerError.set('نام و شماره موبایل معتبر وارد کنید.');return;}if(this.clients().some(c=>c.mobile===mobile)){this.providerError.set('این شماره در فهرست مشتریان موجود است.');return;}this.openProviderPanel('confirm');}
+  async confirmClient(){const mobile=canonicalMobile(this.clientMobile.value);const name=this.clientName.value.trim();if(!mobile||!name||!this.consent.value||!this.ready()||this.busy())return;this.busy.set(true);try{const result=await this.api.post(this.base()+'/customer-records',{name,mobile}) as {id:number};this.clients.update(c=>[...c,{id:result.id,name,mobile,confirmed:false}]);this.openClient(result.id);this.notice.set('مشتری ذخیره شد.');}catch{this.providerError.set('ذخیره مشتری ناموفق بود؛ شماره تکراری یا خطای ارتباط.');}finally{this.busy.set(false);}}
 
   openClient(id:number){if(!this.clients().some(c=>c.id===id))return;this.clientId.set(id);this.openProviderPanel('detail');}
   clientLabel(id:number){return this.clients().find(c=>c.id===id)?.name??'مشتری نامشخص';}

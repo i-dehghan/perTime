@@ -1,17 +1,17 @@
 import { Component,computed,inject,input,signal,OnInit } from '@angular/core';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DemoCatalogApi,NamedRow,ServiceRow } from '../live/demo-catalog-api';
+import { WorkspaceApi,NamedRow,ServiceRow } from '../live/workspace-api';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { isoDay,parseDay,jalaliFormat } from '../design-preview/jalali-date';
 interface Booking {id:number;businessId:number;businessName:string;serviceId:number;service:string;date:string;start:string;end:string;status:string;customerName:string}
 interface WorkDay {enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}
 interface Options {services:ServiceRow[];schedule:{days:WorkDay[];holidays:string[]}}
-@Component({selector:'pertime-demo-booking-panel',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./demo-booking-panel.html',styles:[`:host{display:block}.booking-panel{display:grid;gap:.75rem}.booking-panel article{border:1px solid #d5e0e0;border-radius:12px;padding:.7rem;display:grid;gap:.5rem}.booking-panel button,.booking-panel input,.booking-panel select{font:inherit;border:1px solid #9bb9b8;border-radius:8px;padding:.55rem;color:inherit;background:transparent}.booking-panel button:disabled{opacity:.5}.booking-panel label{display:grid;gap:.3rem}.time-row{display:flex;flex-wrap:wrap;gap:.5rem}.time-row>*{flex:1;min-width:0}.booking-panel p{margin:0}.booking-panel p[role=alert]{color:#b43e30}`]})
-export class DemoBookingPanel implements OnInit {
+@Component({selector:'pertime-booking-panel',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./booking-panel.html',styles:[`:host{display:block}.booking-panel{display:grid;gap:.75rem}.booking-panel article{border:1px solid #d5e0e0;border-radius:12px;padding:.7rem;display:grid;gap:.5rem}.booking-panel button,.booking-panel input,.booking-panel select{font:inherit;border:1px solid #9bb9b8;border-radius:8px;padding:.55rem;color:inherit;background:transparent}.booking-panel button:disabled{opacity:.5}.booking-panel label{display:grid;gap:.3rem}.time-row{display:flex;flex-wrap:wrap;gap:.5rem}.time-row>*{flex:1;min-width:0}.booking-panel p{margin:0}.booking-panel p[role=alert]{color:#b43e30}`]})
+export class BookingPanel implements OnInit {
  readonly role=input.required<'customer'|'provider'>();
  readonly initialBusinessId=input<string|null>(null);
- private readonly api=inject(DemoCatalogApi);
+ private readonly api=inject(WorkspaceApi);
  readonly businesses=signal<NamedRow[]>([]);readonly businessId=signal<number|null>(null);
  readonly bookings=signal<Booking[]>([]);readonly options=signal<Options|null>(null);
  readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');

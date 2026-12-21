@@ -1,9 +1,8 @@
-import { DemoCatalogApi, NamedRow, ServiceRow } from '../live/demo-catalog-api';
+import { WorkspaceApi, NamedRow, ServiceRow } from '../live/workspace-api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { jalaliFormat,parseDay } from '../design-preview/jalali-date';
-import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { previewData } from '../shared/preview-catalog';
@@ -16,7 +15,7 @@ import type { GeoPoint } from './iran-map-model';
 
 @Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,NgTemplateOutlet],templateUrl:'./preview-setup.html'})
 export class PreviewSetup {
-  private readonly api=inject(DemoCatalogApi);
+  private readonly api=inject(WorkspaceApi);
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
   readonly key=this.route.snapshot.data['screen'] as string;
@@ -56,13 +55,13 @@ export class PreviewSetup {
     this.mode.set('loading');this.error.set('');
     try{
       const status=await this.api.status();
-      if(!status.demo){this.mode.set('preview');return;}
+      if(!status.workspace){this.mode.set('error');this.error.set('سرویس کسب‌وکار در دسترس نیست.');return;}
       this.businesses.set(await this.api.get<NamedRow[]>('/businesses'));
       this.serverCategories.set(await this.api.get<NamedRow[]>('/categories'));
       this.mode.set('demo');
       const selected=this.api.selectedBusinessId;
       if(selected!==null&&this.businesses().some(b=>b.id===selected))await this.selectBusiness(selected);else if(this.businesses().length===1)await this.selectBusiness(this.businesses()[0].id);
-    }catch(error){if(error instanceof HttpErrorResponse&&error.status===404){this.mode.set('preview');return;}this.mode.set('error');this.error.set('دریافت اطلاعات ناموفق بود. ورود خدمات‌دهنده و اتصال سرور را بررسی کنید.');}
+    }catch(error){this.mode.set('error');this.error.set('دریافت اطلاعات ناموفق بود. ورود خدمات‌دهنده و اتصال سرور را بررسی کنید.');}
   }
   async selectBusiness(id:number|null){
     if(this.busy())return;

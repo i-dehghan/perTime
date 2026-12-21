@@ -1,4 +1,4 @@
-import { DemoCatalogApi, type NamedRow, type ServiceRow } from './demo-catalog-api';
+import { WorkspaceApi, type NamedRow, type ServiceRow } from './workspace-api';
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +9,7 @@ interface Visit { id: number; service: string; date: string; intervalDays: numbe
 interface Preference { weekdays: number; enabled: boolean }
 @Component({selector:'pertime-live-demo', imports:[FormsModule, RouterLink], templateUrl:'./live-demo.html', styleUrl:'./live-demo.scss'})
 export class LiveDemo {
-  private readonly catalog = inject(DemoCatalogApi);
+  private readonly catalog = inject(WorkspaceApi);
   readonly categories=signal<NamedRow[]>([]);
   readonly businesses=signal<NamedRow[]>([]);
   readonly clients=signal<NamedRow[]>([]);
@@ -37,8 +37,8 @@ export class LiveDemo {
   async addService(){const id=this.businessId();if(id===null||this.categoryId===null||!Number.isInteger(this.serviceInterval)||this.serviceInterval<1||this.serviceInterval>3650)return;await this.run(async()=>{await this.catalog.post(`/businesses/${id}/services`,{name:this.serviceName.trim(),categoryId:this.categoryId,intervalDays:this.serviceInterval});this.serviceName='';this.saved.set('خدمت ثبت شد.');await this.loadBusiness(id);});}
   categoryLabel(id:number){return this.categories().find(c=>c.id===id)?.name??'—';}
   private readonly http = inject(HttpClient);
-  private readonly base = '/api/v1/demo';
-  private readonly headers = new HttpHeaders({'X-PerTime-Demo':'1'});
+  private readonly base = '/api/v1/workspace';
+  private readonly headers = new HttpHeaders({'X-PerTime-Workspace':'1'});
   readonly role = signal<Role | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');

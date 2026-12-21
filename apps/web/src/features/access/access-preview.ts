@@ -1,4 +1,4 @@
-import { DemoCatalogApi } from '../live/demo-catalog-api';
+import { WorkspaceApi } from '../live/workspace-api';
 import { Location } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -12,14 +12,6 @@ const codeLength = 4;
 const resendDelaySeconds = 120;
 const minutesFormat = new Intl.NumberFormat('fa-IR');
 const secondsFormat = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 });
-
-function createLocalPreviewCode(): string {
-  const loopback = ['localhost', '127.0.0.1', '[::1]'];
-  if (!loopback.includes(globalThis.location.hostname)) return '';
-
-  const digits = globalThis.crypto.getRandomValues(new Uint16Array(codeLength));
-  return Array.from(digits, (digit) => String(digit % 10)).join('');
-}
 
 function normalizeDigits(value: string): string {
   return value.replace(/[۰-۹٠-٩]/g, (digit) => {
@@ -35,7 +27,7 @@ function normalizeDigits(value: string): string {
   styleUrl: './access-preview.scss',
 })
 export class AccessPreview {
-  private readonly api = inject(DemoCatalogApi);
+  private readonly api = inject(WorkspaceApi);
   protected readonly demoReady = signal(false);
   protected readonly demoBusy = signal(false);
   protected readonly demoError = signal('');
@@ -47,11 +39,11 @@ export class AccessPreview {
   protected readonly screen = this.route.snapshot.data['screen'] as Screen;
   protected readonly assets = assets;
   protected readonly path = ['/', this.role];
-  private previewCode = this.screen === 'code' ? createLocalPreviewCode() : '';
+
   private readonly destroyRef = inject(DestroyRef);
   private resendTimer: ReturnType<typeof setInterval> | undefined;
   protected readonly confirmation = signal<'matched' | 'mismatch' | 'unavailable' | null>(null);
-  protected readonly code = signal(this.previewCode);
+  protected readonly code = signal('');
   protected readonly remainingSeconds = signal(resendDelaySeconds);
   protected readonly countdown = computed(() => {
     const remaining = this.remainingSeconds();
@@ -71,8 +63,8 @@ export class AccessPreview {
   protected readonly visiblePhone = this.phone.value;
 
   constructor() {
-    if (this.screen === 'login') void this.api.status().then(status => this.demoReady.set(status.demo === true)).catch(() => this.demoReady.set(false));
-    if (this.previewCode) this.startResendCountdown();
+    if (this.screen === 'login') void this.api.status().then(status => this.demoReady.set(status.workspace === true)).catch(() => this.demoReady.set(false));
+
     this.destroyRef.onDestroy(() => clearInterval(this.resendTimer));
   }
 
@@ -86,7 +78,7 @@ export class AccessPreview {
       if (session.role !== this.role) throw new Error('Role mismatch');
       await this.router.navigate(['/', this.role, 'home']);
     } catch {
-      this.demoError.set('ورود آزمایشی ناموفق بود. دوباره تلاش کنید.');
+      this.demoError.set('ورود ناموفق بود. دوباره تلاش کنید.');
     } finally {
       this.demoBusy.set(false);
     }
@@ -101,13 +93,7 @@ export class AccessPreview {
     }[this.screen];
   }
 
-  protected goToCode(event: SubmitEvent): void {
-    event.preventDefault();
-    if (this.phone.valid) {
-      void this.router.navigate(['/', this.role, 'code'], { state: { phone: this.phone.value } });
-    }
-  }
-
+  protected goToCode(event: SubmitEvent): void {event.preventDefault();this.demoError.set('سرویس ارسال کد ورود هنوز فعال نیست.');}
   protected onCodeInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = normalizeDigits(input.value).replace(/[^0-9]/g, '').slice(0, codeLength);
@@ -116,38 +102,8 @@ export class AccessPreview {
     this.confirmation.set(null);
   }
 
-  protected previewConfirmation(event: SubmitEvent): void {
-    event.preventDefault();
-    if (this.code().length !== codeLength) return;
-
-    if (!this.previewCode) {
-      this.confirmation.set('unavailable');
-      return;
-    }
-
-    this.confirmation.set(this.code() === this.previewCode ? 'matched' : 'mismatch');
-  }
-
-  protected resendPreviewCode(): void {
-    if (this.remainingSeconds() !== 0 || !this.previewCode) return;
-
-    this.previewCode = createLocalPreviewCode();
-    this.code.set(this.previewCode);
-    this.confirmation.set(null);
-    this.startResendCountdown();
-  }
-
-  private startResendCountdown(): void {
-    clearInterval(this.resendTimer);
-    const deadline = Date.now() + resendDelaySeconds * 1000;
-    this.remainingSeconds.set(resendDelaySeconds);
-    this.resendTimer = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      this.remainingSeconds.set(remaining);
-      if (remaining === 0) clearInterval(this.resendTimer);
-    }, 250);
-  }
-
+  protected previewConfirmation(event: SubmitEvent): void {event.preventDefault();this.confirmation.set('unavailable');}
+  protected resendPreviewCode(): void {this.confirmation.set('unavailable');}
   private readPhone(): string {
     const state = this.location.getState() as { phone?: unknown } | null;
     return typeof state?.phone === 'string' ? state.phone : '';

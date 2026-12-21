@@ -6,13 +6,13 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
-BASE = 'http://127.0.0.1:5080/api/v1/demo'
+BASE = 'http://127.0.0.1:5080/api/v1/workspace'
 
 def session():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 def call(opener, path, body=None, expected=200):
-    req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), headers={'Content-Type':'application/json','X-PerTime-Demo':'1'})
+    req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(), headers={'Content-Type':'application/json','X-PerTime-Workspace':'1'})
     try:
         response = opener.open(req, timeout=10)
     except urllib.error.HTTPError as error:

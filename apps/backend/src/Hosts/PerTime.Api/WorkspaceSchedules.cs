@@ -3,14 +3,14 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 
-internal static class DemoWorkSchedules
+internal static class WorkspaceSchedules
 {
     internal sealed record Day(bool Enabled,string Start,string End,bool Second,string Start2,string End2);
     internal sealed record Schedule(Day[] Days,string[] Holidays);
-    public static Task<int> Initialize(DemoDb db) => db.Database.ExecuteSqlRawAsync(
+    public static Task<int> Initialize(WorkspaceDb db) => db.Database.ExecuteSqlRawAsync(
         "CREATE TABLE IF NOT EXISTS DemoWorkSchedules (BusinessId INTEGER PRIMARY KEY REFERENCES DemoBusinesses(Id), ScheduleJson TEXT NOT NULL)");
     internal static Schedule Empty() => new(Enumerable.Range(0,7).Select(_=>new Day(false,"09:00","13:00",false,"15:00","18:00")).ToArray(),[]);
-    internal static async Task<Schedule> Read(DemoDb db,int id,CancellationToken ct)
+    internal static async Task<Schedule> Read(WorkspaceDb db,int id,CancellationToken ct)
     {
         var json=await db.Database.SqlQuery<string>($"SELECT ScheduleJson AS Value FROM DemoWorkSchedules WHERE BusinessId={id}").SingleOrDefaultAsync(ct);
         return json is null?Empty():JsonSerializer.Deserialize<Schedule>(json)??Empty();
@@ -29,14 +29,14 @@ internal static class DemoWorkSchedules
         return day.Enabled&&(Contains(day.Start,day.End,start,end)||(day.Second&&Contains(day.Start2,day.End2,start,end)));
     }
     private static bool Contains(string from,string until,string start,string end)=>string.CompareOrdinal(from,start)<=0&&string.CompareOrdinal(end,until)<=0;
-    private static Task<bool> Owns(DemoDb db,int id,ClaimsPrincipal user,CancellationToken ct) => db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={user.FindFirstValue(ClaimTypes.NameIdentifier)}").AnyAsync(ct);
+    private static Task<bool> Owns(WorkspaceDb db,int id,ClaimsPrincipal user,CancellationToken ct) => db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={user.FindFirstValue(ClaimTypes.NameIdentifier)}").AnyAsync(ct);
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/businesses/{id:int}/work-schedule",async Task<IResult> (int id,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+        api.MapGet("/businesses/{id:int}/work-schedule",async Task<IResult> (int id,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(!await Owns(db,id,user,ct))return Results.NotFound();
             return Results.Ok(await Read(db,id,ct));
         }).RequireAuthorization(p=>p.RequireRole("provider"));
-        api.MapPost("/businesses/{id:int}/work-schedule",async Task<IResult> (int id,Schedule input,ClaimsPrincipal user,DemoDb db,CancellationToken ct)=>{
+        api.MapPost("/businesses/{id:int}/work-schedule",async Task<IResult> (int id,Schedule input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(!await Owns(db,id,user,ct))return Results.NotFound();
             if(!Valid(input))return Results.BadRequest();
             var json=JsonSerializer.Serialize(input with {Holidays=input.Holidays.Order().ToArray()});

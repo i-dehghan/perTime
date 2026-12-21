@@ -1,11 +1,11 @@
 <main dir="rtl" [class.provider]="role==='provider'" [class.customer-cards]="role==='customer'">
   @if(role==='customer'&&key==='businesses'){
-    <header class="directory-top"><a class="directory-brand" routerLink="/customer/home"><img src="figma/logo-mark.png" alt="" width="32" height="32">پرتایم</a><a class="directory-mail" routerLink="/customer/messages" [attr.aria-label]="unread().length?'پیام‌های خوانده‌نشده نمونه':'پیام‌ها'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg>@if(unread().length){<span class="unread-dot" aria-hidden="true"></span>}</a></header>
+    <header class="directory-top"><a class="directory-brand" routerLink="/customer/home"><img src="figma/logo-mark.png" alt="" width="32" height="32">پرتایم</a><a class="directory-mail" routerLink="/customer/notifications" aria-label="اعلان‌ها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg></a></header>
     <h1 class="directory-heading">{{screen.title}}</h1>
   }@else{
     <header><a class="back" [routerLink]="backPath" [queryParams]="businessQuery()" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a><h1>{{screen.title}}</h1><img src="figma/logo-mark.png" alt="پرتایم" width="32" height="32"></header>
   }
-  <p class="preview">نسخه آزمایشی؛ بخش‌های متصل و پیش‌نمایش در همین صفحه مشخص می‌شوند.</p>
+
   @switch (screen.kind) {
     @case ('intro') { <pertime-preview-setup/> }
     @case ('dashboard') { <pertime-provider-operations/> }

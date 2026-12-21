@@ -1,10 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { DemoBookingPanel } from '../shared/demo-booking-panel';
+import { BookingPanel } from '../shared/booking-panel';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { RouterLink } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
-import { DemoCatalogApi } from '../live/demo-catalog-api';
+import { WorkspaceApi } from '../live/workspace-api';
 import { isInCurrentWeek } from './business-directory-model';
 import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
@@ -15,16 +14,16 @@ interface CustomerData { businesses:Business[]; visits:History[] }
 // Keep the static design preview separate from the connected demo.
 export class CustomerConnection {
   readonly mode=signal<'loading'|'preview'|'connected'|'error'>('loading');
-  private readonly api=inject(DemoCatalogApi);
+  private readonly api=inject(WorkspaceApi);
   constructor(){void this.detect();}
-  async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.demo?'connected':'preview');}catch(error){this.mode.set(error instanceof HttpErrorResponse&&error.status===404?'preview':'error');}}
+  async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.workspace?'connected':'error');}catch(error){this.mode.set('error');}}
 }
 
-@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,DemoBookingPanel],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
+@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
 export class CustomerConnected {
   readonly page=input.required<string>();
   readonly businessId=input<string|null>(null);
-  private readonly api=inject(DemoCatalogApi);
+  private readonly api=inject(WorkspaceApi);
   readonly data=signal<CustomerData>({businesses:[],visits:[]});
   readonly busy=signal(false);
   readonly error=signal('');
