@@ -15,7 +15,7 @@ internal static class DemoNotifications
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoNotifications (Id INTEGER PRIMARY KEY AUTOINCREMENT, Recipient TEXT NOT NULL, SourceKey TEXT NOT NULL, Kind TEXT NOT NULL, Action TEXT NOT NULL, BusinessName TEXT NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, CreatedUtc TEXT NOT NULL, IsRead INTEGER NOT NULL DEFAULT 0 CHECK(IsRead IN (0,1)), UNIQUE(Recipient,SourceKey))");
     }
     private static string Owner(ClaimsPrincipal user)=>user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    private static async Task<Preference> Preferences(DemoDb db,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Customer}").SingleOrDefaultAsync(ct)??new(true,3); // existing preview default
+    private static async Task<Preference> Preferences(DemoDb db,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Customer}").SingleOrDefaultAsync(ct)??new(true,await DemoAdministration.ReminderDays(db,ct));
     private static string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
     private static async Task Sync(DemoDb db,ClaimsPrincipal user,CancellationToken ct)
     {

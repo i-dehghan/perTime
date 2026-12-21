@@ -1,0 +1,47 @@
+import { Component,computed,inject,signal } from '@angular/core';
+import { ActivatedRoute,RouterLink } from '@angular/router';
+import { FormControl,ReactiveFormsModule } from '@angular/forms';
+import { DemoCatalogApi,NamedRow,FieldDefinition } from '../live/demo-catalog-api';
+import { splitOptions } from '../shared/preview-catalog-model';
+import { parseDay,jalaliFormat } from '../design-preview/jalali-date';
+interface Row{id:number;name:string;detail:string;status:string;date:string}
+interface Series{date:string;visits:number;bookings:number}
+interface Count{label:string;total:number}
+interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
+@Component({selector:'pertime-admin-panel',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./admin-panel.html',styleUrl:'./admin-panel.scss'})
+export class AdminPanel {
+ private readonly api=inject(DemoCatalogApi);
+ readonly key=inject(ActivatedRoute).snapshot.data['screen'] as string;
+ readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'}];
+ readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
+ readonly state=signal<'loading'|'login'|'ready'|'error'>('loading');readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');
+ readonly summary=signal<Summary|null>(null);readonly records=signal<Row[]>([]);readonly categories=signal<NamedRow[]>([]);readonly fields=signal<FieldDefinition[]>([]);
+ readonly query=signal('');readonly navQuery=signal('');readonly nav=computed(()=>this.pages.filter(p=>p.title.includes(this.navQuery())));
+ readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
+ readonly shownCategories=computed(()=>this.categories().filter(r=>this.search(r.name)));readonly shownFields=computed(()=>this.fields().filter(r=>this.search(r.label)));
+ readonly editing=signal<number|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl(3,{nonNullable:true});
+ readonly number=new Intl.NumberFormat('fa-IR');readonly status:Record<string,string>={pending:'در انتظار',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده',registered:'ثبت شده',customer:'مشتری',created:'درخواست جدید',rescheduled:'تغییر نوبت',due:'موعد مراجعه'};
+ constructor(){void this.load();}
+ link(key:string){return key==='dashboard'?'/admin':'/admin/'+key;}
+ date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
+ label(v:string){return this.status[v]??v;}
+ categoryName(id:number){return this.categories().find(c=>c.id===id)?.name??'—';}
+ async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.demo){this.state.set('error');this.error.set('سرویس مدیریت هنوز در این محیط فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
+ async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{await this.api.post('/login/admin',{});this.state.set('ready');await this.refresh();}catch{this.error.set('ورود مدیر ناموفق بود.');}finally{this.busy.set(false);}}
+ private async refresh(){if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
+ async mutate(path:string,body:object){if(this.busy()||this.state()!=='ready')return;this.busy.set(true);this.error.set('');this.notice.set('');try{await this.api.post(path,body);await this.refresh();this.reset();this.notice.set('تغییرات ذخیره شد.');}catch{this.error.set('ذخیره ناموفق بود؛ مقادیر و ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}}
+ reset(){this.editing.set(null);this.name.setValue('');this.options.setValue('');this.required.setValue(false);}
+ editCategory(r:NamedRow){this.editing.set(r.id);this.name.setValue(r.name);}
+ editField(r:FieldDefinition){this.editing.set(r.id);this.name.setValue(r.label);this.category.setValue(String(r.categoryId));this.type.setValue(r.type);this.required.setValue(r.required);this.options.setValue(r.options.join('، '));}
+ editService(r:Row){this.editing.set(r.id);this.name.setValue(r.name);this.interval.setValue(Number(r.status));}
+ saveCategory(){const name=this.name.value.trim();if(name)void this.mutate(this.editing()===null?'/categories':'/admin/categories/'+this.editing(),{name});}
+ saveField(){const label=this.name.value.trim(),options=this.type.value==='select'?splitOptions(this.options.value):[],categoryId=Number(this.category.value);if(!label||!categoryId)return;void this.mutate(this.editing()===null?'/fields':'/admin/fields/'+this.editing(),{label,categoryId,type:this.type.value,required:this.required.value,options});}
+ saveService(){if(this.editing()!==null&&this.name.value.trim()&&this.interval.value>=1&&this.interval.value<=3650)void this.mutate('/admin/services/'+this.editing(),{name:this.name.value.trim(),intervalDays:this.interval.value});}
+ saveSettings(){if(Number.isInteger(this.days.value)&&this.days.value>=1&&this.days.value<=30)void this.mutate('/admin/reminder-default',{days:this.days.value});}
+ readonly metrics=computed(()=>{const s=this.summary();return s?[{label:'مشتریان ثبت‌شده',value:s.customers,icon:'metric-users',key:'users'},{label:'کسب‌وکارها',value:s.businesses,icon:'metric-features',key:'businesses'},{label:'مراجعات',value:s.visits,icon:'views',key:'visits'},{label:'درخواست‌های نوبت',value:s.bookings,icon:'signups',key:'bookings'}]:[];});
+ readonly donutGradient=computed(()=>{const s=this.summary();if(!s?.bookings)return '#26314f';const colors:Record<string,string>={pending:'#cb3cff',accepted:'#00c2ff',rejected:'#7e89ac',cancelled:'#7f25fb'};let offset=0;const segments=s.statuses.map(c=>{const start=offset;offset+=180*c.total/s.bookings;return (colors[c.label]??'#aeb9e1')+' '+start+'deg '+offset+'deg';});return 'conic-gradient(from 270deg at 50% 100%,'+segments.join(',')+',transparent 180deg)';});
+ readonly maxValue=computed(()=>Math.max(1,...(this.summary()?.series??[]).flatMap(d=>[d.visits,d.bookings])));
+ points(kind:'visits'|'bookings'){const arr=this.summary()?.series??[];return arr.map((d,i)=>`${20+i*100},${190-d[kind]/this.maxValue()*155}`).join(' ');}
+ percent(n:number,total:number){return total?Math.round(n/total*100):0;}
+ export(){const rows:Row[]=this.key==='dashboard'?this.summary()?.recent??[]:this.key==='categories'?this.shownCategories().map(r=>({id:r.id,name:r.name,detail:'',status:'',date:''})):this.key==='fields'?this.shownFields().map(r=>({id:r.id,name:r.label,detail:this.categoryName(r.categoryId),status:r.type,date:''})):this.visible();const safe=(v:unknown)=>'"'+String(v??'').replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'"';const csv='\ufeff'+['شناسه,عنوان,کسب‌وکار,وضعیت,تاریخ',...rows.map(r=>[r.id,r.name,r.detail,this.label(r.status),r.date].map(safe).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pertime-'+this.key+'.csv';a.click();URL.revokeObjectURL(url);}
+}

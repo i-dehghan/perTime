@@ -38,6 +38,7 @@ internal static class DemoHost
             await DemoWorkSchedules.Initialize(db);
             await DemoBookings.Initialize(db);
             await DemoNotifications.Initialize(db);
+            await DemoAdministration.Initialize(db);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoPreferences (Id INTEGER PRIMARY KEY, Weekdays INTEGER NOT NULL, Enabled INTEGER NOT NULL)");
         }
         app.UseAuthentication(); app.UseAuthorization();
@@ -46,6 +47,7 @@ internal static class DemoHost
         DemoWorkSchedules.Map(api);
         DemoBookings.Map(api);
         DemoNotifications.Map(api);
+        DemoAdministration.Map(api);
         api.MapPost("/login/{role}", async Task<IResult> (string role, HttpContext ctx) => {
             if (role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
             var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, role + "-demo"), new Claim(ClaimTypes.Role, role) }, CookieAuthenticationDefaults.AuthenticationScheme);

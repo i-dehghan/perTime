@@ -26,7 +26,7 @@ type ConnectionStatus = 'checking' | 'ready' | 'degraded' | 'unavailable';
         <a routerLink="/live-demo">نسخه متصل به سرور</a>
         <a routerLink="/customer">نمای مشتری</a>
         <a routerLink="/provider">نمای کسب‌وکار</a>
-        <a routerLink="/admin-preview">پیش‌نمایش مدیریت</a>
+        <a routerLink="/admin">پنل مدیریت</a>
       </nav>
     </main>
   `,
@@ -114,6 +114,16 @@ const routes: Routes = [
   { path: 'provider/contacts', data: { role: 'provider', screen: 'contacts' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'provider/chat', data: { role: 'provider', screen: 'chat' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'provider/scanner', data: { role: 'provider', screen: 'scanner' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
+  { path: 'admin', data: { screen: 'dashboard' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/users', data: { screen: 'users' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/businesses', data: { screen: 'businesses' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/categories', data: { screen: 'categories' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/services', data: { screen: 'services' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/fields', data: { screen: 'fields' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/visits', data: { screen: 'visits' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/bookings', data: { screen: 'bookings' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/notifications', data: { screen: 'notifications' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/settings', data: { screen: 'settings' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin-preview', data: { screen: 'dashboard' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
   { path: 'admin-preview/users', data: { screen: 'users' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
   { path: 'admin-preview/businesses', data: { screen: 'businesses' }, loadComponent: () => import('./features/admin/admin-preview').then(m => m.AdminPreview) },
