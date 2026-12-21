@@ -100,11 +100,12 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
     operations.Accounts.AddRange(account, provider, owner, administrator);
     operations.AccountRoles.Add(new AccountRole{AccountId=administrator.Id,Role="admin"});
     operations.AccountRoles.Add(new AccountRole { AccountId = owner.Id, Role = "provider" });
-    var category = new ServiceCategory { Id = Guid.NewGuid(), Name = "Synthetic category" };
+    var rootCategory=new ServiceCategory{Id=Guid.NewGuid(),Name="Synthetic main category"};
+    var category = new ServiceCategory { Id = Guid.NewGuid(), Name = "Synthetic category",ParentId=rootCategory.Id };
     var grantedRelation = new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Synthetic account", ConsentState = "granted", ConsentedUtc = DateTimeOffset.UtcNow, CreatedUtc = DateTimeOffset.UtcNow };
     var service = new BusinessService { Id = allowedService, BusinessId = allowedBusiness, CategoryId = category.Id, Name = "Synthetic service", IntervalDays = 30 };
     var date = DateOnly.FromDateTime(DateTime.UtcNow);
-    operations.AddRange(category,
+    operations.AddRange(rootCategory,category,
         new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CategoryId=category.Id, CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = otherBusiness, OwnerAccountId = provider.Id, Name = "Other business", CreatedUtc = DateTimeOffset.UtcNow },
@@ -174,13 +175,27 @@ try
 
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
-    Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category", "Only granted customer businesses visible with actual category");
+    Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category"&&customerBusinesses[0].MainCategoryName=="Synthetic main category", "Only granted customer businesses visible with actual category and main category");
     var customerPhotoPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/photo";
     var ownerPhotoPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/photo";
     Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Absent photo returns not found");
     Check((await client.GetAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/photo")).StatusCode==HttpStatusCode.NotFound&&
         (await client.GetAsync(operationsRoot+$"/customer/businesses/{otherBusiness}/photo")).StatusCode==HttpStatusCode.NotFound,"Existing pending/revoked photos denied");
     Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(12,12,SKEncodedImageFormat.Jpeg),"image/jpeg"))).StatusCode==HttpStatusCode.Forbidden,"Customer photo upload denied");
+    var mutePath=operationsRoot+$"/customer/businesses/{allowedBusiness}/reminder-enabled";
+    client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
+    Check((await client.PostAsJsonAsync(mutePath,new{enabled=false})).StatusCode==HttpStatusCode.Forbidden,"Mute requires write header");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/reminder-enabled",new{enabled=false})).StatusCode==HttpStatusCode.NotFound,"Pending mute denied");
+    Check((await client.PostAsJsonAsync(mutePath,new{enabled=false})).StatusCode==HttpStatusCode.NoContent,"Mute without a configured lead interval");
+    Check((await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/customer/businesses"))?.Single().IsMuted==true,"Scoped mute persisted in business list");
+    var mutedPref=await client.GetFromJsonAsync<DuePreferences>(operationsRoot+$"/customer/businesses/{allowedBusiness}/preferences");
+    Check(mutedPref is {Enabled:false,LeadDays:null,SmsEnabled:false},"No default lead invented; SMS opt-in off");
+    var mutedOptions=await client.GetFromJsonAsync<BookingOptions>(operationsRoot+$"/customer/businesses/{allowedBusiness}/booking-options");
+    Check(mutedOptions is {IsMuted:true,WorkIntervals.Count:1},"Real authorized working hours and mute state");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{allowedBusiness}/capacity-watches",new{serviceId=allowedService,date=bookingDate,start=new TimeOnly(9,0),end=new TimeOnly(10,0)})).StatusCode==HttpStatusCode.Conflict,"Muted business cannot create capacity alert");
+    Check((await client.PostAsJsonAsync(mutePath,new{enabled=true})).StatusCode==HttpStatusCode.NoContent&&
+        (await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/customer/businesses"))?.Single().IsMuted==false,"Unmute restores internal reminders without SMS");
     var savedPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/saved";
     Check(customerBusinesses?[0].IsSaved==false,"New business bookmark not implicitly saved");
     Check((await client.PostAsJsonAsync(savedPath,new{saved=true})).StatusCode==HttpStatusCode.NoContent&&
@@ -480,7 +495,7 @@ static void Check(bool condition, string description)
 
 internal sealed record Challenge(Guid ChallengeId);
 internal sealed record Profile(string Role);
-internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false);
+internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false,string? MainCategoryName=null,bool IsMuted=false);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery
 {

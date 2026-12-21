@@ -13,9 +13,10 @@ public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenan
         var relationship = await tenant.CustomerRelationships(account).Where(r => r.BusinessId == business)
             .Select(r => (Guid?)r.Id).SingleOrDefaultAsync(ct);
         if (relationship is null) return null;
-        return await db.ReminderPreferences.AsNoTracking().Where(p => p.CustomerRelationshipId == relationship)
-            .Select(p => new DuePreferences(p.Weekdays, p.Enabled, p.LeadDays,p.SmsEnabled)).SingleOrDefaultAsync(ct)
-            ?? new DuePreferences(0, true, await db.PlatformSettings.AsNoTracking().Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefaultAsync(ct));
+        var stored=await db.ReminderPreferences.AsNoTracking().Where(p => p.CustomerRelationshipId == relationship)
+            .Select(p => new DuePreferences(p.Weekdays, p.Enabled, p.LeadDays,p.SmsEnabled)).SingleOrDefaultAsync(ct);
+        var lead=stored?.LeadDays??await db.PlatformSettings.AsNoTracking().Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefaultAsync(ct);
+        return stored is null?new DuePreferences(0,true,lead):stored with {LeadDays=lead};
     }
 
     private async Task<CustomerRelationship?> LockGrantedAsync(Guid account, Guid business, CancellationToken ct)
@@ -48,6 +49,23 @@ public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenan
             """, ct);
         await tx.CommitAsync(ct);
         return DueWriteResult.Saved;
+    }
+
+    // Independent mute control preserves previous custom days and lead interval.
+    // Without an explicit preference, nullable lead continues using the platform default.
+    // Re-enabling reminders does not re-enable external SMS consent.
+    public async Task<DueWriteResult> SetReminderEnabledAsync(Guid account,Guid business,bool enabled,CancellationToken ct)
+    {
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        var relation=await LockGrantedAsync(account,business,ct);
+        if(relation is null)return DueWriteResult.NotFound;
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO pertime.reminder_preferences ("CustomerRelationshipId","Weekdays","Enabled","LeadDays","SmsEnabled")
+            VALUES ({relation.Id},0,{enabled},NULL,FALSE)
+            ON CONFLICT ("CustomerRelationshipId") DO UPDATE SET "Enabled"=EXCLUDED."Enabled",
+                "SmsEnabled"=CASE WHEN NOT EXCLUDED."Enabled" THEN FALSE ELSE reminder_preferences."SmsEnabled" END
+            """,ct);
+        await tx.CommitAsync(ct);return DueWriteResult.Saved;
     }
 
     public async Task<DueWriteResult> SaveOverrideAsync(Guid account, Guid business, Guid visit, DateOnly? date, CancellationToken ct)

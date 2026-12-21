@@ -234,7 +234,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<ServiceVisit>().WithMany().HasForeignKey(x=>x.VisitId).OnDelete(DeleteBehavior.Restrict);b.HasOne<FieldDefinition>().WithMany().HasForeignKey(x=>x.DefinitionId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ReminderPreference>(b=>{
-            b.ToTable("reminder_preferences",t=>t.HasCheckConstraint("ck_reminder_preferences","\"Weekdays\" BETWEEN 0 AND 127 AND \"LeadDays\" BETWEEN 1 AND 30"));
+            b.ToTable("reminder_preferences",t=>t.HasCheckConstraint("ck_reminder_preferences","\"Weekdays\" BETWEEN 0 AND 127 AND (\"LeadDays\" IS NULL OR \"LeadDays\" BETWEEN 1 AND 30)"));
             b.HasKey(x=>x.CustomerRelationshipId);b.HasOne<CustomerRelationship>().WithOne().HasForeignKey<ReminderPreference>(x=>x.CustomerRelationshipId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<VisitDueOverride>(b=>{

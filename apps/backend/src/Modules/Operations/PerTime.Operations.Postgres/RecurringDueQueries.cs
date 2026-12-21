@@ -50,7 +50,7 @@ public sealed class RecurringDueQueries(OperationsDbContext db, TenantScope tena
                 v.VisitedOn, v.BaseDue, v.ProviderDue,
                 Weekdays = p == null ? 0 : p.Weekdays,
                 Enabled = p == null || p.Enabled,
-                LeadDays = p == null ? db.PlatformSettings.Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefault() : p.LeadDays,
+                LeadDays = (p == null ? (int?)null : p.LeadDays) ?? db.PlatformSettings.Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefault(),
                 Override = db.DueOverrides.AsNoTracking()
                     .Where(o => o.VisitId == v.Id && o.AccountId == r.CustomerAccountId)
                     .Select(o => o.OverrideDate).SingleOrDefault()

@@ -411,6 +411,11 @@ var interest=await alertService.WatchAsync(registered.Id,watchBusiness.Id,watchS
 if(interest.BookingId==null||(await alertService.WatchAsync(registered.Id,watchBusiness.Id,watchService.Id,watchSlot,default)).BookingId!=interest.BookingId)throw new Exception("Duplicate capacity watch.");
 if(await alertService.GenerateAsync(default)!=0)throw new Exception("Alert sent for full slot.");
 if((await bookingEngine.ChangeAsync(customer.Id,false,watchBusiness.Id,reservation.BookingId.Value,"cancelled",null,default)).Outcome!=BookingOutcome.Saved)throw new Exception("Capacity slot not released.");
+if(await writes.SetReminderEnabledAsync(registered.Id,watchBusiness.Id,false,default)!=DueWriteResult.Saved||
+    await alertService.GenerateAsync(default)!=0||
+    (await alertService.ListAsync(registered.Id,watchBusiness.Id,default))?.Single().IsActive!=true||
+    await writes.SetReminderEnabledAsync(registered.Id,watchBusiness.Id,true,default)!=DueWriteResult.Saved)
+    throw new Exception("Mute should pause a capacity watch without deleting it; unmute resumes it.");
 var alerts=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
     await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
     var scoped=new TenantScope(separate);return await new CapacityAlerts(separate,scoped,new BookingEngine(separate,scoped,clock),clock).GenerateAsync(default);
@@ -455,6 +460,12 @@ db.VerifiedWalletPayments.Add(syntheticSmsReceipt);await db.SaveChangesAsync();
 if((await wallet.CreditVerifiedPaymentAsync(syntheticSmsReceipt.Id,default)).Outcome!=WalletOutcome.Saved)throw new Exception("SMS fixture funding failed.");
 if(await writes.SavePreferencesAsync(customer.Id,watchBusiness.Id,0,true,4,default,true)!=DueWriteResult.Saved||
     (await writes.PreferencesAsync(customer.Id,watchBusiness.Id,default))?.SmsEnabled!=true)throw new Exception("Explicit SMS opt-in missing.");
+if(await writes.SetReminderEnabledAsync(customer.Id,watchBusiness.Id,false,default)!=DueWriteResult.Saved||
+    (await writes.PreferencesAsync(customer.Id,watchBusiness.Id,default)) is not {Enabled:false,SmsEnabled:false,LeadDays:4}||
+    await writes.SetReminderEnabledAsync(customer.Id,watchBusiness.Id,true,default)!=DueWriteResult.Saved||
+    (await writes.PreferencesAsync(customer.Id,watchBusiness.Id,default)) is not {Enabled:true,SmsEnabled:false,LeadDays:4})
+    throw new Exception("Mute/unmute must preserve lead interval and never restore SMS consent.");
+if(await writes.SavePreferencesAsync(customer.Id,watchBusiness.Id,0,true,4,default,true)!=DueWriteResult.Saved)throw new Exception("Explicit SMS re-opt-in failed.");
 if(await smsOutbox.ClaimAsync(smsNotifications[0].Id,now.AddDays(-1),default)!=null)throw new Exception("SMS claimed without tariff.");
 if((await smsTariffs.SaveAsync(admin.Id,"300",default))?.AmountRial!="300"||
     (await smsTariffs.SaveAsync(admin.Id,"300",default))?.AmountRial!="300"||

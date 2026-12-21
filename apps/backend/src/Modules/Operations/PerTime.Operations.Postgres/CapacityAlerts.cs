@@ -13,6 +13,7 @@ public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,Boo
         await engine.LockAccount(customer,ct);
         var business=await engine.LockBusiness(businessId,ct);var relation=await engine.LockRelationship(customer,businessId,ct);
         if(business is null||relation is null||!await db.BusinessServices.AnyAsync(s=>s.Id==service&&s.BusinessId==businessId&&s.IsActive,ct))return new(BookingOutcome.NotFound);
+        if(await db.ReminderPreferences.AsNoTracking().AnyAsync(p=>p.CustomerRelationshipId==relation.Id&&!p.Enabled,ct))return new(BookingOutcome.Conflict);
         if(!await engine.ValidScheduleSlot(business,slot,ct))return new(BookingOutcome.Conflict);
         var active=await db.CapacityWatches.AsNoTracking().SingleOrDefaultAsync(w=>w.IsActive&&w.CustomerAccountId==customer&&w.BusinessId==businessId&&
             w.BusinessServiceId==service&&w.Date==slot.Date&&w.Start==slot.Start&&w.End==slot.End,ct);
@@ -68,6 +69,7 @@ public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,Boo
         {
             watch.IsActive=false;await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return 0;
         }
+        if(await db.ReminderPreferences.AsNoTracking().AnyAsync(p=>p.CustomerRelationshipId==watch.CustomerRelationshipId&&!p.Enabled,ct))return 0;
         var service=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==watch.BusinessServiceId&&s.BusinessId==watch.BusinessId&&s.IsActive,ct);
         if(service is null||!await engine.Available(business,watch.CustomerAccountId,new(watch.Date,watch.Start,watch.End),null,ct))return 0;
         // The alert does not book or hold the slot and is a one-shot opt-in.

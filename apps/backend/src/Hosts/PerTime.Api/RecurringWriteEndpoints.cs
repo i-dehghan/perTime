@@ -22,6 +22,12 @@ public static class RecurringWriteEndpoints
             return Result(await writes!.SavePreferencesAsync(account, businessId, request.Weekdays.Value,
                 request.Enabled.Value, request.LeadDays.Value, ct,request.SmsEnabled));
         });
+        group.MapPost("/reminder-enabled",async(Guid businessId,ReminderEnabledRequest request,HttpContext context,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
+            if(!TryResolve(context,out var account,out var writes))return Results.StatusCode(503);
+            if(request.Enabled is null)return Results.BadRequest();
+            return Result(await writes!.SetReminderEnabledAsync(account,businessId,request.Enabled.Value,ct));
+        });
         group.MapPost("/visits/{visitId:guid}/due-date", async (Guid businessId, Guid visitId, OverrideRequest request, HttpContext context, CancellationToken ct) =>
         {
             if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
@@ -45,5 +51,6 @@ public static class RecurringWriteEndpoints
     };
 
     private sealed record PreferencesRequest(int? Weekdays, bool? Enabled, int? LeadDays,bool? SmsEnabled);
+    private sealed record ReminderEnabledRequest(bool? Enabled);
     private sealed record OverrideRequest(DateOnly? OverrideDate, bool? Reset);
 }

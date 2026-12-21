@@ -9,7 +9,7 @@ type BookingId=number|string;
 interface Booking {id:BookingId;businessId:BookingId;businessName:string;serviceId:BookingId;service:string;date:string;start:string;end:string;status:string;customerName:string}
 interface CapacityWatch {id:string;businessServiceId:string;serviceName:string;date:string;start:string;end:string;isActive:boolean;fulfilledUtc:string|null}
 interface WorkDay {enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}
-interface Options {services:{id:BookingId;name:string}[];schedule:{days:WorkDay[];holidays:string[]}}
+interface Options {isMuted?:boolean;services:{id:BookingId;name:string}[];schedule:{days:WorkDay[];holidays:string[]}}
 @Component({selector:'pertime-booking-panel',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./booking-panel.html',styles:[`:host{display:block}.booking-panel{display:grid;gap:.75rem}.booking-panel article{border:1px solid #d5e0e0;border-radius:12px;padding:.7rem;display:grid;gap:.5rem}.booking-panel button,.booking-panel input,.booking-panel select{font:inherit;border:1px solid #9bb9b8;border-radius:8px;padding:.55rem;color:inherit;background:transparent}.booking-panel button:disabled{opacity:.5}.booking-panel label{display:grid;gap:.3rem}.time-row{display:flex;flex-wrap:wrap;gap:.5rem}.time-row>*{flex:1;min-width:0}.booking-panel p{margin:0}.booking-panel p[role=alert]{color:#b43e30}`]})
 export class BookingPanel implements OnInit {
  readonly role=input.required<'customer'|'provider'>();
@@ -47,9 +47,9 @@ export class BookingPanel implements OnInit {
      (await this.operations.list<OperationBooking>('/'+this.role()+'/businesses/'+encodeURIComponent(String(b.id))+'/bookings')).map(v=>({id:v.id,businessId:b.id,businessName:b.name,serviceId:v.businessServiceId,service:v.serviceName,date:v.date,start:v.start.slice(0,5),end:v.end.slice(0,5),status:v.status,customerName:v.customerName??''}))))).flat());
    if(this.role()==='provider'){this.capacity.setValue(this.businesses().find(b=>b.id===id)?.bookingCapacity??1);return;}
    if(id===null){this.options.set(null);this.watches.set([]);return;}
-   const opt=await this.operations.get<{services:{id:string;name:string}[];workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[]}>('/customer/businesses/'+encodeURIComponent(String(id))+'/booking-options');
+   const opt=await this.operations.get<{services:{id:string;name:string}[];workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[];isMuted:boolean}>('/customer/businesses/'+encodeURIComponent(String(id))+'/booking-options');
    const days=Array.from({length:7},(_,i)=>{const a=opt.workIntervals.filter(w=>w.weekday===i).sort((a,b)=>a.ordinal-b.ordinal);return {enabled:a.length>0,start:a[0]?.start.slice(0,5)??'',end:a[0]?.end.slice(0,5)??'',second:a.length>1,start2:a[1]?.start.slice(0,5)??'',end2:a[1]?.end.slice(0,5)??''};});
-   this.options.set({services:opt.services,schedule:{days,holidays:opt.holidays}});
+   this.options.set({isMuted:opt.isMuted,services:opt.services,schedule:{days,holidays:opt.holidays}});
    this.watches.set(await this.operations.get<CapacityWatch[]>('/customer/businesses/'+encodeURIComponent(String(id))+'/capacity-watches'));
  }
  async select(value:string){if(this.busy())return;this.businessId.set(value?(this.local()?Number(value):value):null);this.reset();this.options.set(null);this.error.set('');this.notice.set('');this.busy.set(true);try{await this.refresh();}catch(e){this.error.set(this.errorText(e));}finally{this.busy.set(false);}}
@@ -62,7 +62,7 @@ export class BookingPanel implements OnInit {
  async status(b:Booking,status:string){if(this.role()==='customer'){if(status==='cancelled')await this.mutate(this.local()?`/customer/bookings/${b.id}/cancel`:`/customer/businesses/${b.businessId}/bookings/${b.id}/cancel`,{},'نوبت لغو شد.');}else await this.mutate(this.local()?`/businesses/${b.businessId}/bookings/${b.id}/status`:`/provider/businesses/${b.businessId}/bookings/${b.id}/status`,{status},'وضعیت نوبت ذخیره شد.');}
  async watch(){
     const id=this.businessId(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.service.value;
-    if(this.local()||this.role()!=='customer'||id===null||!date||!start||!end||start>=end||!serviceId||this.busy())return;
+    if(this.local()||this.role()!=='customer'||this.options()?.isMuted||id===null||!date||!start||!end||start>=end||!serviceId||this.busy())return;
     await this.mutate('/customer/businesses/'+id+'/capacity-watches',{serviceId,date,start,end},'در صورت باز شدن این ظرفیت یک اعلان داخلی دریافت می‌کنید. نوبتی رزرو نشده است.');
   }
   async stopWatch(w:CapacityWatch){if(this.local()||!this.businessId()||!w.isActive)return;await this.mutate('/customer/businesses/'+this.businessId()+'/capacity-watches/'+w.id+'/stop',{},'اطلاع‌رسانی متوقف شد.');}

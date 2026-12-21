@@ -13,7 +13,7 @@
 <pertime-jalali-picker label="تاریخ شمسی" [control]="day" [min]="today" max="2100-12-31"/>
 <p>{{hoursLabel()}}</p><div class="time-row"><label>ساعت شروع <input type="time" aria-label="ساعت شروع" [formControl]="start"></label><label>ساعت پایان <input type="time" aria-label="ساعت پایان" [formControl]="end"></label></div>
 <button type="submit" [disabled]="busy() || !day.value || !start.value || !end.value || start.value>=end.value || (editing()===null && !service.value)">ارسال درخواست</button>
-@if(!local()&&editing()===null){<button type="button" [disabled]="busy()||!day.value||!start.value||!end.value||start.value>=end.value||!service.value" (click)="watch()">اگر ظرفیت باز شد اطلاع بده</button>}
+@if(!local()&&editing()===null){@if(options()?.isMuted){<p>اعلان ظرفیت برای کسب‌وکار بی‌صدا فعال نیست؛ از فهرست کسب‌وکارها یادآوری را فعال کنید.</p>}<button type="button" [disabled]="busy()||options()?.isMuted||!day.value||!start.value||!end.value||start.value>=end.value||!service.value" (click)="watch()">اگر ظرفیت باز شد اطلاع بده</button>}
 @if(editing()!==null){<button type="button" (click)="reset()">انصراف از تغییر</button>}
 </form>}
 @if(!local()&&role()==='customer'&&businessId()!==null){<h3>درخواست‌های اطلاع ظرفیت</h3>@for(w of watches();track w.id){<article><strong>{{w.serviceName}}</strong><p>{{format(w.date)}} · <bdi>{{w.start}} تا {{w.end}}</bdi></p><p>{{w.fulfilledUtc?'اطلاع‌رسانی شد':w.isActive?'در انتظار ظرفیت':'متوقف شده'}}</p>@if(w.isActive){<button [disabled]="busy()" type="button" (click)="stopWatch(w)">توقف اطلاع‌رسانی</button>}</article>}@empty{<p>درخواستی برای ظرفیت ثبت نشده.</p>}}

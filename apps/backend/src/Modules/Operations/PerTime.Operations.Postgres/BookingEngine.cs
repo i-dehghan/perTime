@@ -8,7 +8,7 @@ public sealed record BookingResult(BookingOutcome Outcome, Guid? BookingId = nul
 public sealed record BookingSlot(DateOnly Date, TimeOnly Start, TimeOnly End);
 public sealed record BookingServiceOption(Guid Id,string Name);
 public sealed record BookingInterval(int Weekday,int Ordinal,TimeOnly Start,TimeOnly End);
-public sealed record BookingOptions(int Capacity,List<BookingServiceOption> Services,List<BookingInterval> WorkIntervals,List<DateOnly> Holidays);
+public sealed record BookingOptions(int Capacity,List<BookingServiceOption> Services,List<BookingInterval> WorkIntervals,List<DateOnly> Holidays,bool IsMuted);
 
 public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, TimeProvider clock)
 {
@@ -20,7 +20,8 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
             await db.BusinessServices.AsNoTracking().Where(s => s.BusinessId == businessId && s.IsActive)
                 .OrderBy(s => s.Name).Select(s => new BookingServiceOption(s.Id,s.Name)).ToListAsync(ct),
             await db.WorkIntervals.AsNoTracking().Where(i => i.BusinessId == businessId && i.IsActive).OrderBy(i => i.Weekday).ThenBy(i => i.Ordinal).Select(i=>new BookingInterval(i.Weekday,i.Ordinal,i.Start,i.End)).ToListAsync(ct),
-            await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId && h.IsActive).Select(h=>h.Date).Order().ToListAsync(ct));
+            await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId && h.IsActive).Select(h=>h.Date).Order().ToListAsync(ct),
+            await tenant.MutedBusinesses(account).ContainsAsync(businessId,ct));
     }
 
     internal async Task LockAccount(Guid account,CancellationToken ct) =>

@@ -32,6 +32,9 @@ public sealed class TenantScope(OperationsDbContext db)
         db.CustomerSavedBusinesses.AsNoTracking().Where(s=>s.AccountId==customerId&&s.IsSaved&&
             CustomerBusinesses(customerId).Any(b=>b.Id==s.BusinessId));
 
+    public IQueryable<Guid> MutedBusinesses(Guid customerId) =>
+        CustomerRelationships(customerId).Where(r=>db.ReminderPreferences.Any(p=>p.CustomerRelationshipId==r.Id&&!p.Enabled)).Select(r=>r.BusinessId);
+
     public IQueryable<Business> CustomerBusinesses(Guid customerId) =>
         db.Businesses.AsNoTracking().Where(b => CustomerRelationships(customerId).Any(r => r.BusinessId == b.Id));
 
@@ -49,7 +52,7 @@ public sealed class TenantScope(OperationsDbContext db)
     internal IQueryable<ServiceVisit> ReminderVisits() =>
         db.Visits.AsNoTracking().Where(v => GrantedRelationships.Any(r =>
             r.Id == v.CustomerRelationshipId && r.BusinessId == v.BusinessId &&
-            (db.ReminderPreferences.Any(p => p.CustomerRelationshipId == r.Id && p.Enabled)||
+            (db.ReminderPreferences.Any(p => p.CustomerRelationshipId == r.Id && p.Enabled&&(p.LeadDays!=null||db.PlatformSettings.Any(s=>s.Id==1)))||
              !db.ReminderPreferences.Any(p=>p.CustomerRelationshipId==r.Id)&&db.PlatformSettings.Any(s=>s.Id==1))));
 
     public IQueryable<BusinessService> ProviderServices(Guid provider, Guid businessId) =>

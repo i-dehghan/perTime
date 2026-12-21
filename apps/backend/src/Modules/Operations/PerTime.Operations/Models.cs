@@ -117,7 +117,7 @@ public sealed class ReminderPreference
     public Guid CustomerRelationshipId { get; set; }
     public int Weekdays { get; set; }
     public bool Enabled { get; set; } = true;
-    public int LeadDays { get; set; }
+    public int? LeadDays { get; set; }
     public bool SmsEnabled { get; set; }
 }
 public sealed class VisitDueOverride

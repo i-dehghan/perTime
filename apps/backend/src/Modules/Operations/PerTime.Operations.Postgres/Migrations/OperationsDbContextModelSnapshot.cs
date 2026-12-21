@@ -870,7 +870,7 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("LeadDays")
+                    b.Property<int?>("LeadDays")
                         .HasColumnType("integer");
 
                     b.Property<bool>("SmsEnabled")
@@ -883,7 +883,7 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("reminder_preferences", "pertime", t =>
                         {
-                            t.HasCheckConstraint("ck_reminder_preferences", "\"Weekdays\" BETWEEN 0 AND 127 AND \"LeadDays\" BETWEEN 1 AND 30");
+                            t.HasCheckConstraint("ck_reminder_preferences", "\"Weekdays\" BETWEEN 0 AND 127 AND (\"LeadDays\" IS NULL OR \"LeadDays\" BETWEEN 1 AND 30)");
                         });
                 });
 

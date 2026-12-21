@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 
 export interface OperationBusiness {
-  id: string; name: string; categoryId: string | null; categoryName?: string | null; isSaved?: boolean; hasPhoto?: boolean; province: string; city: string; address: string; bookingCapacity: number;
+  id: string; name: string; categoryId: string | null; categoryName?: string | null; isSaved?: boolean; hasPhoto?: boolean; mainCategoryId?:string|null; mainCategoryName?:string|null; isMuted?:boolean; province: string; city: string; address: string; bookingCapacity: number;
 }
 export interface CustomerRecurring {
   businessId: string; visitId: string; serviceId: string; serviceName: string; visitedOn: string;

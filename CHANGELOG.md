@@ -315,3 +315,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Add default-off Kavenegar local-ID status lookup and durable throttling for uncertain claims, with exact positive evidence and atomic idempotent debit; no resend or ambiguous release.
 - Expose scoped latest status in the SMS wallet panel; retain unsupported/invalid/expired outcomes for investigation.
 - Add non-destructive migration and verify full release regression; beta.7 technical candidate.
+
+## Step 48D — Customer directory and reminder controls
+- Filter by actual main category and display next due date; persist mute/unmute without requiring a guessed lead.
+- Show actual weekly work hours/holidays and pause nonessential recurring/capacity alerts while muted; re-enable SMS only with explicit opt-in.
+- Non-destructive lead override migration and full regression; beta.8.
