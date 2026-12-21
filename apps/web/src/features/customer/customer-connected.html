@@ -14,7 +14,7 @@
       <p class="hint">موعدهای ثبت‌شده در تاریخچه، نه نوبت رزروشده.</p>
       <input type="search" aria-label="جستجوی موعدها" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
       @for(v of shownDue();track v.id){<article><a routerLink="/customer/details" [queryParams]="{business:v.businessId}">{{name(v.businessId)}} — {{v.service}}</a><p>{{date(v.effectiveDue)}}</p></article>}@empty{<p>موعد فعالی وجود ندارد.</p>}
-      <a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a>
+      <a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a>
     }@else if(page()==='directory'){
       <h2>کسب‌وکارهای من</h2>
       <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">

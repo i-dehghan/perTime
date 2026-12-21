@@ -82,6 +82,8 @@ const routes: Routes = [
   // PerTime step 02: interactive previews and separate Figma reference gallery.
   { path: 'figma-reference', title: 'مرجع طراحی پرتایم', loadComponent: () => import('./features/design-preview/design-preview').then(m => m.FrameGallery) },
   { path: 'customer/businesses', data: { role: 'customer', screen: 'businesses' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
+  { path: 'customer/notifications', data: { role: 'customer' }, loadComponent: () => import('./features/shared/demo-notifications').then(m => m.DemoNotifications) },
+  { path: 'provider/notifications', data: { role: 'provider' }, loadComponent: () => import('./features/shared/demo-notifications').then(m => m.DemoNotifications) },
   { path: 'customer/messages', data: { role: 'customer', screen: 'messages' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/contacts', data: { role: 'customer', screen: 'contacts' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/chat', data: { role: 'customer', screen: 'chat' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },

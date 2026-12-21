@@ -143,3 +143,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 28 — Bookings
 - Connect customer booking, change/cancel and provider approval/rejection/cancellation to persistent demo records, with availability and overlap validation.
 - Store booking transition history and cover lifecycle, isolation, conflicting slots and simultaneous requests.
+
+## Step 29 — Internal alerts and reminders
+- Add customer/provider notifications from booking events, persisted read status and configurable internal visit reminders with deduplication.
+- Add notification screens and role, preference and persistence tests.

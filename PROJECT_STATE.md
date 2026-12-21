@@ -258,3 +258,10 @@ Archive-based patch. Existing provider screens use business-scoped customer and 
 - Two additive SQLite tables and one index; existing records retained. Server role/ownership checks and no provider notes/mobile exposed to customer. Existing static design preview retained.
 - Angular production and .NET build (0 compile errors, prior SQLite advisory), Identity, 38/38 model/source checks in default and Tehran, live Step 24–28 API tests including simultaneous competing requests (one success, one conflict) passed. Browser E2E not run.
 - Next: Step 29 internal notifications, simulated reminders and durable deduplication.
+
+## Step 29 — Internal notifications and recurring visit reminders
+
+- Clean remote base 8d7fe09b29627cd1ca8831ae530095477033e4c3 verified. Internal notification screens for customer and provider; derive booking-event notifications and upcoming effective due-date reminders, persist read status and user lead-time/enable settings; explicit refresh generates idempotently. No external SMS, delivery worker or payment.
+- Two additive SQLite tables; unique recipient/source keys prevent duplicate notifications. Permission and per-business reminder enable checks preserved. Existing historical notices retained even when preferences change. The user clarified the finished product must have three branded panels with no visible demo names/routes; Stage 30 uses supplied dark Figma admin design and Stage 31 cleans product routes/labels. This stage still runs strictly in Development; it does not claim production-ready identity or PostgreSQL.
+- Angular production and .NET build (existing NU1903 advisory), Identity, 38/38 model/source checks in default and Tehran, live Step 24–29 API tests passed (Step 29 fixture fixed and rerun); no browser E2E. No Docker or Flutter.
+- Next: Stage 30 connected admin dashboard and management screens, based on the new approved Figma design.
