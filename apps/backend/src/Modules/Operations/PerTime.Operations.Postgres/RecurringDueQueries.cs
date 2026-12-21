@@ -19,6 +19,9 @@ public sealed class RecurringDueQueries(OperationsDbContext db, TenantScope tena
     public Task<List<RecurringObligation>> ForProvider(Guid accountId, Guid businessId, int skip, int take, CancellationToken ct) =>
         Read(tenant.ProviderVisits(accountId, businessId), skip, take, ct);
 
+    internal Task<List<RecurringObligation>> ForWorker(int skip, int take, CancellationToken ct) =>
+        Read(tenant.ReminderVisits(), skip, take, ct);
+
     private async Task<List<RecurringObligation>> Read(IQueryable<ServiceVisit> scopedVisits, int skip, int take, CancellationToken ct)
     {
         // Pick the latest recorded visit per relationship/service using a deterministic tie breaker.

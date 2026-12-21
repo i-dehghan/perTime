@@ -183,3 +183,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 36B — Production recurring preference changes
 - Persist customer-selected preferred weekdays, enablement and lead time plus visit override/reset through authenticated PostgreSQL APIs, locking and rechecking the granted relationship within the write transaction.
 - Connect the existing Persian preference and due-date editor; verify with HTTPS and PostgreSQL success, invalid input and revoked/pending access tests.
+
+## Step 37A — Internal reminder background worker
+- Generate persistent, deduplicated internal recurring due-date notifications with consent, preference and latest-visit checks, opt-in periodic background execution and safe retry.
+- Connect authenticated customer notification list/read state and Persian UI. Actual PostgreSQL concurrency and hosted worker checks; no external SMS.

@@ -80,3 +80,11 @@ dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
 The test uses an in-memory delivery adapter scoped to the test process and never
 sends an SMS. Production operations API integration and customer consent follow
 the next milestones.
+
+## Internal reminders
+After applying Operations migrations in an authorized environment, the internal
+worker can be explicitly enabled with `Operations__InternalReminderWorkerEnabled=true`
+and `Operations__InternalReminderIntervalSeconds` (30–86400). Default is disabled.
+It writes only internal PostgreSQL notifications for enabled, consented recurring
+preferences, using unique source keys for retry/concurrent deduplication. Never
+configure an external SMS provider until separately approved.

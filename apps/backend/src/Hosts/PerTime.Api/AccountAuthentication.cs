@@ -36,6 +36,9 @@ public static class AccountAuthentication
         services.AddScoped<TenantScope>();
         services.AddScoped<RecurringDueQueries>();
         services.AddScoped<RecurringDueWrites>();
+        services.AddScoped<InternalReminderGenerator>();
+        if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
+            services.AddHostedService<InternalReminderWorker>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
         byte[] key;
         try { key = Convert.FromBase64String(encodedKey); }

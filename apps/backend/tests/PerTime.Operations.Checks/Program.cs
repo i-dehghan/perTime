@@ -108,6 +108,20 @@ if(RecurringDue.Suggest(new DateOnly(2024,2,29),1 << (int)DayOfWeek.Saturday)!=n
    RecurringDue.Effective(new DateOnly(2024,2,29),new DateOnly(2024,3,2),new DateOnly(2024,2,28))!=new DateOnly(2024,3,2))
     throw new Exception("Calendar boundary or invalid override failed.");
 Console.WriteLine("Recurring latest visit, calendar, preference, override, role and consent checks passed.");
+// Only due, enabled, granted preferences create internal notifications.
+clock.Now=now.AddDays(43);
+await db.ReminderPreferences.Where(p=>p.CustomerRelationshipId==relation.Id).ExecuteUpdateAsync(set=>set.SetProperty(p=>p.Enabled,true));
+var generated = await Task.WhenAll(Enumerable.Range(0,6).Select(async _ =>
+{
+    await using var separate = new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    var scoped = new TenantScope(separate);
+    return await new InternalReminderGenerator(separate,new RecurringDueQueries(separate,scoped),scoped,clock).GenerateAsync(default);
+}));
+if(generated.Sum()!=1 || await db.Notifications.CountAsync(n=>n.Kind=="recurring_due"&&n.RecipientAccountId==customer.Id)!=1)
+    throw new Exception("Concurrent reminders were not deduplicated.");
+var worker=new InternalReminderGenerator(db,recurring,scope,clock);
+if(await worker.GenerateAsync(default)!=0)throw new Exception("Retry produced duplicate reminder.");
+Console.WriteLine("Concurrent durable internal reminder generation and retry deduplication passed.");
 await db.CustomerRelationships.Where(r=>r.Id==relation.Id).ExecuteUpdateAsync(set=>set.SetProperty(r=>r.ConsentState,"revoked"));
 if(await scope.CustomerVisits(customer.Id,b1.Id).AnyAsync() || await scope.ProviderVisits(owner.Id,b1.Id).AnyAsync())
     throw new Exception("Revocation did not hide private records.");
@@ -116,6 +130,7 @@ if (await writes.SavePreferencesAsync(customer.Id,b1.Id,0,true,4,default) != Due
     await writes.SaveOverrideAsync(customer.Id,b1.Id,newer.Id,date.AddDays(40),default) != DueWriteResult.NotFound)
     throw new Exception("Revoked customer write succeeded.");
 if((await recurring.ForCustomer(customer.Id,b1.Id,0,50,default)).Count!=0) throw new Exception("Revoked recurring obligation visible.");
+if(await worker.GenerateAsync(default)!=0)throw new Exception("Revoked reminder generated.");
 if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation deleted historical visit.");
 Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider

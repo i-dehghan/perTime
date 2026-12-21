@@ -22,6 +22,8 @@ await using (var identity = new IdentityDbContext(identityOptions)) await identi
 var allowedBusiness = Guid.NewGuid();
 var pendingBusiness = Guid.NewGuid();
 var otherBusiness = Guid.NewGuid();
+var ownNotification = Guid.NewGuid();
+var foreignNotification = Guid.NewGuid();
 await using (var operations = new OperationsDbContext(OperationsDbContext.Configure(new(), connection).Options))
 {
     await operations.Database.MigrateAsync();
@@ -44,6 +46,9 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
         service,
         new ServiceVisit { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerRelationshipId = grantedRelation.Id, BusinessServiceId = service.Id, ServiceName = service.Name, VisitedOn = date, BaseDue = date.AddDays(30), ProviderDue = date.AddDays(30), Note = "Private provider note", CreatedUtc = DateTimeOffset.UtcNow });
     operations.AccountRoles.Add(new AccountRole { AccountId = provider.Id, Role = "provider" });
+    operations.Notifications.AddRange(
+        new Notification{Id=ownNotification,RecipientAccountId=account.Id,BusinessId=allowedBusiness,SourceKey="fixture:1",Kind="recurring_due",Message="Synthetic reminder",CreatedUtc=DateTimeOffset.UtcNow},
+        new Notification{Id=foreignNotification,RecipientAccountId=provider.Id,BusinessId=otherBusiness,SourceKey="fixture:2",Kind="recurring_due",Message="Other reminder",CreatedUtc=DateTimeOffset.UtcNow});
     operations.AccountRoles.Add(new AccountRole { AccountId = account.Id, Role = "customer" });
     await operations.SaveChangesAsync();
 }
@@ -60,7 +65,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints();
 await app.StartAsync();
 try
 {
@@ -107,6 +112,13 @@ try
     Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{otherBusiness}/visits")).StatusCode == HttpStatusCode.NotFound, "Revoked business inaccessible");
     Check((await client.GetAsync(operationsRoot + "/provider/businesses")).StatusCode == HttpStatusCode.Forbidden, "Customer cannot use provider endpoints");
     Check((await client.GetAsync(operationsRoot + "/customer/businesses?size=101")).StatusCode == HttpStatusCode.BadRequest, "Pagination bounded");
+    var notesPath=operationsRoot+"/customer/notifications";
+    var notices=await client.GetStringAsync(notesPath);
+    Check(notices.Contains(ownNotification.ToString())&&!notices.Contains(foreignNotification.ToString()),"Only recipient notifications visible");
+    Check((await client.PostAsJsonAsync(notesPath+$"/{foreignNotification}/read",new{})).StatusCode==HttpStatusCode.NotFound,"Other recipient notification not writable");
+    Check((await client.PostAsJsonAsync(notesPath+$"/{ownNotification}/read",new{})).StatusCode==HttpStatusCode.NoContent,"Mark notification read");
+    var noticeRows=await client.GetFromJsonAsync<NoticeResult[]>(notesPath);
+    Check(noticeRows?.Single().ReadUtc is not null,"Read state persisted");
     var preferencesPath = operationsRoot + $"/customer/businesses/{allowedBusiness}/preferences";
     var pendingPrefs = operationsRoot + $"/customer/businesses/{pendingBusiness}/preferences";
     Check((await client.PostAsJsonAsync(pendingPrefs,new {weekdays=1,enabled=true,leadDays=4})).StatusCode == HttpStatusCode.NotFound, "Pending preference writes denied");
@@ -170,6 +182,7 @@ static void Check(bool condition, string description)
 internal sealed record Challenge(Guid ChallengeId);
 internal sealed record Profile(string Role);
 internal sealed record BusinessResult(Guid Id);
+internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery
 {
     private string? code;
