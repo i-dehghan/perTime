@@ -1,0 +1,59 @@
+name: pertime-release
+services:
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_DB: pertime
+      POSTGRES_USER: pertime
+      POSTGRES_PASSWORD: ${PERTIME_POSTGRES_PASSWORD:?Set a release PostgreSQL password outside Git}
+    volumes:
+      - release-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pertime", "-d", "pertime"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  app:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+    image: pertime:release-candidate
+    ports:
+      - "127.0.0.1:${PERTIME_HTTPS_PORT:-8443}:8443"
+    environment:
+      ConnectionStrings__PerTime: ${PERTIME_CONNECTION_STRING:?Set a PostgreSQL connection using postgres as host}
+      Identity__OtpKey: ${PERTIME_OTP_KEY:?Set a Base64 OTP signing key outside Git}
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /run/pertime/tls.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${PERTIME_TLS_PASSWORD:?Set the certificate password outside Git}
+      # External vendor activation deliberately disabled; credentials never embedded.
+      Kavenegar__OtpEnabled: "false"
+      Operations__InternalReminderWorkerEnabled: "false"
+    volumes:
+      - "${PERTIME_TLS_PFX:?Set path to a readable TLS certificate}:/run/pertime/tls.pfx:ro"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+  migrate-identity:
+    image: pertime:release-candidate
+    profiles: ["migration"]
+    command: ["--migrate-identity"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__PerTime: ${PERTIME_CONNECTION_STRING:?Set a PostgreSQL connection}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  migrate-operations:
+    image: pertime:release-candidate
+    profiles: ["migration"]
+    command: ["--migrate-operations"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__PerTime: ${PERTIME_CONNECTION_STRING:?Set a PostgreSQL connection}
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  release-postgres-data:

@@ -69,13 +69,22 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/openapi/v1.json", "PerTime API v1");
     });
 
-    var previewPath = app.Configuration["Preview:WebRoot"];
-    if (!string.IsNullOrWhiteSpace(previewPath))
-    {
-        app.Environment.WebRootFileProvider = new PhysicalFileProvider(Path.GetFullPath(previewPath));
-        app.UseDefaultFiles();
-        app.UseStaticFiles();
-    }
+}
+
+// Serve the built Angular PWA from the same HTTPS origin. The old local configuration
+// remains development-only; production requires an explicit built web root.
+var webRoot=app.Configuration["Web:Root"] ?? (app.Environment.IsDevelopment()?app.Configuration["Preview:WebRoot"]:null);
+if(!string.IsNullOrWhiteSpace(webRoot))
+{
+    var fullPath=Path.GetFullPath(webRoot);
+    if(!File.Exists(Path.Combine(fullPath,"index.html")))
+        throw new InvalidOperationException("The configured PerTime web root must contain the built application.");
+    app.Environment.WebRootFileProvider=new PhysicalFileProvider(fullPath);
+    app.UseDefaultFiles();
+    app.UseStaticFiles(new StaticFileOptions{OnPrepareResponse=context=>{
+        if(context.File.Name is "index.html" or "ngsw.json" or "ngsw-worker.js" or "manifest.webmanifest")
+            context.Context.Response.Headers.CacheControl="no-cache";
+    }});
 }
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

@@ -125,3 +125,10 @@ without dropping or deleting data, and stores synthetic screenshots in
 `PERTIME_TEST_ARTIFACTS` (or its default temporary directory). External SMS and
 payment are never activated by the suite. A real failure exits nonzero; no
 unsupported or unexecuted suite is treated as passed.
+
+## Release container and CI
+
+See [release infrastructure](docs/deployment/RELEASE_INFRASTRUCTURE.md) for the
+pinned multi-stage image, separate release Compose configuration, explicit
+migration jobs, HTTPS certificate and secret configuration. No images are
+published and no production environment is deployed automatically.
