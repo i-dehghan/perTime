@@ -12,6 +12,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<BusinessSubscription> BusinessSubscriptions=>Set<BusinessSubscription>();
     public DbSet<VerifiedWalletPayment> VerifiedWalletPayments=>Set<VerifiedWalletPayment>();
     public DbSet<SmsWalletEntry> SmsWalletEntries=>Set<SmsWalletEntry>();
+    public DbSet<SupportTicket> SupportTickets=>Set<SupportTicket>();
+    public DbSet<SupportMessage> SupportMessages=>Set<SupportMessage>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
@@ -92,6 +94,24 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>new{x.BusinessId,x.Sequence}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.SourceId}).IsUnique();
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<VerifiedWalletPayment>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.VerifiedPaymentId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<SupportTicket>(b=>{
+            b.ToTable("support_tickets",t=>{
+                t.HasCheckConstraint("ck_support_ticket_role","\"RequesterRole\" IN ('customer','provider')");
+                t.HasCheckConstraint("ck_support_ticket_status","\"Status\" IN ('open','in_progress','resolved','closed')");
+                t.HasCheckConstraint("ck_support_ticket_dates","\"UpdatedUtc\" >= \"CreatedUtc\"");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.RequesterRole).HasMaxLength(16);b.Property(x=>x.Subject).HasMaxLength(160).IsRequired();b.Property(x=>x.Status).HasMaxLength(20);
+            b.HasIndex(x=>new{x.RequesterAccountId,x.RequesterRole,x.RequestId}).IsUnique();b.HasIndex(x=>new{x.Status,x.UpdatedUtc});
+            b.HasOne<AccountRole>().WithMany().HasForeignKey(x=>new{x.RequesterAccountId,x.RequesterRole}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<SupportMessage>(b=>{
+            b.ToTable("support_messages",t=>t.HasCheckConstraint("ck_support_message_role","\"ActorRole\" IN ('customer','provider','admin')"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.ActorRole).HasMaxLength(16);b.Property(x=>x.Body).HasMaxLength(4000).IsRequired();
+            b.HasIndex(x=>new{x.TicketId,x.RequestId}).IsUnique();b.HasIndex(x=>new{x.TicketId,x.CreatedUtc});
+            b.HasOne<SupportTicket>().WithMany().HasForeignKey(x=>x.TicketId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<AccountRole>().WithMany().HasForeignKey(x=>new{x.ActorAccountId,x.ActorRole}).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
             b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));

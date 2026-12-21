@@ -286,6 +286,26 @@ var unknownRequest=await consent.RequestAsync(owner.Id,consentBusiness.Id,future
 var newlyRegistered=await new CustomerAccounts(db,clock).RegisterVerifiedAsync(futureMobile,"Synthetic new",default);
 if((await consent.CustomerRequestsAsync(newlyRegistered,default)).All(r=>r.RelationshipId!=unknownRequest.RelationshipId))throw new Exception("Pre-registration consent request lost.");
 Console.WriteLine("Consent pending privacy, duplicate requests, account ownership, grant, reject, revoke and pre-registration request checks passed.");
+var support=new SupportTickets(db,scope,clock);
+var ticketRequest=Guid.NewGuid();
+var ticket=await support.CreateAsync(customer.Id,"customer",null,ticketRequest,"Synthetic concern","Synthetic message",default);
+if(ticket.Outcome!=TicketOutcome.Saved||ticket.Id==null)throw new Exception("Ticket not created.");
+if((await support.CreateAsync(customer.Id,"customer",null,ticketRequest,"Synthetic concern","Synthetic message",default)).Id!=ticket.Id)
+    throw new Exception("Ticket create not idempotent.");
+if(await support.GetAsync(owner.Id,"provider",ticket.Id.Value,0,50,default)!=null||
+  (await support.ReplyAsync(owner.Id,"provider",ticket.Id.Value,Guid.NewGuid(),"Foreign reply",default)).Outcome!=TicketOutcome.NotFound)
+    throw new Exception("Direct customer-provider ticket access possible.");
+var replyId=Guid.NewGuid();
+var response=await support.ReplyAsync(admin.Id,"admin",ticket.Id.Value,replyId,"Central support response",default);
+if(response.Outcome!=TicketOutcome.Saved||(await support.ReplyAsync(admin.Id,"admin",ticket.Id.Value,replyId,"Central support response",default)).Id!=response.Id)
+    throw new Exception("Reply idempotency failed.");
+var detail=await support.GetAsync(customer.Id,"customer",ticket.Id.Value,0,50,default);
+if(detail?.Ticket.Status!="in_progress"||detail.Messages.Count!=2)throw new Exception("Ticket status/messages wrong.");
+if((await support.ChangeStatusAsync(admin.Id,"admin",ticket.Id.Value,"resolved",default)).Outcome!=TicketOutcome.Saved||
+  (await support.ChangeStatusAsync(customer.Id,"customer",ticket.Id.Value,"closed",default)).Outcome!=TicketOutcome.Saved||
+  (await support.ReplyAsync(customer.Id,"customer",ticket.Id.Value,Guid.NewGuid(),"Late",default)).Outcome!=TicketOutcome.Conflict)
+    throw new Exception("Ticket lifecycle failed.");
+Console.WriteLine("Central support, requester/admin isolation, idempotent messages and closed-state transitions passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

@@ -217,3 +217,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 42A — Kavenegar transport
 - Add Kavenegar HTTPS OTP and reminder transport with external secret configuration, vendor acknowledgement validation, safe errors/no blind retry, disabled-by-default OTP registration.
 - Test using synthetic fake HTTP handler only; real sending and wallet-reserved reminder processing not activated.
+
+## Step 44 — Central support ticketing
+- Add authenticated requester/admin ticket list, create, reply and status lifecycle with PostgreSQL audit history, access isolation and retry-safe requests.
+- Connect Persian customer/provider support and central admin support pages; no direct customer-business chat or external messages.

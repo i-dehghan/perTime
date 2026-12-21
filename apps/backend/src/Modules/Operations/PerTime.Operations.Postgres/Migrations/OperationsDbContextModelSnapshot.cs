@@ -802,6 +802,104 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.SupportMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorAccountId", "ActorRole");
+
+                    b.HasIndex("TicketId", "CreatedUtc");
+
+                    b.HasIndex("TicketId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("support_messages", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_support_message_role", "\"ActorRole\" IN ('customer','provider','admin')");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequesterAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequesterRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("Status", "UpdatedUtc");
+
+                    b.HasIndex("RequesterAccountId", "RequesterRole", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("support_tickets", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_support_ticket_dates", "\"UpdatedUtc\" >= \"CreatedUtc\"");
+
+                            t.HasCheckConstraint("ck_support_ticket_role", "\"RequesterRole\" IN ('customer','provider')");
+
+                            t.HasCheckConstraint("ck_support_ticket_status", "\"Status\" IN ('open','in_progress','resolved','closed')");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.VerifiedWalletPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1169,6 +1267,35 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasForeignKey("BusinessId", "VerifiedPaymentId")
                         .HasPrincipalKey("BusinessId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SupportMessage", b =>
+                {
+                    b.HasOne("PerTime.Operations.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.AccountRole", null)
+                        .WithMany()
+                        .HasForeignKey("ActorAccountId", "ActorRole")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SupportTicket", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PerTime.Operations.AccountRole", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterAccountId", "RequesterRole")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PerTime.Operations.VerifiedWalletPayment", b =>

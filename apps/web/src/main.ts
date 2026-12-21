@@ -69,6 +69,10 @@ const routes: Routes = [
     })),
   ),
   ...(['customer','provider'] as const).map(role => ({
+    path: role + '/support', data: {role}, title: 'پشتیبانی پرتایم',
+    loadComponent: () => import('./features/shared/support-panel').then(m => m.SupportPanel),
+  })),
+  ...(['customer','provider'] as const).map(role => ({
     path: role + '/relationships', data: {role}, title: 'ارتباط مشتری و کسب‌وکار',
     loadComponent: () => import('./features/shared/consent-panel').then(m => m.ConsentPanel),
   })),
@@ -117,6 +121,7 @@ const routes: Routes = [
   { path: 'admin/visits', data: { screen: 'visits' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/bookings', data: { screen: 'bookings' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/notifications', data: { screen: 'notifications' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/support', data: { screen: 'support' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/wallets', data: { screen: 'wallets' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/subscriptions', data: { screen: 'subscriptions' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/settings', data: { screen: 'settings' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },

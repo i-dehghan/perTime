@@ -90,7 +90,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints();
 await app.StartAsync();
 try
 {
@@ -240,6 +240,12 @@ try
     var newConsent=await client.PostAsJsonAsync(consentPath,new{mobile=consentMobile});
     var consentId=await newConsent.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Consent request missing.");
     Check(newConsent.IsSuccessStatusCode,"Pre-registration request stored");
+    var providerTicketBody=new{requestId=Guid.NewGuid(),subject="Synthetic ticket",body="Synthetic question"};
+    var ticketPath=operationsRoot+"/provider/support";
+    var ticketResponse=await client.PostAsJsonAsync(ticketPath,providerTicketBody);
+    var ticket=await ticketResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Ticket missing.");
+    Check(ticketResponse.IsSuccessStatusCode,"Provider creates support ticket");
+    Check((await client.PostAsJsonAsync(ticketPath,providerTicketBody)).IsSuccessStatusCode,"Ticket retry idempotent");
     const string adminMobile="09000000006";
     var adminChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=adminMobile});
     var adminChallenge=await adminChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Admin challenge missing");
@@ -253,6 +259,10 @@ try
     Check((await client.PostAsJsonAsync(grantsPath,grantBody)).IsSuccessStatusCode,"Identical grant retry");
     var subscriptions=await client.GetFromJsonAsync<SubscriptionView[]>(grantsPath);
     Check(subscriptions?.Length==1&&subscriptions[0].State=="active","Single active subscription");
+    var centralTicket=adminRoot+$"/support/{ticket.Id}";
+    Check((await client.GetAsync(centralTicket)).IsSuccessStatusCode,"Central admin sees ticket");
+    Check((await client.PostAsJsonAsync(centralTicket+"/messages",new{requestId=Guid.NewGuid(),body="Central reply"})).IsSuccessStatusCode,"Admin replies");
+    Check((await client.PostAsJsonAsync(centralTicket+"/status",new{state="resolved"})).IsSuccessStatusCode,"Admin resolves");
     var adminWallet=await client.GetFromJsonAsync<WalletView>(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet");
     Check(adminWallet?.BalanceRial=="0","Admin sees actual wallet balance");
     Check((await client.PostAsJsonAsync(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet",new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"Admin cannot manually credit wallet");
@@ -265,7 +275,8 @@ try
     Check((await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Granted relationship appears");
     Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="revoked"})).IsSuccessStatusCode,"Customer revokes consent");
     Check(!(await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Revoked relationship hides data");
-    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet and consent checks passed.");
+    Check((await client.GetAsync(operationsRoot+$"/customer/support/{ticket.Id}")).StatusCode==HttpStatusCode.NotFound,"Other customer cannot access provider ticket");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet, consent and central support checks passed.");
 }
 finally { await app.StopAsync(); }
 

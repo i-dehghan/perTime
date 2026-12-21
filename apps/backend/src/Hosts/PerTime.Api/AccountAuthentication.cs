@@ -44,6 +44,7 @@ public static class AccountAuthentication
         services.AddScoped<Subscriptions>();
         services.AddScoped<SmsWallet>();
         services.AddScoped<CustomerConsent>();
+        services.AddScoped<SupportTickets>();
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
             services.AddHostedService<InternalReminderWorker>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
