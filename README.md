@@ -78,8 +78,7 @@ dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
 ```
 
 The test uses an in-memory delivery adapter scoped to the test process and never
-sends an SMS. Production operations API integration and customer consent follow
-the next milestones.
+sends an SMS. It exercises real PostgreSQL-backed operations, consent and role boundaries.
 
 ## Internal reminders
 After applying Operations migrations in an authorized environment, the internal
@@ -100,3 +99,29 @@ URLs in logs, issue reports, sample configuration, or telemetry. The provider AP
 uses the key in the URL path, so exclude/redact that outbound destination from
 exported traces. No real messages have been sent by the development checks.
 See the [official SDK documentation](https://github.com/kavenegar/kavenegar-dotnet).
+
+## Full release regression (isolated PostgreSQL + Chromium)
+
+Run on an explicitly disposable loopback PostgreSQL instance; never point this
+at customer or production data. Prerequisites: pinned .NET SDK and Node, npm,
+PostgreSQL client tools, Python Playwright, Chromium, and OpenSSL. Configure the
+test role/password securely through the environment:
+
+```sh
+export PERTIME_ALLOW_DISPOSABLE_DATABASES=1
+export PGPORT=55432 PGUSER=pertime_test
+# Set PGPASSWORD securely outside source control.
+export PERTIME_CHROMIUM=/path/to/chromium
+bash apps/backend/tests/verify-release.sh
+```
+
+The runner creates uniquely named synthetic identity, operations and authentication
+databases. It performs locked restore, backend and frontend builds, PostgreSQL OTP
+and operations integrity/concurrency tests, HTTPS roles and user journeys, both
+timezone runs of the frontend model tests, and five real Chromium suites:
+customer/provider dashboard, central admin, visit/history, PWA offline/reconnect,
+and provider onboarding. It retains the disposable databases for inspection
+without dropping or deleting data, and stores synthetic screenshots in
+`PERTIME_TEST_ARTIFACTS` (or its default temporary directory). External SMS and
+payment are never activated by the suite. A real failure exits nonzero; no
+unsupported or unexecuted suite is treated as passed.

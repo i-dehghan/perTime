@@ -249,3 +249,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 49 — Product PWA installation and offline boundary
 - Make the Persian product installable with three panel shortcuts, install/reload controls and offline notice.
 - Cache only the versioned static app shell and artwork; exclude protected APIs and test offline/reconnect with the actual service worker in Chromium.
+
+## Step 50 — Full integration and browser verification
+- Add a repeatable, isolated full regression runner covering database OTP, actual PostgreSQL operation and HTTPS authorization tests, Angular build/models and five production-shaped Chromium suites.
+- Provision synthetic browser test fields through the actual API, document setup and keep temporary Python artifacts out of Git.

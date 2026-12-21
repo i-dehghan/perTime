@@ -14,3 +14,6 @@
 docs/prd/originals/
 design/assets/originals/
 .tooling/
+
+**/__pycache__/
+*.pyc

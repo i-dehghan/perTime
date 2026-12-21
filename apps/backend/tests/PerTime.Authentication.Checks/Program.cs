@@ -125,7 +125,7 @@ try
     Check((await client.GetAsync(root + "/me")).IsSuccessStatusCode, "Authenticated session");
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
-    Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness, "Only granted customer businesses visible");
+    Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category", "Only granted customer businesses visible with actual category");
     var permittedVisits = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/visits");
     Check(permittedVisits.Contains("Synthetic service") && !permittedVisits.Contains("Private provider note") && !permittedVisits.Contains("customerRelationshipId"), "Customer visits exclude private provider data");
     var recurring = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/recurring");

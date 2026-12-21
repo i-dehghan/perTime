@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Full disposable local release validation. Never use a production PostgreSQL instance.
+set -euo pipefail
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+cd "$repo"
+: "${PERTIME_ALLOW_DISPOSABLE_DATABASES:?Set this explicitly to 1 for an isolated PostgreSQL server.}"
+[[ "$PERTIME_ALLOW_DISPOSABLE_DATABASES" == 1 ]] || exit 2
+export PGHOST=127.0.0.1
+: "${PGPORT:?Set the local disposable server port.}"
+: "${PGUSER:?Set the disposable PostgreSQL role (must be able to create databases).}"
+: "${PGPASSWORD:?Set the disposable PostgreSQL password securely.}"
+: "${PERTIME_CHROMIUM:?Set path to a Chromium executable.}"
+[[ "$PGPORT" =~ ^[0-9]+$ && "$PGUSER" =~ ^[a-zA-Z0-9_]+$ ]] || exit 2
+[[ -x "$PERTIME_CHROMIUM" ]] || exit 2
+command -v psql >/dev/null; command -v createdb >/dev/null
+python3 -c 'import playwright'
+tag=$(openssl rand -hex 6)
+identity="pertime_test_identity_$tag"
+operations="pertime_test_operations_$tag"
+auth="pertime_test_auth_$tag"
+# PGPASSWORD already protects psql, while quoting semicolons and quotes for Npgsql.
+quoted_password=${PGPASSWORD//\"/\"\"}
+base="Host=127.0.0.1;Port=$PGPORT;Username=$PGUSER;Password=\"$quoted_password\""
+for database in "$identity" "$operations" "$auth"; do createdb "$database"; done
+# Databases are retained for audit/inspection; this never deletes or drops data.
+printf 'Disposable test databases: %s %s %s\n' "$identity" "$operations" "$auth"
+dotnet restore --locked-mode -m:1
+dotnet build --no-restore -m:1
+ConnectionStrings__PerTime="$base;Database=$identity" dotnet run --no-build --project apps/backend/tests/PerTime.Identity.Checks -- --postgres
+PERTIME_OPERATIONS_TEST_CONNECTION="$base;Database=$operations" dotnet run --no-build --project apps/backend/tests/PerTime.Operations.Checks
+PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
+(
+  cd apps/web
+  npm ci --no-audit --no-fund
+  npm run build
+  node --test tests/preview-models.test.mjs
+  TZ=Asia/Tehran node --test tests/preview-models.test.mjs
+)
+# Browser authentication is by ephemeral server-validated synthetic sessions, created only in the new test database.
+sql(){ psql -d "$auth" -At -v ON_ERROR_STOP=1 "$@"; }
+export PERTIME_TEST_BUSINESS
+PERTIME_TEST_BUSINESS=$(sql -c "select \"Id\" from pertime.businesses where \"Name\"='Allowed business'")
+[[ "$PERTIME_TEST_BUSINESS" =~ ^[a-zA-Z0-9-]+$ ]]
+for role in customer provider admin; do
+  case "$role" in
+    customer) account=$(sql -c "select \"Id\" from pertime.accounts where \"Mobile\"='+989000000001'");;
+    provider) account=$(sql -c "select \"OwnerAccountId\" from pertime.businesses where \"Id\"='$PERTIME_TEST_BUSINESS'");;
+    admin) account=$(sql -c "select \"Id\" from pertime.accounts where \"Mobile\"='+989000000006'");;
+  esac
+  [[ "$account" =~ ^[a-zA-Z0-9-]+$ ]]
+  token=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
+  digest=$(printf %s "$token" | sha256sum | cut -d' ' -f1 | tr a-f A-F)
+  id=$(python3 -c 'import uuid;print(uuid.uuid4())')
+  sql -c "insert into pertime.account_sessions (\"Id\",\"AccountId\",\"Role\",\"TokenDigest\",\"IssuedUtc\",\"ExpiresUtc\") values ('$id','$account','$role','$digest',now(),now()+interval '1 hour')" >/dev/null
+  export "PERTIME_TEST_${role^^}_TOKEN=$token"
+done
+scratch=$(mktemp -d)
+chmod 700 "$scratch"
+cleanup(){
+  result=$?
+  trap - EXIT
+  if [[ -n ${host_pid:-} ]]; then kill "$host_pid" 2>/dev/null || true; wait "$host_pid" 2>/dev/null || true; fi
+  # Only delete this run's generated temporary certificate/logs, never databases.
+  rm -f "$scratch/key.pem" "$scratch/cert.pem" "$scratch/cert.pfx" "$scratch/host.log"
+  rmdir "$scratch"
+  exit "$result"
+}
+trap cleanup EXIT
+pass=$(openssl rand -hex 16)
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout "$scratch/key.pem" -out "$scratch/cert.pem" >/dev/null 2>&1
+openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$scratch/cert.pem" -passout "pass:$pass"
+port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+url="https://127.0.0.1:$port"
+ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Development Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Preview__WebRoot="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll > "$scratch/host.log" 2>&1 & host_pid=$!
+for attempt in {1..30}; do
+  if curl -ksf "$url/health/ready" >/dev/null; then break; fi
+  kill -0 "$host_pid" 2>/dev/null || exit 1
+  sleep 1
+done
+curl -ksf "$url/health/ready" >/dev/null
+out="${PERTIME_TEST_ARTIFACTS:-/tmp/pertime-release-$tag}"
+mkdir -p "$out"
+python3 apps/backend/tests/dashboard-design-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out"
+PERTIME_TEST_TOKEN="$PERTIME_TEST_ADMIN_TOKEN" python3 apps/backend/tests/admin-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out" --catalog
+python3 apps/backend/tests/visits-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
+python3 apps/backend/tests/pwa-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
+PERTIME_TEST_TOKEN="$PERTIME_TEST_PROVIDER_TOKEN" python3 apps/backend/tests/provider-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
+printf 'Full release regression passed. Synthetic screenshots: %s\n' "$out"

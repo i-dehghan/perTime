@@ -17,6 +17,17 @@ field_value="Browser field "+uuid.uuid4().hex[:8]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--single-process"])
     context=browser.new_context(ignore_https_errors=True,viewport={"width":390,"height":844},locale="fa-IR",timezone_id="Asia/Tehran")
+    context.add_cookies([cookie(os.environ["PERTIME_TEST_ADMIN_TOKEN"])])
+    catalog=args.base+"/api/v1/operations/admin"
+    response=context.request.get(catalog+"/categories")
+    assert response.ok
+    category=next(c["id"] for c in response.json() if c["name"]=="Synthetic category")
+    fields=context.request.get(catalog+"/fields")
+    assert fields.ok
+    if not any(f["categoryId"]==category and f["label"]=="Browser required field" for f in fields.json()):
+        created=context.request.post(catalog+"/fields",headers={"X-PerTime-Identity":"1"},data={"categoryId":category,"label":"Browser required field","type":"text","required":True,"options":[]})
+        assert created.ok
+    context.clear_cookies()
     context.add_cookies([cookie(os.environ["PERTIME_TEST_PROVIDER_TOKEN"])])
     page=context.new_page()
     page.goto(args.base+"/#/provider/visit?businessId="+business)
