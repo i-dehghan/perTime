@@ -5,12 +5,28 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using PerTime.Identity.Postgres;
+using PerTime.Identity;
 using PerTime.Operations.Postgres;
 using PerTime.Api;
 
 var migrateIdentity = args is ["--migrate-identity"];
 var migrateOperations = args is ["--migrate-operations"];
-var builder = WebApplication.CreateBuilder(migrateIdentity || migrateOperations ? [] : args);
+var bootstrapAdmin=args is ["--bootstrap-initial-admin"];
+var builder = WebApplication.CreateBuilder(migrateIdentity || migrateOperations || bootstrapAdmin ? [] : args);
+if(bootstrapAdmin)
+{
+    if(!builder.Configuration.GetValue<bool>("Release:AllowInitialAdminBootstrap"))
+        throw new InvalidOperationException("Explicit operator approval is required for initial administrator provisioning.");
+    if(!IranianMobileNumber.TryParse(builder.Configuration["Release:InitialAdminMobile"],out var mobile))
+        throw new InvalidOperationException("An existing verified account mobile must be configured.");
+    var connection=builder.Configuration.GetConnectionString("PerTime")??throw new InvalidOperationException("Set the approved target PostgreSQL connection.");
+    await using var db=new OperationsDbContext(OperationsDbContext.Configure(new DbContextOptionsBuilder<OperationsDbContext>(),connection).Options);
+    var outcome=await new InitialAdminProvisioner(db,TimeProvider.System).BootstrapAsync(mobile!.CanonicalValue,default);
+    if(outcome is not (InitialAdminOutcome.Created or InitialAdminOutcome.AlreadyProvisioned))
+        throw new InvalidOperationException("Initial administrator provisioning refused; no role was changed.");
+    Console.WriteLine(outcome==InitialAdminOutcome.Created?"Initial administrator provisioned.":"Initial administrator already provisioned.");
+    return;
+}
 if(migrateOperations)
 {
     if(!builder.Environment.IsDevelopment())throw new InvalidOperationException("The local migration command requires Development.");

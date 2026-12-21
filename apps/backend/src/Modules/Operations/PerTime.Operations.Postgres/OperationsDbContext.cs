@@ -6,6 +6,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
 {
     public DbSet<Account> Accounts=>Set<Account>();
     public DbSet<AccountRole> AccountRoles=>Set<AccountRole>();
+    public DbSet<InitialAdminAudit> InitialAdminAudits=>Set<InitialAdminAudit>();
     public DbSet<AccountSession> AccountSessions=>Set<AccountSession>();
     public DbSet<CustomerCheckIn> CustomerCheckIns=>Set<CustomerCheckIn>();
     public DbSet<SubscriptionPlan> SubscriptionPlans=>Set<SubscriptionPlan>();
@@ -44,6 +45,11 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         m.Entity<AccountRole>(b=>{
             b.ToTable("account_roles",t=>t.HasCheckConstraint("ck_account_role","\"Role\" IN ('customer','provider','admin')"));
             b.HasKey(x=>new{x.AccountId,x.Role});b.Property(x=>x.Role).HasMaxLength(20);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<InitialAdminAudit>(b=>{
+            b.ToTable("initial_admin_audit",t=>t.HasCheckConstraint("ck_initial_admin_singleton","\"Id\" = 1"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Id).ValueGeneratedNever();
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<AccountSession>(b=>{
             b.ToTable("account_sessions",t=>t.HasCheckConstraint("ck_account_session_dates","\"ExpiresUtc\" > \"IssuedUtc\" AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\")"));

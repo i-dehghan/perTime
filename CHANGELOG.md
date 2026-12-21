@@ -286,3 +286,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 55 — Versioned beta candidate
 - Build verified production API/PWA archive version 1.0.0-beta.1 with Git source metadata, per-file digests, archive checksum and deployment instructions; publish only CI artifact, not production release.
 - Show actual authenticated profile name and masked own mobile, and actual admin name; verify profile browser flows.
+
+## Step 56 — Formal release readiness (beta.2)
+- Add one-time operator-only audited initial administrator bootstrap for an existing verified account; no public role grant or actual production provisioning.
+- Verify protected bootstrap flow on disposable PostgreSQL and publish the technical beta.2 candidate package with explicit official-release go/no-go checklist.

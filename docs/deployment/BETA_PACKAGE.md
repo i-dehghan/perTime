@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.1 — Technical release candidate
+# PerTime 1.0.0-beta.2 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -27,3 +27,24 @@ SMS activation, payment gateway and merchant credentials, explicit production
 admin provisioning, approved production environment and complete release
 acceptance remain separate gates. No SMS or financial transaction has been
 executed by the development checks. Do not expose it publicly until approved.
+
+## Initial administrator
+
+The production API never grants administrator rights through sign-up or a
+requested role during OTP verification. Once the owner has explicitly approved
+the target account and its real OTP-verified customer/provider registration, an
+authorized database operator can run the one-time bootstrap command. It accepts
+only an existing globally registered account, refuses a second administrator,
+is idempotent and stores a singleton audit. There is no public bootstrap endpoint.
+
+```sh
+# Obtain explicit approval, configure secure connection separately, and do not echo the mobile.
+# Pass these variables only to the one-shot process, not the normal app service.
+export Release__AllowInitialAdminBootstrap=true
+# Set Release__InitialAdminMobile securely to the approved, verified mobile.
+dotnet PerTime.Api.dll --bootstrap-initial-admin
+unset Release__AllowInitialAdminBootstrap Release__InitialAdminMobile
+```
+
+Actual administrator provisioning against production is not performed by
+development or CI. The regression uses only synthetic fixture accounts.

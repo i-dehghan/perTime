@@ -160,6 +160,14 @@ public sealed class Notification
     public DateTimeOffset? ReadUtc { get; set; }
 }
 
+/// <summary>Singleton audit for explicit one-time operator provisioning of the initial administrator.</summary>
+public sealed class InitialAdminAudit
+{
+    public int Id { get; set; }
+    public Guid AccountId { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+
 public sealed class AccountSession
 {
     public Guid Id { get; set; }

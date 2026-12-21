@@ -647,6 +647,27 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("holidays", "pertime");
                 });
 
+            modelBuilder.Entity("PerTime.Operations.InitialAdminAudit", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("initial_admin_audit", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_initial_admin_singleton", "\"Id\" = 1");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1502,6 +1523,15 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.Business", null)
                         .WithMany()
                         .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.InitialAdminAudit", b =>
+                {
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

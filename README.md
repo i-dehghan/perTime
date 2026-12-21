@@ -115,12 +115,12 @@ export PERTIME_CHROMIUM=/path/to/chromium
 bash apps/backend/tests/verify-release.sh
 ```
 
-The runner creates uniquely named synthetic identity, operations and authentication
-databases. It performs locked restore, backend and frontend builds, PostgreSQL OTP
+The runner creates uniquely named synthetic identity, operations, authentication
+and empty readiness/bootstrap databases. It performs locked restore, backend and frontend builds, PostgreSQL OTP
 and operations integrity/concurrency tests, HTTPS roles and user journeys, both
 timezone runs of the frontend model tests, and five real Chromium suites:
 customer/provider dashboard, central admin, visit/history, PWA offline/reconnect,
-and provider onboarding. It retains the disposable databases for inspection
+and provider onboarding, plus the release dependency graph and operator-only initial admin drill. It retains the disposable databases for inspection
 without dropping or deleting data, and stores synthetic screenshots in
 `PERTIME_TEST_ARTIFACTS` (or its default temporary directory). External SMS and
 payment are never activated by the suite. A real failure exits nonzero; no
@@ -132,3 +132,6 @@ See [release infrastructure](docs/deployment/RELEASE_INFRASTRUCTURE.md) for the
 pinned multi-stage image, separate release Compose configuration, explicit
 migration jobs, HTTPS certificate and secret configuration. No images are
 published and no production environment is deployed automatically.
+
+The current technical candidate and outstanding go/no-go items are documented in
+[release checklist](docs/deployment/RELEASE_GATE.md).

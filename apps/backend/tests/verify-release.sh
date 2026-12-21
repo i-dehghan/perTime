@@ -44,6 +44,7 @@ dotnet restore "$project" --locked-mode -m:1 -p:IncludeLocalWorkspace=false
 dotnet publish "$project" -c Release --no-restore -m:1 -p:IncludeLocalWorkspace=false -p:UseAppHost=false "-p:Version=$(cat VERSION)" -o "$release_dir"
 bash infrastructure/check-release-package.sh "$release_dir"
 PERTIME_READINESS_API_DLL="$release_dir/PerTime.Api.dll" PERTIME_READINESS_TEST_CONNECTION="$base;Database=$empty" bash infrastructure/check-schema-readiness.sh
+bash infrastructure/check-initial-admin.sh "$empty" "$release_dir/PerTime.Api.dll" "$base;Database=$empty"
 # Browser authentication is by ephemeral server-validated synthetic sessions, created only in the new test database.
 sql(){ psql -d "$auth" -At -v ON_ERROR_STOP=1 "$@"; }
 export PERTIME_TEST_BUSINESS
