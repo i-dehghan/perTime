@@ -356,6 +356,30 @@ if(await providerBusinesses.CategoryAsync(newProvider,profile.Id.Value,cat.Id,de
 var readProfile=await providerBusinesses.ProfileAsync(newProvider,profile.Id.Value,default);
 if(readProfile?.CategoryId!=category.Id||readProfile.FirstName!="Synthetic")throw new Exception("Business profile persistence failed.");
 Console.WriteLine("Provider registration, scoped business profile, category and service creation checks passed.");
+var link=await consent.RequestAsync(newProvider,profile.Id.Value,customer.Mobile,default);
+if(link.RelationshipId==null||(await consent.DecideAsync(customer.Id,link.RelationshipId.Value,"granted",default)).Outcome!=ConsentOutcome.Saved)throw new Exception("Visit consent fixture missing");
+var requiredField=await catalog.SaveFieldAsync(admin.Id,null,new FieldInput(category.Id.Value,"Synthetic number","number",true,[]),default);
+if(requiredField.Id==null)throw new Exception("Required field fixture missing");
+var providerVisits=new ProviderVisits(db,scope,clock);
+var visitRequest=Guid.NewGuid();var visitDay=DateOnly.FromDateTime(clock.Now.UtcDateTime);
+var visitInput=new ProductionVisitInput(null,visitRequest,link.RelationshipId.Value,newService.Id!.Value,visitDay,null,"Private visit note",[new(requiredField.Id.Value,"bad")]);
+if((await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default)).Outcome!=VisitOutcome.Invalid)throw new Exception("Invalid numeric field accepted.");
+visitInput=visitInput with {Fields=[new(requiredField.Id.Value,"۱۲۳")]};
+var registeredVisit=await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default);
+if(registeredVisit.Id==null||(await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default)).Id!=registeredVisit.Id)throw new Exception("Visit idempotency failed.");
+if((await providerVisits.SaveAsync(owner.Id,profile.Id.Value,visitInput,default)).Outcome!=VisitOutcome.NotFound)throw new Exception("Foreign provider visit write.");
+var changedField=await catalog.SaveFieldAsync(admin.Id,requiredField.Id,new FieldInput(category.Id.Value,"Synthetic number","number",false,[]),default);
+if(changedField.Id==null)throw new Exception("Catalog revision failed");
+var edited=await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput with {Id=registeredVisit.Id,RequestId=null,NextDate=visitDay.AddDays(80),Fields=[new(requiredField.Id.Value,"456")]},default);
+if(edited.Outcome!=VisitOutcome.Saved)throw new Exception("Historic field snapshot edit failed.");
+var providerHistory=await providerVisits.ProviderHistoryAsync(newProvider,profile.Id.Value,0,50,default);
+var actual=providerHistory?.Single()??throw new Exception("Visit history missing");
+if(actual.BaseDue!=visitDay.AddDays(60)||actual.NextDate!=visitDay.AddDays(80)||actual.CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456"||actual.CustomFields.Any(f=>f.Id==changedField.Id))
+    throw new Exception("Visit interval or versioned snapshots incorrect.");
+var customerHistory=await providerVisits.CustomerHistoryAsync(customer.Id,profile.Id.Value,0,50,default);
+if(customerHistory?.Single().CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456")throw new Exception("Customer field history missing");
+if(await providerVisits.CustomerHistoryAsync(registered.Id,profile.Id.Value,0,50,default)!=null)throw new Exception("Cross-customer history.");
+Console.WriteLine("Production visit registration, numeric validation, immutable field version snapshots, idempotency and scoped history passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

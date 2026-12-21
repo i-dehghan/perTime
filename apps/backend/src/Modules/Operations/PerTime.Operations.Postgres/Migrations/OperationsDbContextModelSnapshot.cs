@@ -721,6 +721,9 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<DateTimeOffset>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CreationRequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("CustomerRelationshipId")
                         .HasColumnType("uuid");
 
@@ -743,6 +746,10 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BusinessId", "BusinessServiceId");
+
+                    b.HasIndex("BusinessId", "CreationRequestId")
+                        .IsUnique()
+                        .HasFilter("\"CreationRequestId\" IS NOT NULL");
 
                     b.HasIndex("BusinessId", "ProviderDue");
 

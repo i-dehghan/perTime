@@ -7,7 +7,7 @@
       @else if(!ready()){<p role="status">{{businesses().length?'کسب‌وکار را انتخاب کنید.':'کسب‌وکاری ثبت نشده است.'}}</p><a class="action" routerLink="/provider/setup">ثبت کسب‌وکار</a>}
       @else {
       <section class="overview"><div class="ring"><strong>{{money(upcomingVisits().length)}}</strong><p>مراجعات آینده</p><p>{{date}}</p></div></section>
-      @if(local()){<a class="action" routerLink="/provider/visit" [queryParams]="{businessId:businessId()}">+ افزودن مراجعه جدید</a>}
+      <a class="action" routerLink="/provider/visit" [queryParams]="{businessId:businessId()}">+ افزودن مراجعه جدید</a>
       <div class="dashboard-stats"><a routerLink="/provider/clients" [queryParams]="{businessId:businessId()}">مشتریان <strong>{{money(clients().length)}}</strong></a><a routerLink="/provider/history" [queryParams]="{businessId:businessId()}">مجموع مراجعات <strong>{{money(clientVisits().length)}}</strong></a><a routerLink="/provider/requests">درخواست‌های در انتظار <strong>{{money(pendingBookings())}}</strong></a></div>
       <a class="menu" routerLink="/provider/notifications">اعلان‌ها</a><h2>مراجعات آینده</h2>@for(visit of upcomingVisits();track visit.id){<article class="info"><strong>{{clientLabel(visit.clientId)}}</strong><p>{{visit.service}} · {{persianDate(visit.nextDate)}}</p></article>}@empty{<p>مراجعه آینده ثبت نشده است.</p>}
       <h2>آخرین مراجعات</h2>@for(visit of recentVisits();track visit.id){<article class="info"><strong>{{clientLabel(visit.clientId)}}</strong><p>{{visit.service}} · {{persianDate(visit.date)}}</p>@for(field of visit.customFields;track field.id){@if(field.value){<p>{{field.label}}: <bdi>{{field.value}}</bdi></p>}}</article>}@empty{<p>مراجعه‌ای ثبت نشده است.</p>}

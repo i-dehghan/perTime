@@ -71,6 +71,7 @@ public sealed class FieldDefinition
 }
 public sealed class ServiceVisit
 {
+    public Guid? CreationRequestId { get; set; }
     public Guid Id { get; set; }
     public Guid BusinessId { get; set; }
     public Guid CustomerRelationshipId { get; set; }

@@ -58,7 +58,7 @@ export function validateCatalog(data:PreviewData,key:string,values:Record<string
   }
   return null;
 }
-export function validateField(field:DynamicField,raw:string):{value:string;valid:boolean}{
+export function validateField(field:Pick<DynamicField,"type"|"required"|"options">,raw:string):{value:string;valid:boolean}{
   const value=raw.trim();
   if(!value)return {value:'',valid:!field.required};
   if(field.type==='number'){

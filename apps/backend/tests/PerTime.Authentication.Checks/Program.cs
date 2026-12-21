@@ -90,7 +90,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints(); app.MapProviderBusinessEndpoints(); app.MapVisitEndpoints();
 await app.StartAsync();
 try
 {
@@ -206,6 +206,15 @@ try
     var owned = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/provider/businesses");
     Check(owned?.Length == 1 && owned[0].Id == allowedBusiness, "Provider sees only owned businesses");
     Check((await client.GetAsync(operationsRoot + $"/provider/businesses/{otherBusiness}/customers")).StatusCode == HttpStatusCode.NotFound, "Cross-business lookup denied");
+    var ownedCustomers=await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/customers");
+    var ownCustomerId=System.Text.Json.JsonDocument.Parse(ownedCustomers).RootElement[0].GetProperty("id").GetGuid();
+    var createVisitBody=new{requestId=Guid.NewGuid(),clientId=ownCustomerId,serviceId=allowedService,date=DateOnly.FromDateTime(DateTime.UtcNow),note="HTTP synthetic private note",fields=Array.Empty<object>()};
+    var createVisitPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/customer-visits";
+    var savedVisit=await client.PostAsJsonAsync(createVisitPath,createVisitBody);
+    Check(savedVisit.IsSuccessStatusCode,"Actual provider visit registration");
+    Check((await client.PostAsJsonAsync(createVisitPath,createVisitBody)).IsSuccessStatusCode,"Visit request retry");
+    var savedHistory=await client.GetStringAsync(createVisitPath);
+    Check(savedHistory.Contains("HTTP synthetic private note"),"Provider reads real saved visit");
     var providerVisits = await client.GetStringAsync(operationsRoot + $"/provider/businesses/{allowedBusiness}/visits");
     Check(providerVisits.Contains("Private provider note"), "Owner can see own granted customer visit");
     Check((await client.GetAsync(operationsRoot + "/customer/businesses")).StatusCode == HttpStatusCode.Forbidden, "Provider cannot use customer endpoints");

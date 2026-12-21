@@ -160,6 +160,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.BusinessServiceId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x=>new{x.BusinessId,x.ProviderDue});b.HasIndex(x=>new{x.BusinessId,x.CustomerRelationshipId,x.VisitedOn});
+            b.HasIndex(x=>new{x.BusinessId,x.CreationRequestId}).IsUnique().HasFilter("\"CreationRequestId\" IS NOT NULL");
         });
         m.Entity<VisitFieldValue>(b=>{
             b.ToTable("visit_field_values",t=>t.HasCheckConstraint("ck_snapshot_version","\"DefinitionVersion\" >= 1 AND jsonb_typeof(\"OptionsJson\") = 'array'"));

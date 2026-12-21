@@ -11,7 +11,7 @@ export interface CustomerRecurring {
   remindersEnabled: boolean; leadDays: number | null; weekdays: number; customerOverride: string | null;
 }
 export interface OperationVisit {
-  id: string; serviceName: string; visitedOn: string; baseDue: string; providerDue: string;
+  id: string; serviceName: string; visitedOn: string; baseDue: string; providerDue: string; customFields?:{id:string;label:string;value:string}[];
 }
 export interface OperationBooking {
   id: string; businessServiceId: string; serviceName: string; customerName?: string; date: string; start: string; end: string; status: string;

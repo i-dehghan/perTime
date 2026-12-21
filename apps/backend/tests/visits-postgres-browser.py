@@ -1,0 +1,41 @@
+"""Browser acceptance for real PostgreSQL visit creation and scoped customer history.
+Requires loopback synthetic host, synthetic provider/customer cookies, and fixture business."""
+import argparse, os, uuid
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+parser=argparse.ArgumentParser()
+parser.add_argument("--chromium",required=True)
+parser.add_argument("--base",default="https://127.0.0.1:5081")
+args=parser.parse_args()
+address=urlparse(args.base)
+if address.scheme!="https" or address.hostname not in ("127.0.0.1","localhost"):
+    raise SystemExit("Require loopback HTTPS synthetic host.")
+def cookie(token):
+    return {"name":"__Host-pertime-session","value":token,"url":args.base,"secure":True,"httpOnly":True,"sameSite":"Strict"}
+business=os.environ["PERTIME_TEST_BUSINESS"]
+field_value="Browser field "+uuid.uuid4().hex[:8]
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu","--single-process"])
+    context=browser.new_context(ignore_https_errors=True,viewport={"width":390,"height":844},locale="fa-IR",timezone_id="Asia/Tehran")
+    context.add_cookies([cookie(os.environ["PERTIME_TEST_PROVIDER_TOKEN"])])
+    page=context.new_page()
+    page.goto(args.base+"/#/provider/visit?businessId="+business)
+    expect(page.get_by_text("ثبت مراجعه جدید",exact=True)).to_be_visible(timeout=15000)
+    page.get_by_label("انتخاب مشتری").select_option(label="Synthetic account")
+    page.get_by_label("دسته‌بندی",exact=True).select_option(label="Synthetic category")
+    page.get_by_label("نوع خدمت",exact=True).select_option(label="Synthetic service revision")
+    page.get_by_label("Browser required field",exact=False).fill(field_value)
+    page.get_by_label("توضیحات",exact=True).fill("Browser private note")
+    page.get_by_role("button",name="ذخیره مراجعه").click()
+    expect(page.get_by_text("مراجعه ذخیره شد.",exact=True)).to_be_visible(timeout=10000)
+    expect(page.get_by_text(field_value,exact=True)).to_be_visible()
+    page.goto(args.base+"/#/provider/history?businessId="+business)
+    expect(page.get_by_text(field_value,exact=True)).to_be_visible(timeout=10000)
+    context.clear_cookies()
+    context.add_cookies([cookie(os.environ["PERTIME_TEST_CUSTOMER_TOKEN"])])
+    page.goto(args.base+"/#/customer/details?business="+business)
+    expect(page.get_by_text("Browser required field: "+field_value,exact=True)).to_be_visible(timeout=10000)
+    assert "Browser private note" not in page.locator("body").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+    browser.close()
+print("Production-shaped provider visit and customer history browser checks passed.")

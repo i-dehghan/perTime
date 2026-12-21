@@ -12,8 +12,8 @@ import { ledger, bookingRequests } from '../design-preview/preview-state';
 
 type DashboardId=number|string;
 type DashboardClient=Omit<Client,'id'>&{id:DashboardId};
-type DashboardVisit=Omit<ServiceVisit,'id'|'clientId'>&{id:DashboardId;clientId:DashboardId};
-interface ProviderOperationVisit {id:string;customerRelationshipId:string;serviceName:string;visitedOn:string;providerDue:string;note:string}
+type DashboardVisit=Omit<ServiceVisit,'id'|'clientId'|'customFields'>&{id:DashboardId;clientId:DashboardId;customFields:{id:DashboardId;label:string;value:string}[]};
+interface ProviderOperationVisit {id:string;clientId:string;service:string;date:string;nextDate:string;note:string;categoryId:string;serviceId:string;customFields:{id:DashboardId;label:string;value:string}[]}
 interface ProviderDue {visitId:string;relationshipId:string;serviceId:string;serviceName:string;visitedOn:string;effectiveDue:string}
 @Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel],templateUrl:'./provider-operations.html'})
 export class ProviderOperationsPreview {
@@ -71,9 +71,9 @@ export class ProviderOperationsPreview {
         this.pendingBookings.set(bookings.filter(b=>b.status==='pending').length);this.clients.set(clients);this.clientVisits.set(visits.map(toServiceVisit));
       }else{
         const base='/provider/businesses/'+encodeURIComponent(String(id));
-        const [clients,visits,bookings,due]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ProviderOperationVisit>(base+'/visits'),this.operations.list<{status:string}>(base+'/bookings'),this.operations.list<ProviderDue>(base+'/recurring')]);
+        const [clients,visits,bookings,due]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ProviderOperationVisit>(base+'/customer-visits'),this.operations.list<{status:string}>(base+'/bookings'),this.operations.list<ProviderDue>(base+'/recurring')]);
         this.clients.set(clients.map(c=>({id:c.id,name:c.displayName,mobile:c.mobile,confirmed:true})));
-        this.clientVisits.set(visits.map(v=>({id:v.id,clientId:v.customerRelationshipId,service:v.serviceName,date:v.visitedOn,nextDate:v.providerDue,categoryId:'',serviceId:'',customFields:[],note:v.note})));
+        this.clientVisits.set(visits);
         this.productionDue.set(due.map(v=>({id:v.visitId,clientId:v.relationshipId,service:v.serviceName,date:v.visitedOn,nextDate:v.effectiveDue,categoryId:'',serviceId:v.serviceId,customFields:[],note:''})));
         this.pendingBookings.set(bookings.filter(b=>b.status==='pending').length);
       }

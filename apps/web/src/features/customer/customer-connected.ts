@@ -11,7 +11,7 @@ import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
 type RowId=number|string;
 interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number }
-interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:number;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
+interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:RowId;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
 interface CustomerData { businesses:Business[]; visits:History[] }
 
 // Keep the static design preview separate from the connected demo.
@@ -95,11 +95,11 @@ export class CustomerConnected {
     if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
       const businessId=this.businessId()!;
       const [history,preferences]=await Promise.all([
-        this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visits'),
+        this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visit-history'),
         this.operations.get<{weekdays:number;enabled:boolean;leadDays:number|null}>('/customer/businesses/'+encodeURIComponent(businessId)+'/preferences')
       ]);
       this.preferences.set(preferences);this.preferenceDraft.set(preferences);
-      this.data.set({businesses:rows,visits:history.map(v=>due.find(r=>r.id===v.id)??{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:[]})});
+      this.data.set({businesses:rows,visits:history.map(v=>{const current=due.find(r=>r.id===v.id);return current?{...current,customFields:v.customFields??[]}:{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:v.customFields??[]};})});
     }else{
       this.data.set({businesses:rows,visits:due});
     }
