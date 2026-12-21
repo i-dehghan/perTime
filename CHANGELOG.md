@@ -206,3 +206,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 40 — Subscription plans
 - Add configurable plan catalog and time-limited, auditable admin-recorded entitlements with idempotent renewals and price/duration snapshots.
 - Connect admin plan management and provider subscription history to PostgreSQL; no arbitrary seeded prices, actual payment or business suspension.
+
+## Step 41 — SMS wallet ledger
+- Add verified-payment-only funding foundation and append-only per-business rial ledger, idempotent credits/debits, nonnegative balance, exact string-valued money and scoped audit views.
+- Connect admin/provider wallet history. No manual credit, payment gateway activation or real SMS.

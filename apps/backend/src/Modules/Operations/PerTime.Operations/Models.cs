@@ -205,3 +205,28 @@ public sealed class BusinessSubscription
     public Guid RequestId { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
 }
+
+// This receipt is persisted only by a trusted server-side payment verifier.
+// No public endpoint creates or marks a receipt verified.
+public sealed class VerifiedWalletPayment
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public string Gateway { get; set; } = "";
+    public string Reference { get; set; } = "";
+    public long AmountRial { get; set; }
+    public DateTimeOffset VerifiedUtc { get; set; }
+}
+
+public sealed class SmsWalletEntry
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public long Sequence { get; set; }
+    public string Kind { get; set; } = "";
+    public Guid SourceId { get; set; }
+    public Guid? VerifiedPaymentId { get; set; }
+    public long AmountRial { get; set; }
+    public long BalanceAfterRial { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}

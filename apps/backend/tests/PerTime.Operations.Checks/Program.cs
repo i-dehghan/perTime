@@ -240,6 +240,25 @@ clock.Now=original.EndsUtc;
 history=await subscriptions.HistoryAsync(owner.Id,bookBusiness.Id,false,default)??throw new Exception("History unavailable.");
 if(history.Single(s=>s.Id==original.Id).State!="expired"||history.Single(s=>s.Id==next.Id).State!="active")throw new Exception("Subscription boundary failed.");
 Console.WriteLine("Configurable plans, concurrent idempotent grants, snapshot renewal, expiry and access boundary passed.");
+var wallet=new SmsWallet(db,scope,clock);
+if((await wallet.CreditVerifiedPaymentAsync(Guid.NewGuid(),default)).Outcome!=WalletOutcome.NotFound)throw new Exception("Unverified credit allowed.");
+if((await wallet.DebitAsync(bookBusiness.Id,Guid.NewGuid(),1,default)).Outcome!=WalletOutcome.Insufficient)throw new Exception("Negative balance allowed.");
+var verifiedPayment=new VerifiedWalletPayment {Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,Gateway="synthetic-verifier",Reference="fixture-payment",AmountRial=1000,VerifiedUtc=clock.Now};
+db.VerifiedWalletPayments.Add(verifiedPayment);await db.SaveChangesAsync();
+var credits=await Task.WhenAll(Enumerable.Range(0,8).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new SmsWallet(separate,new TenantScope(separate),clock).CreditVerifiedPaymentAsync(verifiedPayment.Id,default);
+}));
+if(credits.Any(c=>c.Outcome!=WalletOutcome.Saved)||await db.SmsWalletEntries.CountAsync(x=>x.BusinessId==bookBusiness.Id)!=1)throw new Exception("Duplicate credit.");
+var debits=await Task.WhenAll(Enumerable.Range(0,8).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new SmsWallet(separate,new TenantScope(separate),clock).DebitAsync(bookBusiness.Id,Guid.NewGuid(),300,default);
+}));
+if(debits.Count(d=>d.Outcome==WalletOutcome.Saved)!=3||debits.Count(d=>d.Outcome==WalletOutcome.Insufficient)!=5)throw new Exception("Wallet spend race.");
+var view=await wallet.ReadAsync(owner.Id,bookBusiness.Id,false,1,50,default)??throw new Exception("Wallet unavailable.");
+if(view.BalanceRial!="100"||view.Entries.Count!=4||await wallet.ReadAsync(customer.Id,bookBusiness.Id,false,1,50,default)!=null)throw new Exception("Ledger balance or role invalid.");
+if((await wallet.DebitAsync(bookBusiness.Id,verifiedPayment.Id,1,default)).Outcome!=WalletOutcome.Conflict)throw new Exception("Conflicting idempotent source accepted.");
+Console.WriteLine("Verified-only wallet credits, idempotency, concurrent spend, nonnegative balance and owner scope passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

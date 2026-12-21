@@ -94,6 +94,7 @@ app.MapNotificationEndpoints();
 app.MapBookingEndpoints();
 app.MapCheckInEndpoints();
 app.MapSubscriptionEndpoints();
+app.MapWalletEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

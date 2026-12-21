@@ -1,0 +1,44 @@
+import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { IdentityApi } from '../access/identity-api';
+import { OperationsApi } from '../live/operations-api';
+
+interface WalletMovement {id:string;sequence:number;kind:string;amountRial:string;balanceAfterRial:string;createdUtc:string}
+interface Wallet {balanceRial:string;entries:WalletMovement[]}
+interface Business {id:string;name:string}
+@Component({selector:'pertime-wallet-panel',imports:[RouterLink],templateUrl:'./wallet-panel.html',
+ styles:[`:host{display:block;color:inherit}section{display:grid;gap:12px;padding:12px}article{display:grid;gap:8px;border:1px solid #71829a;border-radius:12px;padding:14px}select,button{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}p{margin:0}p[role=alert]{color:#e06757}`]})
+export class WalletPanel implements OnInit{
+  readonly role=input<'admin'|'provider'>('provider');
+  readonly embedded=input(false);
+  private readonly route=inject(ActivatedRoute);
+  private readonly identity=inject(IdentityApi);
+  private readonly api=inject(OperationsApi);
+  readonly businesses=signal<Business[]>([]);
+  readonly business=signal('');
+  readonly wallet=signal<Wallet|null>(null);
+  readonly busy=signal(false);
+  readonly error=signal('');
+  readonly page=signal(1);
+  readonly number=new Intl.NumberFormat('fa-IR');
+  ngOnInit(){void this.load();}
+  money(value:string){return this.number.format(BigInt(value));}
+  format(value:string){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(value));}
+  async load(){
+    if(this.busy())return;
+    this.busy.set(true);this.error.set('');
+    try{
+      const role=this.role();if((await this.identity.me()).role!==role)throw new Error('Role mismatch');
+      const businesses=role==='admin'?await this.api.get<Business[]>('/admin/subscription-businesses'):await this.api.list<Business>('/provider/businesses');
+      this.businesses.set(businesses);
+      const req=this.business()||this.route.snapshot.queryParamMap.get('businessId');
+      this.business.set(businesses.some(b=>b.id===req)?req!:businesses.length===1?businesses[0].id:'');
+      await this.refresh();
+    }catch{this.error.set('دریافت اطلاعات کیف پول ناموفق بود.');}finally{this.busy.set(false);}
+  }
+  async choose(id:string){if(this.busy())return;this.business.set(id);this.page.set(1);await this.load();}
+  async changePage(step:number){if(this.busy()||this.page()+step<1)return;this.page.update(p=>p+step);this.busy.set(true);this.error.set('');try{await this.refresh();}catch{this.error.set('دریافت تراکنش‌ها ناموفق بود.');}finally{this.busy.set(false);}}
+  private async refresh(){
+    this.wallet.set(this.business()?await this.api.get<Wallet>('/'+this.role()+'/businesses/'+encodeURIComponent(this.business())+'/sms-wallet?page='+this.page()+'&size=50'):null);
+  }
+}

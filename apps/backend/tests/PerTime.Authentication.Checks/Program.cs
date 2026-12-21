@@ -70,7 +70,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints();
 await app.StartAsync();
 try
 {
@@ -207,6 +207,11 @@ try
     var adminRoot=operationsRoot+"/admin";
     Check((await client.GetAsync(adminRoot+"/plans")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin plans");
     Check((await client.GetAsync(operationsRoot+"/provider/plans")).IsSuccessStatusCode,"Provider reads plans");
+    var walletPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/sms-wallet";
+    var emptyWallet=await client.GetFromJsonAsync<WalletView>(walletPath);
+    Check(emptyWallet?.BalanceRial=="0"&&emptyWallet.Entries.Count==0,"Actual empty wallet, no fabricated credit");
+    Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/sms-wallet")).StatusCode==HttpStatusCode.NotFound,"Cross-tenant wallet denied");
+    Check((await client.PostAsJsonAsync(walletPath,new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"No manual credit route");
     const string adminMobile="09000000006";
     var adminChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=adminMobile});
     var adminChallenge=await adminChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Admin challenge missing");
@@ -220,7 +225,10 @@ try
     Check((await client.PostAsJsonAsync(grantsPath,grantBody)).IsSuccessStatusCode,"Identical grant retry");
     var subscriptions=await client.GetFromJsonAsync<SubscriptionView[]>(grantsPath);
     Check(subscriptions?.Length==1&&subscriptions[0].State=="active","Single active subscription");
-    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR and subscription checks passed.");
+    var adminWallet=await client.GetFromJsonAsync<WalletView>(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet");
+    Check(adminWallet?.BalanceRial=="0","Admin sees actual wallet balance");
+    Check((await client.PostAsJsonAsync(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet",new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"Admin cannot manually credit wallet");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription and wallet checks passed.");
 }
 finally { await app.StopAsync(); }
 

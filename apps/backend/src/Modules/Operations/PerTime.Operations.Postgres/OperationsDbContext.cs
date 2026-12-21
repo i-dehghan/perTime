@@ -10,6 +10,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<CustomerCheckIn> CustomerCheckIns=>Set<CustomerCheckIn>();
     public DbSet<SubscriptionPlan> SubscriptionPlans=>Set<SubscriptionPlan>();
     public DbSet<BusinessSubscription> BusinessSubscriptions=>Set<BusinessSubscription>();
+    public DbSet<VerifiedWalletPayment> VerifiedWalletPayments=>Set<VerifiedWalletPayment>();
+    public DbSet<SmsWalletEntry> SmsWalletEntries=>Set<SmsWalletEntry>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
@@ -72,6 +74,23 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x=>x.PlanId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.GrantedByAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<VerifiedWalletPayment>(b=>{
+            b.ToTable("verified_wallet_payments",t=>t.HasCheckConstraint("ck_wallet_payment_amount","\"AmountRial\" > 0"));
+            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});
+            b.Property(x=>x.Gateway).HasMaxLength(80).IsRequired();b.Property(x=>x.Reference).HasMaxLength(200).IsRequired();
+            b.HasIndex(x=>new{x.Gateway,x.Reference}).IsUnique();
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<SmsWalletEntry>(b=>{
+            b.ToTable("sms_wallet_entries",t=>{
+                t.HasCheckConstraint("ck_wallet_entry_amount","\"AmountRial\" > 0 AND \"BalanceAfterRial\" >= 0 AND \"Sequence\" > 0");
+                t.HasCheckConstraint("ck_wallet_entry_kind","(\"Kind\" = 'credit' AND \"VerifiedPaymentId\" IS NOT NULL AND \"VerifiedPaymentId\" = \"SourceId\") OR (\"Kind\" = 'debit' AND \"VerifiedPaymentId\" IS NULL)");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.Kind).HasMaxLength(8).IsRequired();
+            b.HasIndex(x=>new{x.BusinessId,x.Sequence}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.SourceId}).IsUnique();
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<VerifiedWalletPayment>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.VerifiedPaymentId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
             b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));

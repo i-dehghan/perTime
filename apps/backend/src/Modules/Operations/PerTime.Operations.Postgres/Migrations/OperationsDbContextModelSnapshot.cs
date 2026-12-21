@@ -674,6 +674,56 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.SmsWalletEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BalanceAfterRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("VerifiedPaymentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "SourceId")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "VerifiedPaymentId");
+
+                    b.ToTable("sms_wallet_entries", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_wallet_entry_amount", "\"AmountRial\" > 0 AND \"BalanceAfterRial\" >= 0 AND \"Sequence\" > 0");
+
+                            t.HasCheckConstraint("ck_wallet_entry_kind", "(\"Kind\" = 'credit' AND \"VerifiedPaymentId\" IS NOT NULL AND \"VerifiedPaymentId\" = \"SourceId\") OR (\"Kind\" = 'debit' AND \"VerifiedPaymentId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.SubscriptionPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -712,6 +762,42 @@ namespace PerTime.Operations.Postgres.Migrations
                             t.HasCheckConstraint("ck_plan_duration", "\"DurationDays\" BETWEEN 1 AND 3650");
 
                             t.HasCheckConstraint("ck_plan_price", "\"PriceRial\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.VerifiedWalletPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Gateway")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("VerifiedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Gateway", "Reference")
+                        .IsUnique();
+
+                    b.ToTable("verified_wallet_payments", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_wallet_payment_amount", "\"AmountRial\" > 0");
                         });
                 });
 
@@ -1013,6 +1099,30 @@ namespace PerTime.Operations.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("BusinessId", "CustomerRelationshipId")
                         .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SmsWalletEntry", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.VerifiedWalletPayment", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "VerifiedPaymentId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PerTime.Operations.VerifiedWalletPayment", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
