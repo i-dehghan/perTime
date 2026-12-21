@@ -320,6 +320,24 @@ if(reportUsers.Any(r=>!r.Detail.StartsWith("••••")||r.Detail.Length!=8))
 var reportVisits=await reports.RowsAsync(admin.Id,"visits",0,100,default)??throw new Exception("Visit report missing.");
 if(reportVisits.Count!=summary.Visits)throw new Exception("Visit report incorrect.");
 Console.WriteLine("Actual admin metrics, scoped records, masked customer identity and report role checks passed.");
+var catalog=new AdminCatalog(db,clock);
+if((await catalog.SaveCategoryAsync(owner.Id,null,"Unauthorized",default)).Outcome!=CatalogOutcome.NotFound)throw new Exception("Provider changed central catalog.");
+var category=await catalog.SaveCategoryAsync(admin.Id,null,"Synthetic admin category",default);
+if(category.Id==null)throw new Exception("Category not created.");
+if((await catalog.SaveCategoryAsync(admin.Id,null,"Synthetic admin category",default)).Outcome!=CatalogOutcome.Conflict)throw new Exception("Duplicate category accepted.");
+var field=await catalog.SaveFieldAsync(admin.Id,null,new FieldInput(category.Id.Value,"Synthetic field","select",true,["A","B"]),default);
+if(field.Id==null)throw new Exception("Field not created.");
+var revised=await catalog.SaveFieldAsync(admin.Id,field.Id,new FieldInput(category.Id.Value,"Synthetic field","select",false,["A","C"]),default);
+if(revised.Id==null||revised.Id==field.Id)throw new Exception("Field was not versioned.");
+var oldField=await db.FieldDefinitions.AsNoTracking().SingleAsync(f=>f.Id==field.Id);
+var currentFields=await catalog.FieldsAsync(category.Id,default);
+if(oldField.IsActive||!oldField.Required||!oldField.OptionsJson.Contains("B")||currentFields.Single().Version!=2||currentFields.Single().Required)
+    throw new Exception("Field version history lost.");
+if(await catalog.SaveDefaultLeadDaysAsync(admin.Id,4,default)!=CatalogOutcome.Saved||await catalog.DefaultLeadDaysAsync(default)!=4)throw new Exception("Reminder setting failed.");
+if(await catalog.SaveDefaultLeadDaysAsync(owner.Id,6,default)!=CatalogOutcome.NotFound)throw new Exception("Provider changed platform settings.");
+if((await catalog.UpdateServiceAsync(admin.Id,bookingService.Id,"Updated service",45,default)).Outcome!=CatalogOutcome.Saved||
+   (await db.BusinessServices.AsNoTracking().SingleAsync(s=>s.Id==bookingService.Id)).IntervalDays!=45)throw new Exception("Service edit failed.");
+Console.WriteLine("Central admin catalog, field version history, service interval and configured reminder default checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

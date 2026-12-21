@@ -225,3 +225,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 45 — PostgreSQL management reporting
 - Connect the existing dark RTL admin dashboard to actual aggregate reporting and scoped operational lists with bounded queries, masked customer mobile and no private provider notes.
 - Add desktop/mobile Chromium acceptance for production-shaped admin reporting against disposable PostgreSQL.
+
+## Step 46A — Central admin catalog management
+- Wire actual PostgreSQL category, versioned field, service interval and configured reminder defaults into the dark RTL management panel. Preserve historical field versions and retain existing data.
+- Add real browser catalog/default setting persistence and PostgreSQL/HTTPS access checks.

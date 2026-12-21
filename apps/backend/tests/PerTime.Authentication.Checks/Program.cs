@@ -90,7 +90,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints(); app.MapSupportEndpoints(); app.MapAdminReportEndpoints(); app.MapCatalogEndpoints();
 await app.StartAsync();
 try
 {
@@ -256,6 +256,15 @@ try
     var adminVisitRows=await client.GetStringAsync(adminRoot+"/records/visits");
     Check(adminVisitRows.Contains("Synthetic service")&&!adminVisitRows.Contains("Private provider note"),"Admin reports omit provider private note");
     Check((await client.GetAsync(adminRoot+"/records/users?size=101")).StatusCode==HttpStatusCode.BadRequest,"Admin paging bounded");
+    var newCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic catalog"});
+    var newCategory=await newCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Category missing");
+    Check(newCategoryResponse.IsSuccessStatusCode,"Admin category mutation");
+    var newFieldResponse=await client.PostAsJsonAsync(adminRoot+"/fields",new{categoryId=newCategory.Id,label="Synthetic field",type="select",required=true,options=new[]{"A","B"}});
+    var newField=await newFieldResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Field missing");
+    Check(newFieldResponse.IsSuccessStatusCode,"Admin field mutation");
+    Check((await client.PostAsJsonAsync(adminRoot+"/fields/"+newField.Id,new{categoryId=newCategory.Id,label="Synthetic field",type="select",required=false,options=new[]{"A","C"}})).IsSuccessStatusCode,"Admin versioned field update");
+    Check((await client.PostAsJsonAsync(adminRoot+"/reminder-default",new{days=4})).IsSuccessStatusCode,"Admin saves default configured lead");
+    Check((await client.PostAsJsonAsync(adminRoot+"/services/"+allowedService,new{name="Synthetic service revision",intervalDays=45})).IsSuccessStatusCode,"Admin edits service");
     var planResponse=await client.PostAsJsonAsync(adminRoot+"/plans",new{name="Synthetic monthly",durationDays=30,priceRial=1000,isActive=true});
     var plan=await planResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Plan missing.");
     Check(planResponse.IsSuccessStatusCode&&plan.Id!=Guid.Empty,"Admin creates plan");

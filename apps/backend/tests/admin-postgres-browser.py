@@ -2,6 +2,7 @@
 database and a temporary synthetic admin session token; never test with a real account."""
 import argparse
 import os
+import uuid
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -10,6 +11,7 @@ parser=argparse.ArgumentParser()
 parser.add_argument("--chromium",required=True)
 parser.add_argument("--base",default="https://127.0.0.1:5081")
 parser.add_argument("--output",default="/tmp/pertime-postgres-admin")
+parser.add_argument("--catalog",action="store_true")
 args=parser.parse_args()
 address=urlparse(args.base)
 if address.scheme!="https" or address.hostname not in ("127.0.0.1","localhost"):
@@ -38,6 +40,30 @@ with sync_playwright() as pw:
             page.goto(args.base+"/#/admin/"+route)
             expect(page.locator("table")).to_be_visible(timeout=10000)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+2")
+    if args.catalog:
+        page.set_viewport_size({"width":1440,"height":900})
+        name="Synthetic browser catalog "+uuid.uuid4().hex[:8]
+        page.goto(args.base+"/#/admin/categories")
+        expect(page.get_by_label("نام دسته")).to_be_visible(timeout=10000)
+        page.get_by_label("نام دسته").fill(name)
+        page.get_by_role("button",name="ذخیره",exact=True).click()
+        expect(page.get_by_text(name,exact=True)).to_be_visible(timeout=10000)
+        page.reload();expect(page.get_by_text(name,exact=True)).to_be_visible(timeout=10000)
+        page.goto(args.base+"/#/admin/fields")
+        field="Synthetic browser field"
+        expect(page.get_by_label("عنوان")).to_be_visible(timeout=10000)
+        page.get_by_label("عنوان").fill(field)
+        page.get_by_label("دسته‌بندی").select_option(label=name)
+        page.get_by_label("نوع").select_option("select")
+        page.get_by_label("گزینه‌ها").fill("الف، ب")
+        page.get_by_role("button",name="ذخیره",exact=True).click()
+        expect(page.get_by_text(field,exact=True)).to_be_visible(timeout=10000)
+        page.goto(args.base+"/#/admin/settings")
+        expect(page.get_by_label("تعداد روز قبل از موعد")).to_be_visible(timeout=10000)
+        page.get_by_label("تعداد روز قبل از موعد").fill("6")
+        page.get_by_role("button",name="ذخیره تنظیمات").click()
+        expect(page.get_by_text("تغییرات ذخیره شد.",exact=True)).to_be_visible(timeout=10000)
+        page.reload();expect(page.get_by_label("تعداد روز قبل از موعد")).to_have_value("6")
     assert not errors,errors
     browser.close()
 print("Production-shaped PostgreSQL admin browser desktop/mobile report pages passed.")

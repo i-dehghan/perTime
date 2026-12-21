@@ -9,6 +9,9 @@ import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi,NamedRow,FieldDefinition } from '../live/workspace-api';
 import { splitOptions } from '../shared/preview-catalog-model';
 import { parseDay,jalaliFormat } from '../design-preview/jalali-date';
+type AdminId=number|string;
+interface AdminCategory{id:AdminId;name:string;}
+interface AdminField{id:AdminId;categoryId:AdminId;label:string;type:string;required:boolean;options:string[];}
 interface Row{id:number|string;name:string;detail:string;status:string;date:string}
 interface Series{date:string;visits:number;bookings:number}
 interface Count{label:string;total:number}
@@ -20,18 +23,18 @@ export class AdminPanel {
  readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'},{key:'subscriptions',title:'اشتراک و پلن‌ها',icon:'settings'},{key:'wallets',title:'کیف پول پیامکی',icon:'features'},{key:'support',title:'پشتیبانی',icon:'features'}];
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
  readonly state=signal<'loading'|'login'|'ready'|'error'>('loading');readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');
- readonly summary=signal<Summary|null>(null);readonly records=signal<Row[]>([]);readonly categories=signal<NamedRow[]>([]);readonly fields=signal<FieldDefinition[]>([]);
+ readonly summary=signal<Summary|null>(null);readonly records=signal<Row[]>([]);readonly categories=signal<AdminCategory[]>([]);readonly fields=signal<AdminField[]>([]);
  readonly query=signal('');readonly navQuery=signal('');readonly nav=computed(()=>this.pages.filter(p=>p.title.includes(this.navQuery())));
  readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
  readonly shownCategories=computed(()=>this.categories().filter(r=>this.search(r.name)));readonly shownFields=computed(()=>this.fields().filter(r=>this.search(r.label)));
- readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl(3,{nonNullable:true});
+ readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl<number|null>(3);
  readonly number=new Intl.NumberFormat('fa-IR');readonly status:Record<string,string>={pending:'در انتظار',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده',registered:'ثبت شده',customer:'مشتری',created:'درخواست جدید',rescheduled:'تغییر نوبت',due:'موعد مراجعه',recurring_due:'یادآوری دوره‌ای',unread:'خوانده نشده',read:'خوانده شده'};
  constructor(){void this.load();}
  link(key:string){return key==='dashboard'?'/admin':'/admin/'+key;}
  date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
  label(v:string){return this.status[v]??v;}
- categoryName(id:number){return this.categories().find(c=>c.id===id)?.name??'—';}
- async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support'].includes(this.key);
+ categoryName(id:AdminId){return this.categories().find(c=>c.id===id)?.name??'—';}
+ async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','categories','fields','settings'].includes(this.key);
       this.state.set(this.verified()&&supported?'ready':this.verified()?'error':'login');
       if(this.verified()&&supported)await this.refresh();
       else if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
@@ -40,19 +43,21 @@ export class AdminPanel {
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){
       if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));
+      else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.operations.get<AdminCategory[]>('/admin/categories'));if(this.key==='fields')this.fields.set(await this.operations.get<AdminField[]>('/admin/fields'));}
+      else if(this.key==='settings')this.days.setValue((await this.operations.get<{days:number|null}>('/admin/reminder-default')).days);
       else this.records.set(await this.operations.list<Row>('/admin/records/'+this.key));
       return;
     }
     if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
- async mutate(path:string,body:object){if(this.busy()||this.state()!=='ready')return;this.busy.set(true);this.error.set('');this.notice.set('');try{await this.api.post(path,body);await this.refresh();this.reset();this.notice.set('تغییرات ذخیره شد.');}catch{this.error.set('ذخیره ناموفق بود؛ مقادیر و ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}}
+ async mutate(path:string,body:object){if(this.busy()||this.state()!=='ready')return;this.busy.set(true);this.error.set('');this.notice.set('');try{if(this.production())await this.operations.post(path.startsWith('/admin/')?path:'/admin'+path,body);else await this.api.post(path,body);await this.refresh();this.reset();this.notice.set('تغییرات ذخیره شد.');}catch{this.error.set('ذخیره ناموفق بود؛ مقادیر و ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}}
  reset(){this.editing.set(null);this.name.setValue('');this.options.setValue('');this.required.setValue(false);}
- editCategory(r:NamedRow){this.editing.set(r.id);this.name.setValue(r.name);}
- editField(r:FieldDefinition){this.editing.set(r.id);this.name.setValue(r.label);this.category.setValue(String(r.categoryId));this.type.setValue(r.type);this.required.setValue(r.required);this.options.setValue(r.options.join('، '));}
+ editCategory(r:AdminCategory){this.editing.set(r.id);this.name.setValue(r.name);}
+ editField(r:AdminField){this.editing.set(r.id);this.name.setValue(r.label);this.category.setValue(String(r.categoryId));this.type.setValue(r.type);this.required.setValue(r.required);this.options.setValue(r.options.join('، '));}
  editService(r:Row){this.editing.set(r.id);this.name.setValue(r.name);this.interval.setValue(Number(r.status));}
  saveCategory(){const name=this.name.value.trim();if(name)void this.mutate(this.editing()===null?'/categories':'/admin/categories/'+this.editing(),{name});}
- saveField(){const label=this.name.value.trim(),options=this.type.value==='select'?splitOptions(this.options.value):[],categoryId=Number(this.category.value);if(!label||!categoryId)return;void this.mutate(this.editing()===null?'/fields':'/admin/fields/'+this.editing(),{label,categoryId,type:this.type.value,required:this.required.value,options});}
+ saveField(){const label=this.name.value.trim(),options=this.type.value==='select'?splitOptions(this.options.value):[],categoryId=this.production()?this.category.value:Number(this.category.value);if(!label||!categoryId)return;void this.mutate(this.editing()===null?'/fields':'/admin/fields/'+this.editing(),{label,categoryId,type:this.type.value,required:this.required.value,options});}
  saveService(){if(this.editing()!==null&&this.name.value.trim()&&this.interval.value>=1&&this.interval.value<=3650)void this.mutate('/admin/services/'+this.editing(),{name:this.name.value.trim(),intervalDays:this.interval.value});}
- saveSettings(){if(Number.isInteger(this.days.value)&&this.days.value>=1&&this.days.value<=30)void this.mutate('/admin/reminder-default',{days:this.days.value});}
+ saveSettings(){const days=this.days.value;if(days!==null&&Number.isInteger(days)&&days>=1&&days<=30)void this.mutate('/admin/reminder-default',{days});}
  readonly metrics=computed(()=>{const s=this.summary();return s?[{label:'مشتریان ثبت‌شده',value:s.customers,icon:'metric-users',key:'users'},{label:'کسب‌وکارها',value:s.businesses,icon:'metric-features',key:'businesses'},{label:'مراجعات',value:s.visits,icon:'views',key:'visits'},{label:'درخواست‌های نوبت',value:s.bookings,icon:'signups',key:'bookings'}]:[];});
  readonly donutGradient=computed(()=>{const s=this.summary();if(!s?.bookings)return '#26314f';const colors:Record<string,string>={pending:'#cb3cff',accepted:'#00c2ff',rejected:'#7e89ac',cancelled:'#7f25fb'};let offset=0;const segments=s.statuses.map(c=>{const start=offset;offset+=180*c.total/s.bookings;return (colors[c.label]??'#aeb9e1')+' '+start+'deg '+offset+'deg';});return 'conic-gradient(from 270deg at 50% 100%,'+segments.join(',')+',transparent 180deg)';});
  readonly maxValue=computed(()=>Math.max(1,...(this.summary()?.series??[]).flatMap(d=>[d.visits,d.bookings])));

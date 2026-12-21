@@ -15,7 +15,7 @@ public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenan
         if (relationship is null) return null;
         return await db.ReminderPreferences.AsNoTracking().Where(p => p.CustomerRelationshipId == relationship)
             .Select(p => new DuePreferences(p.Weekdays, p.Enabled, p.LeadDays)).SingleOrDefaultAsync(ct)
-            ?? new DuePreferences(0, true, null);
+            ?? new DuePreferences(0, true, await db.PlatformSettings.AsNoTracking().Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefaultAsync(ct));
     }
 
     private async Task<CustomerRelationship?> LockGrantedAsync(Guid account, Guid business, CancellationToken ct)

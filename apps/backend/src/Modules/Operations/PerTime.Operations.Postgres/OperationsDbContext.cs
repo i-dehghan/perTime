@@ -14,6 +14,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<SmsWalletEntry> SmsWalletEntries=>Set<SmsWalletEntry>();
     public DbSet<SupportTicket> SupportTickets=>Set<SupportTicket>();
     public DbSet<SupportMessage> SupportMessages=>Set<SupportMessage>();
+    public DbSet<PlatformSettings> PlatformSettings=>Set<PlatformSettings>();
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
@@ -112,6 +113,11 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>new{x.TicketId,x.RequestId}).IsUnique();b.HasIndex(x=>new{x.TicketId,x.CreatedUtc});
             b.HasOne<SupportTicket>().WithMany().HasForeignKey(x=>x.TicketId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<AccountRole>().WithMany().HasForeignKey(x=>new{x.ActorAccountId,x.ActorRole}).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<PlatformSettings>(b=>{
+            b.ToTable("platform_settings",t=>t.HasCheckConstraint("ck_platform_settings","\"Id\" = 1 AND \"DefaultReminderLeadDays\" BETWEEN 1 AND 30"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Id).ValueGeneratedNever();
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.UpdatedByAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
             b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));

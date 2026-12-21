@@ -608,6 +608,30 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("notifications", "pertime");
                 });
 
+            modelBuilder.Entity("PerTime.Operations.PlatformSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DefaultReminderLeadDays")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UpdatedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedByAccountId");
+
+                    b.ToTable("platform_settings", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_platform_settings", "\"Id\" = 1 AND \"DefaultReminderLeadDays\" BETWEEN 1 AND 30");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.ReminderPreference", b =>
                 {
                     b.Property<Guid>("CustomerRelationshipId")
@@ -1216,6 +1240,15 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.Account", null)
                         .WithMany()
                         .HasForeignKey("RecipientAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.PlatformSettings", b =>
+                {
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
