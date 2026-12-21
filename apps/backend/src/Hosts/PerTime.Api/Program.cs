@@ -53,6 +53,11 @@ SandboxAuthentication? localAcceptanceAuthentication=null;
 if(builder.Configuration.GetValue<bool>("LocalAcceptance:Enabled"))
 {
 #if LOCAL_ACCEPTANCE
+    if(string.Equals(builder.Configuration["LocalAcceptance:Provider"],"SQLite",StringComparison.OrdinalIgnoreCase))
+    {
+        await LocalWorkspaceHost.RunAsync(builder, acceptanceMode:true);
+        return;
+    }
     localAcceptanceAuthentication=await LocalAcceptanceBootstrap.ConfigureAsync(builder);
 #else
     throw new InvalidOperationException("Automatic local acceptance is not included in the release package.");

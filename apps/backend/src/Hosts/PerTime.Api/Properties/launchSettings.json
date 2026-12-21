@@ -6,7 +6,18 @@
       "applicationUrl": "https://localhost:8443",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "LocalAcceptance__Enabled": "true"
+        "LocalAcceptance__Enabled": "true",
+        "LocalAcceptance__Provider": "SQLite"
+      }
+    },
+    "PerTime.PostgresAcceptance": {
+      "commandName": "Project",
+      "launchBrowser": false,
+      "applicationUrl": "https://localhost:8443",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "LocalAcceptance__Enabled": "true",
+        "LocalAcceptance__Provider": "PostgreSQL"
       }
     }
   }

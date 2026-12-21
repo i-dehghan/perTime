@@ -39,6 +39,8 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" PERTIME_AUTH_SANDBOX_TEST_CO
   node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
   TZ=Asia/Tehran node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
 )
+# The owner temporarily selected SQLite for the default developer launch.
+bash infrastructure/check-sqlite-acceptance.sh "$repo/apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll" "$repo/apps/web/dist/admin/browser"
 # Verify the debug launcher's automatic fresh isolated startup before packaging.
 if [[ "${PERTIME_TEST_AUTO_DOCKER:-}" == 1 ]]; then
   bash infrastructure/check-auto-acceptance.sh "$repo/apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll" "$repo/apps/web/dist/admin/browser"

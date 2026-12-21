@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# The owner's temporary SQLite acceptance path uses no external database.
+set -euo pipefail
+api=$(realpath "${1:?Pass built Debug API DLL}")
+web=$(realpath "${2:?Pass built Angular directory}")
+scratch=$(mktemp -d)
+chmod 700 "$scratch"
+host_pid=
+cleanup() {
+  result=$?
+  trap - EXIT
+  if [[ -n "$host_pid" ]]; then kill "$host_pid" 2>/dev/null || true; wait "$host_pid" 2>/dev/null || true; fi
+  # Only generated TLS/cookie/log files are removed. SQLite test data remains.
+  rm -f "$scratch/key.pem" "$scratch/cert.pem" "$scratch/cert.pfx" "$scratch/host.log" "$scratch/cookies"
+  exit "$result"
+}
+trap cleanup EXIT
+pass=$(openssl rand -hex 16)
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout "$scratch/key.pem" -out "$scratch/cert.pem" >/dev/null 2>&1
+openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$scratch/cert.pem" -passout "pass:$pass"
+port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+url="https://127.0.0.1:$port"
+start(){
+  ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development LocalAcceptance__Enabled=true LocalAcceptance__Provider=SQLite LocalAcceptance__StateDirectory="$scratch/sqlite" Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ASPNETCORE_URLS="$url" Preview__WebRoot="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$api" > "$scratch/host.log" 2>&1 & host_pid=$!
+  for i in {1..60}; do
+    if curl -ksf "$url/health/ready" >/dev/null; then break; fi
+    kill -0 "$host_pid" 2>/dev/null || { tail -15 "$scratch/host.log"; exit 1; }
+    sleep 1
+  done
+  curl -ksf "$url/health/ready" >/dev/null
+}
+login(){
+  local mobile=$1 role=$2 challenge request
+  challenge=$(curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d "{\"mobile\":\"$mobile\"}" "$url/api/v1/identity/otp/request")
+  request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["testCode"])==6; print(json.dumps({"mobile":sys.argv[1],"role":sys.argv[2],"challengeId":c["challengeId"],"code":c["testCode"]}))' "$mobile" "$role")
+  printf '%s' "$request" | curl -ksf -c "$scratch/cookies" -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d @- "$url/api/v1/identity/otp/verify"
+}
+start
+grep -q 'SQLite local acceptance ready' "$scratch/host.log"
+test "$(curl -ksf "$url/api/v1/identity/access-mode")" = '{"testAuthentication":true,"adminPasswordEnabled":true}'
+test "$(curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-PerTime-Workspace: 1' -d '{}' "$url/api/v1/workspace/login/provider")" = 404
+login 09000001001 customer >/dev/null
+curl -ksf -b "$scratch/cookies" "$url/api/v1/workspace/customer/businesses" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert len(r["businesses"])==6 and len(r["visits"])==12'
+login 09000002001 provider >/dev/null
+curl -ksf -b "$scratch/cookies" "$url/api/v1/workspace/businesses" | python3 -c 'import json,sys; assert len(json.load(sys.stdin))==1'
+login 09000001988 customer >/dev/null
+curl -ksf -b "$scratch/cookies" "$url/api/v1/workspace/customer/businesses" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert not r["businesses"] and not r["visits"]'
+test "$(curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d '{"username":"iman","password":"not-the-configured-password"}' "$url/api/v1/identity/admin/login")" = 401
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+start
+python3 - "$scratch/sqlite/pertime.db" <<'PY'
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+for table,count in [('LocalAcceptanceAccounts',12),('DemoBusinesses',6),('DemoServices',12),('DemoClientVisits',24),('DemoBookings',12),('LocalGrantedClients',12)]:
+    assert c.execute('SELECT count(*) FROM '+table).fetchone()[0]==count,table
+PY
+echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

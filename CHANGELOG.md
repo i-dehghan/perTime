@@ -349,3 +349,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Default source Development profile starts a dedicated local PostgreSQL acceptance database, applies existing migrations, seeds fictional records idempotently and generates a private OTP key. No shell setup for the default ports.
 - Use an existing configured native loopback PostgreSQL server or a dedicated owned local Docker container with private random credentials. The owner-designated test administrator is a Debug-only salted verifier, not a plaintext password.
 - Automatic setup and seed resource are not compiled into Release. Production remains fail-closed and external SMS/payments are disabled.
+
+## Stage 33F — Temporary local SQLite acceptance per owner
+- Default Debug profile uses an isolated persistent SQLite file, no Docker/PostgreSQL startup; real local OTP verification, unique accounts and configured administrator, scoped synthetic business data.
+- Upgrade local-only SQLite native bundle to patched SQLite 3.53.4; Release PostgreSQL dependency graph remains unchanged.
+- Preserve the full PostgreSQL acceptance profile separately and explicitly distinguish available local workflows.

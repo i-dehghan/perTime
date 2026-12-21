@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.14 — Technical release candidate
+# PerTime 1.0.0-beta.15 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -137,10 +137,9 @@ fix local proxy routing.
 
 ### One-click source-development startup (after Git pull)
 
-For the owner-requested development workflow, start Docker Desktop and run the
-default `PerTime.Api` launch profile in Visual Studio or
-`dotnet run --project apps/backend/src/Hosts/PerTime.Api` from the repository
-root. Then run `npm start` in `apps/web`. Open
+The separate full PostgreSQL acceptance workflow uses the
+`PerTime.PostgresAcceptance` profile in Visual Studio or
+`dotnet run --project apps/backend/src/Hosts/PerTime.Api --launch-profile PerTime.PostgresAcceptance` from the repository root. Start Docker Desktop unless a native local PostgreSQL connection is configured. Then run `npm start` in `apps/web`. Open
 `https://localhost:4200`; both use the same configured default API origin
 `https://localhost:8443`. No manual PowerShell variables are necessary.
 
@@ -157,3 +156,17 @@ the image and the schema is populated.
 
 The automatic launcher is excluded from the compiled Release package; the
 unchanged explicit acceptance instructions above apply to that package.
+
+
+### Temporary SQLite source-development profile
+
+The default `PerTime.Api` Debug launch profile now runs a separate local SQLite
+file automatically, with no Docker, PostgreSQL installation or PowerShell
+environment variable setup. Run the normal backend and `npm start`; open
+`https://localhost:4200`. Actual backend OTP verification and unique mobile
+accounts, seeded granted relationships, provider scoping and configured
+test administrator work in this profile. Data persists locally and the seed
+does not overwrite it. SQLite 3.53.4 is pinned locally instead of the affected
+native package. Production Release still excludes SQLite and all test
+authentication. The separate PostgreSQL acceptance profile remains available
+for the full product flows such as SMS wallet, test checkout and central support.

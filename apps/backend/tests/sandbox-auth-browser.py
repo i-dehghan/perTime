@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 parser=argparse.ArgumentParser()
 parser.add_argument("--chromium",required=True)
 parser.add_argument("--base",required=True)
+parser.add_argument("--sqlite",action="store_true")
 args=parser.parse_args()
 expect.set_options(timeout=30000)
 address=urlparse(args.base)
@@ -60,12 +61,19 @@ with sync_playwright() as pw:
         assert replay.status==401
         return me["accountId"]
     customer=otp("customer","09000001001")
-    response=page.request.get(args.base+"/api/v1/operations/customer/businesses")
-    assert response.ok and len(response.json())>=2, "Seeded customer should have real consent-scoped businesses"
+    response=page.request.get(args.base+("/api/v1/workspace/customer/businesses" if args.sqlite else "/api/v1/operations/customer/businesses"))
+    businesses=response.json()["businesses"] if args.sqlite else response.json()
+    assert response.ok and len(businesses)==6, "Seeded customer should have real consent-scoped businesses"
     provider=otp("provider","09000002001")
     assert provider!=customer
+    if args.sqlite:
+        response=page.request.get(args.base+"/api/v1/workspace/businesses")
+        assert response.ok and len(response.json())==1, "Provider must own only their seeded business"
     newcomer=otp("customer","09000001988")
     assert newcomer not in (customer,provider)
+    if args.sqlite:
+        response=page.request.get(args.base+"/api/v1/workspace/customer/businesses")
+        assert response.ok and not response.json()["businesses"], "Unrelated new customer must not see seeded businesses"
     portal("admin")
     assert page.get_by_role("textbox",name="شماره موبایل").count()==0
     page.get_by_label("نام کاربری").fill(username)

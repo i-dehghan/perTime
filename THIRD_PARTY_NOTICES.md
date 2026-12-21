@@ -35,3 +35,11 @@ The owner approved Vazirmatn as PerTime's standard Persian typeface on
 `fonts/vazirmatn/OFL.txt`. Source: https://github.com/rastikerdar/vazirmatn.
 The optional private licensed-font tooling is not enabled by default and no
 commercial IranSans font binary is included or required.
+
+## Local acceptance SQLite
+The owner requested temporary local SQLite startup on 2026-12-21. The
+local-workspace-only reference uses SQLitePCLRaw.bundle_e_sqlite3 3.0.5
+and the native SQLite 3.53.4 public-domain package, replacing the vulnerable
+SQLitePCLRaw.lib.e_sqlite3 2.1.11 dependency. Verified the actual loaded
+SQLite version and local build without warnings. Production Release contains
+neither SQLite nor its local authentication host.

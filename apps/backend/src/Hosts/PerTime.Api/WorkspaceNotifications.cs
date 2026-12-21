@@ -4,8 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 internal static class WorkspaceNotifications
 {
-    private const string Customer="customer-demo";
-    private const string Mobile="09120000000";
     private sealed record Preference(bool Enabled,int Days);
     private sealed record Notice(int Id,string Kind,string Action,string BusinessName,string Service,string Date,string CreatedUtc,bool IsRead);
     private sealed record Reminder(int VisitId,string BusinessName,string Service,string VisitDate,string NextDate,int Weekdays,string? OverrideDate);
@@ -15,7 +13,7 @@ internal static class WorkspaceNotifications
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoNotifications (Id INTEGER PRIMARY KEY AUTOINCREMENT, Recipient TEXT NOT NULL, SourceKey TEXT NOT NULL, Kind TEXT NOT NULL, Action TEXT NOT NULL, BusinessName TEXT NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, CreatedUtc TEXT NOT NULL, IsRead INTEGER NOT NULL DEFAULT 0 CHECK(IsRead IN (0,1)), UNIQUE(Recipient,SourceKey))");
     }
     private static string Owner(ClaimsPrincipal user)=>user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    private static async Task<Preference> Preferences(WorkspaceDb db,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Customer}").SingleOrDefaultAsync(ct)??new(true,await WorkspaceAdministration.ReminderDays(db,ct));
+    private static async Task<Preference> Preferences(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Owner(user)}").SingleOrDefaultAsync(ct)??new(true,await WorkspaceAdministration.ReminderDays(db,ct));
     private static string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
     private static async Task Sync(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)
     {
@@ -33,7 +31,7 @@ internal static class WorkspaceNotifications
             """,ct);
         if(isCustomer)
         {
-            var prefs=await Preferences(db,ct);
+            var prefs=await Preferences(db,user,ct);
             if(prefs.Enabled)
             {
                 var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3.5));
@@ -41,10 +39,10 @@ internal static class WorkspaceNotifications
                   SELECT v.Id AS VisitId,b.Name AS BusinessName,v.Service,v.Date AS VisitDate,v.NextDate,COALESCE(w.Weekdays,0) AS Weekdays,o.OverrideDate
                     FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId
                     JOIN DemoBusinesses b ON b.Id=v.BusinessId
-                    LEFT JOIN DemoCustomerBusinessSettings setting ON setting.BusinessId=b.Id AND setting.CustomerId={Customer}
-                    LEFT JOIN DemoCustomerWeekdays w ON w.BusinessId=b.Id AND w.CustomerId={Customer}
-                    LEFT JOIN DemoCustomerDueOverrides o ON o.VisitId=v.Id AND o.CustomerId={Customer}
-                   WHERE m.Mobile={Mobile} AND COALESCE(setting.Enabled,1)=1
+                    LEFT JOIN DemoCustomerBusinessSettings setting ON setting.BusinessId=b.Id AND setting.CustomerId={Owner(user)}
+                    LEFT JOIN DemoCustomerWeekdays w ON w.BusinessId=b.Id AND w.CustomerId={Owner(user)}
+                    LEFT JOIN DemoCustomerDueOverrides o ON o.VisitId=v.Id AND o.CustomerId={Owner(user)}
+                   WHERE m.Mobile={WorkspaceIdentity.Mobile(user)} AND ({WorkspaceIdentity.IsLegacy(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=m.ClientId)) AND COALESCE(setting.Enabled,1)=1
                   """).ToListAsync(ct);
                 foreach(var row in rows)
                 {
@@ -66,10 +64,10 @@ internal static class WorkspaceNotifications
             var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoNotifications SET IsRead=1 WHERE Id={id} AND Recipient={Owner(user)}",ct);
             return changed==0?Results.NotFound():Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer","provider"));
-        api.MapGet("/customer/reminder-preferences",async (WorkspaceDb db,CancellationToken ct)=>await Preferences(db,ct)).RequireAuthorization(p=>p.RequireRole("customer"));
-        api.MapPost("/customer/reminder-preferences",async Task<IResult> (Preference input,WorkspaceDb db,CancellationToken ct)=>{
+        api.MapGet("/customer/reminder-preferences",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>await Preferences(db,user,ct)).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/reminder-preferences",async Task<IResult> (Preference input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(input.Days is <1 or >30)return Results.BadRequest();
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoNotificationPreferences(CustomerId,Enabled,Days) VALUES ({Customer},{input.Enabled},{input.Days}) ON CONFLICT(CustomerId) DO UPDATE SET Enabled=excluded.Enabled,Days=excluded.Days",ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoNotificationPreferences(CustomerId,Enabled,Days) VALUES ({Owner(user)},{input.Enabled},{input.Days}) ON CONFLICT(CustomerId) DO UPDATE SET Enabled=excluded.Enabled,Days=excluded.Days",ct);
             return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer"));
     }
