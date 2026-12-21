@@ -60,7 +60,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints();
 await app.StartAsync();
 try
 {
@@ -107,6 +107,23 @@ try
     Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{otherBusiness}/visits")).StatusCode == HttpStatusCode.NotFound, "Revoked business inaccessible");
     Check((await client.GetAsync(operationsRoot + "/provider/businesses")).StatusCode == HttpStatusCode.Forbidden, "Customer cannot use provider endpoints");
     Check((await client.GetAsync(operationsRoot + "/customer/businesses?size=101")).StatusCode == HttpStatusCode.BadRequest, "Pagination bounded");
+    var preferencesPath = operationsRoot + $"/customer/businesses/{allowedBusiness}/preferences";
+    var pendingPrefs = operationsRoot + $"/customer/businesses/{pendingBusiness}/preferences";
+    Check((await client.PostAsJsonAsync(pendingPrefs,new {weekdays=1,enabled=true,leadDays=4})).StatusCode == HttpStatusCode.NotFound, "Pending preference writes denied");
+    client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
+    Check((await client.PostAsJsonAsync(preferencesPath,new {weekdays=1,enabled=true,leadDays=4})).StatusCode == HttpStatusCode.Forbidden, "Preference writes require same-origin header");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
+    Check((await client.PostAsJsonAsync(preferencesPath,new {weekdays=128,enabled=true,leadDays=4})).StatusCode == HttpStatusCode.BadRequest, "Invalid weekday mask rejected");
+    Check((await client.PostAsJsonAsync(preferencesPath,new {weekdays=1,enabled=false,leadDays=4})).StatusCode == HttpStatusCode.NoContent, "Preferences persisted");
+    var prefs = await client.GetFromJsonAsync<DuePreferences>(preferencesPath);
+    Check(prefs is {Weekdays:1, Enabled:false, LeadDays:4}, "Read persisted preferences");
+    var visitId = System.Text.Json.JsonDocument.Parse(permittedVisits).RootElement[0].GetProperty("id").GetGuid();
+    var overridePath = operationsRoot + $"/customer/businesses/{allowedBusiness}/visits/{visitId}/due-date";
+    var nextDue = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(45);
+    Check((await client.PostAsJsonAsync(overridePath,new {overrideDate=nextDue})).StatusCode == HttpStatusCode.NoContent, "Override persisted");
+    var updatedDue = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/recurring");
+    Check(updatedDue.Contains(nextDue.ToString("yyyy-MM-dd")), "Override reflected in recurring read");
+    Check((await client.PostAsJsonAsync(overridePath,new {reset=true})).StatusCode == HttpStatusCode.NoContent, "Override reset without record deletion");
     Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile, challenge.ChallengeId, code = validCode, role = "admin" })).StatusCode == HttpStatusCode.Unauthorized, "Replay denied");
     var wrongRole = await client.PostAsJsonAsync(root + "/otp/request", new { mobile = wrongRoleMobile });
     var roleChallenge = await wrongRole.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("Missing challenge");

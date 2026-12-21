@@ -179,3 +179,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 36A — Recurring services and production dashboard reads
 - Calculate one active recurring obligation per granted relationship/active service using the latest visit, preferred weekdays and a valid account-specific override.
 - Connect authenticated PostgreSQL reads to customer and business dashboard surfaces, retain local workspace, limit pagination and avoid fabricated totals or successful writes. Add calendar and tenant recurrence checks.
+
+## Step 36B — Production recurring preference changes
+- Persist customer-selected preferred weekdays, enablement and lead time plus visit override/reset through authenticated PostgreSQL APIs, locking and rechecking the granted relationship within the write transaction.
+- Connect the existing Persian preference and due-date editor; verify with HTTPS and PostgreSQL success, invalid input and revoked/pending access tests.

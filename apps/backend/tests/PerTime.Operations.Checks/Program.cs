@@ -111,6 +111,10 @@ Console.WriteLine("Recurring latest visit, calendar, preference, override, role 
 await db.CustomerRelationships.Where(r=>r.Id==relation.Id).ExecuteUpdateAsync(set=>set.SetProperty(r=>r.ConsentState,"revoked"));
 if(await scope.CustomerVisits(customer.Id,b1.Id).AnyAsync() || await scope.ProviderVisits(owner.Id,b1.Id).AnyAsync())
     throw new Exception("Revocation did not hide private records.");
+var writes = new RecurringDueWrites(db, scope, clock);
+if (await writes.SavePreferencesAsync(customer.Id,b1.Id,0,true,4,default) != DueWriteResult.NotFound ||
+    await writes.SaveOverrideAsync(customer.Id,b1.Id,newer.Id,date.AddDays(40),default) != DueWriteResult.NotFound)
+    throw new Exception("Revoked customer write succeeded.");
 if((await recurring.ForCustomer(customer.Id,b1.Id,0,50,default)).Count!=0) throw new Exception("Revoked recurring obligation visible.");
 if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation deleted historical visit.");
 Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");

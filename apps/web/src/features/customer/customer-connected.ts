@@ -11,7 +11,7 @@ import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
 type RowId=number|string;
 interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number }
-interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:number;label:string;value:string}[]; remindersEnabled?:boolean }
+interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:number;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
 interface CustomerData { businesses:Business[]; visits:History[] }
 
 // Keep the static design preview separate from the connected demo.
@@ -30,6 +30,8 @@ export class CustomerConnected {
   private readonly operations=inject(OperationsApi);
   private readonly identity=inject(IdentityApi);
   readonly local=signal(true);
+  readonly preferences=signal<{weekdays:number;enabled:boolean;leadDays:number|null}|null>(null);
+  readonly preferenceDraft=signal<{weekdays:number;enabled:boolean;leadDays:number|null}>({weekdays:0,enabled:true,leadDays:null});
   readonly bookings=signal<(OperationBooking&{businessName:string})[]>([]);
   readonly data=signal<CustomerData>({businesses:[],visits:[]});
   readonly busy=signal(false);
@@ -54,7 +56,27 @@ export class CustomerConnected {
   edit(v:History){this.editing.set(v.id);this.overrideDate.setValue(v.customerOverride??v.effectiveDue);}
   isPreferred(b:Business,bit:number){return (b.weekdays & (1<<bit))!==0;}
   async setWeekday(b:Business,bit:number){await this.save('/customer/businesses/'+b.id+'/weekdays',{weekdays:b.weekdays^(1<<bit)});}
-  async saveDue(v:History,reset=false){const value=reset?null:this.overrideDate.value;if(!reset&&(!value||value<this.minDate(v)))return;await this.save('/customer/visits/'+v.id+'/due-date',{overrideDate:value});}
+  async saveDue(v:History,reset=false){
+    const value=reset?null:this.overrideDate.value;
+    if(!reset&&(!value||value<this.minDate(v)))return;
+    if(this.local())await this.save('/customer/visits/'+v.id+'/due-date',{overrideDate:value});
+    else if(v.recurringActive)await this.saveProduction('/customer/businesses/'+encodeURIComponent(String(v.businessId))+'/visits/'+encodeURIComponent(String(v.id))+'/due-date',{overrideDate:value,reset});
+  }
+  draftPreferred(bit:number){return (this.preferenceDraft().weekdays & (1<<bit))!==0;}
+  toggleDraft(bit:number){this.preferenceDraft.update(p=>({...p,weekdays:p.weekdays^(1<<bit)}));}
+  setLead(raw:string){const lead=Number(raw);this.preferenceDraft.update(p=>({...p,leadDays:raw&&Number.isInteger(lead)&&lead>=1&&lead<=30?lead:null}));}
+  async savePreferences(){
+    const b=this.business(),p=this.preferenceDraft();
+    if(!b||p.leadDays===null)return;
+    await this.saveProduction('/customer/businesses/'+encodeURIComponent(String(b.id))+'/preferences',p);
+  }
+  private async saveProduction(path:string,body:object){
+    if(this.local()||this.busy()||!this.ready())return;
+    this.busy.set(true);this.error.set('');
+    try{await this.operations.post(path,body);await this.loadOperations();this.editing.set(null);}
+    catch{this.error.set('ذخیره تنظیمات ناموفق بود. دوباره تلاش کنید.');}
+    finally{this.busy.set(false);}
+  }
   private async save(path:string,body:object){if(!this.local()||this.busy()||!this.ready())return;this.busy.set(true);this.error.set('');try{await this.api.post(path,body);this.data.set(await this.api.get<CustomerData>('/customer/businesses'));this.editing.set(null);}catch{this.error.set('ذخیره موعد یا روز ترجیحی ناموفق بود. دوباره تلاش کنید.');}finally{this.busy.set(false);}}
   constructor(){void this.reload();}
   date(value:string){const day=parseDay(value);return day?jalaliFormat.format(day):'—';}
@@ -70,10 +92,14 @@ export class CustomerConnected {
     const businesses=await this.operations.list<OperationBusiness>('/customer/businesses');
     const obligations=await this.operations.list<CustomerRecurring>('/customer/recurring');
     const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:'',city:b.city,address:b.address,enabled:true,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
-    const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled}));
+    const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled,recurringActive:true}));
     if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
       const businessId=this.businessId()!;
-      const history=await this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visits');
+      const [history,preferences]=await Promise.all([
+        this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visits'),
+        this.operations.get<{weekdays:number;enabled:boolean;leadDays:number|null}>('/customer/businesses/'+encodeURIComponent(businessId)+'/preferences')
+      ]);
+      this.preferences.set(preferences);this.preferenceDraft.set(preferences);
       this.data.set({businesses:rows,visits:history.map(v=>due.find(r=>r.id===v.id)??{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:[]})});
     }else{
       this.data.set({businesses:rows,visits:due});

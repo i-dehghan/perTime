@@ -89,6 +89,7 @@ app.MapGet("/api/v1/status", async Task<Ok<ServiceStatus>> (
 });
 app.MapIdentityEndpoints();
 app.MapOperationsReadEndpoints();
+app.MapRecurringWriteEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

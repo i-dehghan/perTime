@@ -23,10 +23,16 @@
     }@else if(page()==='details'){
       @if(business();as b){<h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><p>{{b.city}} {{b.address}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}
         @if(local()){<a routerLink="/customer/booking" [queryParams]="{business:b.id}">رزرو نوبت</a>}<a routerLink="/customer/appointments" [queryParams]="{business:b.id}">نوبت‌های من</a>@if(local()){<h3>روزهای ترجیحی مراجعه</h3><p class="hint">اولین روز انتخابی پس از موعد خدمات‌دهنده پیشنهاد می‌شود. بدون انتخاب، همان موعد ثبت‌شده است.</p>
-        <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="isPreferred(b,d.bit)" (click)="setWeekday(b,d.bit)">{{d.label}}</button>}</div>}
+        <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="isPreferred(b,d.bit)" (click)="setWeekday(b,d.bit)">{{d.label}}</button>}</div>}@else if(preferences()){
+        <h3>روزهای ترجیحی و یادآوری</h3>
+        <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="draftPreferred(d.bit)" (click)="toggleDraft(d.bit)">{{d.label}}</button>}</div>
+        <label><input type="checkbox" [checked]="preferenceDraft().enabled" (change)="preferenceDraft.set({...preferenceDraft(),enabled:$any($event.target).checked})"> یادآوری فعال</label>
+        <label>چند روز قبل یادآوری شود؟ <input type="number" min="1" max="30" [value]="preferenceDraft().leadDays??''" (input)="setLead($any($event.target).value)"></label>
+        <button type="button" [disabled]="busy() || preferenceDraft().leadDays===null" (click)="savePreferences()">ذخیره تنظیمات</button>
+      }
         <h3>تاریخچه خدمات</h3>
         @if(history()[0];as latest){<p>آخرین مراجعه: {{date(latest.date)}}</p><p>موعد بعدی همان مراجعه: {{date(latest.effectiveDue)}}</p>}
-        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} — موعد پیشنهادی: {{date(v.suggestedDue)}} — موعد انتخابی: {{date(v.effectiveDue)}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="edit(v)">تغییر موعد مراجعه</button>
+        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} — موعد پیشنهادی: {{date(v.suggestedDue)}} — موعد انتخابی: {{date(v.effectiveDue)}}</p>@if(local()||v.recurringActive){<button type="button" [disabled]="busy()" (click)="edit(v)">تغییر موعد مراجعه</button>
           @if(editing()===v.id){<pertime-jalali-picker label="تاریخ جدید مراجعه" [control]="overrideDate" [min]="minDate(v)" max="2100-12-31"/><button type="button" [disabled]="busy() || !overrideDate.value || overrideDate.value<minDate(v)" (click)="saveDue(v)">ذخیره موعد</button><button type="button" (click)="editing.set(null)">انصراف</button>}
           @if(v.customerOverride){<button type="button" [disabled]="busy()" (click)="saveDue(v,true)">بازگشت به موعد پیشنهادی</button>}}
           @for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}
