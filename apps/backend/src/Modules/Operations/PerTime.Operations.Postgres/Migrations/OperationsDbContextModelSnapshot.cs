@@ -873,6 +873,9 @@ namespace PerTime.Operations.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("DefaultIntervalDays")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -893,6 +896,8 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("categories", "pertime", t =>
                         {
+                            t.HasCheckConstraint("ck_category_interval", "\"DefaultIntervalDays\" IS NULL OR \"DefaultIntervalDays\" BETWEEN 1 AND 3650");
+
                             t.HasCheckConstraint("ck_category_parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");
                         });
                 });

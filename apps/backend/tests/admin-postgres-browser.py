@@ -46,9 +46,16 @@ with sync_playwright() as pw:
         page.goto(args.base+"/#/admin/categories")
         expect(page.get_by_label("نام دسته")).to_be_visible(timeout=10000)
         page.get_by_label("نام دسته").fill(name)
+        page.get_by_label("تناوب پیش‌فرض (روز)").fill("42")
         page.get_by_role("button",name="ذخیره",exact=True).click()
-        expect(page.get_by_text(name,exact=True)).to_be_visible(timeout=10000)
-        page.reload();expect(page.get_by_text(name,exact=True)).to_be_visible(timeout=10000)
+        expect(page.get_by_role("cell",name=name,exact=True)).to_be_visible(timeout=10000)
+        page.reload();expect(page.get_by_role("cell",name=name,exact=True)).to_be_visible(timeout=10000)
+        child=name+" child"
+        page.get_by_label("نام دسته").fill(child)
+        page.get_by_label("دسته اصلی").select_option(label=name)
+        page.get_by_label("تناوب پیش‌فرض (روز)").fill("21")
+        page.get_by_role("button",name="ذخیره",exact=True).click()
+        expect(page.get_by_role("row").filter(has_text=child)).to_be_visible(timeout=10000)
         page.goto(args.base+"/#/admin/fields")
         field="Synthetic browser field"
         expect(page.get_by_label("عنوان")).to_be_visible(timeout=10000)

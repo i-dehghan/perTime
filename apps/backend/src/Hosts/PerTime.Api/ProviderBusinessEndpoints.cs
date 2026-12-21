@@ -41,5 +41,5 @@ public static class ProviderBusinessEndpoints
         BusinessOutcome.Saved=>Results.Ok(new{id=result.Id}),BusinessOutcome.NotFound=>Results.NotFound(),BusinessOutcome.Conflict=>Results.Conflict(),_=>Results.BadRequest()
     };
     private sealed record CategoryInput(Guid CategoryId);
-    private sealed record ServiceInput(Guid CategoryId,string Name,int IntervalDays);
+    private sealed record ServiceInput(Guid CategoryId,string Name,int? IntervalDays);
 }

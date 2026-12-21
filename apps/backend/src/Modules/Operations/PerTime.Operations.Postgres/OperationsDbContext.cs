@@ -169,7 +169,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.UpdatedByAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceCategory>(b=>{
-            b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));
+            b.ToTable("categories",t=>{t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");t.HasCheckConstraint("ck_category_interval","\"DefaultIntervalDays\" IS NULL OR \"DefaultIntervalDays\" BETWEEN 1 AND 3650");});
             b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.HasIndex(x=>x.Name).IsUnique();b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<Business>(b=>{

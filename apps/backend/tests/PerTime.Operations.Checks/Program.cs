@@ -322,8 +322,15 @@ if(reportVisits.Count!=summary.Visits)throw new Exception("Visit report incorrec
 Console.WriteLine("Actual admin metrics, scoped records, masked customer identity and report role checks passed.");
 var catalog=new AdminCatalog(db,clock);
 if((await catalog.SaveCategoryAsync(owner.Id,null,"Unauthorized",default)).Outcome!=CatalogOutcome.NotFound)throw new Exception("Provider changed central catalog.");
-var category=await catalog.SaveCategoryAsync(admin.Id,null,"Synthetic admin category",default);
+var category=await catalog.SaveCategoryAsync(admin.Id,null,"Synthetic admin category",default,defaultIntervalDays:42);
 if(category.Id==null)throw new Exception("Category not created.");
+var child=await catalog.SaveCategoryAsync(admin.Id,null,"Synthetic admin child",default,category.Id,21,true);
+if(child.Id is null||await catalog.SaveCategoryAsync(admin.Id,null,"Invalid grandchild",default,child.Id,21,true) is not {Outcome:CatalogOutcome.Invalid}||
+   await catalog.SaveCategoryAsync(admin.Id,category.Id,"Synthetic admin category",default,child.Id,42,true) is not {Outcome:CatalogOutcome.Invalid}||
+   await catalog.SaveCategoryAsync(admin.Id,null,"Invalid interval",default,defaultIntervalDays:0) is not {Outcome:CatalogOutcome.Invalid})
+    throw new Exception("Category hierarchy or recurrence validation failed.");
+var childView=(await catalog.CategoriesAsync(default)).Single(c=>c.Id==child.Id);
+if(childView.ParentId!=category.Id||childView.DefaultIntervalDays!=21)throw new Exception("Category metadata missing.");
 if((await catalog.SaveCategoryAsync(admin.Id,null,"Synthetic admin category",default)).Outcome!=CatalogOutcome.Conflict)throw new Exception("Duplicate category accepted.");
 var field=await catalog.SaveFieldAsync(admin.Id,null,new FieldInput(category.Id.Value,"Synthetic field","select",true,["A","B"]),default);
 if(field.Id==null)throw new Exception("Field not created.");
@@ -352,6 +359,13 @@ if(await providerBusinesses.CategoryAsync(newProvider,profile.Id.Value,category.
 var newService=await providerBusinesses.AddServiceAsync(newProvider,profile.Id.Value,category.Id.Value,"Synthetic service registration",60,default);
 if(newService.Id==null||(await providerBusinesses.AddServiceAsync(newProvider,profile.Id.Value,category.Id.Value,"Synthetic service registration",60,default)).Id!=newService.Id)
     throw new Exception("Provider service create idempotency failed.");
+var defaultService=await providerBusinesses.AddServiceAsync(newProvider,profile.Id.Value,category.Id.Value,"Synthetic default service",null,default);
+if(defaultService.Id is null||(await db.BusinessServices.AsNoTracking().SingleAsync(s=>s.Id==defaultService.Id)).IntervalDays!=42)
+    throw new Exception("Configured category default not used.");
+if(await catalog.SaveCategoryAsync(admin.Id,category.Id,"Synthetic admin category",default,defaultIntervalDays:90,updateDetails:true) is not {Outcome:CatalogOutcome.Saved}||
+    (await providerBusinesses.AddServiceAsync(newProvider,profile.Id.Value,category.Id.Value,"Synthetic default service",null,default)).Id!=defaultService.Id||
+    (await db.BusinessServices.AsNoTracking().SingleAsync(s=>s.Id==defaultService.Id)).IntervalDays!=42)
+    throw new Exception("Existing service changed when default revised.");
 if(await providerBusinesses.CategoryAsync(newProvider,profile.Id.Value,cat.Id,default)!=BusinessOutcome.Conflict)throw new Exception("Category change stranded active service.");
 var readProfile=await providerBusinesses.ProfileAsync(newProvider,profile.Id.Value,default);
 if(readProfile?.CategoryId!=category.Id||readProfile.FirstName!="Synthetic")throw new Exception("Business profile persistence failed.");

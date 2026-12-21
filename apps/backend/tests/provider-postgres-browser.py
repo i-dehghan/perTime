@@ -30,6 +30,7 @@ with sync_playwright() as pw:
     page.goto(args.base+"/#/provider/services")
     service="Synthetic browser service "+uuid.uuid4().hex[:6]
     page.get_by_label("نام خدمت",exact=True).fill(service)
+    expect(page.get_by_label("تناوب (روز)",exact=True)).to_have_value("45",timeout=10000)
     page.get_by_label("تناوب (روز)",exact=True).fill("30")
     page.get_by_role("button",name="ثبت خدمت").click()
     expect(page.get_by_text(service+" — 30 روز",exact=True)).to_be_visible(timeout=10000)

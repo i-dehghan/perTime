@@ -33,7 +33,7 @@ public static class CatalogEndpoints
     {
         if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
         if(!Resolve(http,out var actor,out var catalog))return Results.StatusCode(503);
-        return Result(await catalog!.SaveCategoryAsync(actor,id,input.Name,ct));
+        return Result(await catalog!.SaveCategoryAsync(actor,id,input.Name,ct,input.ParentId,input.DefaultIntervalDays,input.UpdateDetails));
     }
     private static async Task<IResult> Field(HttpContext http,Guid? id,FieldInput input,CancellationToken ct)
     {
@@ -50,7 +50,7 @@ public static class CatalogEndpoints
     {
         CatalogOutcome.Saved=>Results.Ok(new{id=value.Id}),CatalogOutcome.Conflict=>Results.Conflict(),CatalogOutcome.NotFound=>Results.NotFound(),_=>Results.BadRequest()
     };
-    private sealed record NameInput(string? Name);
+    private sealed record NameInput(string? Name,Guid? ParentId=null,int? DefaultIntervalDays=null,bool UpdateDetails=false);
     private sealed record ServiceInput(string? Name,int IntervalDays);
     private sealed record DaysInput(int Days);
 }

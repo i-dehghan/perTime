@@ -18,6 +18,7 @@ public sealed class ServiceCategory
 {
     public Guid Id { get; set; }
     public Guid? ParentId { get; set; }
+    public int? DefaultIntervalDays { get; set; }
     public string Name { get; set; } = "";
     public bool IsActive { get; set; } = true;
 }

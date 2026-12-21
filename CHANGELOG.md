@@ -300,3 +300,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Add administrator-only tariff revisions and provider read-only price; accept Persian-digit input and persist positive integer rial amounts in PostgreSQL.
 - Snapshot exact price on each durable claim, fail closed without a configured tariff and preserve historical holds/settlements.
 - Verify additive migration and full regression; beta.4 technical package, no live SMS or payment.
+
+## Step 46D — Catalog hierarchy and real default recurrence
+- Manage main categories/subcategories and optional default recurrence days in the admin panel; reject cycles and deeper hierarchy.
+- Show real hierarchy/default when providers create services, with explicit override and no retroactive interval changes.
+- Add non-destructive migration and verify full release regression; beta.5 candidate.

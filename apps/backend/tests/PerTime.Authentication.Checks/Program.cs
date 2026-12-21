@@ -324,9 +324,13 @@ try
     Check((await client.PostAsJsonAsync(adminRoot+"/categories",new{name="Forbidden write"})).StatusCode==HttpStatusCode.Forbidden,"Admin mutation without same-origin header rejected");
     Check((await client.PostAsJsonAsync(adminRoot+"/sms-tariff",new{amountRial="1234"})).StatusCode==HttpStatusCode.Forbidden,"Tariff mutation without same-origin header rejected");
     client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
-    var newCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic catalog"});
+    var newCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic catalog",defaultIntervalDays=45,updateDetails=true});
     var newCategory=await newCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Category missing");
     Check(newCategoryResponse.IsSuccessStatusCode,"Admin category mutation");
+    var childCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic child",parentId=newCategory.Id,defaultIntervalDays=21,updateDetails=true});
+    var childCategory=await childCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Child category missing");
+    Check(childCategoryResponse.IsSuccessStatusCode,"Admin creates child category");
+    Check((await client.PostAsJsonAsync(adminRoot+"/categories/"+newCategory.Id,new{name="HTTP synthetic catalog",parentId=childCategory.Id,defaultIntervalDays=45,updateDetails=true})).StatusCode==HttpStatusCode.BadRequest,"Admin category cycle denied");
     var newFieldResponse=await client.PostAsJsonAsync(adminRoot+"/fields",new{categoryId=newCategory.Id,label="Synthetic field",type="select",required=true,options=new[]{"A","B"}});
     var newField=await newFieldResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Field missing");
     Check(newFieldResponse.IsSuccessStatusCode,"Admin field mutation");
@@ -374,6 +378,7 @@ try
     Check(newStoreResponse.IsSuccessStatusCode,"Provider business creation");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/category",new{categoryId=newCategory.Id})).IsSuccessStatusCode,"Provider category selection");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic owned service",intervalDays=30})).IsSuccessStatusCode,"Provider adds service");
+    Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic default service"})).IsSuccessStatusCode,"Provider adds service using configured default");
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/profile")).StatusCode==HttpStatusCode.NotFound,"Other provider profile hidden");
     Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet, consent, support and provider onboarding checks passed.");
 }

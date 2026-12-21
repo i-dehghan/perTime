@@ -64,15 +64,19 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
         return await db.BusinessServices.AsNoTracking().Where(s=>s.BusinessId==business&&s.IsActive).OrderBy(s=>s.Name)
             .Select(s=>new ProviderServiceView(s.Id,s.CategoryId,s.Name,s.IntervalDays)).ToListAsync(ct);
     }
-    public async Task<BusinessResult> AddServiceAsync(Guid owner,Guid business,Guid category,string name,int intervalDays,CancellationToken ct)
+    public async Task<BusinessResult> AddServiceAsync(Guid owner,Guid business,Guid category,string name,int? intervalDays,CancellationToken ct)
     {
         if(!Valid(name,120)||intervalDays is <1 or >3650)return new(BusinessOutcome.Invalid);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         var row=await LockOwned(owner,business,ct);
-        if(row is null||row.CategoryId!=category||!await db.Categories.AnyAsync(c=>c.Id==category&&c.IsActive,ct))return new(BusinessOutcome.NotFound);
+        if(row is null||row.CategoryId!=category)return new(BusinessOutcome.NotFound);
+        var categoryRow=await db.Categories.AsNoTracking().SingleOrDefaultAsync(c=>c.Id==category&&c.IsActive,ct);
+        if(categoryRow is null)return new(BusinessOutcome.NotFound);
         var label=name.Trim();var existing=await db.BusinessServices.AsNoTracking().FirstOrDefaultAsync(s=>s.BusinessId==business&&s.CategoryId==category&&s.Name==label&&s.IsActive,ct);
-        if(existing is not null)return existing.IntervalDays==intervalDays?new(BusinessOutcome.Saved,existing.Id):new(BusinessOutcome.Conflict);
-        var service=new BusinessService{Id=Guid.NewGuid(),BusinessId=business,CategoryId=category,Name=label,IntervalDays=intervalDays};
+        if(existing is not null)return (intervalDays is null||existing.IntervalDays==intervalDays)?new(BusinessOutcome.Saved,existing.Id):new(BusinessOutcome.Conflict);
+        var effectiveInterval=intervalDays??categoryRow.DefaultIntervalDays;
+        if(effectiveInterval is null)return new(BusinessOutcome.Invalid);
+        var service=new BusinessService{Id=Guid.NewGuid(),BusinessId=business,CategoryId=category,Name=label,IntervalDays=effectiveInterval.Value};
         db.BusinessServices.Add(service);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,service.Id);
     }
 }

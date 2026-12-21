@@ -10,7 +10,7 @@
     @if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/category">ادامه</a>}
   }@else if(businessId()===null){<a class="menu" routerLink="/provider/setup">ثبت یا انتخاب کسب‌وکار</a>}
   @else if(key==='category'){
-    <div class="categories">@for(c of serverCategories();track c.id){<button type="button" [disabled]="busy()" [attr.aria-pressed]="serverCategory()===c.id" (click)="saveCategory(c.id)">{{c.name}}</button>}@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
+    <div class="categories">@for(c of serverCategories();track c.id){<button type="button" [disabled]="busy()" [attr.aria-pressed]="serverCategory()===c.id" (click)="saveCategory(c.id)">{{categoryLabel(c)}}</button>}@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
     @if(serverCategory()!==null){<a class="action" routerLink="/provider/services">ادامه</a>}
   }@else if(key==='schedule'){
     @if(scheduleReady()){<ng-container *ngTemplateOutlet="hoursForm"/>}@if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/home">ادامه</a>}
