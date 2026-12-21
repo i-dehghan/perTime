@@ -131,3 +131,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Connected the existing customer dashboard, related-business directory and service history to the development SQLite demo API.
 - Scoped reads and per-business enabled settings to the single synthetic customer account; excluded private provider notes and other customer records.
 - Added persisted business activation, Jalali dates, category/search filters, and loading/error/empty states. Booking, reviews and bookmarks remain unconnected.
+
+## Step 26 — Customer due-date preferences
+- Persist customer weekdays and optional per-visit date override in the isolated demo, compute suggested and effective due dates server-side and connect existing Persian customer screens.
+- Add authorization, preference, reset and persistence API regression checks.

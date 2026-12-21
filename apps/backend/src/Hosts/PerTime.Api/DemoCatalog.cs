@@ -18,6 +18,8 @@ internal static class DemoCatalog
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoFieldDefinitions (Id INTEGER PRIMARY KEY AUTOINCREMENT, CategoryId INTEGER NOT NULL REFERENCES DemoCategories(Id), Label TEXT NOT NULL, Type TEXT NOT NULL, Required INTEGER NOT NULL, OptionsJson TEXT NOT NULL, UNIQUE(CategoryId,Label))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoVisitFields (VisitId INTEGER PRIMARY KEY REFERENCES DemoClientVisits(Id), SnapshotJson TEXT NOT NULL)");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoCustomerBusinessSettings (CustomerId TEXT NOT NULL, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), Enabled INTEGER NOT NULL CHECK(Enabled IN (0,1)), PRIMARY KEY(CustomerId,BusinessId))");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoCustomerWeekdays (CustomerId TEXT NOT NULL, BusinessId INTEGER NOT NULL REFERENCES DemoBusinesses(Id), Weekdays INTEGER NOT NULL CHECK(Weekdays BETWEEN 0 AND 127), PRIMARY KEY(CustomerId,BusinessId))");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoCustomerDueOverrides (CustomerId TEXT NOT NULL, VisitId INTEGER NOT NULL REFERENCES DemoClientVisits(Id), OverrideDate TEXT NULL, PRIMARY KEY(CustomerId,VisitId))");
     }
     private static bool Valid(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 120;
     private static string Owner(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -28,28 +30,51 @@ internal static class DemoCatalog
             if (Owner(user) != DemoCustomerId) return Results.Forbid();
             var businesses = await db.Database.SqlQuery<CustomerBusinessRow>($"""
                 SELECT b.Id,b.Name,COALESCE(p.CategoryId,0) AS CategoryId,COALESCE(cat.Name,'') AS CategoryName,
-                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled
+                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled, COALESCE(w.Weekdays,0) AS Weekdays
                 FROM DemoBusinesses b JOIN DemoClientMobiles m ON m.BusinessId=b.Id
                 JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=b.Id
                 LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id
                 LEFT JOIN DemoCategories cat ON cat.Id=p.CategoryId
                 LEFT JOIN DemoCustomerBusinessSettings s ON s.BusinessId=b.Id AND s.CustomerId={DemoCustomerId}
+                LEFT JOIN DemoCustomerWeekdays w ON w.BusinessId=b.Id AND w.CustomerId={DemoCustomerId}
                 WHERE m.Mobile={DemoCustomerMobile} ORDER BY b.Name,b.Id
                 """).ToListAsync(ct);
             var visits = await db.Database.SqlQuery<CustomerHistoryRow>($"""
-                SELECT v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.NextDate,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson
+                SELECT v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.BaseDue,v.NextDate,COALESCE(f.SnapshotJson,'[]') AS SnapshotJson, o.OverrideDate
                 FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId
                 JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId
                 LEFT JOIN DemoVisitFields f ON f.VisitId=v.Id
+                LEFT JOIN DemoCustomerDueOverrides o ON o.VisitId=v.Id AND o.CustomerId={DemoCustomerId}
                 WHERE m.Mobile={DemoCustomerMobile} ORDER BY v.Date DESC,v.Id DESC
                 """).ToListAsync(ct);
-            return Results.Ok(new { businesses, visits=visits.Select(v => new { v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.NextDate,CustomFields=ReadSnapshots(v.SnapshotJson).Select(f=>new { f.Id,f.Label,f.Value }) }) });
+            var weekdays = businesses.ToDictionary(b=>b.Id,b=>b.Weekdays);
+            return Results.Ok(new { businesses, visits=visits.Select(v => {
+                var suggested = DemoSchedule.Suggest(DateOnly.ParseExact(v.NextDate,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),weekdays[v.BusinessId]).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+                var manual = v.OverrideDate is not null && string.CompareOrdinal(v.OverrideDate,v.Date)>0 ? v.OverrideDate : null;
+                return new { v.Id,v.BusinessId,v.ServiceId,v.Service,v.Date,v.BaseDue,v.NextDate,SuggestedDue=suggested,CustomerOverride=manual,EffectiveDue=manual??suggested,CustomFields=ReadSnapshots(v.SnapshotJson).Select(f=>new { f.Id,f.Label,f.Value }) };
+            }) });
         }).RequireAuthorization(p=>p.RequireRole("customer"));
         api.MapPost("/customer/businesses/{id:int}/enabled", async Task<IResult> (int id, CustomerEnabledInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
             if (Owner(user) != DemoCustomerId) return Results.Forbid();
             if (input.Enabled is not bool enabled) return Results.BadRequest();
             if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={DemoCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerBusinessSettings(CustomerId,BusinessId,Enabled) VALUES ({DemoCustomerId},{id},{enabled}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Enabled=excluded.Enabled",ct);
+            return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/businesses/{id:int}/weekdays", async Task<IResult> (int id, CustomerWeekdaysInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+            if (input.Weekdays is not int mask || mask is < 0 or > 127) return Results.BadRequest();
+            if (!await db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={DemoCustomerMobile}").AnyAsync(ct)) return Results.NotFound();
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerWeekdays(CustomerId,BusinessId,Weekdays) VALUES ({DemoCustomerId},{id},{mask}) ON CONFLICT(CustomerId,BusinessId) DO UPDATE SET Weekdays=excluded.Weekdays",ct);
+            return Results.NoContent();
+        }).RequireAuthorization(p=>p.RequireRole("customer"));
+        api.MapPost("/customer/visits/{id:int}/due-date", async Task<IResult> (int id, CustomerDueInput input, ClaimsPrincipal user, DemoDb db, CancellationToken ct) => {
+            if (Owner(user) != DemoCustomerId) return Results.Forbid();
+            var visited = await db.Database.SqlQuery<string>($"SELECT v.Date AS Value FROM DemoClientVisits v JOIN DemoClientMobiles m ON m.ClientId=v.ClientId AND m.BusinessId=v.BusinessId WHERE v.Id={id} AND m.Mobile={DemoCustomerMobile}").SingleOrDefaultAsync(ct);
+            if (visited is null) return Results.NotFound();
+            if (input.OverrideDate is DateOnly date && (date < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3.5)) || date <= DateOnly.ParseExact(visited,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture) || date.Year>2100)) return Results.BadRequest();
+            var value = input.OverrideDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCustomerDueOverrides(CustomerId,VisitId,OverrideDate) VALUES ({DemoCustomerId},{id},{value}) ON CONFLICT(CustomerId,VisitId) DO UPDATE SET OverrideDate=excluded.OverrideDate",ct);
             return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer"));
         api.MapGet("/categories", async (DemoDb db, CancellationToken ct) => await db.Database.SqlQueryRaw<CategoryRow>("SELECT Id, Name FROM DemoCategories ORDER BY Name").ToListAsync(ct)).RequireAuthorization();
@@ -202,8 +227,10 @@ internal static class DemoCatalog
     });
     private const string DemoCustomerId = "customer-demo";
     private const string DemoCustomerMobile = "09120000000";
-    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled);
-    internal sealed record CustomerHistoryRow(int Id,int BusinessId,int ServiceId,string Service,string Date,string NextDate,string SnapshotJson);
+    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled,int Weekdays);
+    internal sealed record CustomerHistoryRow(int Id,int BusinessId,int ServiceId,string Service,string Date,string BaseDue,string NextDate,string SnapshotJson,string? OverrideDate);
+    internal sealed record CustomerWeekdaysInput(int? Weekdays);
+    internal sealed record CustomerDueInput(DateOnly? OverrideDate);
     internal sealed record CustomerEnabledInput(bool? Enabled);
     internal sealed record FieldRow(int Id,int CategoryId,string Label,string Type,bool Required,string OptionsJson);
     internal sealed record FieldDefinition(int Id,int CategoryId,string Label,string Type,bool Required,string[] Options);
