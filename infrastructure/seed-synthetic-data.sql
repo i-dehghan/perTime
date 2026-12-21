@@ -30,6 +30,7 @@ SELECT EXISTS (
 \if :seed_already_applied
     \echo Synthetic data already installed; no existing rows changed.
 \else
+-- BEGIN ACCEPTANCE SEED BODY
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pertime.initial_admin_audit)
@@ -235,6 +236,7 @@ FROM seed_businesses b;
 -- Last write is the persistent installation marker, using the existing administrator audit.
 INSERT INTO pertime.initial_admin_audit ("Id","AccountId","CreatedUtc")
 VALUES (1,'53300000-0000-4000-8000-000000000099',now());
+-- END ACCEPTANCE SEED BODY
 \echo Synthetic acceptance catalog and accounts inserted.
 \endif
 COMMIT;

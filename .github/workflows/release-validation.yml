@@ -56,6 +56,7 @@ jobs:
           PGUSER: pertime_test
           PGPORT: '55432'
           PERTIME_ALLOW_DISPOSABLE_DATABASES: '1'
+          PERTIME_TEST_AUTO_DOCKER: '1'
           PERTIME_TEST_ARTIFACTS: test-artifacts
         run: bash apps/backend/tests/verify-release.sh
       - name: Upload synthetic browser screenshots

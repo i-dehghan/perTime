@@ -15,23 +15,40 @@ only an explicit local engineering fixture, excluded from Release.
 ## Run locally
 
 Use the SDK pinned by `global.json` and Node pinned by `.nvmrc`.
-The actual product uses PostgreSQL and HTTPS. Follow the
-[local acceptance guide](docs/deployment/BETA_PACKAGE.md) to create and seed a
-dedicated database, configure temporary authentication and start the backend.
-The development launch profile defaults to `https://localhost:8443`; the
-legacy SQLite workspace is no longer enabled automatically.
+The source-development launch profile now starts the populated product without
+manual PowerShell variables. Run Docker Desktop (or have an existing local
+PostgreSQL connection configured in the ignored machine-local
+`apps/backend/src/Hosts/PerTime.Api/appsettings.Local.json`).
+Then, from the repository root:
+
+```sh
+dotnet run --project apps/backend/src/Hosts/PerTime.Api
+```
+
+Visual Studio's default `PerTime.Api` profile does the same. In Development it
+automatically creates/reuses an isolated PostgreSQL database and synthetic
+acceptance data, generates a private machine-local OTP key, enables real
+challenge autofill and the test gateway, and enables the owner-selected local
+test administrator. When no PostgreSQL connection is configured it starts a
+dedicated persistent **local** Docker PostgreSQL 17.12 container with a random
+private password and dynamically allocated loopback port. It never uses a remote
+database or overwrites pre-existing records. Docker Desktop must be running for
+that automatic path; alternatively configure an existing loopback PostgreSQL
+server once in the ignored machine-local JSON file. The temporary credentials
+and sample data cannot be enabled in the compiled Release package. The default
+HTTPS API origin is `https://localhost:8443`. No manual PowerShell environment
+variables are needed for the default Angular and API ports.
 
 To run Angular separately for live development, leave the backend running and
-set the proxy target to its actual **HTTPS origin** (no /api suffix). The
+if using a non-default API port only, set the proxy target to its actual **HTTPS origin** (no /api suffix). The
 browser uses the frontend origin, and Angular forwards every API and health
 request to the selected backend. Secure cookies and OTP verification require
 HTTPS, so the Angular server uses HTTPS by default.
 
-PowerShell:
+Default, using PowerShell or Bash (no variables):
 
-```powershell
+```sh
 cd apps/web
-$env:PERTIME_API_TARGET = "https://localhost:8443" # Replace with actual backend origin.
 npm ci
 npm start
 ```

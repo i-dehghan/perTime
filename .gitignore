@@ -20,3 +20,6 @@ design/assets/originals/
 
 # Commercial webfont files and generated CSS: deployment only.
 /apps/web/.licensed-fonts/
+
+# Machine-local PostgreSQL and acceptance overrides, never commit secrets.
+**/appsettings.Local.json

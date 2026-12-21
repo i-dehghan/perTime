@@ -15,6 +15,9 @@ public sealed class SandboxAuthentication
 
     private readonly byte[]? usernameDigest;
     private readonly byte[]? passwordDigest;
+#if LOCAL_ACCEPTANCE
+    private byte[]? localVerifierSalt;
+#endif
 
     private SandboxAuthentication(string? username, string? password, string? adminMobile)
     {
@@ -22,6 +25,21 @@ public sealed class SandboxAuthentication
         passwordDigest = password is null ? null : Digest(password);
         AdminMobile = adminMobile;
     }
+
+#if LOCAL_ACCEPTANCE
+    // Public, intentionally test-only verifier for the owner-selected local acceptance account.
+    // The password itself is never in source and this method is not compiled into Release.
+    internal static SandboxAuthentication CreateLocalAcceptanceAdministrator()
+    {
+        var authentication = new SandboxAuthentication("iman", null, "+989000009999")
+        {
+            localVerifierSalt = Convert.FromHexString("a6474f4dd6bdb08af637b7d4d46dece3")
+        };
+        authentication.localVerifierDigest = Convert.FromHexString("844f28b93d6f72c1e1f358724613df8d7aedcf617976414106d5e02b82578dc8");
+        return authentication;
+    }
+    private byte[]? localVerifierDigest;
+#endif
 
     public string? AdminMobile { get; }
     public bool AdminPasswordEnabled => AdminMobile is not null;
@@ -92,8 +110,17 @@ public sealed class SandboxAuthentication
 
     public bool ValidateCredentials(string? username, string? password)
     {
-        if (usernameDigest is null || passwordDigest is null ||
+        if (usernameDigest is null ||
             username is not { Length: > 0 and <= 120 } || password is not { Length: > 0 and <= 256 }) return false;
+#if LOCAL_ACCEPTANCE
+        if(localVerifierSalt is not null && localVerifierDigest is not null)
+        {
+            var candidate=Rfc2898DeriveBytes.Pbkdf2(password,localVerifierSalt,600_000,HashAlgorithmName.SHA256,32);
+            return CryptographicOperations.FixedTimeEquals(usernameDigest,Digest(username)) &
+                CryptographicOperations.FixedTimeEquals(localVerifierDigest,candidate);
+        }
+#endif
+        if(passwordDigest is null) return false;
         // Evaluate both comparisons and use constant-time digest comparison.
         return CryptographicOperations.FixedTimeEquals(usernameDigest, Digest(username)) &
             CryptographicOperations.FixedTimeEquals(passwordDigest, Digest(password));

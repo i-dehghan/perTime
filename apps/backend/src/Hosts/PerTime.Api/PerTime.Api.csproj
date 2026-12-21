@@ -6,6 +6,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <IncludeLocalWorkspace Condition="'$(IncludeLocalWorkspace)' == ''">true</IncludeLocalWorkspace>
     <DefineConstants Condition="'$(IncludeLocalWorkspace)' == 'true'">$(DefineConstants);LOCAL_WORKSPACE</DefineConstants>
+    <DefineConstants Condition="'$(IncludeLocalWorkspace)' == 'true' and '$(Configuration)' == 'Debug'">$(DefineConstants);LOCAL_ACCEPTANCE</DefineConstants>
     <NuGetLockFilePath Condition="'$(IncludeLocalWorkspace)' != 'true'">packages.release.lock.json</NuGetLockFilePath>
   </PropertyGroup>
   <ItemGroup>
@@ -19,6 +20,15 @@
     <PackageReference Include="Npgsql" Version="10.0.0" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeLocalWorkspace)' == 'true' and '$(Configuration)' == 'Debug'">
+    <EmbeddedResource Include="../../../../../infrastructure/seed-synthetic-data.sql" LogicalName="PerTime.LocalAcceptance.Seed.sql" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true' or '$(Configuration)' != 'Debug'">
+    <Compile Remove="LocalAcceptanceBootstrap.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true'">
     <Compile Remove="LocalWorkspaceHost.cs;Workspace*.cs" />

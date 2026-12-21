@@ -49,7 +49,16 @@ if (migrateIdentity)
     await database.Database.MigrateAsync();
     return;
 }
-var sandboxAuthentication=SandboxAuthentication.Configure(builder.Configuration,builder.Environment);
+SandboxAuthentication? localAcceptanceAuthentication=null;
+if(builder.Configuration.GetValue<bool>("LocalAcceptance:Enabled"))
+{
+#if LOCAL_ACCEPTANCE
+    localAcceptanceAuthentication=await LocalAcceptanceBootstrap.ConfigureAsync(builder);
+#else
+    throw new InvalidOperationException("Automatic local acceptance is not included in the release package.");
+#endif
+}
+var sandboxAuthentication=localAcceptanceAuthentication??SandboxAuthentication.Configure(builder.Configuration,builder.Environment);
 if (builder.Configuration.GetValue<bool>("Workspace:Enabled") || builder.Configuration.GetValue<bool>("Demo:Enabled"))
 {
 #if LOCAL_WORKSPACE

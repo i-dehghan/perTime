@@ -344,3 +344,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Replace the fixed legacy proxy with an environment-configurable same-origin HTTPS dev proxy for API and health requests; the normal backend launch profile now starts the real API on the matching default port, without automatically enabling the SQLite workspace.
 - Keep secure cookies and local-only test authentication intact; include separate-process Windows/Linux startup instructions.
 - Hosted regression runs PostgreSQL itself on loopback to satisfy the independent seed safety check, not a Docker bridge mapping.
+
+## Stage 33E — One-click local acceptance startup
+- Default source Development profile starts a dedicated local PostgreSQL acceptance database, applies existing migrations, seeds fictional records idempotently and generates a private OTP key. No shell setup for the default ports.
+- Use an existing configured native loopback PostgreSQL server or a dedicated owned local Docker container with private random credentials. The owner-designated test administrator is a Debug-only salted verifier, not a plaintext password.
+- Automatic setup and seed resource are not compiled into Release. Production remains fail-closed and external SMS/payments are disabled.

@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.13 — Technical release candidate
+# PerTime 1.0.0-beta.14 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -133,3 +133,27 @@ outdated or the legacy workspace is running: use the acceptance launcher with
 `testAuthentication:false` means the temporary sandbox authentication is
 not enabled on the backend. Do not relax production authentication or CORS to
 fix local proxy routing.
+
+
+### One-click source-development startup (after Git pull)
+
+For the owner-requested development workflow, start Docker Desktop and run the
+default `PerTime.Api` launch profile in Visual Studio or
+`dotnet run --project apps/backend/src/Hosts/PerTime.Api` from the repository
+root. Then run `npm start` in `apps/web`. Open
+`https://localhost:4200`; both use the same configured default API origin
+`https://localhost:8443`. No manual PowerShell variables are necessary.
+
+The developer launcher auto-provisions an isolated local PostgreSQL container
+when none is configured, applies the existing migrations, inserts the fictional
+catalog once, generates a private local OTP key, enables autofill and the test
+gateway. It supports the owner-designated test administrator with an isolated
+salted verifier, never a plaintext password in Git. For an existing native
+loopback PostgreSQL instance, place its connection in the ignored
+`apps/backend/src/Hosts/PerTime.Api/appsettings.Local.json`; it creates or
+reuses only a dedicated `pertime_sandbox_*` database. It cannot use a remote
+database or Docker daemon. The first run may take a moment as Docker downloads
+the image and the schema is populated.
+
+The automatic launcher is excluded from the compiled Release package; the
+unchanged explicit acceptance instructions above apply to that package.
