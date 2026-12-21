@@ -12,6 +12,8 @@
   @else if(key==='category'){
     <div class="categories">@for(c of serverCategories();track c.id){<button type="button" [disabled]="busy()" [attr.aria-pressed]="serverCategory()===c.id" (click)="saveCategory(c.id)">{{c.name}}</button>}@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
     @if(serverCategory()!==null){<a class="action" routerLink="/provider/services">ادامه</a>}
+  }@else if(key==='schedule'){
+    @if(scheduleReady()){<ng-container *ngTemplateOutlet="hoursForm"/>}@if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/home">ادامه</a>}
   }@else if(key==='services'){
     @if(serverCategory()===null){<a class="menu" routerLink="/provider/category">انتخاب دسته‌بندی</a>}@else{
       <form (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120"></label><label>تناوب (روز)<input type="number" min="1" max="3650" [formControl]="interval" required></label><button type="submit" [disabled]="busy()">ثبت خدمت</button></form>
@@ -31,7 +33,7 @@
       <form (submit)="$event.preventDefault();saveSetup()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}@if(hasLocationFields){<section aria-label="موقعیت کسب‌وکار"><h2>موقعیت محل کار</h2><pertime-iran-map [editable]="true" [location]="selectedLocation()" (locationChange)="selectedLocation.set($event)"/></section>}@if(setupError()){<p role="alert">{{setupError()}}</p>}<div class="actions"><button type="submit" [disabled]="fields.length===0">ذخیره اطلاعات</button><a [routerLink]="backPath">بازگشت</a></div></form>
     }
 @case ('schedule') {
-      <form (submit)="$event.preventDefault();saveHours()">@for(day of days;track day.label){<article class="day hours-card"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}}</label>@if(day.enabled.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start2"></label><label>تا <input type="time" [formControl]="day.end2"></label></div>}}</article>}@if(hoursError()){<p role="alert">{{hoursError()}}</p>}<button type="submit">ذخیره ساعات نمونه</button></form>
+      <ng-container *ngTemplateOutlet="hoursForm"/>
     }
 @case ('categories') {
       <div class="categories">@for(category of categories();track category.id){<button type="button" (click)="chooseCategory(''+category.id)" [attr.aria-pressed]="selected()===(''+category.id)"><span>{{category.values['name']}}</span></button>}@empty{<p role="status">دسته‌بندی فعالی وجود ندارد.</p>}</div>
@@ -42,3 +44,5 @@
 @if(nextRoute[key] && (key==='setup'||key==='schedule') && notice()){<a class="action" [routerLink]="nextRoute[key]">ادامه</a>}
 
 }
+
+<ng-template #hoursForm>      <form (submit)="$event.preventDefault();saveHours()">@for(day of days;track day.label){<article class="day hours-card"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}}</label>@if(day.enabled.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start"></label><label>تا <input type="time" [formControl]="day.end"></label></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><label>از <input type="time" [formControl]="day.start2"></label><label>تا <input type="time" [formControl]="day.end2"></label></div>}}</article>}@if(hoursError()){<p role="alert">{{hoursError()}}</p>}@if(mode()==='demo'){<h2>تعطیلات و روزهای استثنا</h2><pertime-jalali-picker label="تاریخ تعطیلی" [control]="holidayDate" min="2000-01-01" max="2100-12-31"/><button type="button" [disabled]="!holidayDate.value || busy()" (click)="addHoliday()">افزودن تعطیلی</button>@for(d of holidays();track d){<p>{{holidayLabel(d)}} <button type="button" [disabled]="busy()" (click)="removeHoliday(d)">برداشتن از برنامه</button></p>}<p>فاصله میان دو بازه کاری، زمان استراحت است.</p>}<button type="submit" [disabled]="busy() || (mode()==='demo' && !scheduleReady())">{{mode()==='demo'?'ذخیره برنامه کاری':'ذخیره ساعات نمونه'}}</button></form></ng-template>

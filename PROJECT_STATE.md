@@ -242,3 +242,11 @@ Archive-based patch. Existing provider screens use business-scoped customer and 
 - Added two idempotent additive SQLite tables; no production migration, authentication policy changes, deletion, Docker or Flutter work. Synthetic demo identity only. Booking and recurrence deduplication are later stages.
 - Verified .NET 10.0.100 restore/build (0 errors, existing NU1903 SQLitePCLRaw advisory), identity checks, Angular production build, 38/38 model/source checks in default and Asia/Tehran zones and live Step 24, 25 and 26 demo API assertions. Browser-level E2E not run (Chromium runtime unavailable). Existing Gitleaks history detections are Figma identifiers and synthetic fixture strings; no security policy changes.
 - Next: Step 27 persist weekly work intervals, rest and holidays. No production or real SMS.
+
+## Step 27 — Connected provider work schedule
+
+- Clean remote base 1ecda9f6574c03dbafb07c789fedf794f3734746 verified; reviewed provider schedule UI and Figma working-hours metadata.
+- Persist seven Persian-week-ordered days, one or two nonoverlapping same-day work intervals, rest between intervals and explicit Jalali holiday exceptions. At least one day active; holidays validated, deduplicated and sorted server-side. Scope is selected owned business only; empty unconfigured schedules block availability. Existing preview still works when demo is unavailable.
+- One additive SQLite table (JSON configuration); reusable server availability function for Step 28; no existing data deletion, production migrations, auth, Docker or Flutter changes.
+- Angular production and .NET builds succeeded; Identity, 38/38 model/source checks (default and Tehran), Step 24–27 live demo API assertions passed. Existing SQLite advisory remains; browser E2E not performed.
+- Next: Step 28 booking workflows using schedule, rest and holiday validation.

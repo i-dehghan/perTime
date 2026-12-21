@@ -135,3 +135,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 26 — Customer due-date preferences
 - Persist customer weekdays and optional per-visit date override in the isolated demo, compute suggested and effective due dates server-side and connect existing Persian customer screens.
 - Add authorization, preference, reset and persistence API regression checks.
+
+## Step 27 — Work schedule
+- Persist per-business weekly hours and holiday exceptions and validate work intervals and rest.
+- Connect the existing provider schedule screen and add regression API checks.
