@@ -259,6 +259,33 @@ var view=await wallet.ReadAsync(owner.Id,bookBusiness.Id,false,1,50,default)??th
 if(view.BalanceRial!="100"||view.Entries.Count!=4||await wallet.ReadAsync(customer.Id,bookBusiness.Id,false,1,50,default)!=null)throw new Exception("Ledger balance or role invalid.");
 if((await wallet.DebitAsync(bookBusiness.Id,verifiedPayment.Id,1,default)).Outcome!=WalletOutcome.Conflict)throw new Exception("Conflicting idempotent source accepted.");
 Console.WriteLine("Verified-only wallet credits, idempotency, concurrent spend, nonnegative balance and owner scope passed.");
+var consentBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Consent fixture",CreatedUtc=now};
+db.Businesses.Add(consentBusiness);await db.SaveChangesAsync();
+var consent=new CustomerConsent(db,scope,clock);
+var requested=await consent.RequestAsync(owner.Id,consentBusiness.Id,customer.Mobile,default);
+if(requested.Outcome!=ConsentOutcome.Saved||requested.RelationshipId==null)throw new Exception("Consent request not stored.");
+var repeated=await consent.RequestAsync(owner.Id,consentBusiness.Id,customer.Mobile,default);
+if(requested.RelationshipId!=repeated.RelationshipId)throw new Exception("Duplicate consent request.");
+var pendingRow=await db.CustomerRelationships.AsNoTracking().SingleAsync(r=>r.Id==requested.RelationshipId);
+if(pendingRow.CustomerAccountId!=null||pendingRow.DisplayName!=""||await scope.ProviderCustomers(owner.Id,consentBusiness.Id).AnyAsync())throw new Exception("Pending request leaked private profile.");
+if((await consent.CustomerRequestsAsync(customer.Id,default)).All(r=>r.RelationshipId!=requested.RelationshipId)||
+   (await consent.CustomerRequestsAsync(registered.Id,default)).Any(r=>r.RelationshipId==requested.RelationshipId))throw new Exception("Incorrect customer inbox.");
+if((await consent.DecideAsync(registered.Id,requested.RelationshipId.Value,"granted",default)).Outcome!=ConsentOutcome.NotFound)throw new Exception("Foreign consent decision accepted.");
+if((await consent.DecideAsync(customer.Id,requested.RelationshipId.Value,"granted",default)).Outcome!=ConsentOutcome.Saved||
+    !await scope.ProviderCustomers(owner.Id,consentBusiness.Id).AnyAsync())throw new Exception("Accepted consent not applied.");
+if((await consent.DecideAsync(customer.Id,requested.RelationshipId.Value,"revoked",default)).Outcome!=ConsentOutcome.Saved||
+    await scope.ProviderCustomers(owner.Id,consentBusiness.Id).AnyAsync())throw new Exception("Revoked data remained visible.");
+if((await consent.RequestAsync(owner.Id,consentBusiness.Id,customer.Mobile,default)).Outcome!=ConsentOutcome.Conflict)throw new Exception("Provider reopened revoked consent.");
+if(await db.ConsentEvents.CountAsync(e=>e.CustomerRelationshipId==requested.RelationshipId)!=3)throw new Exception("Consent audit missing.");
+var rejected=await consent.RequestAsync(owner.Id,consentBusiness.Id,registered.Mobile,default);
+if((await consent.DecideAsync(registered.Id,rejected.RelationshipId!.Value,"rejected",default)).Outcome!=ConsentOutcome.Saved||
+   (await consent.RequestAsync(owner.Id,consentBusiness.Id,registered.Mobile,default)).Outcome!=ConsentOutcome.Conflict)
+   throw new Exception("Rejected consent reopened.");
+const string futureMobile="+989000000088";
+var unknownRequest=await consent.RequestAsync(owner.Id,consentBusiness.Id,futureMobile,default);
+var newlyRegistered=await new CustomerAccounts(db,clock).RegisterVerifiedAsync(futureMobile,"Synthetic new",default);
+if((await consent.CustomerRequestsAsync(newlyRegistered,default)).All(r=>r.RelationshipId!=unknownRequest.RelationshipId))throw new Exception("Pre-registration consent request lost.");
+Console.WriteLine("Consent pending privacy, duplicate requests, account ownership, grant, reject, revoke and pre-registration request checks passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

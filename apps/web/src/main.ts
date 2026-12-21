@@ -69,6 +69,10 @@ const routes: Routes = [
     })),
   ),
   ...(['customer','provider'] as const).map(role => ({
+    path: role + '/relationships', data: {role}, title: 'ارتباط مشتری و کسب‌وکار',
+    loadComponent: () => import('./features/shared/consent-panel').then(m => m.ConsentPanel),
+  })),
+  ...(['customer','provider'] as const).map(role => ({
     path: role + '/check-in', data: {role}, title: 'پذیرش پرتایم',
     loadComponent: () => import('./features/shared/check-in-panel').then(m => m.CheckInPanel),
   })),

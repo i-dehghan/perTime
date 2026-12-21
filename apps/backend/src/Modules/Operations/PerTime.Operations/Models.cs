@@ -230,3 +230,13 @@ public sealed class SmsWalletEntry
     public long BalanceAfterRial { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
 }
+
+public sealed class ConsentEvent
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid CustomerRelationshipId { get; set; }
+    public Guid ActorAccountId { get; set; }
+    public string State { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+}

@@ -16,7 +16,7 @@
       @for(v of shownDue();track v.id){<article><a routerLink="/customer/details" [queryParams]="{business:v.businessId}">{{name(v.businessId)}} — {{v.service}}</a><p>{{date(v.effectiveDue)}}</p></article>}@empty{<p>موعد فعالی وجود ندارد.</p>}
       <a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a>
     }@else if(page()==='directory'){
-      <h2>کسب‌وکارهای من</h2>
+      <h2>کسب‌وکارهای من</h2>@if(!local()){<a routerLink="/customer/relationships">درخواست‌های ارتباط جدید</a>}
       <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
       <div class="filters"><button type="button" (click)="category.set('')" [attr.aria-pressed]="category()===''">همه</button>@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
       @for(b of visible();track b.id){<article><a routerLink="/customer/details" [queryParams]="{business:b.id}">{{b.name}}</a><p>{{b.categoryName||'بدون دسته‌بندی'}}</p>@if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}</article>}@empty{<p>کسب‌وکاری پیدا نشد.</p>}

@@ -70,7 +70,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints(); app.MapRecurringWriteEndpoints(); app.MapNotificationEndpoints(); app.MapBookingEndpoints(); app.MapCheckInEndpoints(); app.MapSubscriptionEndpoints(); app.MapWalletEndpoints(); app.MapConsentEndpoints();
 await app.StartAsync();
 try
 {
@@ -212,6 +212,14 @@ try
     Check(emptyWallet?.BalanceRial=="0"&&emptyWallet.Entries.Count==0,"Actual empty wallet, no fabricated credit");
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/sms-wallet")).StatusCode==HttpStatusCode.NotFound,"Cross-tenant wallet denied");
     Check((await client.PostAsJsonAsync(walletPath,new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"No manual credit route");
+    var consentPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/relationships";
+    Check((await client.PostAsJsonAsync(consentPath,new{mobile=registrationMobile})).IsSuccessStatusCode,"Provider submits relationship request");
+    var consentRead=await client.GetStringAsync(consentPath);
+    Check(consentRead.Contains("pending")&&!consentRead.Contains("Synthetic registration")&&!consentRead.Contains(registrationMobile),"Pending request exposes no private profile");
+    const string consentMobile="09000000007";
+    var newConsent=await client.PostAsJsonAsync(consentPath,new{mobile=consentMobile});
+    var consentId=await newConsent.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Consent request missing.");
+    Check(newConsent.IsSuccessStatusCode,"Pre-registration request stored");
     const string adminMobile="09000000006";
     var adminChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=adminMobile});
     var adminChallenge=await adminChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Admin challenge missing");
@@ -228,7 +236,16 @@ try
     var adminWallet=await client.GetFromJsonAsync<WalletView>(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet");
     Check(adminWallet?.BalanceRial=="0","Admin sees actual wallet balance");
     Check((await client.PostAsJsonAsync(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet",new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"Admin cannot manually credit wallet");
-    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription and wallet checks passed.");
+    var consentChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=consentMobile});
+    var consentChallenge=await consentChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Consent customer challenge missing");
+    Check((await client.PostAsJsonAsync(root+"/customer/register",new{mobile=consentMobile,consentChallenge.ChallengeId,code=delivery.Take(),displayName="Synthetic consenting user"})).IsSuccessStatusCode,"Consent customer registered");
+    var customerConsentPath=operationsRoot+"/customer/relationships";
+    Check((await client.GetStringAsync(customerConsentPath)).Contains(consentId.Id.ToString()),"Customer finds pending request");
+    Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="granted"})).IsSuccessStatusCode,"Customer explicitly grants consent");
+    Check((await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Granted relationship appears");
+    Check((await client.PostAsJsonAsync(customerConsentPath+$"/{consentId.Id}/decision",new{state="revoked"})).IsSuccessStatusCode,"Customer revokes consent");
+    Check(!(await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Revoked relationship hides data");
+    Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet and consent checks passed.");
 }
 finally { await app.StopAsync(); }
 

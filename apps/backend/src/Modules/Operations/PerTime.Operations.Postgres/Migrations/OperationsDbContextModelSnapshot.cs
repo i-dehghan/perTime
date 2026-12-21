@@ -351,6 +351,43 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.ConsentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CustomerRelationshipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorAccountId");
+
+                    b.HasIndex("BusinessId", "CustomerRelationshipId");
+
+                    b.HasIndex("CustomerRelationshipId", "CreatedUtc");
+
+                    b.ToTable("consent_events", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_consent_event_state", "\"State\" IN ('pending','granted','rejected','revoked')");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.CustomerCheckIn", b =>
                 {
                     b.Property<Guid>("Id")
@@ -451,7 +488,7 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("customer_relationships", "pertime", t =>
                         {
-                            t.HasCheckConstraint("ck_relationship_consent", "\"ConsentState\" IN ('pending','granted','revoked') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
+                            t.HasCheckConstraint("ck_relationship_consent", "\"ConsentState\" IN ('pending','granted','revoked','rejected') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
 
                             t.HasCheckConstraint("ck_relationship_mobile", "\"Mobile\" ~ '^[+]989[0-9]{9}$'");
                         });
@@ -998,6 +1035,22 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.SubscriptionPlan", null)
                         .WithMany()
                         .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.ConsentEvent", b =>
+                {
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ActorAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.CustomerRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CustomerRelationshipId")
+                        .HasPrincipalKey("BusinessId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -15,6 +15,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
     public DbSet<Business> Businesses=>Set<Business>();
     public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
+    public DbSet<ConsentEvent> ConsentEvents=>Set<ConsentEvent>();
     public DbSet<BusinessService> BusinessServices=>Set<BusinessService>();
     public DbSet<FieldDefinition> FieldDefinitions=>Set<FieldDefinition>();
     public DbSet<ServiceVisit> Visits=>Set<ServiceVisit>();
@@ -105,10 +106,16 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         m.Entity<CustomerRelationship>(b=>{
             b.ToTable("customer_relationships",t=>{
                 t.HasCheckConstraint("ck_relationship_mobile","\"Mobile\" ~ '^[+]989[0-9]{9}$'");
-                t.HasCheckConstraint("ck_relationship_consent","\"ConsentState\" IN ('pending','granted','revoked') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
+                t.HasCheckConstraint("ck_relationship_consent","\"ConsentState\" IN ('pending','granted','revoked','rejected') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
             });
             b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Mobile).HasMaxLength(13);b.Property(x=>x.DisplayName).HasMaxLength(120);b.Property(x=>x.ConsentState).HasMaxLength(16);
             b.HasIndex(x=>new{x.BusinessId,x.Mobile}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.CustomerAccountId}).IsUnique().HasFilter("\"CustomerAccountId\" IS NOT NULL");b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<ConsentEvent>(b=>{
+            b.ToTable("consent_events",t=>t.HasCheckConstraint("ck_consent_event_state","\"State\" IN ('pending','granted','rejected','revoked')"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.State).HasMaxLength(16);b.HasIndex(x=>new{x.CustomerRelationshipId,x.CreatedUtc});
+            b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.ActorAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<BusinessService>(b=>{
             b.ToTable("business_services",t=>t.HasCheckConstraint("ck_service_interval","\"IntervalDays\" BETWEEN 1 AND 3650"));

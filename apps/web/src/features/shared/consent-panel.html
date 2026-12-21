@@ -1,0 +1,24 @@
+<main dir="rtl">
+<a [routerLink]="['/',role,'profile']">بازگشت به حساب</a>
+<h1>{{role==='customer'?'درخواست‌های ارتباط':'ارتباط با مشتریان'}}</h1>
+<p>کسب‌وکار فقط بعد از رضایت صریح مشتری به اطلاعات مجاز او دسترسی خواهد داشت.</p>
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(notice()){<p role="status">{{notice()}}</p>}
+<button [disabled]="busy()" type="button" (click)="load()">به‌روزرسانی</button>
+@if(role==='provider'){
+<label>کسب‌وکار<select [value]="business()" [disabled]="busy()" (change)="select($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+<form (submit)="$event.preventDefault();request()"><label>شماره موبایل مشتری<input type="tel" autocomplete="off" maxlength="24" [value]="mobile()" (input)="mobile.set($any($event.target).value)"></label>
+<button [disabled]="busy()||!business()||!mobile().trim()" type="submit">ثبت درخواست ارتباط</button></form>
+@for(r of providerRequests();track r.id){<article><strong>{{r.mobileHint}}</strong><span>{{states[r.state]}}</span></article>}@empty{<p>درخواستی ثبت نشده است.</p>}
+}@else{
+@for(r of customers();track r.relationshipId){<article><strong>{{r.businessName}}</strong><span>{{states[r.state]}}</span>
+@if(confirming()?.id===r.relationshipId){
+  <p>{{confirming()?.state==='granted'?'به این کسب‌وکار اجازه دسترسی به اطلاعات مجاز مرتبط با خدمات خود را می‌دهید؟':confirming()?.state==='revoked'?'با لغو رضایت، اطلاعات خصوصی در دسترس کسب‌وکار نخواهد بود. اطمینان دارید؟':'درخواست ارتباط رد شود؟'}}</p>
+  <button [disabled]="busy()" type="button" (click)="decide()">تأیید انتخاب</button><button type="button" (click)="confirming.set(null)">انصراف</button>
+}@else if(r.state==='pending'){
+  <button type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'granted'})">پذیرش درخواست</button>
+  <button type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'rejected'})">رد درخواست</button>
+}@else if(r.state==='granted'){<button type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'revoked'})">لغو رضایت</button>}
+</article>}@empty{<p>درخواست ارتباطی ثبت نشده است.</p>}
+}
+</main>

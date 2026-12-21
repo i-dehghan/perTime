@@ -210,3 +210,6 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 41 — SMS wallet ledger
 - Add verified-payment-only funding foundation and append-only per-business rial ledger, idempotent credits/debits, nonnegative balance, exact string-valued money and scoped audit views.
 - Connect admin/provider wallet history. No manual credit, payment gateway activation or real SMS.
+
+## Step 34B — Approved customer consent
+- Add provider request and explicit customer grant/reject/revoke, privacy-preserving pending state and audit trail. Connect consent management UI, restrict approved operational scopes, preserve data and test actual PostgreSQL/HTTPS workflows.
