@@ -36,8 +36,8 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" PERTIME_AUTH_SANDBOX_TEST_CO
   cd apps/web
   npm ci --no-audit --no-fund
   npm run build
-  node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs
-  TZ=Asia/Tehran node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs
+  node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
+  TZ=Asia/Tehran node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
 )
 # Browser acceptance runs against the actual non-workspace Release publish, not the debug host.
 release_dir=$(mktemp -d /tmp/pertime-api-release.XXXXXX)
@@ -70,9 +70,10 @@ chmod 700 "$scratch"
 cleanup(){
   result=$?
   trap - EXIT
+  if [[ -n ${front_pid:-} ]]; then kill "$front_pid" 2>/dev/null || true; wait "$front_pid" 2>/dev/null || true; fi
   if [[ -n ${host_pid:-} ]]; then kill "$host_pid" 2>/dev/null || true; wait "$host_pid" 2>/dev/null || true; fi
   # Only delete this run's generated temporary certificate/logs, never databases.
-  rm -f "$scratch/key.pem" "$scratch/cert.pem" "$scratch/cert.pfx" "$scratch/host.log"
+  rm -f "$scratch/key.pem" "$scratch/cert.pem" "$scratch/cert.pfx" "$scratch/host.log" "$scratch/front.log"
   rmdir "$scratch"
   exit "$result"
 }
@@ -164,6 +165,20 @@ for attempt in {1..30}; do
 done
 curl -ksf "$url/health/ready" >/dev/null
 python3 apps/backend/tests/sandbox-auth-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
+# Test the real Angular dev-server proxy against this alternate HTTPS API port.
+front_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+(cd apps/web; exec env PERTIME_API_TARGET="$url" node node_modules/@angular/cli/bin/ng.js serve --port "$front_port") > "$scratch/front.log" 2>&1 & front_pid=$!
+for attempt in {1..180}; do
+  if curl -ksf "https://localhost:$front_port/api/v1/identity/access-mode" >/dev/null; then break; fi
+  kill -0 "$front_pid" 2>/dev/null || { tail -25 "$scratch/front.log"; exit 1; }
+  sleep 1
+done
+direct_mode=$(curl -ksf "$url/api/v1/identity/access-mode")
+proxy_mode=$(curl -ksf "https://localhost:$front_port/api/v1/identity/access-mode")
+test "$direct_mode" = "$proxy_mode"
+curl -ksf "https://localhost:$front_port/health/ready" >/dev/null
+echo 'Separate Angular HTTPS dev server forwards identity and readiness to the selected backend port.'
+kill "$front_pid"; wait "$front_pid" 2>/dev/null || true; front_pid=
 unset PERTIME_TEST_ADMIN_USERNAME PERTIME_TEST_ADMIN_PASSWORD
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
 bash infrastructure/package-release.sh "$release_dir" "$repo/apps/web/dist/admin/browser" "$out/release-package"

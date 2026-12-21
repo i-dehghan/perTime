@@ -339,3 +339,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Explicit isolated Staging/Development authentication issues the real six-digit challenge, autofills its code on the confirmation screen, and creates a unique canonical mobile account after confirmation. Separate password administrator uses externally configured credentials and the seeded admin identity, with production fail-closed checks.
 - Add a guarded, transactional synthetic PostgreSQL dataset for automotive, beauty and medical services, with actual consent, history, booking and working-hour records. No externally sent messages, real data or fabricated financial entries.
 - Package a local acceptance runner with the actual built product. No destructive migration or production release.
+
+## Stage 33D — Separate frontend/backend development connection
+- Replace the fixed legacy proxy with an environment-configurable same-origin HTTPS dev proxy for API and health requests; the normal backend launch profile now starts the real API on the matching default port, without automatically enabling the SQLite workspace.
+- Keep secure cookies and local-only test authentication intact; include separate-process Windows/Linux startup instructions.
+- Hosted regression runs PostgreSQL itself on loopback to satisfy the independent seed safety check, not a Docker bridge mapping.

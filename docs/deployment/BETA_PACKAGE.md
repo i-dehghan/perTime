@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.12 — Technical release candidate
+# PerTime 1.0.0-beta.13 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -112,3 +112,24 @@ The sample administrator is a separate pre-seeded account, not an automatically
 granted role; the operator sets its username/password externally. A new customer
 or provider number creates a distinct account with no inherited relationships.
 No real customer information, tariff or plan price is invented.
+
+### Angular dev server on port 4200
+
+When running the API and Angular in separate processes, use the backend's
+actual HTTPS origin as `PERTIME_API_TARGET` before starting Angular.
+For the local acceptance launcher the default is `https://127.0.0.1:8443`.
+From `apps/web` on Windows PowerShell:
+
+```powershell
+$env:PERTIME_API_TARGET = "https://localhost:8443"
+npm start
+```
+
+Use `https://localhost:4200`, not HTTP, for credential/session testing.
+The browser's `/api/v1/identity/access-mode` URL stays on port 4200 by design;
+the dev proxy forwards it to the API. A direct API 404 means the backend is
+outdated or the legacy workspace is running: use the acceptance launcher with
+`Demo__Enabled=false` and `Workspace__Enabled=false`. A status response with
+`testAuthentication:false` means the temporary sandbox authentication is
+not enabled on the backend. Do not relax production authentication or CORS to
+fix local proxy routing.

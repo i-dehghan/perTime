@@ -14,6 +14,8 @@ source "$credentials"
 set +a
 export PERTIME_POSTGRES_PORT=0
 export ASPNETCORE_ENVIRONMENT=Development
+# Legacy engineering fixture only; the normal Development profile now uses the real API.
+export Workspace__Enabled=true Demo__Enabled=false
 export ASPNETCORE_URLS=http://127.0.0.1:5082
 export Preview__WebRoot="$root/apps/web/dist/admin/browser"
 

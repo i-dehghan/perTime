@@ -27,7 +27,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": {"buildTarget": "admin:build:development", "proxyConfig": "proxy.conf.json"}
+          "options": {"buildTarget": "admin:build:development", "proxyConfig": "proxy.conf.cjs", "ssl": true, "host": "localhost"}
         }
       }
     }

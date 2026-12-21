@@ -8,29 +8,53 @@ Angular PWA and ASP.NET Core/.NET 10; Persian RTL and Jalali dates.
 - Business: `/#/provider`
 - Administration: `/#/admin`
 
-The root portal links to three panels. The application API uses `/api/v1/workspace`
-for connected local development. No public preview or separate sample application route
-is included in the product.
+The root portal links to three panels. The product uses `/api/v1/identity` and
+`/api/v1/operations` against PostgreSQL. The old SQLite workspace route is
+only an explicit local engineering fixture, excluded from Release.
 
 ## Run locally
-Use the SDK pinned by `global.json` and Node pinned by `.nvmrc`.
 
-```sh
-dotnet restore --locked-mode
-dotnet build --no-restore
-(cd apps/web && npm ci && npm run build)
-ASPNETCORE_ENVIRONMENT=Development \
-  Workspace__Enabled=true \
-  Preview__WebRoot="$PWD/apps/web/dist/admin/browser" \
-  dotnet run --no-build --project apps/backend/src/Hosts/PerTime.Api
+Use the SDK pinned by `global.json` and Node pinned by `.nvmrc`.
+The actual product uses PostgreSQL and HTTPS. Follow the
+[local acceptance guide](docs/deployment/BETA_PACKAGE.md) to create and seed a
+dedicated database, configure temporary authentication and start the backend.
+The development launch profile defaults to `https://localhost:8443`; the
+legacy SQLite workspace is no longer enabled automatically.
+
+To run Angular separately for live development, leave the backend running and
+set the proxy target to its actual **HTTPS origin** (no /api suffix). The
+browser uses the frontend origin, and Angular forwards every API and health
+request to the selected backend. Secure cookies and OTP verification require
+HTTPS, so the Angular server uses HTTPS by default.
+
+PowerShell:
+
+```powershell
+cd apps/web
+$env:PERTIME_API_TARGET = "https://localhost:8443" # Replace with actual backend origin.
+npm ci
+npm start
 ```
 
-Open http://127.0.0.1:5080/. The local workspace uses SQLite, only loopback access
-and isolated local role sessions. Use synthetic data only. It is not production
-authentication; actual OTP, consent, production PostgreSQL models and tenancy are
-separate development milestones. Never enable the local workspace in production.
-Existing local SQLite data is retained on upgrade; newly created local databases
-use the PerTime workspace location.
+Bash:
+
+```bash
+cd apps/web
+npm ci
+PERTIME_API_TARGET=https://localhost:8443 npm start
+```
+
+Open `https://localhost:4200/`; check
+`https://localhost:4200/api/v1/identity/access-mode` (HTTP 200 JSON from
+the backend). If the endpoint is still 404 directly at the backend, update
+the branch and ensure the legacy workspace is off
+(`Demo__Enabled=false`, `Workspace__Enabled=false`). Trust the local
+development certificates; the proxy permits self-signed loopback certificates
+only. Do not hardcode a cross-origin API URL into Angular code.
+
+The old SQLite workspace remains a separately opted-in local engineering
+fixture; it does not expose product identity routes and cannot authenticate
+the current product UI. Do not use it as the acceptance server.
 
 ## Verification
 ```sh

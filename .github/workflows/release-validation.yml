@@ -36,10 +36,18 @@ jobs:
           export POSTGRES_PASSWORD=$(openssl rand -hex 24)
           echo "::add-mask::$POSTGRES_PASSWORD"
           echo "PGPASSWORD=$POSTGRES_PASSWORD" >> "$GITHUB_ENV"
-          docker run --detach --rm --name pertime-ci-db --publish 127.0.0.1:55432:5432 \
-            -e POSTGRES_PASSWORD -e POSTGRES_USER=pertime_test -e POSTGRES_DB=postgres postgres:17.12
+          # The seed independently checks the server-side socket address. On the
+          # isolated Linux runner, bind PostgreSQL itself to loopback rather than
+          # testing a Docker-published port that arrives on a bridge address.
+          docker run --detach --rm --name pertime-ci-db --network host \
+            -e POSTGRES_PASSWORD -e POSTGRES_USER=pertime_test -e POSTGRES_DB=postgres postgres:17.12 \
+            -p 55432 -c listen_addresses=127.0.0.1
           for i in {1..60}; do
-            if PGUSER=pertime_test pg_isready -h 127.0.0.1 -p 55432; then exit 0; fi
+            if PGUSER=pertime_test pg_isready -h 127.0.0.1 -p 55432; then
+              address=$(PGPASSWORD="$POSTGRES_PASSWORD" psql -X -h 127.0.0.1 -p 55432 -U pertime_test -d postgres -Atc 'select inet_server_addr()::text')
+              test "$address" = "127.0.0.1/32" || test "$address" = "127.0.0.1"
+              exit 0
+            fi
             sleep 1
           done
           exit 1
