@@ -375,3 +375,10 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Private one-time SQLite import for barber and vehicle-maintenance provider accounts with distinct service catalogs, seven-day schedules, required vehicle visit details, and pending consent invitations. Personal phone numbers stay outside source control.
 - SQLite-backed normalized business profile photos, scope-checked reads and owner uploads, Figma-derived customer cards/detail, and visible opening hours.
 - Replace generic fixture account labels with realistic fictional Persian names without replacing manually edited names or visit history.
+
+### Stage 48J / 34E / 38D / 39B / 46E — Local panel feedback
+
+- Reworked RTL membership cards and form spacing; persisting consent decisions now also persists role-scoped internal notifications, including recovery of prior decisions. Notification navigation is selected correctly, with centered envelope icons and a real unread indicator.
+- Booking uses scoped free time intervals, sensible editable start/end suggestions and Persian time controls; existing server-side capacity and conflict checks remain authoritative.
+- SQLite acceptance supports business-bound, two-minute, digest-only, one-time QR check-in with ownership and active-consent validation.
+- SQLite administrator can create/edit a business attached to a verified provider, choose its actual category, and manage its category fields. Business table separates category from registration status. Provider can add/deactivate/reactivate services in SQLite and PostgreSQL while keeping prior bookings and visits.

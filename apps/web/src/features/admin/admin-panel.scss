@@ -32,3 +32,5 @@ form .inline{min-height:44px}
 .card input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0}
 button.panel-logout{font-size:13px;line-height:20px;font-weight:500;min-height:44px;padding:8px 14px}
 @media(max-width:700px){form > .actions > button{flex:1}}
+
+.helper{font-size:13px;line-height:1.9;color:var(--muted);margin:8px 0 16px}.helper a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}.badge[data-status=registered]{color:#14d394;background:#0b3934}.badge[data-status=incomplete]{color:#f5b64a;background:#453b27}.table-wrap td .actions{flex-wrap:nowrap}

@@ -37,6 +37,7 @@ requests=customer.call('/workspace/customer/relationships')
 assert len(requests)==2 and all(r['state']=='pending' for r in requests)
 for req in requests:
     customer.call('/workspace/customer/businesses/'+req['businessId']+'/booking-options',status=404)
+    customer.call('/workspace/customer/businesses/'+req['businessId']+'/booking-availability?date='+datetime.date.today().isoformat(),status=404)
     customer.call('/workspace/customer/businesses/'+req['businessId']+'/photo',status=404)
     customer.call('/workspace/customer/relationships/'+req['relationshipId']+'/decision',{'state':'granted'},204)
 assert len(customer.call('/workspace/customer/businesses')['businesses'])==2
@@ -53,9 +54,24 @@ for i,(provider,bid,end,service_name) in enumerate(zip(providers,ids,['19:00','2
     date=datetime.date.today()+datetime.timedelta(days=1)
     while date.weekday()!=4: date+=datetime.timedelta(days=1)
     booking={'businessId':bid,'serviceId':service['id'],'date':date.isoformat(),'start':f'{11+i}:00','end':f'{11+i}:30'}
+    availability=f'/workspace/customer/businesses/{bid}/booking-availability?date={date.isoformat()}'
+    expected=[{'start':'10:00','end':end}] if i==0 else [{'start':'10:00','end':'11:00'},{'start':'11:30','end':end}]
+    assert customer.call(availability)==expected
+    provider.call(availability,status=403)
+    if i==1:
+        customer.call(availability+'&exclude='+str(barber_booking_id),status=404)
+        customer.call('/workspace/customer/bookings',{**booking,'start':'11:00','end':'11:30'},409)
+
     customer.call('/workspace/customer/bookings',{**booking,'start':'09:00','end':'09:30'},409)
     customer.call('/workspace/customer/bookings',{**booking,'start':end,'end':'21:00'},409)
     created=customer.call('/workspace/customer/bookings',booking)
+    if i==0: barber_booking_id=created['id']
+    # The newly reserved range is removed; an owned reschedule can exclude only itself.
+    remaining=customer.call(availability)
+    assert remaining!=expected and all(set(r)=={'start','end'} for r in remaining)
+    assert not any(r['start']<=booking['start'] and r['end']>=booking['end'] for r in remaining)
+    assert customer.call(availability+'&exclude='+str(created['id']))==expected
+
     provider.call(path+'/bookings/'+str(created['id'])+'/status',{'status':'accepted'},204)
     providers[1-i].call(path+'/bookings',status=404)
     if i==1:

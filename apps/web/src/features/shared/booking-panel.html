@@ -1,7 +1,7 @@
 <section class="booking-panel" dir="rtl">
 <h2>{{role()==='customer'?'رزرو و نوبت‌های من':'مدیریت درخواست‌های نوبت'}}</h2>
 <p>رزرو نوبت پس از تأیید کسب‌وکار ثبت نهایی می‌شود.</p>
-<label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+<label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="" [selected]="businessId()===null">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===businessId()">{{b.name}}</option>}</select></label>
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
 @if(role()==='provider'&&!local()&&businessId()!==null){<label>ظرفیت همزمان<input type="number" min="1" max="100" [formControl]="capacity"></label><button type="button" [disabled]="busy()||capacity.value<1||capacity.value>100" (click)="saveCapacity()">ذخیره ظرفیت</button>}
 @if(error()){<p role="alert">{{error()}}</p>}
@@ -11,14 +11,26 @@
 <form (submit)="$event.preventDefault();submit()"><h3>{{editing()===null?'ثبت درخواست':'تغییر نوبت'}}</h3>
 @if(editing()===null){<label>خدمت<select aria-label="خدمت" [formControl]="service"><option value="">انتخاب کنید</option>@for(s of options()!.services;track s.id){<option [value]="s.id">{{s.name}}</option>}</select></label>}
 <pertime-jalali-picker label="تاریخ شمسی" [control]="day" [min]="today" max="2100-12-31"/>
-<p>{{hoursLabel()}}</p><div class="time-row"><label>ساعت شروع <input type="time" aria-label="ساعت شروع" [formControl]="start"></label><label>ساعت پایان <input type="time" aria-label="ساعت پایان" [formControl]="end"></label></div>
-<button type="submit" [disabled]="busy() || !day.value || !start.value || !end.value || start.value>=end.value || (editing()===null && !service.value)">ارسال درخواست</button>
-@if(!local()&&editing()===null){@if(options()?.isMuted){<p>اعلان ظرفیت برای کسب‌وکار بی‌صدا فعال نیست؛ از فهرست کسب‌وکارها یادآوری را فعال کنید.</p>}<button type="button" [disabled]="busy()||options()?.isMuted||!day.value||!start.value||!end.value||start.value>=end.value||!service.value" (click)="watch()">اگر ظرفیت باز شد اطلاع بده</button>}
+<p class="schedule-caption">{{hoursLabel()}}</p>
+@if(!local()&&editing()===null){<button class="watch-switch" type="button" [disabled]="busy()||options()?.isMuted" [attr.aria-pressed]="watchMode()" (click)="toggleWatchMode()">{{watchMode()?'بازگشت به رزرو نوبت':'اگر ظرفیت باز شد اطلاع بده'}}</button>}
+@if(watchMode()){<p class="hint">زمان دلخواه در ساعات کاری را انتخاب کنید. اگر در آن زمان ظرفیت باز شود اعلان داخلی دریافت می‌کنید.</p>}
+@else if(availabilityState()==='loading'){<p role="status" class="hint">در حال بررسی زمان‌های آزاد…</p>}
+@else if(availabilityState()==='error'){<p role="alert">دریافت زمان‌های آزاد ناموفق بود.</p><button type="button" (click)="refreshAvailability()">تلاش مجدد</button>}
+@else if(availabilityState()==='ready'&&!availability().length){<p class="hint">برای این روز زمان آزادی وجود ندارد؛ تاریخ دیگری انتخاب کنید.</p>}
+@if(selectableRanges().length){
+  <div class="time-row"><label>ساعت شروع <select aria-label="ساعت شروع" [formControl]="start"><option value="">انتخاب ساعت</option>@for(s of startChoices();track s){<option [value]="s">{{timeLabel(s)}}</option>}</select></label>
+  <label>ساعت پایان <select aria-label="ساعت پایان" [formControl]="end"><option value="">انتخاب ساعت</option>@for(s of endChoices();track s){<option [value]="s">{{timeLabel(s)}}</option>}</select></label></div>
+  @if(!watchMode()){<p class="status-caption">زمان پیشنهادی قابل تغییر است؛ رزرو فقط پس از ارسال درخواست ثبت می‌شود.</p>}
+}
+@if(!day.value||(!service.value&&editing()===null)){<p class="status-caption">برای ثبت درخواست، خدمت و تاریخ شمسی را انتخاب کنید.</p>}
+@if(watchMode()){<button type="button" [disabled]="!canWatch()" (click)="watch()">ثبت درخواست اطلاع ظرفیت</button>}
+@else{<button type="submit" [disabled]="!canSubmit()">ارسال درخواست</button>}
+@if(!local()&&options()?.isMuted){<p class="status-caption">اعلان ظرفیت برای کسب‌وکار بی‌صدا فعال نیست؛ از فهرست کسب‌وکارها یادآوری را فعال کنید.</p>}
 @if(editing()!==null){<button type="button" (click)="reset()">انصراف از تغییر</button>}
 </form>}
-@if(!local()&&role()==='customer'&&businessId()!==null){<h3>درخواست‌های اطلاع ظرفیت</h3>@for(w of watches();track w.id){<article><strong>{{w.serviceName}}</strong><p>{{format(w.date)}} · <bdi>{{w.start}} تا {{w.end}}</bdi></p><p>{{w.fulfilledUtc?'اطلاع‌رسانی شد':w.isActive?'در انتظار ظرفیت':'متوقف شده'}}</p>@if(w.isActive){<button [disabled]="busy()" type="button" (click)="stopWatch(w)">توقف اطلاع‌رسانی</button>}</article>}@empty{<p>درخواستی برای ظرفیت ثبت نشده.</p>}}
-<div class="time-row">@for(f of filters;track f){<button type="button" [attr.aria-pressed]="filter()===f" (click)="filter.set(f)">{{f==='all'?'همه':statusLabels[f]}}</button>}</div>
-@for(b of visible();track b.id){<article><strong>{{role()==='provider'?b.customerName:b.businessName}} — {{b.service}}</strong><p>{{format(b.date)}} · <bdi>{{b.start}} تا {{b.end}}</bdi></p><p>{{statusLabels[b.status]}}</p>
+@if(!local()&&role()==='customer'&&businessId()!==null){<h3>درخواست‌های اطلاع ظرفیت</h3>@for(w of watches();track w.id){<article><strong>{{w.serviceName}}</strong><p>{{format(w.date)}} · <bdi>{{timeLabel(w.start)}} تا {{timeLabel(w.end)}}</bdi></p><p>{{w.fulfilledUtc?'اطلاع‌رسانی شد':w.isActive?'در انتظار ظرفیت':'متوقف شده'}}</p>@if(w.isActive){<button [disabled]="busy()" type="button" (click)="stopWatch(w)">توقف اطلاع‌رسانی</button>}</article>}@empty{<p>درخواستی برای ظرفیت ثبت نشده.</p>}}
+<div class="filters">@for(f of filters;track f){<button type="button" [attr.aria-pressed]="filter()===f" (click)="filter.set(f)">{{f==='all'?'همه':statusLabels[f]}}</button>}</div>
+@for(b of visible();track b.id){<article><strong>{{role()==='provider'?b.customerName:b.businessName}} — {{b.service}}</strong><p>{{format(b.date)}} · <bdi>{{timeLabel(b.start)}} تا {{timeLabel(b.end)}}</bdi></p><p>{{statusLabels[b.status]}}</p>
 @if(active(b)){
 @if(role()==='provider' && b.status==='pending'){<button type="button" [disabled]="busy()" (click)="status(b,'accepted')">تأیید</button><button type="button" [disabled]="busy()" (click)="status(b,'rejected')">رد درخواست</button>}
 @if(role()==='customer' && businessId()===b.businessId){<button type="button" [disabled]="busy()" (click)="edit(b)">تغییر نوبت</button>}

@@ -17,7 +17,8 @@ button, input { font: inherit; } button { cursor: pointer; min-height: 44px; } b
 .empty { text-align: center; padding: 24px; } nav { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(calc(100% - 32px), 448px); display: flex; justify-content: space-around; background: white; border-radius: 24px; box-shadow: 0 1px 8px #0001; padding: 8px 0; }
 nav a, nav button { display: grid; justify-items: center; gap: 4px; background: none; border: 0; text-decoration: none; font-size: 24px; color: #008b89; } nav button:disabled { color: #777; } nav span { font-size: 12px; } :focus-visible { outline: 2px solid #008b89; outline-offset: 3px; }
 
-.top a.mail { color: #1c263e; }
+.top a.mail { display: grid; place-items: center; gap: 0; padding: 0; box-sizing: border-box; color: #1c263e; }
+.top a.mail svg { display: block; flex: none; inline-size: 24px; block-size: 24px; }
 nav a { min-inline-size: 44px; min-block-size: 44px; align-content: center; }
 nav a[aria-current="page"] { color: #1c263e; font-weight: 700; }
 

@@ -191,3 +191,26 @@ test('portal skips the splash and only exposes server-authorized test sign-in', 
   assert.doesNotMatch(api,/localStorage\.|sessionStorage\./);
   assert.match(styles,/--pertime-font-family: 'Vazirmatn', Tahoma, sans-serif;/);
 });
+
+import {persianTime,tehranClock,startTimes,endTimes,suggestedEnd,validTimeRange} from '../src/features/shared/persian-time-model.ts';
+test('Persian hours distinguish morning, noon, afternoon and night without AM PM',()=>{
+  assert.equal(persianTime('10:00'),'۱۰:۰۰ صبح');
+  assert.equal(persianTime('12:15'),'۱۲:۱۵ ظهر');
+  assert.equal(persianTime('15:05'),'۳:۰۵ بعدازظهر');
+  assert.equal(persianTime('19:30'),'۷:۳۰ شب');
+  assert.equal(persianTime('00:00'),'۱۲:۰۰ نیمه‌شب');
+});
+test('booking availability defaults and slot choices never cross occupied gaps or shift boundaries',()=>{
+  const free=[{start:'10:00',end:'11:00'},{start:'11:30',end:'12:10'},{start:'15:13',end:'15:16'}];
+  assert.deepEqual(startTimes(free),['10:00','10:15','10:30','10:45','11:30','11:45','12:00','15:13','15:15']);
+  assert.deepEqual(endTimes(free,'10:45'),['11:00']);
+  assert.equal(suggestedEnd(free,'10:00'),'10:30');
+  assert.equal(suggestedEnd(free,'15:13'),'15:16');
+  assert.equal(validTimeRange(free,'10:45','11:30'),false);
+  assert.equal(validTimeRange(free,'10:45','11:00'),true);
+  assert.ok(startTimes(free,'11:34').includes('11:34'));
+  assert.ok(endTimes(free,'11:34','11:53').includes('11:53'));
+});
+test('booking date and minute use Tehran even across a UTC day boundary',()=>{
+  assert.deepEqual(tehranClock(new Date('2026-12-21T21:15:00Z')),{date:'2026-12-22',minute:45});
+});

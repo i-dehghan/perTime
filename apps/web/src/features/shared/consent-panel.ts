@@ -8,7 +8,7 @@ interface CustomerRequest {relationshipId:string;businessId:string;businessName:
 interface ProviderRequest {id:string;state:string;mobileHint:string;requestedUtc:string}
 
 @Component({selector:'pertime-consent-panel',imports:[RouterLink],templateUrl:'./consent-panel.html',
- styles:[`:host{display:block;color:#1c263e}main{max-width:480px;margin:auto;padding:16px;display:grid;gap:12px}article,form{padding:14px;border:1px solid #d5e0e0;border-radius:12px;display:grid;gap:8px}button,input,select{font:inherit;border:1px solid #9bb9b8;border-radius:8px;padding:8px;background:transparent;color:inherit}button:disabled{opacity:.5}p{margin:0}p[role=alert]{color:#b43e30}`]})
+ styleUrl:'./consent-panel.scss'})
 export class ConsentPanel {
   private readonly route=inject(ActivatedRoute);
   private readonly identity=inject(IdentityApi);
@@ -27,6 +27,8 @@ export class ConsentPanel {
   readonly error=signal('');
   readonly notice=signal('');
   readonly confirming=signal<{id:string;state:'granted'|'rejected'|'revoked'}|null>(null);
+  readonly date=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'});
+  requestDate(value:string){const d=new Date(value);return Number.isNaN(d.getTime())?'—':this.date.format(d);}
   readonly states:Record<string,string>={pending:'در انتظار تأیید',granted:'تأیید شده',rejected:'رد شده',revoked:'رضایت لغو شد'};
   constructor(){void this.load();}
   async load(){

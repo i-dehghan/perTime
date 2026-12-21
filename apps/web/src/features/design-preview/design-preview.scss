@@ -74,3 +74,13 @@ pertime-design-preview pertime-preview-profile button.menu.exit{
   background:#fff5f4;color:#a52b2b;border:1px solid #f1c3bd;border-radius:12px;
   margin-block-start:12px;
 }
+
+/* Center the envelope within its circular hit target in RTL. */
+.directory-top .directory-mail{flex:none;padding:0;gap:0;box-sizing:border-box;justify-content:center;align-content:center}.directory-top .directory-mail svg{display:block;flex:none;margin:0}
+
+/* Offered services are managed independently of historical visit and booking rows. */
+.service-management{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e8edf2}
+.service-management:last-of-type{border-bottom:0}
+.service-management>div{min-width:0;display:grid;gap:5px}
+.service-management small{color:#64748b;font-size:12px}
+.service-management button{flex-shrink:0;min-height:44px;font-size:13px}

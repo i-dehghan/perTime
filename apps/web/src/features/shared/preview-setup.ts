@@ -3,6 +3,8 @@ import { WorkspaceApi, NamedRow, ServiceRow } from '../live/workspace-api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JalaliPicker } from '../design-preview/jalali-picker';
+import { PersianTimePicker } from './persian-time-picker';
+import { persianTime } from './persian-time-model';
 import { jalaliFormat,parseDay } from '../design-preview/jalali-date';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -14,7 +16,7 @@ import { validWorkHours } from '../design-preview/preview-interactions';
 import { IranMap } from './iran-map';
 import type { GeoPoint } from './iran-map-model';
 
-@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,NgTemplateOutlet],templateUrl:'./preview-setup.html'})
+@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,NgTemplateOutlet],templateUrl:'./preview-setup.html'})
 export class PreviewSetup {
   private readonly api=inject(WorkspaceApi);
   private readonly route=inject(ActivatedRoute);
@@ -63,7 +65,7 @@ export class PreviewSetup {
   }
   readonly serverCategories=signal<{id:number|string;name:string;parentId?:number|string|null;defaultIntervalDays?:number|null}[]>([]);
   readonly serverCategory=signal<number|string|null>(null);
-  readonly serverServices=signal<{id:number|string;categoryId:number|string;name:string;intervalDays:number}[]>([]);
+  readonly serverServices=signal<{id:number|string;categoryId:number|string;name:string;intervalDays:number;isActive?:boolean}[]>([]);
   private creationRequest:string|null=null;
   readonly serviceName=new FormControl('',{nonNullable:true});
   readonly interval=new FormControl<number|null>(30);
@@ -112,7 +114,7 @@ export class PreviewSetup {
       this.fields.forEach((f,i)=>f.control.setValue(values[i]??''));
       if(profile?.latitude!=null&&profile.longitude!=null)this.selectedLocation.set({lat:profile.latitude,lng:profile.longitude});
       this.hasPhoto.set(profile?.hasPhoto===true);this.serverCategory.set(profile?.categoryId??null);this.resetInterval();
-      this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number}[]>(`/provider/businesses/${id}/services`):await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));
+      this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number;isActive:boolean}[]>(`/provider/businesses/${id}/service-catalog`):await this.api.get<(ServiceRow & {isActive?:boolean})[]>(`/businesses/${id}/service-catalog`));
     }catch{this.businessId.set(null);this.error.set('دریافت مشخصات کسب‌وکار ناموفق بود.');}finally{this.busy.set(false);}
   }
   async saveProfile(){
@@ -145,7 +147,15 @@ export class PreviewSetup {
     if(this.busy()||id===null||categoryId===null)return;
     if(!name||name.length>120||intervalDays===null||!Number.isInteger(intervalDays)||intervalDays<1||intervalDays>3650){this.error.set('نام و تناوب معتبر وارد کنید.');return;}
     this.busy.set(true);this.error.set('');
-    try{if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services`,{name,categoryId,intervalDays});else await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays});this.serviceName.setValue('');this.resetInterval();this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number}[]>(`/provider/businesses/${id}/services`):await this.api.get<ServiceRow[]>(`/businesses/${id}/services`));}catch{this.error.set('ثبت یا دریافت خدمات ناموفق بود.');}finally{this.busy.set(false);}
+    try{if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services`,{name,categoryId,intervalDays});else await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays});this.serviceName.setValue('');this.resetInterval();this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number;isActive:boolean}[]>(`/provider/businesses/${id}/service-catalog`):await this.api.get<(ServiceRow & {isActive?:boolean})[]>(`/businesses/${id}/service-catalog`));}catch{this.error.set('ثبت یا دریافت خدمات ناموفق بود.');}finally{this.busy.set(false);}
+  }
+  async setServiceActive(service:{id:number|string;isActive?:boolean}){
+    const id=this.businessId();if(id===null||this.busy())return;
+    this.busy.set(true);this.error.set('');this.notice.set('');
+    try{const body={isActive:service.isActive===false};
+    if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services/${service.id}/active`,body);else await this.api.post(`/businesses/${id}/services/${service.id}/active`,body);
+    this.serverServices.set(this.productionSchedule()?await this.operations.get<{id:string;categoryId:string;name:string;intervalDays:number;isActive:boolean}[]>(`/provider/businesses/${id}/service-catalog`):await this.api.get<(ServiceRow & {isActive?:boolean})[]>(`/businesses/${id}/service-catalog`));this.notice.set('وضعیت خدمت ذخیره شد؛ سوابق قبلی محفوظ است.');}
+    catch{this.error.set('تغییر وضعیت خدمت ناموفق بود.');}finally{this.busy.set(false);}
   }
   readonly introStep=signal(0);
   nextIntro(){this.introStep.update(i=>Math.min(2,i+1));}
@@ -157,7 +167,7 @@ export class PreviewSetup {
   readonly nextRoute:Record<string,string>={setup:'/provider/category',category:'/provider/services',services:'/provider/schedule',schedule:'/provider/home'};
   readonly days=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map((label,i)=>{const d=workHours()[i];return {label,enabled:new FormControl(d.enabled,{nonNullable:true}),start:new FormControl(d.start,{nonNullable:true}),end:new FormControl(d.end,{nonNullable:true}),second:new FormControl(d.second,{nonNullable:true}),start2:new FormControl(d.start2,{nonNullable:true}),end2:new FormControl(d.end2,{nonNullable:true})};});
   readonly editingDay=signal<string|null>(null);
-  displayTime(value:string){return value.replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);}
+  displayTime(value:string){return persianTime(value);}
   readonly hoursError=signal('');
   readonly holidays=signal<string[]>([]);
   readonly holidayDate=new FormControl('',{nonNullable:true});

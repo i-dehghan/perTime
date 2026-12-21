@@ -25,6 +25,16 @@ public static class ProviderBusinessEndpoints
             if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
             var value=await service!.ServicesAsync(owner,id,ct);return value is null?Results.NotFound():Results.Ok(value);
         });
+        group.MapGet("/{id:guid}/service-catalog",async(Guid id,HttpContext http,CancellationToken ct)=>{
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            var value=await service!.ServiceCatalogAsync(owner,id,ct);return value is null?Results.NotFound():Results.Ok(value);
+        });
+        group.MapPost("/{id:guid}/services/{serviceId:guid}/active",async(Guid id,Guid serviceId,ActiveInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(input.IsActive is not bool active)return Results.BadRequest();
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(await service!.SetServiceActiveAsync(owner,id,serviceId,active,ct));
+        });
         group.MapPost("/{id:guid}/services",async(Guid id,ServiceInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
@@ -41,5 +51,6 @@ public static class ProviderBusinessEndpoints
         BusinessOutcome.Saved=>Results.Ok(new{id=result.Id}),BusinessOutcome.NotFound=>Results.NotFound(),BusinessOutcome.Conflict=>Results.Conflict(),_=>Results.BadRequest()
     };
     private sealed record CategoryInput(Guid CategoryId);
+    private sealed record ActiveInput(bool? IsActive);
     private sealed record ServiceInput(Guid CategoryId,string Name,int? IntervalDays);
 }

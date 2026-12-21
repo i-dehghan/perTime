@@ -100,6 +100,7 @@ if [[ -n "${PERTIME_CHROMIUM:-}" && "${PERTIME_TEST_SCENARIO_BROWSER_ONLY:-0}" !
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
   if [[ "${PERTIME_TEST_DEV_PROXY_ONLY:-0}" != 1 ]]; then python3 "$(dirname "$0")/../apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"; fi
+  if [[ "${PERTIME_TEST_SKIP_DEV_PROXY:-0}" != 1 ]]; then
   # Exercise the actual separate Angular HTTPS development-server entry point too.
   front_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
   repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -114,6 +115,7 @@ if [[ -n "${PERTIME_CHROMIUM:-}" && "${PERTIME_TEST_SCENARIO_BROWSER_ONLY:-0}" !
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$front_url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
   python3 "$repo/apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"
+  fi
 fi
 # Import a private local scenario using only synthetic account values, on an existing database.
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
@@ -125,7 +127,14 @@ python3 "$(dirname "$0")/../apps/backend/tests/sqlite-scenario-api.py" "$url"
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
 start
 python3 "$(dirname "$0")/../apps/backend/tests/sqlite-scenario-api.py" "$url" --verify-only
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-check-in-api.py" "$url" "$scratch/sqlite/pertime.db"
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-photos-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-navigation-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-check-in-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+fi
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-api.py" "$url"
+if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

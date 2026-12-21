@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
+import { WorkspaceApi, NamedRow } from '../live/workspace-api';
 import { IdentityApi } from '../access/identity-api';
 import type { IScannerControls } from '@zxing/browser';
 
@@ -16,11 +17,13 @@ interface Receipt { id:string; customerRelationshipId:string; displayName:string
 export class CheckInPanel {
   private readonly route=inject(ActivatedRoute);
   private readonly api=inject(OperationsApi);
+  private readonly workspace=inject(WorkspaceApi);
+  private local=false;
   private readonly identity=inject(IdentityApi);
   private readonly destroy=inject(DestroyRef);
   @ViewChild('video') video?:ElementRef<HTMLVideoElement>;
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
-  readonly businesses=signal<OperationBusiness[]>([]);
+  readonly businesses=signal<{id:string;name:string}[]>([]);
   readonly business=signal('');
   readonly busy=signal(false);
   readonly error=signal('');
@@ -44,26 +47,34 @@ export class CheckInPanel {
     if(this.busy())return;
     this.busy.set(true);this.error.set('');
     try{
-      if((await this.identity.me()).role!==this.role)throw new Error('Invalid role');
-      const rows=await this.api.list<OperationBusiness>('/'+this.role+'/businesses');
+      const status=await this.workspace.status();this.local=status.localAcceptance===true;
+      if((await this.identity.me(this.role)).role!==this.role)throw new Error('Invalid role');
+      const rows=this.local
+        ? (this.role==='customer'
+          ? (await this.workspace.get<{businesses:NamedRow[]}>('/customer/businesses')).businesses
+          : await this.workspace.get<NamedRow[]>('/businesses')).map(b=>({id:String(b.id),name:b.name}))
+        : await this.api.list<OperationBusiness>('/'+this.role+'/businesses');
       if(this.destroyed)return;
       this.businesses.set(rows);
-      if(rows.length===1)this.business.set(rows[0].id);
+      const requested=this.business()||this.route.snapshot.queryParamMap.get('businessId')||'';
+      const selected=rows.some(b=>b.id===requested)?requested:rows.length===1?rows[0].id:'';
+      if(selected!==this.business())this.select(selected);
     }catch{this.error.set('ورود به حساب یا دریافت کسب‌وکارها ناموفق بود.');}
     finally{this.busy.set(false);}
   }
+  private post<T>(path:string,body:object):Promise<T>{return this.local?this.workspace.post(path,body) as Promise<T>:this.api.post<T>(path,body);}
   select(id:string){this.stopScan();this.clearCode();this.receipt.set(null);this.token.set('');this.business.set(id);this.error.set('');}
   async issue(){
     if(!this.business()||this.busy())return;
     this.clearCode();this.error.set('');this.busy.set(true);
     try{
-      const data=await this.api.post<Grant>('/customer/businesses/'+encodeURIComponent(this.business())+'/check-in/issue',{});
+      const data=await this.post<Grant>('/customer/businesses/'+encodeURIComponent(this.business())+'/check-in/issue',{});
       const {default:QRCode}=await import('qrcode');
       const qr=await QRCode.toDataURL(data.code,{width:280,margin:2,errorCorrectionLevel:'M'});
       if(this.destroyed)return;
       this.grant.set(data);this.qr.set(qr);
       const tick=()=>{const left=Math.max(0,Math.ceil((Date.parse(data.expiresUtc)-Date.now())/1000));this.seconds.set(left);if(left===0)this.clearCode();};
-      tick();this.timer=setInterval(tick,250);
+      tick();if(this.grant())this.timer=setInterval(tick,250);
     }catch{this.error.set('ایجاد کد پذیرش ناموفق بود. ارتباط مجاز با کسب‌وکار را بررسی کنید.');}
     finally{this.busy.set(false);}
   }
@@ -94,7 +105,7 @@ export class CheckInPanel {
     const code=this.token().trim();if(!this.business()||!code||this.busy())return;
     this.stopScan();this.error.set('');this.receipt.set(null);this.busy.set(true);
     try{
-      this.receipt.set(await this.api.post<Receipt>('/provider/businesses/'+encodeURIComponent(this.business())+'/check-in/redeem',{code}));
+      this.receipt.set(await this.post<Receipt>('/provider/businesses/'+encodeURIComponent(this.business())+'/check-in/redeem',{code}));
       this.token.set('');
     }catch{this.token.set('');this.error.set('کد نامعتبر، منقضی یا استفاده‌شده است، یا متعلق به این کسب‌وکار نیست.');}
     finally{this.busy.set(false);}

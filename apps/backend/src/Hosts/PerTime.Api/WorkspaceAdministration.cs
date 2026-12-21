@@ -1,5 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using PerTime.Identity;
 
 internal static class WorkspaceAdministration
 {
@@ -10,6 +12,9 @@ internal static class WorkspaceAdministration
     private sealed record CategoryInput(string? Name);
     private sealed record ServiceInput(string? Name,int IntervalDays);
     private sealed record FieldEdit(string? Label,bool Required,string[]? Options);
+    private sealed record BusinessInput(string? Name,int CategoryId,string? OwnerMobile,string? Province,string? City,string? Address);
+    private sealed record BusinessRecord(int Id,string Name,int? CategoryId,string CategoryName,string OwnerName,string OwnerHint,string Province,string City,string Address,string Status,int ActiveServices);
+    private sealed record ProviderAccount(string Id,string DisplayName);
     public static Task<int> Initialize(WorkspaceDb db)=>db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoAdminSettings (Id INTEGER PRIMARY KEY CHECK(Id=1), ReminderDays INTEGER NOT NULL CHECK(ReminderDays BETWEEN 1 AND 30))");
     internal static async Task<int> ReminderDays(WorkspaceDb db,CancellationToken ct){var days=await db.Database.SqlQueryRaw<int>("SELECT ReminderDays AS Value FROM DemoAdminSettings WHERE Id=1").SingleOrDefaultAsync(ct);return days>=1?days:3;}
     private static Task<int> Count(WorkspaceDb db,string sql,CancellationToken ct)=>db.Database.SqlQueryRaw<int>(sql).SingleAsync(ct);
@@ -36,7 +41,7 @@ internal static class WorkspaceAdministration
         admin.MapGet("/records/{kind}",async Task<IResult> (string kind,WorkspaceDb db,CancellationToken ct)=>{
             var sql=kind switch{
                 "users"=>"SELECT c.Id,c.Name,b.Name AS Detail,'customer' AS Status,'' AS Date FROM DemoClients c JOIN DemoBusinesses b ON b.Id=c.BusinessId ORDER BY c.Id DESC LIMIT 250",
-                "businesses"=>"SELECT b.Id,b.Name,COALESCE(p.City,'') AS Detail,COALESCE(c.Name,'') AS Status,'' AS Date FROM DemoBusinesses b LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id LEFT JOIN DemoCategories c ON c.Id=p.CategoryId ORDER BY b.Id DESC LIMIT 250",
+                "businesses"=>"SELECT b.Id,b.Name,COALESCE(p.City,'') AS Detail,CASE WHEN p.CategoryId IS NULL THEN 'incomplete' ELSE 'registered' END AS Status,'' AS Date FROM DemoBusinesses b LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id LEFT JOIN DemoCategories c ON c.Id=p.CategoryId ORDER BY b.Id DESC LIMIT 250",
                 "services"=>"SELECT s.Id,s.Name,b.Name AS Detail,CAST(s.IntervalDays AS TEXT) AS Status,'' AS Date FROM DemoServices s JOIN DemoBusinesses b ON b.Id=s.BusinessId ORDER BY s.Id DESC LIMIT 250",
                 "visits"=>"SELECT v.Id,v.Service AS Name,b.Name AS Detail,'registered' AS Status,v.Date FROM DemoClientVisits v JOIN DemoBusinesses b ON b.Id=v.BusinessId ORDER BY v.Date DESC,v.Id DESC LIMIT 250",
                 "bookings"=>BookingList+" LIMIT 250",
@@ -45,6 +50,26 @@ internal static class WorkspaceAdministration
             };
             return sql is null?Results.NotFound():Results.Ok(await db.Database.SqlQueryRaw<Entry>(sql).ToListAsync(ct));
         });
+#if LOCAL_ACCEPTANCE
+        // Administrative creation assigns a real, existing local provider; ownership cannot be transferred.
+        // Do not expose full owner phone numbers in the administrative list.
+        admin.MapGet("/businesses",async Task<IResult> (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            if(!Guid.TryParse(WorkspaceIdentity.Owner(user),out _))return Results.NotFound();
+            var records=await db.Database.SqlQueryRaw<BusinessRecord>("""
+                SELECT b.Id,b.Name,p.CategoryId,COALESCE(c.Name,'') AS CategoryName,
+                       COALESCE(a.DisplayName,'') AS OwnerName,CASE WHEN a.Mobile IS NULL THEN '' ELSE '••••'||substr(a.Mobile,-4) END AS OwnerHint,
+                       COALESCE(p.Province,'') AS Province,COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,
+                       CASE WHEN p.CategoryId IS NULL THEN 'incomplete' ELSE 'registered' END AS Status,
+                       (SELECT COUNT(*) FROM DemoServices s WHERE s.BusinessId=b.Id AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id)) AS ActiveServices
+                FROM DemoBusinesses b LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id
+                LEFT JOIN DemoCategories c ON c.Id=p.CategoryId LEFT JOIN LocalAcceptanceAccounts a ON a.Id=b.Owner
+                ORDER BY b.Id DESC LIMIT 250
+                """).ToListAsync(ct);
+            return Results.Ok(records);
+        });
+        admin.MapPost("/businesses",(BusinessInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>SaveBusiness(null,input,user,db,ct));
+        admin.MapPost("/businesses/{id:int}",(int id,BusinessInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>SaveBusiness(id,input,user,db,ct));
+#endif
         admin.MapPost("/categories/{id:int}",async Task<IResult> (int id,CategoryInput input,WorkspaceDb db,CancellationToken ct)=>{
             if(!Valid(input.Name))return Results.BadRequest();
             var name=input.Name!.Trim();
@@ -75,4 +100,46 @@ internal static class WorkspaceAdministration
             return Results.NoContent();
         });
     }
+#if LOCAL_ACCEPTANCE
+    private static async Task<IResult> SaveBusiness(int? id,BusinessInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)
+    {
+        if(!Guid.TryParse(WorkspaceIdentity.Owner(user),out _))return Results.NotFound();
+        if(!Valid(input.Name)||input.Name!.Any(char.IsControl)||input.Province?.Length>120||input.City?.Length>120||input.Address?.Length>500||
+            new[]{input.Province,input.City,input.Address}.Any(v=>v?.Any(char.IsControl)==true))return Results.BadRequest();
+        if(!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Id={input.CategoryId}").AnyAsync(ct))return Results.BadRequest();
+        var name=input.Name!.Trim();var province=input.Province?.Trim()??"";var city=input.City?.Trim()??"";var address=input.Address?.Trim()??"";
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        string owner,first,last;int business;
+        if(id is int existing)
+        {
+            owner=await db.Database.SqlQuery<string>($"SELECT Owner AS Value FROM DemoBusinesses WHERE Id={existing}").SingleOrDefaultAsync(ct)??"";
+            if(owner.Length==0)return Results.NotFound();
+            // An edit may never move customer data to another owner.
+            if(!string.IsNullOrWhiteSpace(input.OwnerMobile))return Results.BadRequest();
+            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices WHERE BusinessId={existing} AND CategoryId<>{input.CategoryId}").AnyAsync(ct))return Results.Conflict();
+            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Owner={owner} AND Name={name} AND Id<>{existing}").AnyAsync(ct))return Results.Conflict();
+            business=existing;
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBusinesses SET Name={name} WHERE Id={business}",ct);
+            first="";last="";
+        }
+        else
+        {
+            if(!IranianMobileNumber.TryParse(input.OwnerMobile,out var phone))return Results.BadRequest();
+            // A successful provider OTP or an already established local ownership is required.
+            // No account creation, role assignment or SMS occurs through admin business creation.
+            var canonical=phone.CanonicalValue;
+            var account=await db.Database.SqlQuery<ProviderAccount>($"SELECT a.Id,a.DisplayName FROM LocalAcceptanceAccounts a WHERE a.Mobile={canonical} AND (EXISTS(SELECT 1 FROM LocalVerifiedProviders v WHERE v.AccountId=a.Id) OR EXISTS(SELECT 1 FROM DemoBusinesses b WHERE b.Owner=a.Id))").SingleOrDefaultAsync(ct);
+            if(account is null)return Results.NotFound();
+            owner=account.Id;
+            if(await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Owner={owner} AND Name={name}").AnyAsync(ct))return Results.Conflict();
+            var names=account.DisplayName.Split(' ',2,StringSplitOptions.RemoveEmptyEntries);
+            first=names.FirstOrDefault()??"";last=names.Length>1?names[1]:"";
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBusinesses(Owner,Name) VALUES({owner},{name})",ct);
+            business=await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync(ct);
+        }
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBusinessProfiles(BusinessId,FirstName,LastName,Province,City,Address,CategoryId) VALUES({business},{first},{last},{province},{city},{address},{input.CategoryId}) ON CONFLICT(BusinessId) DO UPDATE SET Province=excluded.Province,City=excluded.City,Address=excluded.Address,CategoryId=excluded.CategoryId",ct);
+        await tx.CommitAsync(ct);return Results.Ok(new{id=business});
+    }
+#endif
+
 }

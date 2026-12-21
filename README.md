@@ -61,6 +61,28 @@ consent decisions are not overwritten. The illustrative covers and names do
 not represent verified real businesses. Actual SMS and payments are disabled
 in this path. No PostgreSQL migration or production data import is involved.
 
+### Local business, notifications and appointments
+
+In the admin panel, create the category (for example a supermarket) under
+**Categories**, follow its **Fields** link to define required/optional fields,
+then register a business under **Businesses**. The intended owner must first
+verify a provider login in this local environment (an existing established
+provider also qualifies). The administrator cannot transfer ownership or
+silently create another person's account. A business owner can add a service
+and deactivate or reactivate existing services; new booking/visit choices
+exclude inactive services while existing history and appointments remain.
+The status column conveys registration completeness, not the category.
+
+Accepting/rejecting/revoking membership creates a durable internal notification
+for the business and the customer. Existing accepted relationships are recovered
+without duplicate notices; the visible navigation refreshes unread counts.
+No real SMS is sent. The booking form lists actual free ranges, suggests an
+editable start/end pair once the date and service are selected, and uses Persian
+clock labels. The server still validates overlaps/working hours at submission.
+Local check-in generates a business-bound one-use QR/passcode that expires
+after two minutes, is stored only as a digest, and can be redeemed by that
+business through scanning or manual entry while customer consent remains active.
+
 ### Local business membership
 A provider opens **Request customer membership** on their dashboard or the
 client list, selects their own business and submits the customer's mobile.

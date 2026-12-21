@@ -95,6 +95,8 @@ internal static class WorkspaceIdentity
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile)||input.Role is not ("customer" or "provider"))return Results.BadRequest();
             if(!challenges.Consume(mobile.CanonicalValue,input.Role,input.ChallengeId,input.Code))return Results.Unauthorized();
             var account=await Account(db,mobile.CanonicalValue,"کاربر پرتایم",ct);
+            if(input.Role=="provider")
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalVerifiedProviders(AccountId) VALUES({account.Id}) ON CONFLICT(AccountId) DO NOTHING",ct);
             return await SignIn(context,account,input.Role!);
         });
         var verifier=PerTime.Api.SandboxAuthentication.CreateLocalAcceptanceAdministrator();
@@ -109,6 +111,7 @@ internal static class WorkspaceIdentity
     public static async Task InitializeAsync(WorkspaceDb db)
     {
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalAcceptanceAccounts(Id TEXT PRIMARY KEY, Mobile TEXT NOT NULL UNIQUE, DisplayName TEXT NOT NULL)");
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalVerifiedProviders(AccountId TEXT PRIMARY KEY REFERENCES LocalAcceptanceAccounts(Id))");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalAcceptanceSeed(Id INTEGER PRIMARY KEY CHECK(Id=1))");
         await using var tx=await db.Database.BeginTransactionAsync();
         string[] names=["علی رضایی","سارا محمدی","آرش احمدی","نگار کریمی"];

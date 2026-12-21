@@ -1,25 +1,81 @@
-<main dir="rtl">
-<a [routerLink]="['/',role,'profile']">بازگشت به حساب</a>
-<h1>{{role==='customer'?'درخواست‌های ارتباط':'ارتباط با مشتریان'}}</h1>
-<p>کسب‌وکار فقط بعد از رضایت صریح مشتری به اطلاعات مجاز او دسترسی خواهد داشت.</p>
-@if(role==='customer'){<p>شماره‌ای که با آن وارد شده‌اید باید همان شماره ثبت‌شده توسط کسب‌وکار باشد. پس از پذیرش درخواست، کسب‌وکار به فهرست شما افزوده می‌شود.</p>}@else{<p>شماره مشتری را وارد کنید. عضویت تنها بعد از پذیرش شخص مشتری فعال می‌شود.</p>}
-@if(error()){<p role="alert">{{error()}}</p>}
-@if(notice()){<p role="status">{{notice()}}</p>}
-<button [disabled]="busy()" type="button" (click)="load()">به‌روزرسانی</button>
-@if(role==='provider'){
-<label>کسب‌وکار<select [value]="business()" [disabled]="busy()" (change)="select($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
-<form (submit)="$event.preventDefault();request()"><label>شماره موبایل مشتری<input type="tel" autocomplete="off" maxlength="24" [value]="mobile()" (input)="mobile.set($any($event.target).value)"></label>
-<button [disabled]="busy()||!business()||!mobile().trim()" type="submit">ثبت درخواست ارتباط</button></form>
-@for(r of providerRequests();track r.id){<article><strong>{{r.mobileHint}}</strong><span>{{states[r.state]}}</span></article>}@empty{<p>درخواستی ثبت نشده است.</p>}
-}@else{
-@for(r of customers();track r.relationshipId){<article><strong>{{r.businessName}}</strong><span>{{states[r.state]}}</span>
-@if(confirming()?.id===r.relationshipId){
-  <p>{{confirming()?.state==='granted'?'به این کسب‌وکار اجازه دسترسی به اطلاعات مجاز مرتبط با خدمات خود را می‌دهید؟':confirming()?.state==='revoked'?'با لغو رضایت، اطلاعات خصوصی در دسترس کسب‌وکار نخواهد بود. اطمینان دارید؟':'درخواست ارتباط رد شود؟'}}</p>
-  <button [disabled]="busy()" type="button" (click)="decide()">تأیید انتخاب</button><button type="button" (click)="confirming.set(null)">انصراف</button>
-}@else if(r.state==='pending'){
-  <button type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'granted'})">پذیرش درخواست</button>
-  <button type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'rejected'})">رد درخواست</button>
-}@else if(r.state==='granted'){<button type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'revoked'})">لغو رضایت</button>}
-</article>}@empty{<p>درخواست ارتباطی ثبت نشده است.</p>}
-}
+<main dir="rtl" class="consent-page">
+  <header class="page-header">
+    <a class="back-link" [routerLink]="['/',role,'profile']" aria-label="بازگشت به حساب">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </a>
+    <div><p class="eyebrow">مدیریت عضویت</p><h1>{{role==='customer'?'درخواست‌های ارتباط':'ارتباط با مشتریان'}}</h1></div>
+    <button class="refresh-button secondary" [disabled]="busy()" type="button" (click)="load()" aria-label="به‌روزرسانی">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-3 7M20 4v7h-7"/></svg>
+      <span>به‌روزرسانی</span>
+    </button>
+  </header>
+  <div class="info-card">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 5 8 8 9 3-1 8-4 8-9V6l-8-3z M9 12l2 2 4-4"/></svg>
+    <div><strong>حریم خصوصی و رضایت مشتری</strong>
+      @if(role==='customer'){
+        <p>با پذیرش درخواست، کسب‌وکار به فهرست شما افزوده می‌شود. در هر زمان می‌توانید رضایت خود را لغو کنید.</p>
+      }@else{
+        <p>شماره مشتری را وارد کنید. عضویت و دسترسی به اطلاعات مجاز تنها پس از تأیید شخص مشتری فعال می‌شود.</p>
+      }
+    </div>
+  </div>
+  @if(error()){<p role="alert" class="feedback error">{{error()}}</p>}
+  @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
+  @if(role==='provider'){
+    <section class="invite-card" aria-label="درخواست ارتباط جدید">
+      <h2>درخواست ارتباط جدید</h2>
+      <label class="field">کسب‌وکار
+        <select [value]="business()" [disabled]="busy()" (change)="select($any($event.target).value)">
+          <option value="" [selected]="!business()">انتخاب کسب‌وکار</option>
+          @for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===business()">{{b.name}}</option>}
+        </select>
+      </label>
+      <form (submit)="$event.preventDefault();request()">
+        <label class="field">شماره موبایل مشتری
+          <input type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="۰۹xxxxxxxxx" maxlength="24" [value]="mobile()" (input)="mobile.set($any($event.target).value)">
+        </label>
+        <button class="primary" [disabled]="busy()||!business()||!mobile().trim()" type="submit">ثبت درخواست ارتباط</button>
+      </form>
+    </section>
+    <section class="request-list" aria-label="درخواست‌های ثبت‌شده">
+      <div class="list-heading"><h2>درخواست‌های ثبت‌شده</h2><span>{{providerRequests().length.toLocaleString('fa-IR')}} درخواست</span></div>
+      @for(r of providerRequests();track r.id){
+        <article class="request-card">
+          <div class="request-row">
+            <span class="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-2a8 8 0 0 1 16 0v2"/></svg></span>
+            <div class="request-copy"><strong dir="ltr">{{r.mobileHint}}</strong><span>ثبت در {{requestDate(r.requestedUtc)}}</span></div>
+            <span class="status-badge" [attr.data-state]="r.state">{{states[r.state]}}</span>
+          </div>
+        </article>
+      }@empty {
+        <div class="empty-state"><strong>درخواستی ثبت نشده است.</strong><p>برای شروع، شماره مشتری را در فرم بالا وارد کنید.</p></div>
+      }
+    </section>
+  }@else{
+    <section class="request-list" aria-label="درخواست‌های ارتباطی">
+      <div class="list-heading"><h2>درخواست‌های عضویت</h2><span>{{customers().length.toLocaleString('fa-IR')}} درخواست</span></div>
+      @for(r of customers();track r.relationshipId){
+        <article class="request-card">
+          <div class="request-row">
+            <span class="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-2-5H5L3 9z M5 9v11h14V9 M10 20v-6h4v6"/></svg></span>
+            <div class="request-copy"><strong>{{r.businessName}}</strong><span>ثبت در {{requestDate(r.requestedUtc)}}</span></div>
+            <span class="status-badge" [attr.data-state]="r.state">{{states[r.state]}}</span>
+          </div>
+          @if(confirming()?.id===r.relationshipId){
+            <div class="confirm-card">
+              <p>{{confirming()?.state==='granted'?'به این کسب‌وکار اجازه دسترسی به اطلاعات مجاز مرتبط با خدمات خود را می‌دهید؟':confirming()?.state==='revoked'?'با لغو رضایت، اطلاعات خصوصی در دسترس کسب‌وکار نخواهد بود. اطمینان دارید؟':'درخواست ارتباط رد شود؟'}}</p>
+              <div class="request-actions"><button class="primary" [disabled]="busy()" type="button" (click)="decide()">تأیید انتخاب</button><button class="secondary" type="button" (click)="confirming.set(null)">انصراف</button></div>
+            </div>
+          }@else if(r.state==='pending'){
+            <div class="request-actions">
+              <button class="primary" type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'granted'})">پذیرش درخواست</button>
+              <button class="secondary danger" type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'rejected'})">رد درخواست</button>
+            </div>
+          }@else if(r.state==='granted'){
+            <button class="secondary danger" type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'revoked'})">لغو رضایت</button>
+          }
+        </article>
+      }@empty {<div class="empty-state"><strong>درخواست ارتباطی ثبت نشده است.</strong><p>درخواست‌های عضویت کسب‌وکارها در این قسمت نمایش داده می‌شوند.</p></div>}
+    </section>
+  }
 </main>

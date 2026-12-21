@@ -68,7 +68,20 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
         row.ConsentState=decision;
         // A rejecting customer is not bound to the business; audit contains only server-side actor.
         if(decision=="granted"){row.CustomerAccountId=customer;row.DisplayName=account.DisplayName;row.ConsentedUtc=clock.GetUtcNow();}
-        Event(row,customer,decision);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,row.Id);
+        Event(row,customer,decision);
+        // Delivery is an internal, durable notification in the same commit as the
+        // decision. The provider receives only a masked number, never personal profile data.
+        var business=await db.Businesses.AsNoTracking().SingleAsync(b=>b.Id==row.BusinessId,ct);
+        var state=decision switch{"granted"=>"پذیرفته شد","rejected"=>"رد شد",_=>"لغو شد"};
+        var hint="••••"+account.Mobile[^4..];
+        db.Notifications.AddRange(
+            new Notification{Id=Guid.NewGuid(),RecipientAccountId=business.OwnerAccountId,BusinessId=business.Id,
+                SourceKey=$"relationship:{row.Id:N}:provider:{decision}",Kind="relationship_"+decision,
+                Message=$"درخواست عضویت مشتری {hint} در {business.Name} {state}.",CreatedUtc=clock.GetUtcNow()},
+            new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer,BusinessId=business.Id,
+                SourceKey=$"relationship:{row.Id:N}:customer:{decision}",Kind="relationship_customer_"+decision,
+                Message=$"درخواست عضویت شما در {business.Name} {state}.",CreatedUtc=clock.GetUtcNow()});
+        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,row.Id);
     }
 
     private void Event(CustomerRelationship row,Guid actor,string state)=>db.ConsentEvents.Add(new ConsentEvent{Id=Guid.NewGuid(),BusinessId=row.BusinessId,

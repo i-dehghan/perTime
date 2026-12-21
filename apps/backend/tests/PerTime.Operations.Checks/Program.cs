@@ -135,7 +135,7 @@ if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation
 Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");
 // Real booking engine capacity and global-account concurrency on separate DB contexts.
 var bookingDate=date.AddDays(60);var bookingWeekday=((int)bookingDate.DayOfWeek+1)%7;
-var bookBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Booking fixture",CreatedUtc=now};
+var bookBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Booking fixture",CreatedUtc=now,CategoryId=cat.Id};
 var crossBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Cross booking fixture",CreatedUtc=now};
 var bookingService=new BusinessService{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CategoryId=cat.Id,Name="Booking service",IntervalDays=30};
 var crossService=new BusinessService{Id=Guid.NewGuid(),BusinessId=crossBusiness.Id,CategoryId=cat.Id,Name="Cross service",IntervalDays=30};
@@ -162,13 +162,35 @@ var loser=race[0].Outcome==BookingOutcome.Saved?registered.Id:customer.Id;
 var second=await Compete(loser,bookBusiness.Id,bookingService.Id,bookedSlot);
 if(second.Outcome!=BookingOutcome.Saved|| (await Compete(third.Id,bookBusiness.Id,bookingService.Id,bookedSlot)).Outcome!=BookingOutcome.Conflict)
     throw new Exception("Capacity-two limit not enforced.");
+var freeForThird=await bookingEngine.AvailabilityAsync(third.Id,bookBusiness.Id,bookingDate,null,default);
+if(freeForThird is null||!freeForThird.SequenceEqual(new[]{new AvailableBookingInterval("10:00","12:00")}))
+    throw new Exception("Availability did not respect full business capacity.");
+var ownExclusion=await bookingEngine.AvailabilityAsync(loser,bookBusiness.Id,bookingDate,second.BookingId,default);
+if(ownExclusion is null||!ownExclusion.SequenceEqual(new[]{new AvailableBookingInterval("09:00","12:00")})||
+   await bookingEngine.AvailabilityAsync(third.Id,bookBusiness.Id,bookingDate,second.BookingId,default) is not null)
+    throw new Exception("Availability exclusion did not enforce booking ownership.");
+var crossFree=await bookingEngine.AvailabilityAsync(customer.Id,crossBusiness.Id,bookingDate,null,default);
+if(crossFree is null||!crossFree.SequenceEqual(new[]{new AvailableBookingInterval("10:00","12:00")})||
+   await bookingEngine.AvailabilityAsync(third.Id,crossBusiness.Id,bookingDate,null,default) is not null)
+    throw new Exception("Availability did not enforce global-account conflicts and consent.");
 if(await bookingEngine.SetCapacityAsync(owner.Id,bookBusiness.Id,1,default)!=BookingOutcome.Conflict)throw new Exception("Capacity reduction invalidated bookings.");
 if((await Compete(customer.Id,crossBusiness.Id,crossService.Id,bookedSlot)).Outcome!=BookingOutcome.Conflict)throw new Exception("Cross-business customer clash accepted.");
 var boundary=await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(10,0),new(11,0)));
 if(boundary.Outcome!=BookingOutcome.Saved)throw new Exception("Adjacent booking incorrectly rejected.");
 if((await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(11,30),new(12,30)))).Outcome!=BookingOutcome.Conflict)throw new Exception("Outside work hours accepted.");
+var lifecycle=new ProviderBusinesses(db,scope,clock);
+if((await lifecycle.SetServiceActiveAsync(customer.Id,bookBusiness.Id,bookingService.Id,false,default)).Outcome!=BusinessOutcome.NotFound||
+   (await lifecycle.SetServiceActiveAsync(owner.Id,bookBusiness.Id,bookingService.Id,false,default)).Outcome!=BusinessOutcome.Saved||
+   (await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(11,0),new(12,0)))).Outcome!=BookingOutcome.NotFound)
+    throw new Exception("Inactive service accepted a new booking or foreign mutation.");
+if((await lifecycle.ServiceCatalogAsync(owner.Id,bookBusiness.Id,default))!.Single().IsActive||
+   (await lifecycle.ServicesAsync(owner.Id,bookBusiness.Id,default))!.Count!=0)
+    throw new Exception("Inactive service not retained distinctly from active offers.");
 if((await bookingEngine.ChangeAsync(owner.Id,true,bookBusiness.Id,second.BookingId!.Value,"accepted",null,default)).Outcome!=BookingOutcome.Saved)
     throw new Exception("Owner approval failed.");
+if((await bookingEngine.ChangeAsync(loser,false,bookBusiness.Id,second.BookingId.Value,"rescheduled",new(bookingDate,new(11,0),new(12,0)),default)).Outcome!=BookingOutcome.Conflict||
+   (await lifecycle.SetServiceActiveAsync(owner.Id,bookBusiness.Id,bookingService.Id,true,default)).Outcome!=BusinessOutcome.Saved)
+    throw new Exception("Inactive service rescheduling or reactivation failed.");
 if((await bookingEngine.ChangeAsync(loser,false,bookBusiness.Id,second.BookingId.Value,"rescheduled",new(bookingDate,new(11,0),new(12,0)),default)).Outcome!=BookingOutcome.Saved)
     throw new Exception("Customer reschedule failed.");
 if((await bookingEngine.ChangeAsync(third.Id,false,bookBusiness.Id,second.BookingId.Value,"cancelled",null,default)).Outcome!=BookingOutcome.NotFound)
@@ -277,6 +299,19 @@ if((await consent.DecideAsync(customer.Id,requested.RelationshipId.Value,"revoke
     await scope.ProviderCustomers(owner.Id,consentBusiness.Id).AnyAsync())throw new Exception("Revoked data remained visible.");
 if((await consent.RequestAsync(owner.Id,consentBusiness.Id,customer.Mobile,default)).Outcome!=ConsentOutcome.Conflict)throw new Exception("Provider reopened revoked consent.");
 if(await db.ConsentEvents.CountAsync(e=>e.CustomerRelationshipId==requested.RelationshipId)!=3)throw new Exception("Consent audit missing.");
+var membershipSource=$"relationship:{requested.RelationshipId.Value:N}:";
+var membershipNotices=await db.Notifications.AsNoTracking().Where(n=>n.SourceKey.StartsWith(membershipSource)).ToListAsync();
+if(membershipNotices.Count!=4||
+   membershipNotices.Count(n=>n.RecipientAccountId==owner.Id&&n.Kind=="relationship_granted")==0||
+   membershipNotices.Count(n=>n.RecipientAccountId==owner.Id&&n.Kind=="relationship_revoked")==0||
+   membershipNotices.Count(n=>n.RecipientAccountId==customer.Id&&n.Kind=="relationship_customer_granted")==0||
+   membershipNotices.Count(n=>n.RecipientAccountId==customer.Id&&n.Kind=="relationship_customer_revoked")==0||
+   membershipNotices.Any(n=>n.Message.Contains(customer.Mobile)))
+    throw new Exception("Membership notifications missing, duplicate or unmasked.");
+if((await consent.DecideAsync(customer.Id,requested.RelationshipId.Value,"revoked",default)).Outcome!=ConsentOutcome.Saved||
+   await db.Notifications.CountAsync(n=>n.SourceKey.StartsWith(membershipSource))!=4)
+    throw new Exception("Idempotent consent decision duplicated notices.");
+
 var rejected=await consent.RequestAsync(owner.Id,consentBusiness.Id,registered.Mobile,default);
 if((await consent.DecideAsync(registered.Id,rejected.RelationshipId!.Value,"rejected",default)).Outcome!=ConsentOutcome.Saved||
    (await consent.RequestAsync(owner.Id,consentBusiness.Id,registered.Mobile,default)).Outcome!=ConsentOutcome.Conflict)

@@ -8,7 +8,7 @@
 @if(role==='customer'&&local()){<form (submit)="$event.preventDefault();preferences()"><h2>تنظیمات یادآوری</h2><label><input type="checkbox" [formControl]="enabled"> دریافت یادآوری</label><label>روز قبل از موعد <input type="number" min="1" max="30" step="1" [formControl]="days"></label><button type="submit" [disabled]="busy() || days.value<1 || days.value>30">ذخیره تنظیمات</button></form>}@else if(role==='customer'){<a routerLink="/customer/businesses">تنظیم یادآوری هر کسب‌وکار</a>}
 <button type="button" [disabled]="busy()" (click)="simulate()">به‌روزرسانی اعلان‌ها و یادآوری</button>
 <button type="button" [attr.aria-pressed]="onlyUnread()" (click)="onlyUnread.set(!onlyUnread())">{{number.format(count())}} اعلان خوانده‌نشده — {{onlyUnread()?'نمایش همه':'فقط خوانده‌نشده'}}</button>
-@for(n of visible();track n.id){<article [class.unread]="!n.isRead"><strong>{{labels[n.action]||'اعلان'}}</strong><p>{{n.message||n.businessName+' — '+n.service}}</p><p>{{format(n.date)}}</p>@if(!n.isRead){<button [disabled]="busy()" type="button" (click)="mark(n)">خواندم</button>}</article>}@empty{<p>اعلانی وجود ندارد.</p>}
+@for(n of visible();track n.id){<article [class.unread]="!n.isRead"><strong>{{labels[n.action]||'اعلان'}}</strong><p>{{n.message||n.businessName+(n.service?' — '+n.service:'')}}</p><p>{{format(n.date)}}</p>@if(!n.isRead){<button [disabled]="busy()" type="button" (click)="mark(n)">خواندم</button>}</article>}@empty{<p>اعلانی وجود ندارد.</p>}
 }
-<pertime-preview-nav [audience]="role" active="profile"/>
+<pertime-preview-nav [audience]="role" active="notifications"/>
 </main>

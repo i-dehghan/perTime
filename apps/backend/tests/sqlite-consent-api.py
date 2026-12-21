@@ -30,12 +30,17 @@ rejected='09000001976'
 def request_rows():return provider.call(invite)
 def state_for(mobile):return next(r for r in request_rows() if r['mobileHint'].endswith(mobile[-4:]))
 def customer_businesses(customer):return customer.call('/workspace/customer/businesses')['businesses']
+def membership_notices(actor,action):return [n for n in actor.call('/workspace/notifications') if n['action']==action]
+def by_hint(actor,action,mobile):return [n for n in membership_notices(actor,action) if n['service']=='••••'+mobile[-4:]]
 if verify_only:
     customer=Client('customer',new)
     assert state_for(new)['state']=='revoked' and state_for(rejected)['state']=='rejected'
     assert not customer_businesses(customer) and not any(r['mobile']==new for r in provider.call(records))
     assert len(provider.call(records))==2
-    print('SQLite consent survived restart; revoked/rejected access remains blocked.')
+    assert len(by_hint(provider,'relationship_granted',new))==1 and by_hint(provider,'relationship_granted',new)[0]['isRead']
+    assert len(by_hint(provider,'relationship_revoked',new))==1
+    assert len(by_hint(provider,'relationship_rejected',rejected))==1
+    print('SQLite consent survived restart; revoked/rejected access remains blocked and role-scoped notices persist.')
     raise SystemExit(0)
 assert len(provider.call(records))==2
 provider.call(invite,{'mobile':'+98 9000001977'},204)
@@ -52,9 +57,21 @@ foreign.call('/workspace/customer/relationships/'+rid+'/decision',{'state':'gran
 customer=Client('customer',new)
 assert not customer_businesses(customer)
 assert any(r['relationshipId']==rid and r['state']=='pending' for r in customer.call('/workspace/customer/relationships'))
+assert len(membership_notices(customer,'relationship_invite'))==1
+assert not membership_notices(other_provider,'relationship_granted')
 decision='/workspace/customer/relationships/'+rid+'/decision'
 customer.call(decision,{'state':'granted'},204)
 assert state_for(new)['state']=='granted'
+# Membership decisions must be delivered on normal notification GET, with no simulation.
+accepted=by_hint(provider,'relationship_granted',new)
+assert len(accepted)==1 and not accepted[0]['isRead']
+assert accepted[0]['service']=='••••'+new[-4:] and new not in json.dumps(accepted)
+assert len(membership_notices(customer,'relationship_customer_granted'))==1
+assert not membership_notices(customer,'relationship_granted') and not by_hint(other_provider,'relationship_granted',new)
+other_provider.call('/workspace/notifications/'+str(accepted[0]['id'])+'/read',{},404)
+provider.call('/workspace/notifications/'+str(accepted[0]['id'])+'/read',{},204)
+customer.call(decision,{'state':'granted'},204)
+assert len(by_hint(provider,'relationship_granted',new))==1 and by_hint(provider,'relationship_granted',new)[0]['isRead']
 assert any(b['id']==bid for b in customer_businesses(customer))
 client=next(c for c in provider.call(records) if c['mobile']==new)
 if expect_existing: assert client['name']=='Existing local client'
@@ -66,6 +83,8 @@ assert any(v['clientId']==client['id'] for v in provider.call(path+'/customer-vi
 assert len(customer.call('/workspace/customer/businesses')['visits'])==1
 customer.call(decision,{'state':'revoked'},204)
 assert state_for(new)['state']=='revoked'
+assert len(by_hint(provider,'relationship_revoked',new))==1
+assert len(membership_notices(customer,'relationship_customer_revoked'))==1
 assert not customer_businesses(customer) and not any(r['mobile']==new for r in provider.call(records))
 assert not any(v['clientId']==client['id'] for v in provider.call(path+'/customer-visits'))
 customer.call(f'/workspace/customer/businesses/{bid}/booking-options',status=404)
@@ -77,5 +96,7 @@ rejected_id=state_for(rejected)['id']
 rejecting=Client('customer',rejected)
 rejecting.call('/workspace/customer/relationships/'+rejected_id+'/decision',{'state':'rejected'},204)
 assert state_for(rejected)['state']=='rejected' and not customer_businesses(rejecting)
+assert len(by_hint(provider,'relationship_rejected',rejected))==1
+assert len(membership_notices(rejecting,'relationship_customer_rejected'))==1
 provider.call(invite,{'mobile':rejected},409)
 print('SQLite consent API: pending private; cross-tenant denied; grant activates membership; revoke/reject block access; no provider bypass.')

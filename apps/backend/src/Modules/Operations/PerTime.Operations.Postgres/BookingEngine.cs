@@ -24,6 +24,25 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
             await tenant.MutedBusinesses(account).ContainsAsync(businessId,ct));
     }
 
+    public async Task<IReadOnlyList<AvailableBookingInterval>?> AvailabilityAsync(Guid account,Guid businessId,DateOnly date,Guid? exclude,CancellationToken ct)
+    {
+        var business=await tenant.CustomerBusinesses(account).SingleOrDefaultAsync(b=>b.Id==businessId,ct);
+        if(business is null)return null;
+        if(exclude is Guid bookingId&&!await tenant.CustomerBookings(account,businessId).AnyAsync(b=>b.Id==bookingId&&(b.Status=="pending"||b.Status=="accepted"),ct))return null;
+        var now=TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
+        var today=DateOnly.FromDateTime(now.DateTime);
+        if(date<today||date.Year>2100||await db.Holidays.AnyAsync(h=>h.BusinessId==businessId&&h.Date==date&&h.IsActive,ct))return [];
+        var weekday=((int)date.DayOfWeek+1)%7;
+        var windows=await db.WorkIntervals.AsNoTracking().Where(i=>i.BusinessId==businessId&&i.IsActive&&i.Weekday==weekday)
+            .Select(i=>new{i.Start,i.End}).ToListAsync(ct);
+        var active=db.Bookings.AsNoTracking().Where(b=>b.Id!=exclude&&b.Date==date&&(b.Status=="pending"||b.Status=="accepted"));
+        var businessBookings=await active.Where(b=>b.BusinessId==businessId).Select(b=>new{b.Start,b.End}).ToListAsync(ct);
+        var ownBookings=await active.Where(b=>db.CustomerRelationships.Any(r=>r.Id==b.CustomerRelationshipId&&r.CustomerAccountId==account))
+            .Select(b=>new{b.Start,b.End}).ToListAsync(ct);
+        return BookingAvailability.FreeIntervals(windows.Select(i=>(i.Start,i.End)),businessBookings.Select(i=>(i.Start,i.End)),
+            ownBookings.Select(i=>(i.Start,i.End)),business.BookingCapacity,date==today?now.Hour*60+now.Minute+1:0);
+    }
+
     internal async Task LockAccount(Guid account,CancellationToken ct) =>
         _ = await db.Accounts.FromSql($"SELECT * FROM pertime.accounts WHERE \"Id\"={account} FOR UPDATE").AsNoTracking().ToListAsync(ct);
 
@@ -106,7 +125,9 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         if(!Active(row.Status)||provider&&action!="cancelled"&&row.Status!="pending")return new(BookingOutcome.Conflict);
         if(action is "rescheduled" or "accepted")
         {
-            if(!await db.BusinessServices.AnyAsync(s=>s.Id==row.BusinessServiceId&&s.BusinessId==businessId&&s.IsActive,ct))return new(BookingOutcome.Conflict);
+            // Existing pending bookings may still be honored after the service is deactivated;
+            // only rescheduling a future slot requires the service to remain offered.
+            if(action=="rescheduled"&&!await db.BusinessServices.AnyAsync(s=>s.Id==row.BusinessServiceId&&s.BusinessId==businessId&&s.IsActive,ct))return new(BookingOutcome.Conflict);
             var proposed=slot??new BookingSlot(row.Date,row.Start,row.End);
             if(!await Available(business,customer.Value,proposed,row.Id,ct))return new(BookingOutcome.Conflict);
             if(action=="rescheduled"){row.Date=proposed.Date;row.Start=proposed.Start;row.End=proposed.End;row.Status="pending";}

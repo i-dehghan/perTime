@@ -3,9 +3,9 @@
   <h1>{{role==='customer'?'کد پذیرش من':'پذیرش مشتری'}}</h1>
   <p>کد یک‌بارمصرف فقط برای کسب‌وکار انتخاب‌شده معتبر است و پس از دو دقیقه منقضی می‌شود.</p>
   <label>کسب‌وکار
-    <select [value]="business()" [disabled]="busy()||scanning()" (change)="select($any($event.target).value)">
-      <option value="">انتخاب کسب‌وکار</option>
-      @for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}
+    <select [disabled]="busy()||scanning()" (change)="select($any($event.target).value)">
+      <option value="" [selected]="!business()">انتخاب کسب‌وکار</option>
+      @for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===business()">{{b.name}}</option>}
     </select>
   </label>
   @if(error()){<p role="alert">{{error()}}</p><button [disabled]="busy()" type="button" (click)="load()">تلاش مجدد</button>}

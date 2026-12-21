@@ -8,6 +8,7 @@ public sealed record BusinessResult(BusinessOutcome Outcome,Guid? Id=null);
 public sealed record ProfileInput(Guid? Id,Guid? RequestId,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude);
 public sealed record BusinessProfile(Guid Id,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude,Guid? CategoryId,bool HasPhoto);
 public sealed record ProviderServiceView(Guid Id,Guid CategoryId,string Name,int IntervalDays);
+public sealed record ProviderServiceManagementView(Guid Id,Guid CategoryId,string Name,int IntervalDays,bool IsActive);
 
 public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
 {
@@ -63,6 +64,24 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
         if(!await tenant.OwnedBusinesses(owner).AnyAsync(b=>b.Id==business,ct))return null;
         return await db.BusinessServices.AsNoTracking().Where(s=>s.BusinessId==business&&s.IsActive).OrderBy(s=>s.Name)
             .Select(s=>new ProviderServiceView(s.Id,s.CategoryId,s.Name,s.IntervalDays)).ToListAsync(ct);
+    }
+    public async Task<List<ProviderServiceManagementView>?> ServiceCatalogAsync(Guid owner,Guid business,CancellationToken ct)
+    {
+        if(!await tenant.OwnedBusinesses(owner).AnyAsync(b=>b.Id==business,ct))return null;
+        return await db.BusinessServices.AsNoTracking().Where(s=>s.BusinessId==business).OrderBy(s=>s.Name).ThenBy(s=>s.Id)
+            .Select(s=>new ProviderServiceManagementView(s.Id,s.CategoryId,s.Name,s.IntervalDays,s.IsActive)).ToListAsync(ct);
+    }
+    public async Task<BusinessResult> SetServiceActiveAsync(Guid owner,Guid business,Guid serviceId,bool active,CancellationToken ct)
+    {
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        var businessRow=await LockOwned(owner,business,ct);
+        if(businessRow is null)return new(BusinessOutcome.NotFound);
+        var row=await db.BusinessServices.SingleOrDefaultAsync(s=>s.BusinessId==business&&s.Id==serviceId,ct);
+        if(row is null)return new(BusinessOutcome.NotFound);
+        if(active&&(row.CategoryId!=businessRow.CategoryId || !await db.Categories.AnyAsync(c=>c.Id==row.CategoryId&&c.IsActive,ct) ||
+            await db.BusinessServices.AnyAsync(s=>s.Id!=serviceId&&s.BusinessId==business&&s.CategoryId==row.CategoryId&&s.Name==row.Name&&s.IsActive,ct)))
+            return new(BusinessOutcome.Conflict);
+        row.IsActive=active;await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,row.Id);
     }
     public async Task<BusinessResult> AddServiceAsync(Guid owner,Guid business,Guid category,string name,int? intervalDays,CancellationToken ct)
     {

@@ -35,6 +35,7 @@ internal static class WorkspaceConsent
             var existing=await db.Database.SqlQuery<string>($"SELECT State AS Value FROM LocalBusinessRelationships WHERE BusinessId={id} AND Mobile={national}").SingleOrDefaultAsync(ct);
             if(existing is "granted" or "rejected" or "revoked") return Results.Conflict();
             if(existing is null) await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalBusinessRelationships(BusinessId,Mobile,State,RequestedUtc) VALUES({id},{national},'pending',{Now()}) ON CONFLICT(BusinessId,Mobile) DO NOTHING",ct);
+            await WorkspaceNotifications.RecordMembershipInvite(db,id,national,ct);
             await tx.CommitAsync(ct); return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("provider"));
         api.MapGet("/customer/relationships",async Task<IResult> (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
@@ -71,7 +72,9 @@ internal static class WorkspaceConsent
                 // Remove only the active access marker, retaining the account, relationship and history.
                 await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM LocalGrantedClients WHERE ClientId={grantedClient}",ct);
             }
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE LocalBusinessRelationships SET State={input.State},ClientId={clientId},DecidedUtc={Now()} WHERE Id={id} AND Mobile={mobile}",ct);
+            var decidedUtc=Now();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE LocalBusinessRelationships SET State={input.State},ClientId={clientId},DecidedUtc={decidedUtc} WHERE Id={id} AND Mobile={mobile}",ct);
+            await WorkspaceNotifications.RecordMembershipDecision(db,id,WorkspaceIdentity.Owner(user),input.State,decidedUtc,ct);
             await tx.CommitAsync(ct);return Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer"));
     }

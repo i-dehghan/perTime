@@ -13,6 +13,77 @@ internal static class WorkspaceNotifications
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoNotifications (Id INTEGER PRIMARY KEY AUTOINCREMENT, Recipient TEXT NOT NULL, SourceKey TEXT NOT NULL, Kind TEXT NOT NULL, Action TEXT NOT NULL, BusinessName TEXT NOT NULL, Service TEXT NOT NULL, Date TEXT NOT NULL, CreatedUtc TEXT NOT NULL, IsRead INTEGER NOT NULL DEFAULT 0 CHECK(IsRead IN (0,1)), UNIQUE(Recipient,SourceKey))");
     }
     private static string Owner(ClaimsPrincipal user)=>user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private static string MembershipRecipient(string role,string owner)=>"membership:"+role+":"+owner;
+    private static string MembershipRecipient(ClaimsPrincipal user)=>MembershipRecipient(user.IsInRole("customer")?"customer":"provider",Owner(user));
+    // Keep membership alerts scoped to the role, even for an account which owns a business
+    // and is also a customer. The source keys make retries and recovery idempotent.
+    internal static async Task RecordMembershipDecision(WorkspaceDb db,int id,string customer,string state,string decidedUtc,CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+            SELECT 'membership:provider:'||b.Owner,'relationship:'||r.Id||':'||{state},'relationship','relationship_'||{state},
+                   b.Name,'••••'||substr(r.Mobile,-4),substr({decidedUtc},1,10),{decidedUtc}
+              FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId WHERE r.Id={id}
+            ON CONFLICT(Recipient,SourceKey) DO NOTHING
+            """,ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+            SELECT {MembershipRecipient("customer",customer)},'relationship:'||r.Id||':'||{state},'relationship','relationship_customer_'||{state},
+                   b.Name,'',substr({decidedUtc},1,10),{decidedUtc}
+              FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId WHERE r.Id={id}
+            ON CONFLICT(Recipient,SourceKey) DO NOTHING
+            """,ct);
+    }
+    internal static Task RecordMembershipInvite(WorkspaceDb db,int businessId,string nationalMobile,CancellationToken ct)=>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+            SELECT 'membership:customer:'||a.Id,'relationship:'||r.Id||':invite','relationship','relationship_invite',
+                   b.Name,'',substr(r.RequestedUtc,1,10),r.RequestedUtc
+              FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
+              JOIN LocalAcceptanceAccounts a ON a.Mobile='+98'||substr(r.Mobile,2)
+             WHERE r.BusinessId={businessId} AND r.Mobile={nationalMobile} AND r.State='pending'
+            ON CONFLICT(Recipient,SourceKey) DO NOTHING
+            """,ct);
+    private static async Task RecoverMembership(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)
+    {
+        // Old engineering workspace has no consent table. Existing synthetic seed grants
+        // were created with identical request/decision timestamps and must not spam users.
+        if(WorkspaceIdentity.IsLegacy(user)||WorkspaceConsent.IsLegacyProvider(user))return;
+        if(!await db.Database.SqlQueryRaw<int>("SELECT 1 AS Value FROM sqlite_master WHERE type='table' AND name='LocalBusinessRelationships'").AnyAsync(ct))return;
+        var recipient=MembershipRecipient(user);
+        if(user.IsInRole("customer"))
+        {
+            var mobile=WorkspaceIdentity.Mobile(user);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+                SELECT {recipient},'relationship:'||r.Id||':invite','relationship','relationship_invite',
+                       b.Name,'',substr(r.RequestedUtc,1,10),r.RequestedUtc
+                  FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
+                 WHERE r.Mobile={mobile} AND r.State='pending'
+                ON CONFLICT(Recipient,SourceKey) DO NOTHING
+                """,ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+                SELECT {recipient},'relationship:'||r.Id||':'||r.State,'relationship','relationship_customer_'||r.State,
+                       b.Name,'',substr(r.DecidedUtc,1,10),r.DecidedUtc
+                  FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
+                 WHERE r.Mobile={mobile} AND r.State<>'pending' AND r.DecidedUtc<>r.RequestedUtc
+                ON CONFLICT(Recipient,SourceKey) DO NOTHING
+                """,ct);
+        }
+        else
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+                SELECT {recipient},'relationship:'||r.Id||':'||r.State,'relationship','relationship_'||r.State,
+                       b.Name,'••••'||substr(r.Mobile,-4),substr(r.DecidedUtc,1,10),r.DecidedUtc
+                  FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
+                 WHERE b.Owner={Owner(user)} AND r.State<>'pending' AND r.DecidedUtc<>r.RequestedUtc
+                ON CONFLICT(Recipient,SourceKey) DO NOTHING
+                """,ct);
+        }
+    }
+
     private static async Task<Preference> Preferences(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)=>await db.Database.SqlQuery<Preference>($"SELECT Enabled,Days FROM DemoNotificationPreferences WHERE CustomerId={Owner(user)}").SingleOrDefaultAsync(ct)??new(true,await WorkspaceAdministration.ReminderDays(db,ct));
     private static string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
     private static async Task Sync(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)
@@ -43,6 +114,7 @@ internal static class WorkspaceNotifications
                     LEFT JOIN DemoCustomerWeekdays w ON w.BusinessId=b.Id AND w.CustomerId={Owner(user)}
                     LEFT JOIN DemoCustomerDueOverrides o ON o.VisitId=v.Id AND o.CustomerId={Owner(user)}
                    WHERE m.Mobile={WorkspaceIdentity.Mobile(user)} AND ({WorkspaceIdentity.IsLegacy(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=m.ClientId)) AND COALESCE(setting.Enabled,1)=1
+                     AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=v.ServiceId)
                   """).ToListAsync(ct);
                 foreach(var row in rows)
                 {
@@ -58,10 +130,13 @@ internal static class WorkspaceNotifications
     }
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/notifications",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>await db.Database.SqlQuery<Notice>($"SELECT Id,Kind,Action,BusinessName,Service,Date,CreatedUtc,IsRead FROM DemoNotifications WHERE Recipient={Owner(user)} ORDER BY CreatedUtc DESC,Id DESC").ToListAsync(ct)).RequireAuthorization(p=>p.RequireRole("customer","provider"));
+        api.MapGet("/notifications",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+            await RecoverMembership(db,user,ct);
+            return await db.Database.SqlQuery<Notice>($"SELECT Id,Kind,Action,BusinessName,Service,Date,CreatedUtc,IsRead FROM DemoNotifications WHERE Recipient={Owner(user)} OR Recipient={MembershipRecipient(user)} ORDER BY CreatedUtc DESC,Id DESC").ToListAsync(ct);
+        }).RequireAuthorization(p=>p.RequireRole("customer","provider"));
         api.MapPost("/notifications/simulate",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{await Sync(db,user,ct);return Results.NoContent();}).RequireAuthorization(p=>p.RequireRole("customer","provider"));
         api.MapPost("/notifications/{id:int}/read",async Task<IResult> (int id,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
-            var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoNotifications SET IsRead=1 WHERE Id={id} AND Recipient={Owner(user)}",ct);
+            var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoNotifications SET IsRead=1 WHERE Id={id} AND (Recipient={Owner(user)} OR Recipient={MembershipRecipient(user)})",ct);
             return changed==0?Results.NotFound():Results.NoContent();
         }).RequireAuthorization(p=>p.RequireRole("customer","provider"));
         api.MapGet("/customer/reminder-preferences",async (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>await Preferences(db,user,ct)).RequireAuthorization(p=>p.RequireRole("customer"));

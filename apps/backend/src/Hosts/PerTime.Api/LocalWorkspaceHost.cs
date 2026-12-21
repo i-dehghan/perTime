@@ -70,6 +70,7 @@ internal static class LocalWorkspaceHost
                     throw new InvalidOperationException("The SQLite acceptance host requires SQLite 3.50.2 or newer.");
                 await WorkspaceIdentity.InitializeAsync(db);
                 await WorkspaceConsent.Initialize(db);
+                await WorkspaceCheckIn.Initialize(db);
                 await WorkspaceScenario.ImportAsync(db,Path.Combine(builder.Environment.ContentRootPath,WorkspaceScenario.FileName));
                 Console.WriteLine($"SQLite local acceptance ready (native SQLite {nativeVersion}). No Docker or external SMS required.");
             }
@@ -87,6 +88,7 @@ internal static class LocalWorkspaceHost
         WorkspaceNotifications.Map(api);
         WorkspaceAdministration.Map(api);
         if(acceptanceMode) WorkspaceConsent.Map(api);
+        if(acceptanceMode) WorkspaceCheckIn.Map(api);
         if(!acceptanceMode) api.MapPost("/login/{role}", async Task<IResult> (string role, HttpContext ctx) => {
             if (role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
             var identity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, role + "-demo"), new Claim(ClaimTypes.Role, role) }, CookieAuthenticationDefaults.AuthenticationScheme);
