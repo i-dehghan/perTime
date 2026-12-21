@@ -1,0 +1,45 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using PerTime.Operations;
+using PerTime.Operations.Postgres;
+
+var connection=Environment.GetEnvironmentVariable("PERTIME_OPERATIONS_TEST_CONNECTION")??throw new InvalidOperationException("Set a disposable local PostgreSQL test connection.");
+var parsed=new NpgsqlConnectionStringBuilder(connection);
+if(parsed.Host is not ("127.0.0.1" or "localhost" or "::1") || parsed.Database is null||!parsed.Database.StartsWith("pertime_test_",StringComparison.Ordinal))
+    throw new InvalidOperationException("Only a disposable loopback test database is permitted.");
+await using var db=new OperationsDbContext(OperationsDbContext.Configure(new DbContextOptionsBuilder<OperationsDbContext>(),connection).Options);
+await db.Database.MigrateAsync();await db.Database.MigrateAsync();
+if((await db.Database.GetPendingMigrationsAsync()).Any()||!(await db.Database.GetAppliedMigrationsAsync()).Any()) throw new Exception("Migration missing.");
+Console.WriteLine("Operations migrations applied twice; no pending migration.");
+var now=DateTimeOffset.UtcNow;
+var owner=new Account{Id=Guid.NewGuid(),Mobile="09000000001",DisplayName="Synthetic provider",CreatedUtc=now};
+var customer=new Account{Id=Guid.NewGuid(),Mobile="09000000002",DisplayName="Synthetic customer",CreatedUtc=now};
+var cat=new ServiceCategory{Id=Guid.NewGuid(),Name="Synthetic service"};
+var b1=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,CategoryId=cat.Id,Name="Synthetic one",CreatedUtc=now};
+var b2=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,CategoryId=cat.Id,Name="Synthetic two",CreatedUtc=now};
+var relation=new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=b1.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now};
+var svc1=new BusinessService{Id=Guid.NewGuid(),BusinessId=b1.Id,CategoryId=cat.Id,Name="Synthetic service",IntervalDays=30};
+var svc2=new BusinessService{Id=Guid.NewGuid(),BusinessId=b2.Id,CategoryId=cat.Id,Name="Other service",IntervalDays=60};
+var date=DateOnly.FromDateTime(DateTime.UtcNow);
+db.AddRange(owner,customer,cat,b1,b2,relation,svc1,svc2);await db.SaveChangesAsync();
+db.ChangeTracker.Clear();
+async Task Reject(object entity,string description)
+{
+    db.Add(entity);
+    try{await db.SaveChangesAsync();throw new Exception("Unexpected success: "+description);}
+    catch(DbUpdateException){db.ChangeTracker.Clear();Console.WriteLine("Rejected: "+description);}
+}
+await Reject(new Account{Id=Guid.NewGuid(),Mobile=owner.Mobile,DisplayName="Duplicate",CreatedUtc=now},"duplicate account mobile");
+await Reject(new AccountRole{AccountId=owner.Id,Role="unknown"},"unsupported role");
+await Reject(new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=b2.Id,Mobile="09000000003",DisplayName="Pending",ConsentState="granted",CreatedUtc=now},"granted consent without account/timestamp");
+await Reject(new BusinessService{Id=Guid.NewGuid(),BusinessId=b1.Id,CategoryId=cat.Id,Name="Invalid interval",IntervalDays=0},"invalid service interval");
+await Reject(new ServiceVisit{Id=Guid.NewGuid(),BusinessId=b1.Id,CustomerRelationshipId=relation.Id,BusinessServiceId=svc2.Id,ServiceName="Cross tenant",VisitedOn=date,BaseDue=date.AddDays(1),ProviderDue=date.AddDays(1),CreatedUtc=now},"cross-business visit");
+var visit=new ServiceVisit{Id=Guid.NewGuid(),BusinessId=b1.Id,CustomerRelationshipId=relation.Id,BusinessServiceId=svc1.Id,ServiceName=svc1.Name,VisitedOn=date,BaseDue=date.AddDays(30),ProviderDue=date.AddDays(30),CreatedUtc=now};
+db.Visits.Add(visit);await db.SaveChangesAsync();db.ChangeTracker.Clear();
+await Reject(new WorkInterval{Id=Guid.NewGuid(),BusinessId=b1.Id,Weekday=1,Ordinal=1,Start=new(12,0),End=new(9,0)},"invalid working hours");
+await Reject(new Booking{Id=Guid.NewGuid(),BusinessId=b2.Id,CustomerRelationshipId=relation.Id,BusinessServiceId=svc2.Id,Date=date.AddDays(1),Start=new(9,0),End=new(10,0),CreatedUtc=now},"cross-business booking");
+var msg=new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer.Id,BusinessId=b1.Id,SourceKey="synthetic:1",Kind="reminder",Message="Synthetic notice",CreatedUtc=now};
+db.Notifications.Add(msg);await db.SaveChangesAsync();db.ChangeTracker.Clear();
+await Reject(new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer.Id,BusinessId=b1.Id,SourceKey=msg.SourceKey,Kind="reminder",Message="Duplicate",CreatedUtc=now},"duplicate reminder source");
+if(await db.Visits.CountAsync()!=1||await db.Notifications.CountAsync()!=1)throw new Exception("Valid synthetic records not retained.");
+Console.WriteLine("PostgreSQL operations persistence, referential integrity and constraint checks passed.");

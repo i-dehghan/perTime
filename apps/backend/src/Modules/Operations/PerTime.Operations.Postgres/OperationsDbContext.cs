@@ -1,0 +1,109 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace PerTime.Operations.Postgres;
+public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> options):DbContext(options)
+{
+    public DbSet<Account> Accounts=>Set<Account>();
+    public DbSet<AccountRole> AccountRoles=>Set<AccountRole>();
+    public DbSet<ServiceCategory> Categories=>Set<ServiceCategory>();
+    public DbSet<Business> Businesses=>Set<Business>();
+    public DbSet<CustomerRelationship> CustomerRelationships=>Set<CustomerRelationship>();
+    public DbSet<BusinessService> BusinessServices=>Set<BusinessService>();
+    public DbSet<FieldDefinition> FieldDefinitions=>Set<FieldDefinition>();
+    public DbSet<ServiceVisit> Visits=>Set<ServiceVisit>();
+    public DbSet<VisitFieldValue> VisitFields=>Set<VisitFieldValue>();
+    public DbSet<ReminderPreference> ReminderPreferences=>Set<ReminderPreference>();
+    public DbSet<VisitDueOverride> DueOverrides=>Set<VisitDueOverride>();
+    public DbSet<WorkInterval> WorkIntervals=>Set<WorkInterval>();
+    public DbSet<Holiday> Holidays=>Set<Holiday>();
+    public DbSet<Booking> Bookings=>Set<Booking>();
+    public DbSet<BookingEvent> BookingEvents=>Set<BookingEvent>();
+    public DbSet<Notification> Notifications=>Set<Notification>();
+    public static DbContextOptionsBuilder<OperationsDbContext> Configure(DbContextOptionsBuilder<OperationsDbContext> builder,string connection)=>builder.UseNpgsql(connection,options=>options.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory"));
+    protected override void OnModelCreating(ModelBuilder m)
+    {
+        m.HasDefaultSchema("pertime");
+        m.Entity<Account>(b=>{
+            b.ToTable("accounts",t=>t.HasCheckConstraint("ck_account_mobile","\"Mobile\" ~ '^09[0-9]{9}$'"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Mobile).HasMaxLength(11).IsRequired();b.HasIndex(x=>x.Mobile).IsUnique();b.Property(x=>x.DisplayName).HasMaxLength(120).IsRequired();
+        });
+        m.Entity<AccountRole>(b=>{
+            b.ToTable("account_roles",t=>t.HasCheckConstraint("ck_account_role","\"Role\" IN ('customer','provider','admin')"));
+            b.HasKey(x=>new{x.AccountId,x.Role});b.Property(x=>x.Role).HasMaxLength(20);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<ServiceCategory>(b=>{
+            b.ToTable("categories",t=>t.HasCheckConstraint("ck_category_parent","\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\""));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.HasIndex(x=>x.Name).IsUnique();b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<Business>(b=>{
+            b.ToTable("businesses",t=>t.HasCheckConstraint("ck_business_coordinates","(\"Latitude\" IS NULL AND \"Longitude\" IS NULL) OR (\"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180 AND \"Latitude\" IS NOT NULL AND \"Longitude\" IS NOT NULL)"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Name).HasMaxLength(120).IsRequired();b.Property(x=>x.Province).HasMaxLength(120);b.Property(x=>x.City).HasMaxLength(120);b.Property(x=>x.Address).HasMaxLength(500);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.OwnerAccountId).OnDelete(DeleteBehavior.Restrict);b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<CustomerRelationship>(b=>{
+            b.ToTable("customer_relationships",t=>{
+                t.HasCheckConstraint("ck_relationship_mobile","\"Mobile\" ~ '^09[0-9]{9}$'");
+                t.HasCheckConstraint("ck_relationship_consent","\"ConsentState\" IN ('pending','granted','revoked') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
+            });
+            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Mobile).HasMaxLength(11);b.Property(x=>x.DisplayName).HasMaxLength(120);b.Property(x=>x.ConsentState).HasMaxLength(16);
+            b.HasIndex(x=>new{x.BusinessId,x.Mobile}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.CustomerAccountId}).IsUnique().HasFilter("\"CustomerAccountId\" IS NOT NULL");b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<BusinessService>(b=>{
+            b.ToTable("business_services",t=>t.HasCheckConstraint("ck_service_interval","\"IntervalDays\" BETWEEN 1 AND 3650"));
+            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Name).HasMaxLength(120);b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<FieldDefinition>(b=>{
+            b.ToTable("field_definitions",t=>{t.HasCheckConstraint("ck_field_type","\"Type\" IN ('text','number','select')");t.HasCheckConstraint("ck_field_version","\"Version\" >= 1");t.HasCheckConstraint("ck_field_options","jsonb_typeof(\"OptionsJson\") = 'array'");});
+            b.HasKey(x=>x.Id);b.Property(x=>x.Label).HasMaxLength(120);b.Property(x=>x.Type).HasMaxLength(16);b.Property(x=>x.OptionsJson).HasColumnType("jsonb");
+            b.HasIndex(x=>new{x.CategoryId,x.Label,x.Version}).IsUnique();b.HasIndex(x=>new{x.CategoryId,x.Label}).IsUnique().HasFilter("\"IsActive\" = TRUE");b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<ServiceVisit>(b=>{
+            b.ToTable("visits",t=>t.HasCheckConstraint("ck_visit_dates","\"BaseDue\" > \"VisitedOn\" AND \"ProviderDue\" > \"VisitedOn\""));
+            b.HasKey(x=>x.Id);b.Property(x=>x.ServiceName).HasMaxLength(120);b.Property(x=>x.Note).HasMaxLength(1000);
+            b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.BusinessServiceId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x=>new{x.BusinessId,x.ProviderDue});b.HasIndex(x=>new{x.BusinessId,x.CustomerRelationshipId,x.VisitedOn});
+        });
+        m.Entity<VisitFieldValue>(b=>{
+            b.ToTable("visit_field_values",t=>t.HasCheckConstraint("ck_snapshot_version","\"DefinitionVersion\" >= 1 AND jsonb_typeof(\"OptionsJson\") = 'array'"));
+            b.HasKey(x=>new{x.VisitId,x.DefinitionId});b.Property(x=>x.Label).HasMaxLength(120);b.Property(x=>x.Type).HasMaxLength(16);b.Property(x=>x.Value).HasMaxLength(200);b.Property(x=>x.OptionsJson).HasColumnType("jsonb");
+            b.HasOne<ServiceVisit>().WithMany().HasForeignKey(x=>x.VisitId).OnDelete(DeleteBehavior.Restrict);b.HasOne<FieldDefinition>().WithMany().HasForeignKey(x=>x.DefinitionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<ReminderPreference>(b=>{
+            b.ToTable("reminder_preferences",t=>t.HasCheckConstraint("ck_reminder_preferences","\"Weekdays\" BETWEEN 0 AND 127 AND \"LeadDays\" BETWEEN 1 AND 30"));
+            b.HasKey(x=>x.CustomerRelationshipId);b.HasOne<CustomerRelationship>().WithOne().HasForeignKey<ReminderPreference>(x=>x.CustomerRelationshipId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<VisitDueOverride>(b=>{
+            b.ToTable("visit_due_overrides");b.HasKey(x=>new{x.VisitId,x.AccountId});b.HasOne<ServiceVisit>().WithMany().HasForeignKey(x=>x.VisitId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<WorkInterval>(b=>{
+            b.ToTable("work_intervals",t=>t.HasCheckConstraint("ck_work_interval","\"Weekday\" BETWEEN 0 AND 6 AND \"Ordinal\" BETWEEN 1 AND 2 AND \"Start\" < \"End\""));
+            b.HasKey(x=>x.Id);b.HasIndex(x=>new{x.BusinessId,x.Weekday,x.Ordinal}).IsUnique();b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<Holiday>(b=>{b.ToTable("holidays");b.HasKey(x=>new{x.BusinessId,x.Date});b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);});
+        m.Entity<Booking>(b=>{
+            b.ToTable("bookings",t=>{t.HasCheckConstraint("ck_booking_status","\"Status\" IN ('pending','accepted','rejected','cancelled')");t.HasCheckConstraint("ck_booking_time","\"Start\" < \"End\"");});
+            b.HasKey(x=>x.Id);b.Property(x=>x.Status).HasMaxLength(16);
+            b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.BusinessServiceId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x=>new{x.BusinessId,x.Date,x.Status,x.Start,x.End});
+        });
+        m.Entity<BookingEvent>(b=>{
+            b.ToTable("booking_events");b.HasKey(x=>x.Id);b.Property(x=>x.Action).HasMaxLength(40);b.HasOne<Booking>().WithMany().HasForeignKey(x=>x.BookingId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.ActorAccountId).OnDelete(DeleteBehavior.Restrict);b.HasIndex(x=>new{x.BookingId,x.CreatedUtc});
+        });
+        m.Entity<Notification>(b=>{
+            b.ToTable("notifications");b.HasKey(x=>x.Id);b.Property(x=>x.SourceKey).HasMaxLength(200);b.Property(x=>x.Kind).HasMaxLength(40);b.Property(x=>x.Message).HasMaxLength(500);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RecipientAccountId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasIndex(x=>new{x.RecipientAccountId,x.SourceKey}).IsUnique();b.HasIndex(x=>new{x.RecipientAccountId,x.CreatedUtc});
+        });
+    }
+}
+public sealed class OperationsDesignFactory:IDesignTimeDbContextFactory<OperationsDbContext>
+{
+    public OperationsDbContext CreateDbContext(string[] args)
+    {
+        // Used for generating migrations; actual migration execution requires an explicit local connection.
+        var connection=Environment.GetEnvironmentVariable("ConnectionStrings__PerTime")??"Host=127.0.0.1;Database=pertime_design;Username=pertime";
+        return new OperationsDbContext(OperationsDbContext.Configure(new DbContextOptionsBuilder<OperationsDbContext>(),connection).Options);
+    }
+}

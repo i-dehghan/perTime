@@ -1,0 +1,153 @@
+namespace PerTime.Operations;
+
+// Production data model. Authentication, consent workflows and tenant-aware services
+// are implemented in subsequent stages; entities have no storage dependencies.
+public sealed class Account
+{
+    public Guid Id { get; set; }
+    public string Mobile { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+public sealed class AccountRole
+{
+    public Guid AccountId { get; set; }
+    public string Role { get; set; } = "";
+}
+public sealed class ServiceCategory
+{
+    public Guid Id { get; set; }
+    public Guid? ParentId { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+}
+public sealed class Business
+{
+    public Guid Id { get; set; }
+    public Guid OwnerAccountId { get; set; }
+    public Guid? CategoryId { get; set; }
+    public string Name { get; set; } = "";
+    public string Province { get; set; } = "";
+    public string City { get; set; } = "";
+    public string Address { get; set; } = "";
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+public sealed class CustomerRelationship
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid? CustomerAccountId { get; set; }
+    public string Mobile { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string ConsentState { get; set; } = "pending";
+    public DateTimeOffset? ConsentedUtc { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+public sealed class BusinessService
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid CategoryId { get; set; }
+    public string Name { get; set; } = "";
+    public int IntervalDays { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+public sealed class FieldDefinition
+{
+    public Guid Id { get; set; }
+    public Guid CategoryId { get; set; }
+    public string Label { get; set; } = "";
+    public string Type { get; set; } = "";
+    public bool Required { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+    public int Version { get; set; } = 1;
+    public bool IsActive { get; set; } = true;
+}
+public sealed class ServiceVisit
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid CustomerRelationshipId { get; set; }
+    public Guid BusinessServiceId { get; set; }
+    public string ServiceName { get; set; } = "";
+    public DateOnly VisitedOn { get; set; }
+    public DateOnly BaseDue { get; set; }
+    public DateOnly ProviderDue { get; set; }
+    public string Note { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+public sealed class VisitFieldValue
+{
+    public Guid VisitId { get; set; }
+    public Guid DefinitionId { get; set; }
+    public int DefinitionVersion { get; set; }
+    public string Label { get; set; } = "";
+    public string Type { get; set; } = "";
+    public bool Required { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+    public string Value { get; set; } = "";
+}
+public sealed class ReminderPreference
+{
+    public Guid CustomerRelationshipId { get; set; }
+    public int Weekdays { get; set; }
+    public bool Enabled { get; set; } = true;
+    public int LeadDays { get; set; }
+}
+public sealed class VisitDueOverride
+{
+    public Guid VisitId { get; set; }
+    public Guid AccountId { get; set; }
+    public DateOnly? OverrideDate { get; set; }
+    public DateTimeOffset UpdatedUtc { get; set; }
+}
+public sealed class WorkInterval
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public int Weekday { get; set; }
+    public int Ordinal { get; set; }
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+}
+public sealed class Holiday
+{
+    public Guid BusinessId { get; set; }
+    public DateOnly Date { get; set; }
+}
+public sealed class Booking
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid CustomerRelationshipId { get; set; }
+    public Guid BusinessServiceId { get; set; }
+    public DateOnly Date { get; set; }
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+    public string Status { get; set; } = "pending";
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+public sealed class BookingEvent
+{
+    public Guid Id { get; set; }
+    public Guid BookingId { get; set; }
+    public Guid ActorAccountId { get; set; }
+    public string Action { get; set; } = "";
+    public DateOnly Date { get; set; }
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+public sealed class Notification
+{
+    public Guid Id { get; set; }
+    public Guid RecipientAccountId { get; set; }
+    public Guid? BusinessId { get; set; }
+    public string SourceKey { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Message { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset? ReadUtc { get; set; }
+}

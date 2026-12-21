@@ -1,0 +1,57 @@
+# PerTime operations persistence (Stage 32)
+
+Domain entities are independent of EF in PerTime.Operations; EF mapping and
+migrations are in PerTime.Operations.Postgres. Operations uses schema `pertime`
+and independent migration history `__PerTimeOperationsMigrationsHistory`, so
+existing OTP challenge migrations and local SQLite data are unaffected.
+
+## Tables and invariants
+
+- accounts, account_roles: canonical unique mobile, role vocabulary; no account
+  provisioning or role granting in this stage.
+- categories, businesses, customer_relationships, business_services: account
+  ownership, consent state, per-business mobile and account uniqueness, category
+  relationships and service interval bounds.
+- field_definitions, visits, visit_field_values: versioned field definitions and
+  immutable-in-application history snapshots; business-scoped composite foreign
+  keys prevent a visit linking to another business's customer or service.
+- reminder_preferences, visit_due_overrides: lead days and preferred weekdays;
+  effective schedule algorithm and consent enforcement follow later milestones.
+- work_intervals, holidays, bookings, booking_events: time/date types, valid status
+  and time bounds, business-scoped relationships, indexes; real scheduling,
+  capacity and concurrency constraints are Stage 38.
+- notifications: recipient/source unique constraint for deduplication,
+  timestamps and read state.
+
+All foreign keys restrict deletion. Times are UTC instants where applicable;
+visit dates and working times are calendar/local values. JSON options use jsonb.
+No real account, production data or secret is seeded. The initial Up migration
+only adds schema, tables, constraints and indexes. Down is generated for
+development rollback but must not be executed against existing data without
+owner approval.
+
+## Local verification only
+
+Provide a disposable PostgreSQL instance; set ConnectionStrings__PerTime
+privately (no connection string in source). Use Development mode and run
+the explicit local migration commands:
+
+```sh
+dotnet restore --locked-mode
+dotnet build --no-restore
+ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --project apps/backend/src/Hosts/PerTime.Api -- --migrate-identity
+ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --project apps/backend/src/Hosts/PerTime.Api -- --migrate-operations
+```
+
+For tests, set PERTIME_OPERATIONS_TEST_CONNECTION to a loopback disposable
+database named `pertime_test_*` and run:
+
+```sh
+dotnet run --no-build --project apps/backend/tests/PerTime.Operations.Checks
+```
+
+The check applies migrations idempotently and validates duplicate mobile,
+consent state, cross-business foreign keys, interval/work-hour constraints and
+notification-source uniqueness using synthetic records. Never run this fixture
+against an existing operational database. Production migration and access
+policies require separate authorization.

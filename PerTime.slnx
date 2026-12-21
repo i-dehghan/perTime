@@ -10,7 +10,12 @@
     <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity.Postgres/PerTime.Identity.Postgres.csproj" />
     <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
   </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/">
+    <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations/PerTime.Operations.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
+  </Folder>
   <Folder Name="/apps/backend/tests/">
     <Project Path="apps/backend/tests/PerTime.Identity.Checks/PerTime.Identity.Checks.csproj" />
+    <Project Path="apps/backend/tests/PerTime.Operations.Checks/PerTime.Operations.Checks.csproj" />
   </Folder>
 </Solution>

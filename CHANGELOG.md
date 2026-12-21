@@ -155,3 +155,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 31 — Unified product portal
 - Present three PerTime panels through stable product routes; remove exposed sample/preview and direct-chat routes.
 - Use the workspace API namespace, retain local database compatibility, remove simulated local OTP success, add real session profile/logout and connected browser acceptance.
+
+## Step 32 — PostgreSQL persistence
+- Add dependency-free operations domain, EF PostgreSQL schema and initial additive migration with scoped foreign keys and data constraints.
+- Add explicit local migration command and PostgreSQL persistence regression suite; preserve previous data and migrations.

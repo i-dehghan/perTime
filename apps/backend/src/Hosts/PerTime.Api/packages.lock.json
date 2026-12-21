@@ -138,6 +138,16 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
           "PerTime.Identity": "[1.0.0, )"
         }
+      },
+      "pertime.operations": {
+        "type": "Project"
+      },
+      "pertime.operations.postgres": {
+        "type": "Project",
+        "dependencies": {
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
+          "PerTime.Operations": "[1.0.0, )"
+        }
       }
     }
   }

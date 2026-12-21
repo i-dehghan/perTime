@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
     <ProjectReference Include="../../Modules/Identity/PerTime.Identity.Postgres/PerTime.Identity.Postgres.csproj" />
+    <ProjectReference Include="../../Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.3" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />

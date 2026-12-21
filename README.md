@@ -54,3 +54,10 @@ routes and is not the release acceptance harness. Deployment tooling and Docker
 are deferred to the approved infrastructure phase. Flutter remains paused.
 
 See `PROJECT_STATE.md`, `ROADMAP.md`, `CHANGELOG.md` and `AGENTS.md`.
+
+## PostgreSQL operations foundation
+The production domain models and additive migrations are in
+`PerTime.Operations.Postgres`. Use a disposable PostgreSQL database for local
+migration checks; see [database documentation](docs/database/OPERATIONS_POSTGRES.md).
+No production database is migrated automatically and no real authentication
+provider is enabled by these migrations.

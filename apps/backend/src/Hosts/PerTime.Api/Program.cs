@@ -5,9 +5,19 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using PerTime.Identity.Postgres;
+using PerTime.Operations.Postgres;
 
 var migrateIdentity = args is ["--migrate-identity"];
-var builder = WebApplication.CreateBuilder(migrateIdentity ? [] : args);
+var migrateOperations = args is ["--migrate-operations"];
+var builder = WebApplication.CreateBuilder(migrateIdentity || migrateOperations ? [] : args);
+if(migrateOperations)
+{
+    if(!builder.Environment.IsDevelopment())throw new InvalidOperationException("The local migration command requires Development.");
+    var connection=builder.Configuration.GetConnectionString("PerTime")??throw new InvalidOperationException("Set the local PerTime database connection.");
+    await using var db=new OperationsDbContext(OperationsDbContext.Configure(new DbContextOptionsBuilder<OperationsDbContext>(),connection).Options);
+    await db.Database.MigrateAsync();
+    return;
+}
 if (migrateIdentity)
 {
     if (!builder.Environment.IsDevelopment())
@@ -30,6 +40,8 @@ if (builder.Configuration.GetValue<bool>("Workspace:Enabled") || builder.Configu
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
 builder.Services.AddProblemDetails();
+if(builder.Configuration.GetConnectionString("PerTime") is {Length:>0} operationsConnection)
+    builder.Services.AddDbContext<OperationsDbContext>(options=>options.UseNpgsql(operationsConnection,npgsql=>npgsql.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory")));
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<PostgresReadinessCheck>("postgres", timeout: TimeSpan.FromSeconds(5));
 
