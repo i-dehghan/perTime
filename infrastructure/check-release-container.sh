@@ -36,4 +36,10 @@ curl -ksf "$base/ngsw.json" >/dev/null
 test "$(curl -ks -o /dev/null -w '%{http_code}' "$base/swagger/index.html")" = 404
 test "$(curl -ks -o /dev/null -w '%{http_code}' "$base/api/v1/identity/me")" = 401
 test "$(docker exec "$container" id -u)" != 0
+test "$(docker exec "$container" sh -c 'test -f /app/PerTime.Api.deps.json && echo present')" = present
+if docker exec "$container" grep -Eiq 'SQLitePCLRaw|Microsoft.EntityFrameworkCore.Sqlite|Microsoft.Data.Sqlite' /app/PerTime.Api.deps.json; then
+  echo "Release artifact unexpectedly contains SQLite."
+  exit 1
+fi
+docker exec "$container" sh -c 'test ! -f /app/appsettings.Development.json'
 echo "Release image production HTTPS shell and non-root container checks passed."

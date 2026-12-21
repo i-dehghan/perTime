@@ -35,8 +35,12 @@ if (migrateIdentity)
 }
 if (builder.Configuration.GetValue<bool>("Workspace:Enabled") || builder.Configuration.GetValue<bool>("Demo:Enabled"))
 {
+#if LOCAL_WORKSPACE
     await LocalWorkspaceHost.RunAsync(builder);
     return;
+#else
+    throw new InvalidOperationException("The production package does not include the local workspace.");
+#endif
 }
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();

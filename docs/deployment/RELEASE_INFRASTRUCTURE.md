@@ -1,10 +1,10 @@
 # Release infrastructure (Stage 53)
 
 The release image builds Angular and .NET 10 using pinned Node/.NET base tags and
-locked dependencies, then serves the compiled PWA and real PostgreSQL API on the
+locked dependencies, including a separate release lock that excludes the SQLite/local workspace implementation, then serves the compiled PWA and real PostgreSQL API on the
 same direct HTTPS Kestrel origin in a non-root runtime. Production does not serve
 Swagger/OpenAPI, the local workspace, sample login or static design galleries.
-The production-shaped host is configurable through `Web__Root`; legacy
+The actual release binary cannot run the local workspace, even if configured in Development. The production-shaped host is configurable through `Web__Root`; legacy
 `Preview__WebRoot` works only in Development. The manifest, index and service
 worker metadata revalidate rather than being cached indefinitely.
 

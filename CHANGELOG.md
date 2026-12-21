@@ -278,3 +278,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 43A — Verified payment settlement core
 - Add server-side payment intents with immutable authorized amount/plan, unique gateway authority/reference, exact verifier checks and atomic wallet/paid-subscription settlement.
 - Add real scoped read-only payment history and paid entitlement source; no public mutation, external gateway or live transaction.
+
+## Step 51B — Production binary dependency isolation
+- Compile local SQLite workspace out of the production package and pin a separate Release dependency lock.
+- Verify actual publish contents and binary rejection of local activation; run production browser acceptance against the compiled release binary.

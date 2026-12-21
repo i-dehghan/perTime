@@ -4,6 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <IncludeLocalWorkspace Condition="'$(IncludeLocalWorkspace)' == ''">true</IncludeLocalWorkspace>
+    <DefineConstants Condition="'$(IncludeLocalWorkspace)' == 'true'">$(DefineConstants);LOCAL_WORKSPACE</DefineConstants>
+    <NuGetLockFilePath Condition="'$(IncludeLocalWorkspace)' != 'true'">packages.release.lock.json</NuGetLockFilePath>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
@@ -12,7 +15,11 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.3" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" Condition="'$(IncludeLocalWorkspace)' == 'true'" />
     <PackageReference Include="Npgsql" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true'">
+    <Compile Remove="LocalWorkspaceHost.cs;Workspace*.cs" />
+    <Content Update="appsettings.Development.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
 </Project>

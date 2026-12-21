@@ -11,8 +11,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.100 AS api-build
 WORKDIR /src
 COPY global.json ./
 COPY apps/backend/ apps/backend/
-RUN dotnet restore apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj --locked-mode
-RUN dotnet publish apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj -c Release --no-restore -o /out /p:UseAppHost=false
+RUN dotnet restore apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj --locked-mode -p:IncludeLocalWorkspace=false
+RUN dotnet publish apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj -c Release --no-restore -o /out -p:IncludeLocalWorkspace=false /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.3 AS release
 WORKDIR /app

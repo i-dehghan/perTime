@@ -27,7 +27,6 @@ for database in "$identity" "$operations" "$auth" "$empty"; do createdb "$databa
 printf 'Disposable test databases: %s %s %s %s\n' "$identity" "$operations" "$auth" "$empty"
 dotnet restore --locked-mode -m:1
 dotnet build --no-restore -m:1
-PERTIME_READINESS_TEST_CONNECTION="$base;Database=$empty" bash infrastructure/check-schema-readiness.sh
 ConnectionStrings__PerTime="$base;Database=$identity" dotnet run --no-build --project apps/backend/tests/PerTime.Identity.Checks -- --postgres
 PERTIME_OPERATIONS_TEST_CONNECTION="$base;Database=$operations" dotnet run --no-build --project apps/backend/tests/PerTime.Operations.Checks
 PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
@@ -38,6 +37,13 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --proj
   node --test tests/preview-models.test.mjs
   TZ=Asia/Tehran node --test tests/preview-models.test.mjs
 )
+# Browser acceptance runs against the actual non-workspace Release publish, not the debug host.
+release_dir=$(mktemp -d /tmp/pertime-api-release.XXXXXX)
+project=apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj
+dotnet restore "$project" --locked-mode -m:1 -p:IncludeLocalWorkspace=false
+dotnet publish "$project" -c Release --no-restore -m:1 -p:IncludeLocalWorkspace=false -p:UseAppHost=false -o "$release_dir"
+bash infrastructure/check-release-package.sh "$release_dir"
+PERTIME_READINESS_API_DLL="$release_dir/PerTime.Api.dll" PERTIME_READINESS_TEST_CONNECTION="$base;Database=$empty" bash infrastructure/check-schema-readiness.sh
 # Browser authentication is by ephemeral server-validated synthetic sessions, created only in the new test database.
 sql(){ psql -d "$auth" -At -v ON_ERROR_STOP=1 "$@"; }
 export PERTIME_TEST_BUSINESS
@@ -73,7 +79,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout 
 openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$scratch/cert.pem" -passout "pass:$pass"
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 url="https://127.0.0.1:$port"
-ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll > "$scratch/host.log" 2>&1 & host_pid=$!
+ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$release_dir/PerTime.Api.dll" > "$scratch/host.log" 2>&1 & host_pid=$!
 for attempt in {1..30}; do
   if curl -ksf "$url/health/ready" >/dev/null; then break; fi
   kill -0 "$host_pid" 2>/dev/null || exit 1
