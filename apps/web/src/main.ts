@@ -101,6 +101,7 @@ const routes: Routes = [
   { path: 'customer/details', data: { role: 'customer', screen: 'details' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/appointments', data: { role: 'customer', screen: 'appointments' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/booking', data: { role: 'customer', screen: 'booking' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
+  { path: 'provider/payment-checkout/:intentId', loadComponent: () => import('./features/shared/payment-checkout').then(m => m.PaymentCheckout) },
   { path: 'provider/wallet', loadComponent: () => import('./features/shared/wallet-panel').then(m => m.WalletPanel) },
   { path: 'provider/subscriptions', loadComponent: () => import('./features/shared/subscription-panel').then(m => m.SubscriptionPanel) },
   { path: 'provider/home', data: { role: 'provider', screen: 'home' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },

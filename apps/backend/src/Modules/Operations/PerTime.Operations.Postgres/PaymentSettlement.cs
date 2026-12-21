@@ -7,7 +7,7 @@ namespace PerTime.Operations.Postgres;
 
 public enum PaymentOutcome { Saved, NotFound, Invalid, Conflict, Unverified }
 public sealed record PaymentResult(PaymentOutcome Outcome,Guid? Id=null);
-public sealed record PaymentIntentView(Guid Id,string Purpose,string Gateway,string AmountRial,string State,DateTimeOffset CreatedUtc,DateTimeOffset? SettledUtc);
+public sealed record PaymentIntentView(Guid Id,string Purpose,string Gateway,string AmountRial,string State,DateTimeOffset CreatedUtc,DateTimeOffset? SettledUtc,DateTimeOffset? FailedUtc);
 public sealed record PaymentVerification(string Gateway,string Authority,string Reference,long AmountRial,string Currency);
 /// <summary>Implemented by a separately configured trusted payment provider. Only a
 /// server-to-server verification result is accepted; browser redirect data is never proof.</summary>
@@ -111,8 +111,8 @@ public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,
         var allowed=admin?await db.AccountRoles.AnyAsync(r=>r.AccountId==actor&&r.Role=="admin",ct)&&await db.Businesses.AnyAsync(b=>b.Id==business,ct)
             :await tenant.OwnedBusinesses(actor).AnyAsync(b=>b.Id==business,ct);
         if(!allowed)return null;
-        var values=await db.PaymentIntents.AsNoTracking().Where(p=>p.BusinessId==business).OrderByDescending(p=>p.CreatedUtc).ThenBy(p=>p.Id).Skip((page-1)*size).Take(size).Select(p=>new{p.Id,p.Purpose,p.Gateway,p.AmountRial,p.State,p.CreatedUtc,p.SettledUtc}).ToListAsync(ct);
-        return values.Select(p=>new PaymentIntentView(p.Id,p.Purpose,p.Gateway,p.AmountRial.ToString(CultureInfo.InvariantCulture),p.State,p.CreatedUtc,p.SettledUtc)).ToList();
+        var values=await db.PaymentIntents.AsNoTracking().Where(p=>p.BusinessId==business).OrderByDescending(p=>p.CreatedUtc).ThenBy(p=>p.Id).Skip((page-1)*size).Take(size).Select(p=>new{p.Id,p.Purpose,p.Gateway,p.AmountRial,p.State,p.CreatedUtc,p.SettledUtc,p.FailedUtc}).ToListAsync(ct);
+        return values.Select(p=>new PaymentIntentView(p.Id,p.Purpose,p.Gateway,p.AmountRial.ToString(CultureInfo.InvariantCulture),p.State,p.CreatedUtc,p.SettledUtc,p.FailedUtc)).ToList();
     }
 
 }

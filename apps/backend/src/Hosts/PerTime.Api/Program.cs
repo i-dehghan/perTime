@@ -63,6 +63,8 @@ builder.Logging.AddJsonConsole();
 builder.Services.AddProblemDetails();
 if(builder.Configuration.GetConnectionString("PerTime") is {Length:>0} operationsConnection)
     builder.Services.AddDbContext<OperationsDbContext>(options=>options.UseNpgsql(operationsConnection,npgsql=>npgsql.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory")));
+var sandboxPayments=SandboxPaymentConfiguration.Enabled(builder.Configuration,builder.Environment);
+if(sandboxPayments)builder.Services.AddScoped<SandboxPayments>();
 builder.Services.AddAccountAuthentication(builder.Configuration);
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<PostgresReadinessCheck>("postgres", timeout: TimeSpan.FromSeconds(5));
@@ -125,6 +127,7 @@ app.MapCheckInEndpoints();
 app.MapSubscriptionEndpoints();
 app.MapWalletEndpoints();
 app.MapPaymentReadEndpoints();
+app.MapSandboxPaymentEndpoints(sandboxPayments);
 app.MapConsentEndpoints();
 app.MapSupportEndpoints();
 app.MapAdminReportEndpoints();
@@ -162,6 +165,9 @@ internal sealed class PostgresReadinessCheck(IConfiguration configuration,IWebHo
                 await using var operations=new OperationsDbContext(OperationsDbContext.Configure(new DbContextOptionsBuilder<OperationsDbContext>(),connectionString).Options);
                 if((await identity.Database.GetPendingMigrationsAsync(cancellationToken)).Any() ||
                    (await operations.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+                    return HealthCheckResult.Unhealthy();
+                // An isolated sandbox database must never become a ready live system.
+                if(await operations.SandboxGatewayTransactions.AnyAsync(cancellationToken))
                     return HealthCheckResult.Unhealthy();
             }
             return HealthCheckResult.Healthy();

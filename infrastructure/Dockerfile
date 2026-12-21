@@ -25,7 +25,8 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     Demo__Enabled=false \
     Kavenegar__OtpEnabled=false \
     Kavenegar__ReminderEnabled=false \
-    Kavenegar__ReconciliationEnabled=false
+    Kavenegar__ReconciliationEnabled=false \
+    Payments__SandboxEnabled=false
 EXPOSE 8443
 USER app
 ENTRYPOINT ["dotnet","PerTime.Api.dll"]

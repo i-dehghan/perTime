@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.8 — Technical release candidate
+# PerTime 1.0.0-beta.9 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -22,7 +22,7 @@ certificate, database, external payment credential or user data is inside.
 - Open the actual HTTPS product URL and select the customer, business or admin
   panel. Production access requires verified authentication.
 
-This candidate is not a published production release. Actual OTP and reminder
+This candidate is not a published production release. Isolated test checkout is available only in explicitly configured Staging/Development (see PAYMENTS.md in this package). Actual OTP and reminder
 SMS activation, payment gateway and merchant credentials, explicit production
 admin provisioning, approved production environment and complete release
 acceptance remain separate gates. No SMS or financial transaction has been

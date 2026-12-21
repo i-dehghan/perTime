@@ -16,6 +16,10 @@ export interface OperationVisit {
 export interface OperationBooking {
   id: string; businessServiceId: string; serviceName: string; customerName?: string; date: string; start: string; end: string; status: string;
 }
+export interface SandboxCheckout {
+  intentId:string;businessId:string;businessName:string;purpose:'wallet'|'subscription';amountRial:string;
+  planName:string|null;state:'created'|'bound'|'settled'|'failed';gatewayState:'pending'|'paid'|'failed';reference:string|null;
+}
 @Injectable({providedIn: 'root'})
 export class OperationsApi {
   private readonly http = inject(HttpClient);

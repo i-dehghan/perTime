@@ -241,6 +241,19 @@ public sealed class PaymentIntent
     public string State { get; set; } = "created";
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset? SettledUtc { get; set; }
+    public DateTimeOffset? FailedUtc { get; set; }
+}
+
+/// <summary>Isolated sandbox provider receipt. No real merchant or bank account.</summary>
+public sealed class SandboxGatewayTransaction
+{
+    public Guid PaymentIntentId { get; set; }
+    public string Authority { get; set; } = "";
+    public string? Reference { get; set; }
+    public long AmountRial { get; set; }
+    public string State { get; set; } = "pending";
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset? DecidedUtc { get; set; }
 }
 
 public sealed class BusinessSubscription

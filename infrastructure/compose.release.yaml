@@ -30,6 +30,7 @@ services:
       Kavenegar__OtpEnabled: "false"
       Kavenegar__ReminderEnabled: "false"
       Kavenegar__ReconciliationEnabled: "false"
+      Payments__SandboxEnabled: "false"
       Operations__InternalReminderWorkerEnabled: "false"
     volumes:
       - "${PERTIME_TLS_PFX:?Set path to a readable TLS certificate}:/run/pertime/tls.pfx:ro"

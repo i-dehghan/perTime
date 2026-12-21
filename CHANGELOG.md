@@ -320,3 +320,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Filter by actual main category and display next due date; persist mute/unmute without requiring a guessed lead.
 - Show actual weekly work hours/holidays and pause nonessential recurring/capacity alerts while muted; re-enable SMS only with explicit opt-in.
 - Non-destructive lead override migration and full regression; beta.8.
+
+## Step 43B — Test gateway for wallet and subscription
+- Add isolated opt-in test checkout with success/failure, immutable server-side decision/verification and actual return result.
+- Prevent sandbox activation in Production or use of synthetic wallet funds for live SMS; retain existing gateway-only policy.
+- Verify actual HTTPS production and Staging browser flows, concurrency and no-charge failure; beta.9 technical package.

@@ -1,7 +1,8 @@
 <section class="subscription" dir="rtl">
 @if(!embedded()){<a routerLink="/provider/profile">بازگشت</a>}
 <h1>اشتراک و پلن‌های زمانی</h1>
-<p>مبالغ به ریال و صرفاً اطلاعات پلن‌اند؛ درگاه پرداخت هنوز فعال نیست.</p>
+<p>مبالغ به ریال‌اند. @if(sandboxEnabled()){درگاه تستی فعال است؛ پرداخت واقعی انجام نمی‌شود.}@else{درگاه پرداخت هنوز فعال نیست.}</p>
+@if(paymentResult();as result){<p role="status">@if(result.state==='settled'){پرداخت تستی موفق؛ اشتراک ثبت شد.}@else if(result.state==='failed'){پرداخت تستی ناموفق؛ اشتراک ثبت نشد.}@else{در انتظار تأیید پرداخت تستی.}</p>}
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(success()){<p role="status">{{success()}}</p>}
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
@@ -17,9 +18,10 @@
 }
 <h2>پلن‌ها</h2>
 @for(p of plans();track p.id){<article><strong>{{p.name}}</strong><span>{{number.format(p.durationDays)}} روز · {{number.format(p.priceRial)}} ریال</span>
-@if(role()==='admin'){<span>{{p.isActive?'فعال':'غیرفعال'}}</span><button type="button" [disabled]="busy()" (click)="edit(p)">ویرایش</button>}</article>}@empty{<p>پلن فعالی ثبت نشده است.</p>}
-<label>کسب‌وکار<select [value]="business()" [disabled]="busy()||!!requestId()" (change)="chooseBusiness($any($event.target).value)">
+@if(role()==='admin'){<span>{{p.isActive?'فعال':'غیرفعال'}}</span><button type="button" [disabled]="busy()" (click)="edit(p)">ویرایش</button>}@else if(sandboxEnabled()&&business()&&p.isActive&&p.priceRial>0){<button type="button" [disabled]="busy()||(purchaseRequest()!==null&&purchaseRequest()?.planId!==p.id)" (click)="purchase(p)">{{purchaseRequest()?'تکرار ورود به همان درگاه':'خرید تستی '+p.name}}</button>}</article>}@empty{<p>پلن فعالی ثبت نشده است.</p>}
+<label>کسب‌وکار<select [value]="business()" [disabled]="busy()||!!requestId()||!!purchaseRequest()" (change)="chooseBusiness($any($event.target).value)">
 <option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
+@if(purchaseRequest()){<button type="button" [disabled]="busy()" (click)="purchaseRequest.set(null)">شروع درخواست جدید</button>}
 @if(role()==='admin'&&business()){
 <form (submit)="$event.preventDefault();grant()"><h2>ثبت اشتراک دستی</h2>
 <label>پلن<select [value]="selectedPlan()" [disabled]="busy()||!!requestId()" (change)="selectedPlan.set($any($event.target).value)"><option value="">انتخاب پلن</option>@for(p of plans();track p.id){@if(p.isActive){<option [value]="p.id">{{p.name}}</option>}}</select></label>

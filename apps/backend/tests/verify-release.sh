@@ -80,7 +80,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout 
 openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$scratch/cert.pem" -passout "pass:$pass"
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 url="https://127.0.0.1:$port"
-ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$release_dir/PerTime.Api.dll" > "$scratch/host.log" 2>&1 & host_pid=$!
+ConnectionStrings__PerTime="$base;Database=$auth" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false Payments__SandboxEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$release_dir/PerTime.Api.dll" > "$scratch/host.log" 2>&1 & host_pid=$!
 for attempt in {1..30}; do
   if curl -ksf "$url/health/ready" >/dev/null; then break; fi
   kill -0 "$host_pid" 2>/dev/null || exit 1
@@ -98,5 +98,51 @@ PERTIME_TEST_TOKEN="$PERTIME_TEST_ADMIN_TOKEN" python3 apps/backend/tests/admin-
 python3 apps/backend/tests/visits-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
 python3 apps/backend/tests/pwa-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
 PERTIME_TEST_TOKEN="$PERTIME_TEST_PROVIDER_TOKEN" python3 apps/backend/tests/provider-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out"
+# Sandbox runs only on a fresh isolated copy of the synthetic data, never on the
+# production-shaped test database or against an actual merchant.
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+sandbox="pertime_sandbox_$tag"
+createdb -T "$auth" "$sandbox"
+# Fresh scoped sessions: production PWA regression deliberately revokes its customer session.
+for role in customer provider admin foreign_provider; do
+  case "$role" in
+    customer) account=$(psql -d "$sandbox" -At -c "select \"Id\" from pertime.accounts where \"Mobile\"='+989000000001'");auth_role=customer;;
+    provider) account=$(psql -d "$sandbox" -At -c "select \"OwnerAccountId\" from pertime.businesses where \"Id\"='$PERTIME_TEST_BUSINESS'");auth_role=provider;;
+    admin) account=$(psql -d "$sandbox" -At -c "select \"Id\" from pertime.accounts where \"Mobile\"='+989000000006'");auth_role=admin;;
+    foreign_provider) account=$(psql -d "$sandbox" -At -c "select \"Id\" from pertime.accounts where \"Mobile\"='+989000000002'");auth_role=provider;;
+  esac
+  [[ "$account" =~ ^[a-zA-Z0-9-]+$ ]]
+  token=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
+  digest=$(printf %s "$token" | sha256sum | cut -d' ' -f1 | tr a-f A-F)
+  id=$(python3 -c 'import uuid;print(uuid.uuid4())')
+  psql -d "$sandbox" -v ON_ERROR_STOP=1 -c "insert into pertime.account_sessions (\"Id\",\"AccountId\",\"Role\",\"TokenDigest\",\"IssuedUtc\",\"ExpiresUtc\") values ('$id','$account','$auth_role','$digest',now(),now()+interval '1 hour')" >/dev/null
+  export "PERTIME_TEST_${role^^}_TOKEN=$token"
+done
+ConnectionStrings__PerTime="$base;Database=$sandbox" ASPNETCORE_ENVIRONMENT=Staging Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false Payments__SandboxEnabled=true Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$release_dir/PerTime.Api.dll" > "$scratch/host.log" 2>&1 & host_pid=$!
+for attempt in {1..30}; do
+  if curl -ksf "$url/health/ready" >/dev/null; then break; fi
+  kill -0 "$host_pid" 2>/dev/null || exit 1
+  sleep 1
+done
+curl -ksf "$url/health/ready" >/dev/null
+python3 apps/backend/tests/payment-sandbox-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out"
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+# Explicitly prove that the compiled production host refuses to enable the sandbox.
+set +e
+(ulimit -c 0; ASPNETCORE_ENVIRONMENT=Production Payments__SandboxEnabled=true dotnet "$release_dir/PerTime.Api.dll") > "$scratch/host.log" 2>&1
+rc=$?
+set -e
+test "$rc" -ne 0
+grep -q 'Sandbox payments cannot be enabled in Production' "$scratch/host.log"
+echo "Production sandbox activation rejected."
+# A database containing synthetic gateway rows is not production-ready even when the flag is off.
+ConnectionStrings__PerTime="$base;Database=$sandbox" ASPNETCORE_ENVIRONMENT=Production Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false Payments__SandboxEnabled=false Web__Root="$repo/apps/web/dist/admin/browser" ASPNETCORE_URLS="$url" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$release_dir/PerTime.Api.dll" > "$scratch/host.log" 2>&1 & host_pid=$!
+for attempt in {1..30}; do
+  if curl -ksf "$url/health/live" >/dev/null; then break; fi
+  kill -0 "$host_pid" 2>/dev/null || exit 1
+  sleep 1
+done
+test "$(curl -ks -o /dev/null -w '%{http_code}' "$url/health/ready")" = 503
+echo "Production readiness rejected sandbox database."
 bash infrastructure/package-release.sh "$release_dir" "$repo/apps/web/dist/admin/browser" "$out/release-package"
 printf 'Full release regression passed. Synthetic screenshots and verified archive: %s\n' "$out"

@@ -24,6 +24,8 @@ cp "$repo/docs/deployment/RELEASE_INFRASTRUCTURE.md" "$stage/pertime/DEPLOYMENT.
 cp "$repo/docs/deployment/OPERATIONS_AND_RECOVERY.md" "$stage/pertime/OPERATIONS.md"
 cp "$repo/docs/deployment/BETA_PACKAGE.md" "$stage/pertime/START_HERE.md"
 cp "$repo/docs/deployment/RELEASE_GATE.md" "$stage/pertime/RELEASE_GATE.md"
+cp "$repo/docs/integrations/PAYMENT_SETTLEMENT.md" "$stage/pertime/PAYMENTS.md"
+cp "$repo/docs/integrations/SMS_OUTBOX.md" "$stage/pertime/SMS.md"
 cp "$repo/infrastructure/release.env.example" "$stage/pertime/release.env.example"
 python3 - "$stage/pertime" "$version" "$commit" "$source_status" <<'PY'
 import datetime,hashlib,json,pathlib,sys

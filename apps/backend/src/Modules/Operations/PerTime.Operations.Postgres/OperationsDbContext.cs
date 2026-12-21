@@ -12,6 +12,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<SubscriptionPlan> SubscriptionPlans=>Set<SubscriptionPlan>();
     public DbSet<BusinessSubscription> BusinessSubscriptions=>Set<BusinessSubscription>();
     public DbSet<PaymentIntent> PaymentIntents=>Set<PaymentIntent>();
+    public DbSet<SandboxGatewayTransaction> SandboxGatewayTransactions=>Set<SandboxGatewayTransaction>();
     public DbSet<VerifiedWalletPayment> VerifiedWalletPayments=>Set<VerifiedWalletPayment>();
     public DbSet<SmsWalletEntry> SmsWalletEntries=>Set<SmsWalletEntry>();
     public DbSet<SmsDelivery> SmsDeliveries=>Set<SmsDelivery>();
@@ -83,7 +84,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.ToTable("payment_intents",t=>{
                 t.HasCheckConstraint("ck_payment_intent_amount","\"AmountRial\" > 0");
                 t.HasCheckConstraint("ck_payment_intent_purpose","(\"Purpose\" = 'wallet' AND \"PlanId\" IS NULL AND \"PlanName\" IS NULL AND \"DurationDays\" IS NULL) OR (\"Purpose\" = 'subscription' AND \"PlanId\" IS NOT NULL AND \"PlanName\" IS NOT NULL AND \"DurationDays\" IS NOT NULL AND \"DurationDays\" BETWEEN 1 AND 3650)");
-                t.HasCheckConstraint("ck_payment_intent_state","(\"State\" = 'created' AND \"Authority\" IS NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL) OR (\"State\" = 'bound' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL) OR (\"State\" = 'settled' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NOT NULL AND \"SettledUtc\" IS NOT NULL AND \"SettledUtc\" >= \"CreatedUtc\")");
+                t.HasCheckConstraint("ck_payment_intent_state","(\"State\" = 'created' AND \"Authority\" IS NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL AND \"FailedUtc\" IS NULL) OR (\"State\" = 'bound' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL AND \"FailedUtc\" IS NULL) OR (\"State\" = 'settled' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NOT NULL AND \"SettledUtc\" IS NOT NULL AND \"SettledUtc\" >= \"CreatedUtc\" AND \"FailedUtc\" IS NULL) OR (\"State\" = 'failed' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL AND \"FailedUtc\" IS NOT NULL AND \"FailedUtc\" >= \"CreatedUtc\")");
             });
             b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});
             b.Property(x=>x.Purpose).HasMaxLength(16);b.Property(x=>x.State).HasMaxLength(16);
@@ -94,6 +95,16 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.OwnerAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x=>x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<SandboxGatewayTransaction>(b=>{
+            b.ToTable("sandbox_gateway_transactions",t=>{
+                t.HasCheckConstraint("ck_sandbox_amount","\"AmountRial\" > 0");
+                t.HasCheckConstraint("ck_sandbox_state","(\"State\"='pending' AND \"Reference\" IS NULL AND \"DecidedUtc\" IS NULL) OR (\"State\"='paid' AND \"Reference\" IS NOT NULL AND \"DecidedUtc\" IS NOT NULL AND \"DecidedUtc\">=\"CreatedUtc\") OR (\"State\"='failed' AND \"Reference\" IS NULL AND \"DecidedUtc\" IS NOT NULL AND \"DecidedUtc\">=\"CreatedUtc\")");
+            });
+            b.HasKey(x=>x.PaymentIntentId);b.Property(x=>x.Authority).HasMaxLength(200);
+            b.Property(x=>x.Reference).HasMaxLength(200);b.Property(x=>x.State).HasMaxLength(16);
+            b.HasIndex(x=>x.Authority).IsUnique();b.HasIndex(x=>x.Reference).IsUnique().HasFilter("\"Reference\" IS NOT NULL");
+            b.HasOne<PaymentIntent>().WithMany().HasForeignKey(x=>x.PaymentIntentId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<BusinessSubscription>(b=>{
             b.ToTable("business_subscriptions",t=>{

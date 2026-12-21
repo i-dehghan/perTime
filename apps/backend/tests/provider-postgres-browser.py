@@ -16,6 +16,9 @@ with sync_playwright() as pw:
     context=browser.new_context(ignore_https_errors=True,viewport={"width":390,"height":844},locale="fa-IR",timezone_id="Asia/Tehran")
     context.add_cookies([{"name":"__Host-pertime-session","value":os.environ["PERTIME_TEST_TOKEN"],"url":args.base,"secure":True,"httpOnly":True,"sameSite":"Strict"}])
     page=context.new_page()
+    capabilities=page.request.get(args.base+"/api/v1/operations/provider/payment-capabilities")
+    assert capabilities.status==200 and capabilities.json()=={"sandboxEnabled":False}
+    assert page.request.get(args.base+"/api/v1/operations/provider/payment-checkout/"+str(uuid.uuid4())).status==404
     page.goto(args.base+"/#/provider/setup")
     expect(page.get_by_label("نام کسب‌وکار",exact=True)).to_be_visible(timeout=15000)
     page.get_by_label("کسب‌وکار",exact=True).select_option("")

@@ -776,6 +776,9 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<int?>("DurationDays")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("FailedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Gateway")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -834,7 +837,7 @@ namespace PerTime.Operations.Postgres.Migrations
 
                             t.HasCheckConstraint("ck_payment_intent_purpose", "(\"Purpose\" = 'wallet' AND \"PlanId\" IS NULL AND \"PlanName\" IS NULL AND \"DurationDays\" IS NULL) OR (\"Purpose\" = 'subscription' AND \"PlanId\" IS NOT NULL AND \"PlanName\" IS NOT NULL AND \"DurationDays\" IS NOT NULL AND \"DurationDays\" BETWEEN 1 AND 3650)");
 
-                            t.HasCheckConstraint("ck_payment_intent_state", "(\"State\" = 'created' AND \"Authority\" IS NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL) OR (\"State\" = 'bound' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL) OR (\"State\" = 'settled' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NOT NULL AND \"SettledUtc\" IS NOT NULL AND \"SettledUtc\" >= \"CreatedUtc\")");
+                            t.HasCheckConstraint("ck_payment_intent_state", "(\"State\" = 'created' AND \"Authority\" IS NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL AND \"FailedUtc\" IS NULL) OR (\"State\" = 'bound' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL AND \"FailedUtc\" IS NULL) OR (\"State\" = 'settled' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NOT NULL AND \"SettledUtc\" IS NOT NULL AND \"SettledUtc\" >= \"CreatedUtc\" AND \"FailedUtc\" IS NULL) OR (\"State\" = 'failed' AND \"Authority\" IS NOT NULL AND \"VerifiedReference\" IS NULL AND \"SettledUtc\" IS NULL AND \"FailedUtc\" IS NOT NULL AND \"FailedUtc\" >= \"CreatedUtc\")");
                         });
                 });
 
@@ -884,6 +887,51 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("reminder_preferences", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_reminder_preferences", "\"Weekdays\" BETWEEN 0 AND 127 AND (\"LeadDays\" IS NULL OR \"LeadDays\" BETWEEN 1 AND 30)");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SandboxGatewayTransaction", b =>
+                {
+                    b.Property<Guid>("PaymentIntentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Authority")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("PaymentIntentId");
+
+                    b.HasIndex("Authority")
+                        .IsUnique();
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasFilter("\"Reference\" IS NOT NULL");
+
+                    b.ToTable("sandbox_gateway_transactions", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_sandbox_amount", "\"AmountRial\" > 0");
+
+                            t.HasCheckConstraint("ck_sandbox_state", "(\"State\"='pending' AND \"Reference\" IS NULL AND \"DecidedUtc\" IS NULL) OR (\"State\"='paid' AND \"Reference\" IS NOT NULL AND \"DecidedUtc\" IS NOT NULL AND \"DecidedUtc\">=\"CreatedUtc\") OR (\"State\"='failed' AND \"Reference\" IS NULL AND \"DecidedUtc\" IS NOT NULL AND \"DecidedUtc\">=\"CreatedUtc\")");
                         });
                 });
 
@@ -1696,6 +1744,15 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.CustomerRelationship", null)
                         .WithOne()
                         .HasForeignKey("PerTime.Operations.ReminderPreference", "CustomerRelationshipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SandboxGatewayTransaction", b =>
+                {
+                    b.HasOne("PerTime.Operations.PaymentIntent", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentIntentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

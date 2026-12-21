@@ -45,6 +45,8 @@ public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,Recurri
         var tariff=await db.SmsTariffRevisions.AsNoTracking().OrderByDescending(t=>t.Id).FirstOrDefaultAsync(ct);
         if(tariff is null)return null;
         var chargeRial=tariff.AmountRial;
+        // A sandbox payment is never funding for a real SMS, even if an isolated database was misconfigured.
+        if(await db.VerifiedWalletPayments.AnyAsync(p=>p.BusinessId==businessId&&p.Gateway==SandboxPayments.Gateway,ct))return null;
         var balance=await wallet.BalanceAsync(businessId,ct);var reserved=await wallet.ReservedAsync(businessId,null,ct);
         if(reserved>balance||chargeRial>balance-reserved)return null;
         var row=new SmsDelivery{Id=Guid.NewGuid(),NotificationId=notification.Id,BusinessId=businessId,RecipientAccountId=account,
