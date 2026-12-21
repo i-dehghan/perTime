@@ -15,6 +15,7 @@
     <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
   </Folder>
   <Folder Name="/apps/backend/tests/">
+    <Project Path="apps/backend/tests/PerTime.Authentication.Checks/PerTime.Authentication.Checks.csproj" />
     <Project Path="apps/backend/tests/PerTime.Identity.Checks/PerTime.Identity.Checks.csproj" />
     <Project Path="apps/backend/tests/PerTime.Operations.Checks/PerTime.Operations.Checks.csproj" />
   </Folder>

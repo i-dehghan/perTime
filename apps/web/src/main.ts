@@ -94,6 +94,10 @@ const routes: Routes = [
   { path: 'provider/category', data: { role: 'provider', screen: 'category' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'provider/services', data: { role: 'provider', screen: 'services' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'provider/edit', data: { role: 'provider', screen: 'edit' }, loadComponent: () => import('./features/design-preview/design-preview').then(m => m.DesignPreview) },
+  ...(['login', 'code'] as const).map(screen => ({
+    path: 'admin/' + screen, data: {role: 'admin', screen}, title: 'ورود مدیریت پرتایم',
+    loadComponent: () => import('./features/access/access-preview').then(m => m.AccessPreview),
+  })),
   { path: 'admin', data: { screen: 'dashboard' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/users', data: { screen: 'users' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/businesses', data: { screen: 'businesses' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },

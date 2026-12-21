@@ -42,8 +42,14 @@ public sealed class PostgresOtpChallenges : IOtpChallenges
             ON CONFLICT (destination_digest) DO UPDATE SET
                 challenge_id = EXCLUDED.challenge_id, code_digest = EXCLUDED.code_digest,
                 issued_at = EXCLUDED.issued_at, expires_at = EXCLUDED.expires_at,
-                next_send_at = EXCLUDED.next_send_at, failed_attempts = 0, consumed = false
+                next_send_at = EXCLUDED.next_send_at,
+                failed_attempts = CASE WHEN otp_challenges.consumed OR
+                    otp_challenges.expires_at <= EXCLUDED.issued_at THEN 0
+                    ELSE otp_challenges.failed_attempts END,
+                consumed = false
             WHERE otp_challenges.next_send_at <= EXCLUDED.issued_at
+              AND (otp_challenges.failed_attempts < 5 OR otp_challenges.consumed
+                   OR otp_challenges.expires_at <= EXCLUDED.issued_at)
             """, cancellationToken);
 
         return written == 1 ? new PendingOtpDelivery(challenge.Id, code) : null;

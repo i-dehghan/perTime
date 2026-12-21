@@ -1,9 +1,9 @@
-<main class="access" [class.provider]="role === 'provider'" [class.splash]="screen === 'splash'">
+<main class="access" [class.provider]="role !== 'customer'" [class.splash]="screen === 'splash'">
   <img class="brand-background" [src]="background" alt="" aria-hidden="true">
 
   @if (screen === 'splash') {
     <a class="splash-link" [class.customer-splash]="role === 'customer'" [routerLink]="[...path, 'login']" aria-label="ورود به پرتایم">
-      @if (role === 'provider') {
+      @if (role !== 'customer') {
         <img [src]="assets + 'provider-splash-logo.png'" width="148" height="192" alt="پرتایم">
       } @else {
         <img [src]="assets + 'customer-splash-mark.svg'" alt="">
@@ -33,7 +33,7 @@
         <button class="primary" type="button" [disabled]="demoBusy()" (click)="demoLogin()">ورود به محیط توسعه</button>
 
       } @else {
-        <button class="primary" type="submit" [disabled]="phone.invalid">دریافت کد ورود</button>
+        <button class="primary" type="submit" [disabled]="phone.invalid || demoBusy()">دریافت کد ورود</button>
       }
       @if (demoError()) { <p role="alert">{{demoError()}}</p> }
     </form>
@@ -46,15 +46,15 @@
         <h1>تأیید کد ورود</h1>
         <p>
           @if (visiblePhone) {
-            کد ۴ رقمی مربوط به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
+            کد ۶ رقمی مربوط به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
           } @else {
-            کد ۴ رقمی را وارد کنید.
+            کد ۶ رقمی را وارد کنید.
           }
         </p>
       </header>
       <div class="code-field" dir="ltr">
         <input type="text" inputmode="numeric" autocomplete="one-time-code"
-          aria-label="کد چهار رقمی ورود" [maxLength]="codeLength" [value]="code()"
+          aria-label="کد شش رقمی ورود" [maxLength]="codeLength" [value]="code()"
           (input)="onCodeInput($event)">
         <span class="code-cells" aria-hidden="true">
           @for (digit of enteredDigits(); track $index) {
@@ -62,20 +62,21 @@
           }
         </span>
       </div>
-      <button class="primary" type="submit" [disabled]="code().length !== codeLength">تأیید</button>
+      <button class="primary" type="submit" [disabled]="code().length !== codeLength || demoBusy()">تأیید</button>
       <div class="code-help">
         <p class="change-phone">
           کد فعال‌سازی دریافت نکرده‌اید؟
           @if (remainingSeconds() > 0) {
             <span dir="ltr">{{ countdown() }}</span>
           } @else {
-            <button type="button" class="resend" (click)="resendPreviewCode()">ارسال دوباره</button>
+            <button type="button" class="resend" [disabled]="demoBusy()" (click)="resendPreviewCode()">ارسال دوباره</button>
           }
         </p>
         <p class="change-phone">می‌خواهید شماره را تغییر دهید؟
           <a [routerLink]="[...path, 'login']" [state]="{ phone: visiblePhone }">تغییر شماره موبایل</a>
         </p>
       </div>
+      @if (demoError()) { <p role="alert">{{demoError()}}</p> }
       @switch (confirmation()) {
         @case ('matched') {
           <p role="status">ورود انجام شد.</p>
@@ -84,7 +85,7 @@
           }
         }
         @case ('mismatch') {
-          <p role="alert">کد واردشده درست نیست.</p>
+          <p role="alert">کد نامعتبر یا منقضی شده است، یا دسترسی به این پنل وجود ندارد.</p>
         }
         @case ('unavailable') {
           <p role="status">سرویس تأیید کد هنوز فعال نیست.</p>

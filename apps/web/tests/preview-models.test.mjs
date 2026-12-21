@@ -137,3 +137,15 @@ test('customer and provider use the shared Iran map instead of the old illustrat
   assert.match(code,/businessLocationDraft\.set\(this\.selectedLocation\(\)\)/);
   const config=readFileSync(new URL('../ngsw-config.json',import.meta.url),'utf8');assert.doesNotMatch(config,/tile\.openstreetmap\.org|maps\/vendor|local-config\.json/);
 });
+
+test('OTP screen uses approved six digits and one-minute resend', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/features/access/access-preview.ts', import.meta.url), 'utf8');
+  const template = await readFile(new URL('../src/features/access/access-preview.html', import.meta.url), 'utf8');
+  const api = await readFile(new URL('../src/features/access/identity-api.ts', import.meta.url), 'utf8');
+  assert.match(source, /const codeLength = 6;/);
+  assert.match(source, /const resendDelaySeconds = 60;/);
+  assert.match(template, /کد ۶ رقمی/);
+  assert.match(api, /\/otp\/verify/);
+  assert.doesNotMatch(api, /localStorage\.|sessionStorage\./);
+});

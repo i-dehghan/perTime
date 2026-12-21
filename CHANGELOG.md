@@ -163,3 +163,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 33A — Session persistence foundation (partial)
 - Add opaque account-session persistence, revocation and expiry checks with existing account-role membership.
 - Align stored mobile canonical format with Identity and preserve Stage 32 account/relationship rows through a verified non-destructive conversion. OTP/session activation remains approval-gated.
+
+## Step 33B — Approved account authentication
+- Wire server-side six-digit OTP issue/verification to existing-role sessions, authenticated profile and logout, secure cookie and rate limits. Retain attempt counts across resends.
+- Connect the three access flows, preserve Persian Figma-based layout, add HTTPS integration checks with synthetic delivery only. Live SMS and production operations adapters remain disabled/pending.

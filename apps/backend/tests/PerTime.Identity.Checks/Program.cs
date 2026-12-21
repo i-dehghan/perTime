@@ -83,10 +83,18 @@ static async Task CheckPostgresAsync(string connection)
     Check(!await first.TryConsumeAsync(destination, delivery.ChallengeId, delivery.Code, cancellation),
         "Superseded challenge rejected");
 
-    await Task.WhenAll(Enumerable.Range(0, 5).Select(index =>
+    Check(!await first.TryConsumeAsync(destination, replacement.ChallengeId, "invalid", cancellation), "Wrong attempt before resend");
+    clock.Now += TimeSpan.FromSeconds(60);
+    replacement = await second.TryIssueAsync(destination, cancellation)
+        ?? throw new InvalidOperationException("Resend must be allowed after one failure.");
+    await Task.WhenAll(Enumerable.Range(0, 4).Select(index =>
         (index % 2 == 0 ? first : second).TryConsumeAsync(destination, replacement.ChallengeId, "invalid", cancellation)));
     Check(!await first.TryConsumeAsync(destination, replacement.ChallengeId, replacement.Code, cancellation),
-        "Concurrent failed attempts persist");
+        "Concurrent failed attempts persist across resend");
+    clock.Now += TimeSpan.FromSeconds(60);
+    Check(await second.TryIssueAsync(destination, cancellation) is null, "Locked challenge cannot bypass attempts by resending");
+    clock.Now += TimeSpan.FromMinutes(5);
+    Check(await second.TryIssueAsync(destination, cancellation) is not null, "Destination can recover after lock expiry");
 
     var expiring = await first.TryIssueAsync(otherDestination, cancellation)
         ?? throw new InvalidOperationException("The other destination must be eligible.");

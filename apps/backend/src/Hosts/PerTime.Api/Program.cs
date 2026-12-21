@@ -6,6 +6,7 @@ using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using PerTime.Identity.Postgres;
 using PerTime.Operations.Postgres;
+using PerTime.Api;
 
 var migrateIdentity = args is ["--migrate-identity"];
 var migrateOperations = args is ["--migrate-operations"];
@@ -42,12 +43,22 @@ builder.Logging.AddJsonConsole();
 builder.Services.AddProblemDetails();
 if(builder.Configuration.GetConnectionString("PerTime") is {Length:>0} operationsConnection)
     builder.Services.AddDbContext<OperationsDbContext>(options=>options.UseNpgsql(operationsConnection,npgsql=>npgsql.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory")));
+builder.Services.AddAccountAuthentication(builder.Configuration);
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<PostgresReadinessCheck>("postgres", timeout: TimeSpan.FromSeconds(5));
 
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/v1/identity"))
+        context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

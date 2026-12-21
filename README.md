@@ -61,3 +61,22 @@ The production domain models and additive migrations are in
 migration checks; see [database documentation](docs/database/OPERATIONS_POSTGRES.md).
 No production database is migrated automatically and no real authentication
 provider is enabled by these migrations.
+
+## Identity and authentication
+The production-shaped host exposes `/api/v1/identity/otp/request`, `/otp/verify`,
+`/me` and `/logout` under the identity namespace. Use HTTPS and the same origin;
+OTP writes require `X-PerTime-Identity: 1`. The OTP API returns 503 when delivery
+is not registered. Do not configure real delivery before the approved SMS stage.
+Supply `Identity__OtpKey` through secret configuration, not checked-in files.
+
+Run the independent HTTPS authentication regression suite against a fresh disposable
+loopback database named `pertime_test_*`:
+
+```sh
+# Set PERTIME_AUTH_TEST_CONNECTION securely in your environment.
+dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
+```
+
+The test uses an in-memory delivery adapter scoped to the test process and never
+sends an SMS. Production operations API integration and customer consent follow
+the next milestones.

@@ -1,15 +1,17 @@
+import { IdentityApi, AccountRole } from './identity-api';
+import { HttpErrorResponse } from '@angular/common/http';
 import { WorkspaceApi } from '../live/workspace-api';
 import { Location } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-type Role = 'customer' | 'provider';
+type Role = AccountRole;
 type Screen = 'splash' | 'login' | 'code';
 
 const assets = '/figma/';
-const codeLength = 4;
-const resendDelaySeconds = 120;
+const codeLength = 6;
+const resendDelaySeconds = 60;
 const minutesFormat = new Intl.NumberFormat('fa-IR');
 const secondsFormat = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 });
 
@@ -28,6 +30,7 @@ function normalizeDigits(value: string): string {
 })
 export class AccessPreview {
   private readonly api = inject(WorkspaceApi);
+  private readonly identity = inject(IdentityApi);
   protected readonly demoReady = signal(false);
   protected readonly demoBusy = signal(false);
   protected readonly demoError = signal('');
@@ -60,11 +63,18 @@ export class AccessPreview {
       ) ? null : { mobile: true },
     ],
   });
-  protected readonly visiblePhone = this.phone.value;
+  protected readonly visiblePhone = this.identity.pending?.role === this.role ? this.identity.pending.mobile : this.phone.value;
 
   constructor() {
     if (this.screen === 'login') void this.api.status().then(status => this.demoReady.set(status.workspace === true)).catch(() => this.demoReady.set(false));
 
+    if (this.screen === 'code') {
+      if (!this.identity.pending || this.identity.pending.role !== this.role) {
+        void this.router.navigate(['/', this.role, 'login'], {replaceUrl: true});
+      } else {
+        this.startCountdown();
+      }
+    }
     this.destroyRef.onDestroy(() => clearInterval(this.resendTimer));
   }
 
@@ -76,7 +86,7 @@ export class AccessPreview {
       await this.api.post('/login/' + this.role, {});
       const session = await this.api.get<{role: string}>('/me');
       if (session.role !== this.role) throw new Error('Role mismatch');
-      await this.router.navigate(['/', this.role, 'home']);
+      await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home']);
     } catch {
       this.demoError.set('ورود ناموفق بود. دوباره تلاش کنید.');
     } finally {
@@ -85,7 +95,7 @@ export class AccessPreview {
   }
 
   protected get background(): string {
-    if (this.role === 'provider') return assets + 'logo-mark.png';
+    if (this.role !== 'customer') return assets + 'logo-mark.png';
     return assets + {
       splash: 'customer-splash-background.svg',
       login: 'customer-login-background.svg',
@@ -93,7 +103,17 @@ export class AccessPreview {
     }[this.screen];
   }
 
-  protected goToCode(event: SubmitEvent): void {event.preventDefault();this.demoError.set('سرویس ارسال کد ورود هنوز فعال نیست.');}
+  protected async goToCode(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (this.phone.invalid || this.demoBusy()) return;
+    this.demoBusy.set(true); this.demoError.set('');
+    try {
+      await this.identity.request(normalizeDigits(this.phone.value), this.role);
+      await this.router.navigate(['/', this.role, 'code']);
+    } catch (error) {
+      this.demoError.set(this.errorMessage(error));
+    } finally { this.demoBusy.set(false); }
+  }
   protected onCodeInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = normalizeDigits(input.value).replace(/[^0-9]/g, '').slice(0, codeLength);
@@ -102,8 +122,45 @@ export class AccessPreview {
     this.confirmation.set(null);
   }
 
-  protected previewConfirmation(event: SubmitEvent): void {event.preventDefault();this.confirmation.set('unavailable');}
-  protected resendPreviewCode(): void {this.confirmation.set('unavailable');}
+  protected async previewConfirmation(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (this.code().length !== codeLength || this.demoBusy()) return;
+    this.demoBusy.set(true); this.demoError.set(''); this.confirmation.set(null);
+    try {
+      await this.identity.verify(this.code(), this.role);
+      const me = await this.identity.me();
+      if (me.role !== this.role) throw new Error('Role mismatch.');
+      this.code.set('');
+      await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home']);
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) this.confirmation.set('mismatch');
+      else this.demoError.set(this.errorMessage(error));
+    } finally { this.demoBusy.set(false); }
+  }
+
+  protected async resendPreviewCode(): Promise<void> {
+    if (this.remainingSeconds() > 0 || this.demoBusy() || !this.identity.pending) return;
+    this.demoBusy.set(true); this.demoError.set(''); this.confirmation.set(null);
+    try {
+      await this.identity.request(this.identity.pending.mobile, this.role);
+      this.code.set(''); this.startCountdown();
+    } catch (error) { this.demoError.set(this.errorMessage(error)); }
+    finally { this.demoBusy.set(false); }
+  }
+
+  private startCountdown(): void {
+    clearInterval(this.resendTimer);
+    const tick = () => this.remainingSeconds.set(Math.max(0, Math.ceil(((this.identity.pending?.resendAt ?? 0) - Date.now()) / 1000)));
+    tick(); this.resendTimer = setInterval(tick, 250);
+  }
+
+  private errorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 429) return 'تعداد تلاش‌ها بیش از حد مجاز است. کمی صبر کنید و دوباره تلاش کنید.';
+      if (error.status === 503) return 'سرویس ارسال کد ورود هنوز فعال نیست.';
+    }
+    return 'ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کنید.';
+  }
   private readPhone(): string {
     const state = this.location.getState() as { phone?: unknown } | null;
     return typeof state?.phone === 'string' ? state.phone : '';

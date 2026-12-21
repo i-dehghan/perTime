@@ -1,0 +1,39 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { firstValueFrom, timeout } from 'rxjs';
+
+export type AccountRole = 'customer' | 'provider' | 'admin';
+export interface AccountIdentity { accountId: string; role: AccountRole }
+export interface OtpRequest { challengeId: string; resendSeconds: number; expiresSeconds: number }
+
+@Injectable({providedIn: 'root'})
+export class IdentityApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/identity';
+  private readonly headers = new HttpHeaders({'X-PerTime-Identity': '1'});
+  // Challenge/navigation state is deliberately memory-only, never localStorage or URL.
+  pending: { mobile: string; role: AccountRole; challengeId: string; resendAt: number } | null = null;
+
+  async request(mobile: string, role: AccountRole): Promise<void> {
+    const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile}, {headers: this.headers}).pipe(timeout(15000)));
+    this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000};
+  }
+
+  async verify(code: string, role: AccountRole): Promise<AccountIdentity> {
+    const pending = this.pending;
+    if (!pending || pending.role !== role) throw new Error('No matching challenge.');
+    const result = await firstValueFrom(this.http.post<AccountIdentity>(this.base + '/otp/verify', {
+      mobile: pending.mobile, challengeId: pending.challengeId, code, role
+    }, {headers: this.headers}).pipe(timeout(15000)));
+    this.pending = null;
+    return result;
+  }
+
+  me(): Promise<AccountIdentity> {
+    return firstValueFrom(this.http.get<AccountIdentity>(this.base + '/me').pipe(timeout(8000)));
+  }
+
+  logout(): Promise<void> {
+    return firstValueFrom(this.http.post<void>(this.base + '/logout', {}, {headers: this.headers}).pipe(timeout(8000)));
+  }
+}

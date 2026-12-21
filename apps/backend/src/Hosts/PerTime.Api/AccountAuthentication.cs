@@ -1,0 +1,86 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using PerTime.Identity;
+using PerTime.Identity.Postgres;
+using PerTime.Operations.Postgres;
+
+namespace PerTime.Api;
+
+public static class AccountAuthentication
+{
+    internal const string Scheme = "PerTimeSession";
+    internal const string Cookie = "__Host-pertime-session";
+    internal const string RequestHeader = "X-PerTime-Identity";
+
+    public static void AddAccountAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.AddAuthentication(Scheme).AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(Scheme, _ => { });
+        services.AddAuthorization();
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy("otp-request", context => SourceLimit(context, 10));
+            options.AddPolicy("otp-verify", context => SourceLimit(context, 30));
+        });
+        if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection) return;
+
+        services.AddDbContextFactory<IdentityDbContext>(options => options.UseNpgsql(connection));
+        services.AddScoped<AccountSessions>();
+        if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
+        byte[] key;
+        try { key = Convert.FromBase64String(encodedKey); }
+        catch (FormatException) { throw new InvalidOperationException("Identity OTP key must be Base64 encoded."); }
+        if (key.Length < 32) throw new InvalidOperationException("Identity OTP key requires at least 32 bytes.");
+        services.AddSingleton<IOtpChallenges>(sp => new PostgresOtpChallenges(
+            sp.GetRequiredService<IDbContextFactory<IdentityDbContext>>(),
+            sp.GetRequiredService<TimeProvider>(), key));
+        // No real delivery implementation is registered until the SMS provider is approved.
+    }
+
+    private static RateLimitPartition<string> SourceLimit(HttpContext context, int permitLimit) =>
+        RateLimitPartition.GetSlidingWindowLimiter(context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 6,
+                QueueLimit = 0
+            });
+
+    internal static bool IsWriteRequest(HttpContext context) =>
+        context.Request.IsHttps && context.Request.Headers.TryGetValue(RequestHeader, out var value)
+        && value.Count == 1 && value[0] == "1";
+
+    internal static CookieOptions CookieOptions(DateTimeOffset expires) => new()
+    {
+        Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/",
+        Expires = expires, IsEssential = true
+    };
+}
+
+internal sealed class SessionAuthenticationHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.IsHttps || !Request.Cookies.TryGetValue(AccountAuthentication.Cookie, out var token))
+            return AuthenticateResult.NoResult();
+        var sessions = Context.RequestServices.GetService<AccountSessions>();
+        if (sessions is null) return AuthenticateResult.NoResult();
+        var session = await sessions.ValidateAsync(token, Context.RequestAborted);
+        if (session is null) return AuthenticateResult.Fail("Invalid or expired session.");
+        var identity = new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, session.AccountId.ToString()),
+            new Claim(ClaimTypes.Role, session.Role),
+            new Claim("sid", session.SessionId.ToString())
+        ], Scheme.Name);
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+    }
+}

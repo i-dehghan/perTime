@@ -184,9 +184,9 @@
 
 .code-cells {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 42px));
+  grid-template-columns: repeat(6, minmax(0, 42px));
   gap: 10px;
-  width: min(100%, 198px);
+  width: min(100%, 292px);
   justify-content: center;
   pointer-events: none;
 }
@@ -203,7 +203,7 @@
 
 .code-field:focus-within .active {
   border-color: transparent;
-  background: url('/figma/customer-code-focus.svg') center no-repeat;
+  background: url('/figma/customer-code-focus.svg') center / 100% 100% no-repeat;
 }
 
 .provider .code-field:focus-within .active {

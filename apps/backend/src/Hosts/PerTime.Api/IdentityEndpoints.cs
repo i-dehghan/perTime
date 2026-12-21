@@ -1,19 +1,35 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using PerTime.Api;
 using PerTime.Identity;
+using PerTime.Operations.Postgres;
 
-internal static class IdentityEndpoints
+public static class IdentityEndpoints
 {
     public static void MapIdentityEndpoints(this WebApplication app)
     {
-        app.MapPost("/api/v1/identity/mobile-format", ValidateMobileFormat)
-            .WithTags("Identity")
+        var group = app.MapGroup("/api/v1/identity").WithTags("Identity");
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            return await next(context);
+        });
+        group.MapPost("/mobile-format", ValidateMobileFormat)
             .WithSummary("Validate the syntax of an Iranian mobile number");
+        group.MapPost("/otp/request", RequestOtp).RequireRateLimiting("otp-request");
+        group.MapPost("/otp/verify", VerifyOtp).RequireRateLimiting("otp-verify");
+        group.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
+        {
+            accountId = user.FindFirstValue(ClaimTypes.NameIdentifier),
+            role = user.FindFirstValue(ClaimTypes.Role)
+        })).RequireAuthorization();
+        group.MapPost("/logout", Logout).RequireAuthorization();
     }
 
     private static Results<NoContent, ValidationProblem> ValidateMobileFormat(
         MobileFormatRequest request, HttpContext context)
     {
-        context.Response.Headers.CacheControl = "no-store";
         if (!IranianMobileNumber.TryParse(request.Mobile, out _))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
@@ -21,9 +37,55 @@ internal static class IdentityEndpoints
                 ["mobile"] = ["Enter an Iranian mobile number in national or international format."]
             });
         }
-
         return TypedResults.NoContent();
     }
-}
 
-internal sealed record MobileFormatRequest(string? Mobile);
+    private static async Task<IResult> RequestOtp(MobileFormatRequest request, HttpContext context, CancellationToken ct)
+    {
+        if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
+        if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile)) return Results.BadRequest();
+        var challenges = context.RequestServices.GetService<IOtpChallenges>();
+        var delivery = context.RequestServices.GetService<IOtpDelivery>();
+        if (challenges is null || delivery is null) return Results.StatusCode(503);
+        // All syntactically valid destinations take the same path; account existence is not disclosed.
+        var id = await new OtpLogin(challenges, delivery).RequestAsync(mobile, ct);
+        return id is null ? Results.StatusCode(429) : Results.Ok(new { challengeId = id, resendSeconds = 60, expiresSeconds = 300 });
+    }
+
+    private static async Task<IResult> VerifyOtp(VerifyOtpRequest request, HttpContext context, CancellationToken ct)
+    {
+        if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
+        if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile) || request.ChallengeId == Guid.Empty ||
+            request.Role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
+        var challenges = context.RequestServices.GetService<IOtpChallenges>();
+        var delivery = context.RequestServices.GetService<IOtpDelivery>();
+        var sessions = context.RequestServices.GetService<AccountSessions>();
+        var db = context.RequestServices.GetService<OperationsDbContext>();
+        if (challenges is null || delivery is null || sessions is null || db is null) return Results.StatusCode(503);
+
+        if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
+            return Results.Unauthorized();
+        // OTP confirms possession only. Never register or grant a requested role during sign-in.
+        var accountId = await db.Accounts.AsNoTracking().Where(a => a.Mobile == mobile.CanonicalValue)
+            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
+        if (accountId is null) return Results.Unauthorized();
+        var issued = await sessions.IssueAsync(accountId.Value, request.Role, TimeSpan.FromHours(24), ct);
+        if (issued is null) return Results.Unauthorized();
+        await sessions.RevokeAsync(context.Request.Cookies[AccountAuthentication.Cookie], ct);
+        context.Response.Cookies.Append(AccountAuthentication.Cookie, issued.Token,
+            AccountAuthentication.CookieOptions(issued.Identity.ExpiresUtc));
+        return Results.Ok(new { accountId, role = issued.Identity.Role, expiresUtc = issued.Identity.ExpiresUtc });
+    }
+
+    private static async Task<IResult> Logout(HttpContext context, CancellationToken ct)
+    {
+        if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
+        var sessions = context.RequestServices.GetRequiredService<AccountSessions>();
+        await sessions.RevokeAsync(context.Request.Cookies[AccountAuthentication.Cookie], ct);
+        context.Response.Cookies.Delete(AccountAuthentication.Cookie, AccountAuthentication.CookieOptions(DateTimeOffset.UnixEpoch));
+        return Results.NoContent();
+    }
+
+    private sealed record MobileFormatRequest(string? Mobile);
+    private sealed record VerifyOtpRequest(string? Mobile, Guid ChallengeId, string? Code, string? Role);
+}
