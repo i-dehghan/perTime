@@ -58,7 +58,10 @@ public static class AccountAuthentication
         services.AddScoped<ProviderVisits>();
         services.AddScoped<CapacityAlerts>();
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
+        {
+            services.AddSingleton<ReminderWorkerMetrics>();
             services.AddHostedService<InternalReminderWorker>();
+        }
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
         byte[] key;
         try { key = Convert.FromBase64String(encodedKey); }

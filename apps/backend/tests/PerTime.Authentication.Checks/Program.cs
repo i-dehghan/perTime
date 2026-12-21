@@ -32,6 +32,21 @@ using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthe
     catch(SmsTransportException error){Check(fakeTransport.Calls==before+1&&!error.Message.Contains("SyntheticKeyOnlyForTests"),"No blind transport retry");}
 }
 Console.WriteLine("Kavenegar request/acknowledgement fake transport checks passed; no real messages.");
+using(var workerMetrics=new ReminderWorkerMetrics())
+using(var listener=new System.Diagnostics.Metrics.MeterListener())
+{
+    var generatedCount=0L;var failedCount=0L;var durationCount=0;
+    listener.InstrumentPublished=(instrument,source)=>{if(instrument.Meter.Name=="PerTime.Operations")source.EnableMeasurementEvents(instrument);};
+    listener.SetMeasurementEventCallback<long>((instrument,value,tags,state)=>{
+        Check(tags.Length==0,"Worker metric contains no identifying tags");
+        if(instrument.Name=="pertime.reminders.generated")generatedCount+=value;
+        if(instrument.Name=="pertime.reminders.passes.failed")failedCount+=value;
+    });
+    listener.SetMeasurementEventCallback<double>((instrument,value,tags,state)=>{if(instrument.Name=="pertime.reminders.pass.duration")durationCount++;});
+    listener.Start();workerMetrics.RecordSuccess(3,10);workerMetrics.RecordFailure(20);listener.RecordObservableInstruments();
+    Check(generatedCount==3&&failedCount==1&&durationCount==2,"Worker aggregate measurements recorded");
+}
+
 // Startup must fail before provider calls when outbound OTP is enabled without its required secret.
 var invalidConfiguration=new Microsoft.Extensions.Configuration.ConfigurationBuilder()
     .AddInMemoryCollection(new Dictionary<string,string?>{{"Kavenegar:OtpEnabled","true"}}).Build();

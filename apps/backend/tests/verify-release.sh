@@ -18,14 +18,16 @@ tag=$(openssl rand -hex 6)
 identity="pertime_test_identity_$tag"
 operations="pertime_test_operations_$tag"
 auth="pertime_test_auth_$tag"
+empty="pertime_test_empty_$tag"
 # PGPASSWORD already protects psql, while quoting semicolons and quotes for Npgsql.
 quoted_password=${PGPASSWORD//\"/\"\"}
 base="Host=127.0.0.1;Port=$PGPORT;Username=$PGUSER;Password=\"$quoted_password\""
-for database in "$identity" "$operations" "$auth"; do createdb "$database"; done
+for database in "$identity" "$operations" "$auth" "$empty"; do createdb "$database"; done
 # Databases are retained for audit/inspection; this never deletes or drops data.
-printf 'Disposable test databases: %s %s %s\n' "$identity" "$operations" "$auth"
+printf 'Disposable test databases: %s %s %s %s\n' "$identity" "$operations" "$auth" "$empty"
 dotnet restore --locked-mode -m:1
 dotnet build --no-restore -m:1
+PERTIME_READINESS_TEST_CONNECTION="$base;Database=$empty" bash infrastructure/check-schema-readiness.sh
 ConnectionStrings__PerTime="$base;Database=$identity" dotnet run --no-build --project apps/backend/tests/PerTime.Identity.Checks -- --postgres
 PERTIME_OPERATIONS_TEST_CONNECTION="$base;Database=$operations" dotnet run --no-build --project apps/backend/tests/PerTime.Operations.Checks
 PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks

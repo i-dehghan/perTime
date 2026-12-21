@@ -31,13 +31,15 @@ with sync_playwright() as pw:
     expect(page.locator("pertime-pwa-status .offline")).to_be_visible(timeout=5000)
     assert page.evaluate("fetch('/api/v1/identity/me').then(r=>r.ok).catch(()=>false)") is False
     assert page.evaluate("fetch('/api/v1/operations/customer/businesses').then(r=>r.ok).catch(()=>false)") is False
+    # Simulate browsers whose navigator flag remains online after cached navigation.
+    context.add_init_script("Object.defineProperty(navigator, 'onLine', {get: () => true});")
     page.goto(args.base+"/")
     expect(page.get_by_role("heading",name="پرتایم",exact=True)).to_be_visible(timeout=15000)
-    expect(page.locator("pertime-pwa-status .offline")).to_be_visible()
+    expect(page.locator("pertime-pwa-status .offline")).to_be_visible(timeout=10000)
     page.goto(args.base+"/#/customer/businesses")
     expect(page.get_by_role("link",name="Allowed business",exact=True)).to_have_count(0)
     context.set_offline(False)
-    expect(page.locator("pertime-pwa-status .offline")).to_have_count(0,timeout=5000)
+    expect(page.locator("pertime-pwa-status .offline")).to_have_count(0,timeout=15000)
     page.reload()
     expect(page.get_by_role("link",name="Allowed business",exact=True)).to_be_visible(timeout=15000)
     logout=context.request.post(args.base+"/api/v1/identity/logout",headers={"X-PerTime-Identity":"1"},data={})

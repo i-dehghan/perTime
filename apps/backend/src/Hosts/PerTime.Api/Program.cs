@@ -115,7 +115,7 @@ app.Run();
 
 internal sealed record ServiceStatus(bool Ready);
 
-internal sealed class PostgresReadinessCheck(IConfiguration configuration) : IHealthCheck
+internal sealed class PostgresReadinessCheck(IConfiguration configuration,IWebHostEnvironment environment) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context, CancellationToken cancellationToken)
@@ -132,6 +132,16 @@ internal sealed class PostgresReadinessCheck(IConfiguration configuration) : IHe
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand("SELECT 1", connection);
             await command.ExecuteScalarAsync(cancellationToken);
+            // Development retains the connectivity-only foundation smoke contract.
+            // Production cannot report ready before BOTH tracked schemas are migrated.
+            if(environment.IsProduction())
+            {
+                await using var identity=new IdentityDbContext(new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(connectionString).Options);
+                await using var operations=new OperationsDbContext(OperationsDbContext.Configure(new DbContextOptionsBuilder<OperationsDbContext>(),connectionString).Options);
+                if((await identity.Database.GetPendingMigrationsAsync(cancellationToken)).Any() ||
+                   (await operations.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+                    return HealthCheckResult.Unhealthy();
+            }
             return HealthCheckResult.Healthy();
         }
         catch (NpgsqlException)

@@ -265,3 +265,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 53A — Release build and CI infrastructure
 - Serve the compiled PWA and real API from one production HTTPS origin; add pinned multi-stage non-root container, separate release Compose configuration and explicit migration jobs.
 - Add hosted full PostgreSQL/Chromium regression and container build checks without publication or deployment. Verify actual production-shaped host locally.
+
+## Step 54 — Operational readiness and recovery
+- Verify production database migrations in readiness checks; add privacy-safe reminder metrics.
+- Add explicitly authorized private backup and non-destructive synthetic restore drill, verify actual restored row digests and schema history.
+- Fix inaccurate browser online state with uncached status probe and reconnect retry, preserving private-data cache boundaries.
