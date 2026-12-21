@@ -19,7 +19,7 @@ interface Count{label:string;total:number}
 interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
 @Component({selector:'pertime-admin-panel',imports:[RouterLink,ReactiveFormsModule,SubscriptionPanel,WalletPanel,SupportPanel],templateUrl:'./admin-panel.html',styleUrl:'./admin-panel.scss'})
 export class AdminPanel {
- private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);private readonly identity=inject(IdentityApi);readonly production=signal(false);readonly verified=signal(false);
+ private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);private readonly identity=inject(IdentityApi);readonly production=signal(false);readonly verified=signal(false);readonly adminName=signal('');
  readonly key=inject(ActivatedRoute).snapshot.data['screen'] as string;
  readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'},{key:'subscriptions',title:'اشتراک و پلن‌ها',icon:'settings'},{key:'wallets',title:'کیف پول پیامکی',icon:'features'},{key:'support',title:'پشتیبانی',icon:'features'}];
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
@@ -35,13 +35,13 @@ export class AdminPanel {
  date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
  label(v:string){return this.status[v]??v;}
  categoryName(id:AdminId){return this.categories().find(c=>c.id===id)?.name??'—';}
- async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','categories','fields','settings'].includes(this.key);
+ async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');this.adminName.set(this.verified()?me.displayName??'':'');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','categories','fields','settings'].includes(this.key);
       this.state.set(this.verified()&&supported?'ready':this.verified()?'error':'login');
       if(this.verified()&&supported)await this.refresh();
       else {this.clearPrivateResults();if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');}return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.verified.set(false);this.clearPrivateResults();this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
  async logout(){if(this.busy())return;this.busy.set(true);try{await this.identity.logout();this.verified.set(false);this.clearPrivateResults();this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}finally{this.busy.set(false);}}
  async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{await this.api.post('/login/admin',{});this.state.set('ready');await this.refresh();}catch{this.error.set('ورود مدیر ناموفق بود.');}finally{this.busy.set(false);}}
- private clearPrivateResults(){this.summary.set(null);this.records.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
+ private clearPrivateResults(){this.adminName.set('');this.summary.set(null);this.records.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){
       if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));

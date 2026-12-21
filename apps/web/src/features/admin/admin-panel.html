@@ -2,7 +2,7 @@
 <aside class="sidebar"><a class="brand" routerLink="/admin"><img src="figma/logo-mark.png" width="32" height="32" alt="پرتایم"><strong>PerTime</strong><small>مدیریت</small></a>
 <label class="side-search"><img src="admin-icons/search.svg" alt=""><input type="search" aria-label="جستجوی منو" placeholder="جستجو در منو" (input)="navQuery.set($any($event.target).value)"></label>
 <nav aria-label="منوی مدیریت">@for(p of nav();track p.key){<a [routerLink]="link(p.key)" [attr.aria-current]="key===p.key?'page':null"><img [src]="'admin-icons/'+p.icon+'.svg'" alt=""><span>{{p.title}}</span></a>}</nav>
-<div class="account"><img src="admin-icons/users.svg" alt=""><span>مدیر سامانه<small>پنل مدیریت مرکزی</small></span></div>
+<div class="account"><img src="admin-icons/users.svg" alt=""><span>{{adminName()||'مدیر سامانه'}}<small>پنل مدیریت مرکزی</small></span></div>
 <a class="primary" routerLink="/">صفحه اصلی پرتایم</a>@if(production()&&verified()){<button class="secondary" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}
 </aside>
 <main><header><div><h1>{{title}}</h1><p>مدیریت و مشاهده وضعیت پرتایم</p></div><div class="actions">@if(state()==='ready'){@if(key!=='settings' && key!=='subscriptions' && key!=='wallets' && key!=='support'){<button type="button" class="secondary" (click)="export()"><img src="admin-icons/export.svg" alt=""> خروجی CSV</button>}<button type="button" class="primary" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>}</div></header>

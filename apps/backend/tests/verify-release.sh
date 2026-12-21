@@ -41,7 +41,7 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --proj
 release_dir=$(mktemp -d /tmp/pertime-api-release.XXXXXX)
 project=apps/backend/src/Hosts/PerTime.Api/PerTime.Api.csproj
 dotnet restore "$project" --locked-mode -m:1 -p:IncludeLocalWorkspace=false
-dotnet publish "$project" -c Release --no-restore -m:1 -p:IncludeLocalWorkspace=false -p:UseAppHost=false -o "$release_dir"
+dotnet publish "$project" -c Release --no-restore -m:1 -p:IncludeLocalWorkspace=false -p:UseAppHost=false "-p:Version=$(cat VERSION)" -o "$release_dir"
 bash infrastructure/check-release-package.sh "$release_dir"
 PERTIME_READINESS_API_DLL="$release_dir/PerTime.Api.dll" PERTIME_READINESS_TEST_CONNECTION="$base;Database=$empty" bash infrastructure/check-schema-readiness.sh
 # Browser authentication is by ephemeral server-validated synthetic sessions, created only in the new test database.
@@ -97,4 +97,5 @@ PERTIME_TEST_TOKEN="$PERTIME_TEST_ADMIN_TOKEN" python3 apps/backend/tests/admin-
 python3 apps/backend/tests/visits-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
 python3 apps/backend/tests/pwa-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
 PERTIME_TEST_TOKEN="$PERTIME_TEST_PROVIDER_TOKEN" python3 apps/backend/tests/provider-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
-printf 'Full release regression passed. Synthetic screenshots: %s\n' "$out"
+bash infrastructure/package-release.sh "$release_dir" "$repo/apps/web/dist/admin/browser" "$out/release-package"
+printf 'Full release regression passed. Synthetic screenshots and verified archive: %s\n' "$out"

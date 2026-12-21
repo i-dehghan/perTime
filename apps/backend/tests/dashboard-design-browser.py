@@ -33,6 +33,9 @@ with sync_playwright() as pw:
             ring.get_by_role("button",name="مشاهده همه موعدها").click()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
             page.screenshot(path=str(out/f"{role}-{width}.png"),full_page=True)
+        page.goto(args.base+"/#/"+role+"/profile")
+        expect(page.get_by_text("Synthetic account" if role=="customer" else "Synthetic owner",exact=True)).to_be_visible(timeout=15000)
+        expect(page.get_by_text("••••0001" if role=="customer" else "••••0005",exact=True)).to_be_visible()
         if role=="customer":
             page.goto(args.base+"/#/customer/businesses")
             expect(page.get_by_role("button",name="Synthetic category",exact=True)).to_be_visible(timeout=15000)

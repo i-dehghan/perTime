@@ -282,3 +282,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 51B — Production binary dependency isolation
 - Compile local SQLite workspace out of the production package and pin a separate Release dependency lock.
 - Verify actual publish contents and binary rejection of local activation; run production browser acceptance against the compiled release binary.
+
+## Step 55 — Versioned beta candidate
+- Build verified production API/PWA archive version 1.0.0-beta.1 with Git source metadata, per-file digests, archive checksum and deployment instructions; publish only CI artifact, not production release.
+- Show actual authenticated profile name and masked own mobile, and actual admin name; verify profile browser flows.

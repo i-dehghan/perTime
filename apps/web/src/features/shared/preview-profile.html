@@ -1,6 +1,6 @@
 @switch (screen.kind) {
 @case ('profile') {
-<section class="profile"><span class="avatar big" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><strong>{{role==='customer'?'حساب مشتری':'حساب کسب‌وکار'}}</strong></section>
+<section class="profile"><span class="avatar big" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><strong>{{displayName()||(role==='customer'?'حساب مشتری':'حساب کسب‌وکار')}}</strong>@if(maskedMobile()){<span><bdi>{{maskedMobile()}}</bdi></span>}</section>
 @if(session()==='loading'){<p role="status">در حال بررسی حساب…</p>}
 @else if(session()==='error'){<p role="alert">برای دسترسی به حساب وارد شوید.</p><a class="action" [routerLink]="path+'/login'">ورود</a>}
 @else{

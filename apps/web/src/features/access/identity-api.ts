@@ -4,7 +4,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 
 export type AccountRole = 'customer' | 'provider' | 'admin';
-export interface AccountIdentity { accountId: string; role: AccountRole }
+export interface AccountIdentity { accountId: string; role: AccountRole; displayName?: string; maskedMobile?: string }
 export interface OtpRequest { challengeId: string; resendSeconds: number; expiresSeconds: number }
 
 @Injectable({providedIn: 'root'})

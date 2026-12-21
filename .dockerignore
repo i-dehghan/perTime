@@ -1,6 +1,7 @@
 # Only the application source/locked dependencies and design tokens form the build context.
 **
 !global.json
+!VERSION
 !apps/
 !apps/backend/
 !apps/backend/src/

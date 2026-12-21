@@ -148,6 +148,9 @@ try
         && cookie.Contains("secure", StringComparison.OrdinalIgnoreCase) && cookie.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase)
         && !cookie.Contains("domain=", StringComparison.OrdinalIgnoreCase), "Secure host-only cookie");
     Check((await client.GetAsync(root + "/me")).IsSuccessStatusCode, "Authenticated session");
+    var ownProfile=await client.GetStringAsync(root+"/me");
+    Check(ownProfile.Contains("Synthetic account")&&ownProfile.Contains("maskedMobile")&&!ownProfile.Contains("+989000000001"),"Authenticated own profile with masked mobile only");
+
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
     Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category", "Only granted customer businesses visible with actual category");

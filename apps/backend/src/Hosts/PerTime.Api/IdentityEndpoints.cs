@@ -21,11 +21,16 @@ public static class IdentityEndpoints
         group.MapPost("/otp/verify", VerifyOtp).RequireRateLimiting("otp-verify");
         group.MapPost("/customer/register", (RegisterCustomerRequest request,HttpContext context,CancellationToken ct)=>RegisterAccount(request,context,false,ct)).RequireRateLimiting("otp-verify");
         group.MapPost("/provider/register", (RegisterCustomerRequest request,HttpContext context,CancellationToken ct)=>RegisterAccount(request,context,true,ct)).RequireRateLimiting("otp-verify");
-        group.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
-        {
-            accountId = user.FindFirstValue(ClaimTypes.NameIdentifier),
-            role = user.FindFirstValue(ClaimTypes.Role)
-        })).RequireAuthorization();
+        group.MapGet("/me",async(HttpContext context,CancellationToken ct)=>{
+            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var accountId))return Results.Unauthorized();
+            var db=context.RequestServices.GetService<OperationsDbContext>();
+            if(db is null)return Results.StatusCode(503);
+            var account=await db.Accounts.AsNoTracking().Where(a=>a.Id==accountId)
+                .Select(a=>new{a.DisplayName,a.Mobile}).SingleOrDefaultAsync(ct);
+            if(account is null)return Results.Unauthorized();
+            return Results.Ok(new{accountId,role=context.User.FindFirstValue(ClaimTypes.Role),displayName=account.DisplayName,
+                maskedMobile="••••"+account.Mobile[^4..]});
+        }).RequireAuthorization();
         group.MapPost("/logout", Logout).RequireAuthorization();
     }
 
