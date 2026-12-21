@@ -16,9 +16,8 @@ public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,Recurri
             n.Id.CompareTo(afterId)>0&&!db.SmsDeliveries.Any(s=>s.NotificationId==n.Id))
         .OrderBy(n=>n.Id).Select(n=>n.Id).Take(limit).ToListAsync(ct);
 
-    public async Task<SmsClaim?> ClaimAsync(Guid notificationId,long chargeRial,DateTimeOffset cutover,CancellationToken ct)
+    public async Task<SmsClaim?> ClaimAsync(Guid notificationId,DateTimeOffset cutover,CancellationToken ct)
     {
-        if(chargeRial<=0)return null;
         var notification=await db.Notifications.AsNoTracking().SingleOrDefaultAsync(n=>n.Id==notificationId&&n.Kind=="recurring_due"&&n.CreatedUtc>=cutover,ct);
         if(notification?.BusinessId is not { } businessId)return null;
         var account=notification.RecipientAccountId;
@@ -40,10 +39,13 @@ public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,Recurri
         // Unicode messages rather than incurring an unapproved multipart charge.
         if(notification.Message.Length is <1 or >70||notification.Message.Any(char.IsSurrogate))return null;
         var mobile=await db.Accounts.AsNoTracking().Where(a=>a.Id==account).Select(a=>a.Mobile).SingleAsync(ct);
+        var tariff=await db.SmsTariffRevisions.AsNoTracking().OrderByDescending(t=>t.Id).FirstOrDefaultAsync(ct);
+        if(tariff is null)return null;
+        var chargeRial=tariff.AmountRial;
         var balance=await wallet.BalanceAsync(businessId,ct);var reserved=await wallet.ReservedAsync(businessId,null,ct);
         if(reserved>balance||chargeRial>balance-reserved)return null;
         var row=new SmsDelivery{Id=Guid.NewGuid(),NotificationId=notification.Id,BusinessId=businessId,RecipientAccountId=account,
-            ChargeRial=chargeRial,State="sending",CreatedUtc=clock.GetUtcNow()};
+            ChargeRial=chargeRial,TariffRevisionId=tariff.Id,State="sending",CreatedUtc=clock.GetUtcNow()};
         db.SmsDeliveries.Add(row);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return new(row.Id,row.LocalId,mobile,notification.Message);
     }

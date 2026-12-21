@@ -290,6 +290,8 @@ try
     Check((await client.GetAsync(adminRoot+"/summary")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin report");
     Check((await client.GetAsync(adminRoot+"/plans")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin plans");
     Check((await client.GetAsync(operationsRoot+"/provider/plans")).IsSuccessStatusCode,"Provider reads plans");
+    Check((await client.PostAsJsonAsync(adminRoot+"/sms-tariff",new{amountRial="300"})).StatusCode==HttpStatusCode.Forbidden,"Provider cannot change tariff");
+    Check((await client.GetAsync(operationsRoot+"/provider/sms-tariff")).IsSuccessStatusCode,"Provider reads tariff");
     var walletPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/sms-wallet";
     var emptyWallet=await client.GetFromJsonAsync<WalletView>(walletPath);
     Check(emptyWallet?.BalanceRial=="0"&&emptyWallet.Entries.Count==0,"Actual empty wallet, no fabricated credit");
@@ -320,6 +322,7 @@ try
     Check((await client.GetAsync(adminRoot+"/records/users?size=101")).StatusCode==HttpStatusCode.BadRequest,"Admin paging bounded");
     client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
     Check((await client.PostAsJsonAsync(adminRoot+"/categories",new{name="Forbidden write"})).StatusCode==HttpStatusCode.Forbidden,"Admin mutation without same-origin header rejected");
+    Check((await client.PostAsJsonAsync(adminRoot+"/sms-tariff",new{amountRial="1234"})).StatusCode==HttpStatusCode.Forbidden,"Tariff mutation without same-origin header rejected");
     client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
     var newCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic catalog"});
     var newCategory=await newCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Category missing");
@@ -343,6 +346,9 @@ try
     Check((await client.GetAsync(centralTicket)).IsSuccessStatusCode,"Central admin sees ticket");
     Check((await client.PostAsJsonAsync(centralTicket+"/messages",new{requestId=Guid.NewGuid(),body="Central reply"})).IsSuccessStatusCode,"Admin replies");
     Check((await client.PostAsJsonAsync(centralTicket+"/status",new{state="resolved"})).IsSuccessStatusCode,"Admin resolves");
+    Check((await client.PostAsJsonAsync(adminRoot+"/sms-tariff",new{amountRial="0"})).StatusCode==HttpStatusCode.BadRequest,"Zero tariff rejected");
+    Check((await client.PostAsJsonAsync(adminRoot+"/sms-tariff",new{amountRial="1234"})).IsSuccessStatusCode,"Admin saves real tariff");
+    Check((await client.GetStringAsync(adminRoot+"/sms-tariff")).Contains("1234"),"Admin reads persisted tariff");
     var adminWallet=await client.GetFromJsonAsync<WalletView>(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet");
     Check(adminWallet?.BalanceRial=="0","Admin sees actual wallet balance");
     Check((await client.PostAsJsonAsync(adminRoot+$"/businesses/{allowedBusiness}/sms-wallet",new{amountRial=1000})).StatusCode==HttpStatusCode.MethodNotAllowed,"Admin cannot manually credit wallet");

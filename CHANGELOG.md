@@ -295,3 +295,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Align customer business cards with approved Figma layout and persist account-scoped saved businesses in PostgreSQL.
 - Reuse original bookmark and schedule-edit assets, align collapsible schedule and visit fields; verify responsive geometry and actual persistence.
 - Bump technical candidate to beta.3; no official publication.
+
+## Step 42C — Real SMS tariff management
+- Add administrator-only tariff revisions and provider read-only price; accept Persian-digit input and persist positive integer rial amounts in PostgreSQL.
+- Snapshot exact price on each durable claim, fail closed without a configured tariff and preserve historical holds/settlements.
+- Verify additive migration and full regression; beta.4 technical package, no live SMS or payment.

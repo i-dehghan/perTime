@@ -1,6 +1,6 @@
 # PerTime release 1.0 go/no-go checklist — 2026-12-21
 
-**Technical package:** 1.0.0-beta.3; branch `feature/phase-zero-integration`.
+**Technical package:** 1.0.0-beta.4; branch `feature/phase-zero-integration`.
 An independently validated candidate is available, not an official published
 production version. Version control is the authoritative implementation; CI
 status and checksums must be verified for the exact candidate commit.
@@ -10,7 +10,7 @@ status and checksums must be verified for the exact candidate commit.
 | Customer/provider/admin, RTL and Jalali | Implemented and exercised | Real PostgreSQL, Chromium role flows, dashboards, onboarding, history, booking, support, consent, QR, catalog and administration. |
 | Recurring due/reminders/capacity/schedule | Implemented and exercised | Actual PostgreSQL integrity, concurrency, 125-obligation worker paging, one-shot capacity alerts. |
 | Verified-only wallet and payment core | Implemented and exercised | Fake verifier tests exact currency/amount/authority, atomic wallet/paid-subscription settlement and idempotency. Actual merchant gateway selection, credentials and provider-specific sandbox callback/verification still required. |
-| Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Real sender/template, approved single-message tariff, cutover, verified provider reconciliation procedure and actual authorized delivery test missing. No real SMS or charge. |
+| Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Administrator-configured audited tariff implemented; real sender/template, approved single-message tariff, cutover, verified provider reconciliation procedure and actual authorized delivery test missing. No real SMS or charge. |
 | Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. |
 | Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons; complete all-frame visual review and licensed Dana font remain. No direct customer-business chat as requested. |
 | Security | Production package isolates local SQLite, verified secret scan, no private API cache | Local-only SQLite upgrade optional/pending; production-specific security acceptance and credential rotation/storage required. No real-data testing. |

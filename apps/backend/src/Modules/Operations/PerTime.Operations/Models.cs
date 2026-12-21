@@ -276,6 +276,15 @@ public sealed class SmsWalletEntry
     public DateTimeOffset CreatedUtc { get; set; }
 }
 
+/// <summary>Append-only administrator-approved single-message price revisions.</summary>
+public sealed class SmsTariffRevision
+{
+    public long Id { get; set; }
+    public long AmountRial { get; set; }
+    public Guid UpdatedByAccountId { get; set; }
+    public DateTimeOffset CreatedUtc { get; set; }
+}
+
 /// <summary>One durable external attempt per internal notification. Uncertain outcomes
 /// retain a wallet reservation and are never automatically sent again.</summary>
 public sealed class SmsDelivery
@@ -286,6 +295,7 @@ public sealed class SmsDelivery
     public Guid BusinessId { get; set; }
     public Guid RecipientAccountId { get; set; }
     public long ChargeRial { get; set; }
+    public long? TariffRevisionId { get; set; }
     public string State { get; set; } = "sending";
     public long? ProviderMessageId { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }

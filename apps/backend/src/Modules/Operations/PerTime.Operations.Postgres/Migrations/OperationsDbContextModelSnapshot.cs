@@ -1000,6 +1000,9 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<long?>("TariffRevisionId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LocalId")
@@ -1016,11 +1019,40 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.HasIndex("BusinessId", "State");
 
+                    b.HasIndex("TariffRevisionId", "ChargeRial");
+
                     b.ToTable("sms_deliveries", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_sms_delivery_charge", "\"ChargeRial\" > 0 AND \"LocalId\" > 0");
 
                             t.HasCheckConstraint("ck_sms_delivery_state", "(\"State\" IN ('sending','unknown') AND \"ProviderMessageId\" IS NULL AND \"CompletedUtc\" IS NULL) OR (\"State\" = 'accepted' AND \"ProviderMessageId\" IS NOT NULL AND \"ProviderMessageId\" > 0 AND \"CompletedUtc\" IS NOT NULL AND \"CompletedUtc\" >= \"CreatedUtc\")");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SmsTariffRevision", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AmountRial")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedByAccountId");
+
+                    b.ToTable("sms_tariff_revisions", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_sms_tariff_positive", "\"AmountRial\" > 0");
                         });
                 });
 
@@ -1666,6 +1698,21 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.HasOne("PerTime.Operations.Account", null)
                         .WithMany()
                         .HasForeignKey("RecipientAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.SmsTariffRevision", null)
+                        .WithMany()
+                        .HasForeignKey("TariffRevisionId", "ChargeRial")
+                        .HasPrincipalKey("Id", "AmountRial")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PerTime.Operations.SmsTariffRevision", b =>
+                {
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

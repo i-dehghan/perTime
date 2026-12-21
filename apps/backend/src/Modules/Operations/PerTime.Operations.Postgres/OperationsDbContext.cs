@@ -15,6 +15,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<VerifiedWalletPayment> VerifiedWalletPayments=>Set<VerifiedWalletPayment>();
     public DbSet<SmsWalletEntry> SmsWalletEntries=>Set<SmsWalletEntry>();
     public DbSet<SmsDelivery> SmsDeliveries=>Set<SmsDelivery>();
+    public DbSet<SmsTariffRevision> SmsTariffRevisions=>Set<SmsTariffRevision>();
     public DbSet<SupportTicket> SupportTickets=>Set<SupportTicket>();
     public DbSet<SupportMessage> SupportMessages=>Set<SupportMessage>();
     public DbSet<PlatformSettings> PlatformSettings=>Set<PlatformSettings>();
@@ -124,6 +125,12 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<VerifiedWalletPayment>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.VerifiedPaymentId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
         });
+        m.Entity<SmsTariffRevision>(b=>{
+            b.ToTable("sms_tariff_revisions",t=>t.HasCheckConstraint("ck_sms_tariff_positive","\"AmountRial\" > 0"));
+            b.HasKey(x=>x.Id);b.Property(x=>x.Id).UseIdentityByDefaultColumn();
+            b.HasAlternateKey(x=>new{x.Id,x.AmountRial});
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.UpdatedByAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
         m.Entity<SmsDelivery>(b=>{
             b.ToTable("sms_deliveries",t=>{
                 t.HasCheckConstraint("ck_sms_delivery_charge","\"ChargeRial\" > 0 AND \"LocalId\" > 0");
@@ -133,6 +140,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>x.LocalId).IsUnique();b.HasIndex(x=>x.NotificationId).IsUnique();
             b.HasIndex(x=>x.ProviderMessageId).IsUnique().HasFilter("\"ProviderMessageId\" IS NOT NULL");
             b.HasIndex(x=>new{x.BusinessId,x.State});
+            b.HasOne<SmsTariffRevision>().WithMany().HasForeignKey(x=>new{x.TariffRevisionId,x.ChargeRial}).HasPrincipalKey(x=>new{x.Id,x.AmountRial}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Notification>().WithMany().HasForeignKey(x=>x.NotificationId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RecipientAccountId).OnDelete(DeleteBehavior.Restrict);

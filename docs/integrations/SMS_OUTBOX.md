@@ -31,12 +31,21 @@ URI out of logs and exported traces.
   reuse a credential across unrelated databases that generate local IDs.
 
 Live activation needs separate owner approval, verified Kavenegar sender/template
-and secure key, approved actual per-message tariff, cutover and polling interval,
+and secure key, approved actual per-message tariff (configured by an authenticated administrator in the SMS wallet panel), cutover and polling interval,
 and reconciliation procedure. Explicit configuration names:
 `Kavenegar__ReminderEnabled`, `Kavenegar__ApiKey`, `Kavenegar__Sender`,
-`Kavenegar__ReminderChargeRial`, `Kavenegar__ReminderCutoverUtc`,
+`Kavenegar__ReminderCutoverUtc`,
 `Kavenegar__ReminderPollSeconds`. The real OTP flag remains separate and requires
 `Identity__OtpKey` and `Kavenegar__OtpTemplate`. No keys are committed and no
 actual delivery or charge was executed. Provider SDK:
 https://github.com/kavenegar/kavenegar-dotnet and
 https://github.com/kavenegar/kavenegar-php/blob/master/src/KavenegarApi.php.
+
+
+Stage 42C: No price is seeded or read from environment configuration.
+Administrators create an append-only positive integer rial revision; providers
+can read the current price. An unconfigured tariff prevents a claim even if the
+worker is enabled. Each new claim snapshots its revision and exact charge under
+the business lock. Price changes never alter an existing hold or ledger entry;
+historical claims retain their prior exact amount. Configure a real approved
+tariff before separately authorizing and enabling paid send operations.

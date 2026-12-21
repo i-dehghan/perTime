@@ -3,7 +3,7 @@ using PerTime.Operations.Postgres;
 
 namespace PerTime.Api;
 
-public sealed record SmsDispatchSettings(DateTimeOffset CutoverUtc,long SingleMessageChargeRial,int PollSeconds);
+public sealed record SmsDispatchSettings(DateTimeOffset CutoverUtc,int PollSeconds);
 
 /// <summary>Disabled unless explicitly configured and independently activated. Each operation is
 /// committed before external I/O. Any uncertain result retains funds and is not resent.
@@ -35,7 +35,7 @@ public sealed class SmsDispatchWorker(IServiceScopeFactory scopes,IReminderSmsDe
                 ct.ThrowIfCancellationRequested();
                 await using var scope=scopes.CreateAsyncScope();
                 var outbox=scope.ServiceProvider.GetRequiredService<SmsOutbox>();
-                var claim=await outbox.ClaimAsync(notification,settings.SingleMessageChargeRial,settings.CutoverUtc,ct);
+                var claim=await outbox.ClaimAsync(notification,settings.CutoverUtc,ct);
                 if(claim is null)continue;
                 try
                 {

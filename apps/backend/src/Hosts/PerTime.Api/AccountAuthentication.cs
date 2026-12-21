@@ -53,6 +53,7 @@ public static class AccountAuthentication
         services.AddScoped<Subscriptions>();
         services.AddScoped<SmsWallet>();
         services.AddScoped<SmsOutbox>();
+        services.AddScoped<SmsTariffs>();
         services.AddScoped<PaymentSettlement>();
         services.AddScoped<CustomerConsent>();
         services.AddScoped<SupportTickets>();
@@ -71,13 +72,12 @@ public static class AccountAuthentication
             var apiKey=configuration["Kavenegar:ApiKey"];
             var sender=configuration["Kavenegar:Sender"];
             var cutoverText=configuration["Kavenegar:ReminderCutoverUtc"];
-            var charge=configuration.GetValue<long?>("Kavenegar:ReminderChargeRial");
             var interval=configuration.GetValue<int?>("Kavenegar:ReminderPollSeconds");
             if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||string.IsNullOrWhiteSpace(sender)||
                !DateTimeOffset.TryParse(cutoverText,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var cutover)||
-               cutover.Offset!=TimeSpan.Zero||charge is null or <=0||interval is null or <30 or >86400)
-                throw new InvalidOperationException("Enabled SMS reminders require approved sender, secret, cutover, charge and polling interval.");
-            services.AddSingleton(new SmsDispatchSettings(cutover,charge.Value,interval.Value));
+               cutover.Offset!=TimeSpan.Zero||interval is null or <30 or >86400)
+                throw new InvalidOperationException("Enabled SMS reminders require approved sender, secret, cutover and polling interval.");
+            services.AddSingleton(new SmsDispatchSettings(cutover,interval.Value));
             services.AddSingleton<IReminderSmsDelivery>(_=>new KavenegarSms(CreateSmsClient(),apiKey,"",sender));
             services.AddHostedService<SmsDispatchWorker>();
         }

@@ -2,6 +2,15 @@
 @if(!embedded()){<a routerLink="/provider/profile">بازگشت به حساب</a>}
 <h1>کیف پول پیامکی</h1>
 <p>شارژ فقط پس از تأیید پرداخت از درگاه انجام می‌شود. درگاه و ارسال واقعی پیامک هنوز فعال نیستند.</p>
+<article><h2>تعرفه هر پیامک</h2>
+@if(tariff();as t){<strong>{{money(t.amountRial)}} ریال</strong><span>آخرین تغییر: {{format(t.createdUtc)}}</span>}@else{<p>هنوز تعرفه تعریف نشده است.</p>}
+@if(role()==='admin'){
+<label>تعرفه هر پیامک (ریال) <input inputmode="numeric" dir="ltr" [value]="tariffInput()" (input)="tariffInput.set($any($event.target).value)" maxlength="19" [disabled]="busy()"></label>
+<button type="button" [disabled]="busy()" (click)="saveTariff()">ذخیره تعرفه</button>
+@if(tariffSaved()){<p role="status">تعرفه ذخیره شد.</p>}
+<p>تغییر تعرفه فقط بر ارسال‌های آینده اثر دارد و اعتبار کیف پول را تغییر نمی‌دهد.</p>
+}
+</article>
 <label>کسب‌وکار <select [value]="business()" [disabled]="busy()" (change)="choose($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
 @if(error()){<p role="alert">{{error()}}</p>}
