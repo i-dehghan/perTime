@@ -1,7 +1,7 @@
 body {
   margin: 0;
   background: #fff;
-  --pertime-font-family: 'IRANSansX', 'IRANSans', 'Iran Sans', 'Vazirmatn', Tahoma, sans-serif;
+  --pertime-font-family: 'Vazirmatn', Tahoma, sans-serif;
   font-family: var(--pertime-font-family);
 }
 
@@ -47,7 +47,7 @@ pertime-admin-preview button:enabled {
   color: inherit;
 }
 
-/* IranSans is preferred if installed; the bundled OFL Vazirmatn fallback is available offline. Licensed webfont files must be supplied before self-hosting IranSans. */
+/* Owner-approved, self-hosted Vazirmatn across the portal and all panels. */
 body, button, input, select, textarea { font-family: var(--pertime-font-family) !important; }
 
 pertime-portal{display:block;background:linear-gradient(140deg,#f3fbfb,#fff 50%,#f7f0ff);min-height:100svh;color:#1c263e}

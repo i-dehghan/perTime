@@ -40,7 +40,6 @@ export class AdminPanel {
       if(this.verified()&&supported)await this.refresh();
       else {this.clearPrivateResults();if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');}return;}try{const me=await this.api.get<{role:string}>('/me');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.verified.set(false);this.clearPrivateResults();this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
  async logout(){if(this.busy())return;this.busy.set(true);try{await this.identity.logout();this.verified.set(false);this.clearPrivateResults();this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}finally{this.busy.set(false);}}
- async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{await this.api.post('/login/admin',{});this.state.set('ready');await this.refresh();}catch{this.error.set('ورود مدیر ناموفق بود.');}finally{this.busy.set(false);}}
  private clearPrivateResults(){this.adminName.set('');this.summary.set(null);this.records.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){

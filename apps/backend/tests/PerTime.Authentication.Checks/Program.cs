@@ -159,6 +159,11 @@ try
     var issued = await client.PostAsJsonAsync(root + "/otp/request", new { mobile });
     Check(issued.IsSuccessStatusCode, "Issued OTP");
     var challenge = await issued.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("No challenge");
+    Check(challenge.TestCode is null && issued.Headers.CacheControl?.NoStore == true, "Live OTP does not expose a test code");
+    var liveMode=await client.GetFromJsonAsync<AccessMode>(root+"/access-mode");
+    Check(liveMode is {TestAuthentication:false,AdminPasswordEnabled:false},"Live access mode reports secure authentication");
+    Check((await client.PostAsJsonAsync(root+"/admin/login",new {username="synthetic",password="invalid"})).StatusCode==HttpStatusCode.NotFound,
+        "Live password shortcut route absent");
     Check((await client.PostAsJsonAsync(root + "/otp/request", new { mobile })).StatusCode == HttpStatusCode.TooManyRequests, "Resend blocked");
     var validCode = delivery.Take();
     var wrongCode = validCode == "000000" ? "000001" : "000000";
@@ -475,6 +480,171 @@ try
 }
 finally { await app.StopAsync(); }
 
+// Separate host and disposable database verify temporary local-auth behavior without
+// touching the Production-shaped regression database or requiring an SMS adapter.
+var sandboxConnection=Environment.GetEnvironmentVariable("PERTIME_AUTH_SANDBOX_TEST_CONNECTION")
+    ?? throw new InvalidOperationException("Set a dedicated sandbox-auth test PostgreSQL connection.");
+var parsedSandbox=new NpgsqlConnectionStringBuilder(sandboxConnection);
+if(parsedSandbox.Host!="127.0.0.1"||parsedSandbox.Database is null||
+    !parsedSandbox.Database.StartsWith("pertime_sandbox_",StringComparison.Ordinal))
+    throw new InvalidOperationException("Only a dedicated disposable loopback sandbox-auth database is permitted.");
+await using(var sandboxIdentityDb=new IdentityDbContext(new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(sandboxConnection).Options))
+    await sandboxIdentityDb.Database.MigrateAsync();
+await using(var sandboxOperationsDb=new OperationsDbContext(OperationsDbContext.Configure(new(),sandboxConnection).Options))
+{
+    await sandboxOperationsDb.Database.MigrateAsync();
+    var administrator=new Account{Id=Guid.NewGuid(),Mobile="+989000000006",DisplayName="Synthetic sandbox administrator",CreatedUtc=DateTimeOffset.UtcNow};
+    sandboxOperationsDb.Accounts.Add(administrator);
+    sandboxOperationsDb.AccountRoles.Add(new AccountRole{AccountId=administrator.Id,Role="admin"});
+    await sandboxOperationsDb.SaveChangesAsync();
+}
+var sandboxBuilder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Staging"});
+sandboxBuilder.Logging.ClearProviders();
+var sandboxUsername=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+var sandboxPassword=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+sandboxBuilder.Configuration["ConnectionStrings:PerTime"]=sandboxConnection;
+sandboxBuilder.Configuration["Identity:OtpKey"]=Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+sandboxBuilder.Configuration["Identity:SandboxEnabled"]="true";
+sandboxBuilder.Configuration["Identity:SandboxAdminUsername"]=sandboxUsername;
+sandboxBuilder.Configuration["Identity:SandboxAdminPassword"]=sandboxPassword;
+sandboxBuilder.Configuration["Identity:SandboxAdminMobile"]="09000000006";
+foreach(var flag in new[]{"Kavenegar:OtpEnabled","Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled","Workspace:Enabled","Demo:Enabled"})
+    sandboxBuilder.Configuration[flag]="false";
+
+Check(SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment) is {AdminPasswordEnabled:true},
+    "Explicit isolated Staging sandbox configuration accepted");
+sandboxBuilder.Environment.EnvironmentName="Production";
+CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Production sandbox authentication rejected");
+sandboxBuilder.Environment.EnvironmentName="Staging";
+foreach(var flag in new[]{"Kavenegar:OtpEnabled","Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled","Workspace:Enabled","Demo:Enabled"})
+{
+    sandboxBuilder.Configuration[flag]="true";
+    CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Mixed sandbox/external or legacy workspace configuration rejected");
+    sandboxBuilder.Configuration[flag]="false";
+}
+sandboxBuilder.Configuration["ConnectionStrings:PerTime"]="Host=example.invalid;Database=pertime_test_auth";
+CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Non-loopback DB rejected");
+sandboxBuilder.Configuration["ConnectionStrings:PerTime"]="Host=127.0.0.1;Database=pertime_live";
+CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Non-isolated DB rejected");
+sandboxBuilder.Configuration["ConnectionStrings:PerTime"]="Host=127.0.0.1;Database=pertime_test_auth";
+CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Production-shaped regression DB rejected");
+sandboxBuilder.Configuration["ConnectionStrings:PerTime"]=sandboxConnection;
+var sandboxKey=sandboxBuilder.Configuration["Identity:OtpKey"];
+sandboxBuilder.Configuration["Identity:OtpKey"]=null;
+CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Sandbox requires normal OTP security key");
+sandboxBuilder.Configuration["Identity:OtpKey"]=sandboxKey;
+sandboxBuilder.Configuration["Identity:SandboxAdminPassword"]=null;
+CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Incomplete administrator credentials rejected");
+sandboxBuilder.Configuration["Identity:SandboxAdminPassword"]=sandboxPassword;
+sandboxBuilder.WebHost.ConfigureKestrel(k=>k.Listen(IPAddress.Loopback,0,listen=>listen.UseHttps(certificate)));
+sandboxBuilder.Services.AddDbContext<OperationsDbContext>(o=>o.UseNpgsql(sandboxConnection));
+sandboxBuilder.Services.AddSingleton(SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment)!);
+sandboxBuilder.Services.AddAccountAuthentication(sandboxBuilder.Configuration);
+var sandboxClock=new SandboxClock();
+sandboxBuilder.Services.AddSingleton<TimeProvider>(sandboxClock);
+await using var sandboxApp=sandboxBuilder.Build();
+sandboxApp.UseAuthentication();sandboxApp.UseAuthorization();sandboxApp.UseRateLimiter();sandboxApp.MapIdentityEndpoints();
+await sandboxApp.StartAsync();
+try
+{
+    var address=sandboxApp.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+    using var handler=new HttpClientHandler
+    {
+        CookieContainer=new CookieContainer(),
+        ServerCertificateCustomValidationCallback=(_,cert,_,_)=>cert?.Thumbprint==certificate.Thumbprint
+    };
+    using var client=new HttpClient(handler){BaseAddress=new Uri(address)};
+    const string root="/api/v1/identity";
+    const string firstMobile="09000000090";
+    const string secondMobile="09000000091";
+    var access=await client.GetAsync(root+"/access-mode");
+    Check(access.Headers.CacheControl?.NoStore==true &&
+        await access.Content.ReadFromJsonAsync<AccessMode>() is {TestAuthentication:true,AdminPasswordEnabled:true},
+        "Local access-mode explicitly reports test authentication, no-store");
+    Check((await client.PostAsJsonAsync(root+"/otp/request",new{mobile=firstMobile})).StatusCode==HttpStatusCode.Forbidden,
+        "Sandbox OTP still requires same-origin write header");
+    Check((await client.PostAsJsonAsync(root+"/admin/login",new{username=sandboxUsername,password=sandboxPassword})).StatusCode==HttpStatusCode.Forbidden,
+        "Sandbox password login still requires same-origin write header");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
+    var foreignHost=new HttpRequestMessage(HttpMethod.Post,root+"/otp/request");
+    foreignHost.Headers.Host="example.invalid";foreignHost.Content=JsonContent.Create(new{mobile=firstMobile});
+    Check((await client.SendAsync(foreignHost)).StatusCode==HttpStatusCode.Forbidden,"Sandbox rejects non-local HTTP host");
+    using var foreignOrigin=new HttpRequestMessage(HttpMethod.Post,root+"/otp/request");
+    foreignOrigin.Headers.Add("Origin","https://example.invalid");
+    foreignOrigin.Content=JsonContent.Create(new{mobile=firstMobile});
+    Check((await client.SendAsync(foreignOrigin)).StatusCode==HttpStatusCode.Forbidden,"Sandbox rejects foreign browser origin");
+    using var wrongPassword=await client.PostAsJsonAsync(root+"/admin/login",new{username=sandboxUsername,password="wrong"});
+    Check(wrongPassword.StatusCode==HttpStatusCode.Unauthorized,"Wrong admin password denied");
+    using var adminLogin=await client.PostAsJsonAsync(root+"/admin/login",new{username=sandboxUsername,password=sandboxPassword});
+    Check(adminLogin.IsSuccessStatusCode && await adminLogin.Content.ReadFromJsonAsync<SandboxIdentity>() is {Role:"admin"},
+        "Configured credentials sign in existing administrator");
+    var adminCookie=adminLogin.Headers.GetValues("Set-Cookie").Single();
+    Check(adminCookie.Contains("httponly",StringComparison.OrdinalIgnoreCase)&&adminCookie.Contains("secure",StringComparison.OrdinalIgnoreCase)&&
+        adminCookie.Contains("samesite=strict",StringComparison.OrdinalIgnoreCase),"Admin password login issues secure session cookie");
+    Check(await client.GetFromJsonAsync<Profile>(root+"/me") is {Role:"admin"},"Administrator server-side session authenticated");
+    Check((await client.PostAsync(root+"/logout",null)).IsSuccessStatusCode,"Admin logout");
+    Check((await client.GetAsync(root+"/me")).StatusCode==HttpStatusCode.Unauthorized,"Admin session revoked");
+
+    var firstChallenge=await IssueTestOtp(client,root,firstMobile);
+    Check((await client.PostAsJsonAsync(root+"/otp/request",new{mobile="+989000000090"})).StatusCode==HttpStatusCode.TooManyRequests,
+        "Identical canonical mobile is subject to resend cooldown");
+    Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=firstChallenge.TestCode,role="admin"})).StatusCode==HttpStatusCode.Forbidden,
+        "OTP can never self-register administrator in sandbox");
+    var wrongCode=firstChallenge.TestCode=="000000"?"000001":"000000";
+    Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=wrongCode,role="customer"})).StatusCode==HttpStatusCode.Unauthorized,
+        "Wrong test OTP still rejected");
+    var firstLogin=await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=firstChallenge.TestCode,role="customer"});
+    var firstAccount=await firstLogin.Content.ReadFromJsonAsync<SandboxIdentity>();
+    Check(firstLogin.IsSuccessStatusCode&&firstAccount is {Role:"customer"},"Verified new mobile creates customer and signs in");
+    Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=firstChallenge.TestCode,role="customer"})).StatusCode==HttpStatusCode.Unauthorized,
+        "Test OTP cannot be replayed");
+    var secondChallenge=await IssueTestOtp(client,root,secondMobile);
+    var secondLogin=await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=secondMobile,secondChallenge.ChallengeId,code=secondChallenge.TestCode,role="provider"});
+    var secondAccount=await secondLogin.Content.ReadFromJsonAsync<SandboxIdentity>();
+    Check(secondLogin.IsSuccessStatusCode&&secondAccount is {Role:"provider"}&&secondAccount.AccountId!=firstAccount!.AccountId,
+        "Distinct verified mobiles create distinct accounts");
+    Check(await client.GetFromJsonAsync<Profile>(root+"/me") is {Role:"provider"},"Provider server-side session authenticated");
+    await using var verifyDb=new OperationsDbContext(OperationsDbContext.Configure(new(),sandboxConnection).Options);
+    Check(await verifyDb.Accounts.CountAsync(a=>a.Mobile=="+989000000090"||a.Mobile=="+989000000091")==2,
+        "Real PostgreSQL stores exactly one account per mobile");
+    Check(!await verifyDb.AccountRoles.AnyAsync(r=> (r.AccountId==firstAccount!.AccountId||r.AccountId==secondAccount!.AccountId)&&r.Role=="admin"),
+        "Auto-registration never grants privileged role");
+    // Advance only this test host's injected clock beyond the resend cooldown. Same
+    // global account must be used even when another self-service role is requested.
+    sandboxClock.Advance(TimeSpan.FromSeconds(61));
+    var repeatedChallenge=await IssueTestOtp(client,root,"+989000000090");
+    var repeatedLogin=await client.PostAsJsonAsync(root+"/otp/verify",new{mobile="+989000000090",repeatedChallenge.ChallengeId,code=repeatedChallenge.TestCode,role="provider"});
+    var repeated=await repeatedLogin.Content.ReadFromJsonAsync<SandboxIdentity>();
+    Check(repeatedLogin.IsSuccessStatusCode&&repeated is {Role:"provider"}&&repeated.AccountId==firstAccount!.AccountId,
+        "Same canonical mobile preserves global account across approved self-service roles");
+    HttpStatusCode? limited=null;
+    for(var attempt=0;attempt<12;attempt++)
+    {
+        using var rejected=await client.PostAsJsonAsync(root+"/admin/login",new{username=sandboxUsername,password="wrong"});
+        if(rejected.StatusCode==HttpStatusCode.TooManyRequests){limited=rejected.StatusCode;break;}
+        Check(rejected.StatusCode==HttpStatusCode.Unauthorized,"Repeated incorrect admin credentials rejected");
+    }
+    Check(limited==HttpStatusCode.TooManyRequests,"Repeated password guesses are source rate limited");
+    Console.WriteLine("Isolated local sandbox authentication: actual OTP autofill, unique verified accounts, admin password session, role/security guards and no live shortcut passed.");
+}
+finally { await sandboxApp.StopAsync(); }
+
+static async Task<Challenge> IssueTestOtp(HttpClient client,string root,string mobile)
+{
+    using var response=await client.PostAsJsonAsync(root+"/otp/request",new{mobile});
+    Check(response.IsSuccessStatusCode&&response.Headers.CacheControl?.NoStore==true,"Test OTP issue succeeds without SMS, no-store");
+    var challenge=await response.Content.ReadFromJsonAsync<Challenge>();
+    Check(challenge?.TestCode is {Length:6} code&&code.All(char.IsAsciiDigit),"Actual six digit test OTP in response only");
+    return challenge!;
+}
+
+static void CheckRejected(Action action,string description)
+{
+    try { action(); }
+    catch(InvalidOperationException) { return; }
+    throw new InvalidOperationException(description);
+}
+
 static byte[] Raster(int width,int height,SKEncodedImageFormat format)
 {
     using var surface=SKSurface.Create(new SKImageInfo(width,height));
@@ -493,7 +663,15 @@ static void Check(bool condition, string description)
     if (!condition) throw new InvalidOperationException(description);
 }
 
-internal sealed record Challenge(Guid ChallengeId);
+internal sealed record Challenge(Guid ChallengeId,string? TestCode=null);
+internal sealed record AccessMode(bool TestAuthentication,bool AdminPasswordEnabled);
+internal sealed record SandboxIdentity(Guid AccountId,string Role);
+internal sealed class SandboxClock : TimeProvider
+{
+    private DateTimeOffset now=DateTimeOffset.UtcNow;
+    public override DateTimeOffset GetUtcNow()=>now;
+    public void Advance(TimeSpan by)=>now+=by;
+}
 internal sealed record Profile(string Role);
 internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false,string? MainCategoryName=null,bool IsMuted=false);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);

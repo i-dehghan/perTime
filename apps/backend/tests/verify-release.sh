@@ -19,17 +19,19 @@ identity="pertime_test_identity_$tag"
 operations="pertime_test_operations_$tag"
 auth="pertime_test_auth_$tag"
 empty="pertime_test_empty_$tag"
+sandbox_auth="pertime_sandbox_auth_$tag"
+acceptance="pertime_sandbox_acceptance_$tag"
 # PGPASSWORD already protects psql, while quoting semicolons and quotes for Npgsql.
 quoted_password=${PGPASSWORD//\"/\"\"}
 base="Host=127.0.0.1;Port=$PGPORT;Username=$PGUSER;Password=\"$quoted_password\""
-for database in "$identity" "$operations" "$auth" "$empty"; do createdb "$database"; done
+for database in "$identity" "$operations" "$auth" "$empty" "$sandbox_auth" "$acceptance"; do createdb "$database"; done
 # Databases are retained for audit/inspection; this never deletes or drops data.
 printf 'Disposable test databases: %s %s %s %s\n' "$identity" "$operations" "$auth" "$empty"
 dotnet restore --locked-mode -m:1
 dotnet build --no-restore -m:1
 ConnectionStrings__PerTime="$base;Database=$identity" dotnet run --no-build --project apps/backend/tests/PerTime.Identity.Checks -- --postgres
 PERTIME_OPERATIONS_TEST_CONNECTION="$base;Database=$operations" dotnet run --no-build --project apps/backend/tests/PerTime.Operations.Checks
-PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
+PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" PERTIME_AUTH_SANDBOX_TEST_CONNECTION="$base;Database=$sandbox_auth" dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
 (
   cd apps/web
   npm ci --no-audit --no-fund
@@ -143,6 +145,26 @@ for attempt in {1..30}; do
   sleep 1
 done
 test "$(curl -ks -o /dev/null -w '%{http_code}' "$url/health/ready")" = 503
-echo "Production readiness rejected sandbox database."
+test "$(curl -ks -o /dev/null -w '%{http_code}' "$url/api/v1/identity/access-mode")" = 503
+test "$(curl -ks -o /dev/null -w '%{http_code}' "$url/")" = 503
+echo "Production readiness and application access rejected sandbox database."
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+# Fresh, migrated, synthetic acceptance DB: no access to the prior test or production data.
+for migration in --migrate-identity --migrate-operations; do
+  ConnectionStrings__PerTime="$base;Database=$acceptance" ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development dotnet "$release_dir/PerTime.Api.dll" "$migration"
+done
+ASPNETCORE_ENVIRONMENT=Staging DOTNET_ENVIRONMENT=Staging bash infrastructure/check-synthetic-data.sh "$acceptance"
+export PERTIME_TEST_ADMIN_USERNAME="acceptance-admin-$tag"
+export PERTIME_TEST_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+PERTIME_ACCEPTANCE_HTTPS_PORT="${url##*:}" Identity__OtpKey="$(openssl rand -base64 32)" Identity__SandboxAdminUsername="$PERTIME_TEST_ADMIN_USERNAME" Identity__SandboxAdminPassword="$PERTIME_TEST_ADMIN_PASSWORD" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" bash infrastructure/run-local-acceptance.sh "$release_dir/PerTime.Api.dll" "$repo/apps/web/dist/admin/browser" "$acceptance" > "$scratch/host.log" 2>&1 & host_pid=$!
+for attempt in {1..30}; do
+  if curl -ksf "$url/health/ready" >/dev/null; then break; fi
+  kill -0 "$host_pid" 2>/dev/null || exit 1
+  sleep 1
+done
+curl -ksf "$url/health/ready" >/dev/null
+python3 apps/backend/tests/sandbox-auth-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
+unset PERTIME_TEST_ADMIN_USERNAME PERTIME_TEST_ADMIN_PASSWORD
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
 bash infrastructure/package-release.sh "$release_dir" "$repo/apps/web/dist/admin/browser" "$out/release-package"
 printf 'Full release regression passed. Synthetic screenshots and verified archive: %s\n' "$out"

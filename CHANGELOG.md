@@ -333,3 +333,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 48F — Private licensed-font build support
 - Provide an explicit, separate Angular build for authorized IranSans regular/bold WOFF or WOFF2 and the project-specific license notice. Exclude input files from Git and normal Docker/CI; cache the privately built fonts and notice offline.
 - Fail closed on missing or invalid font containers or missing license notice. The standard build retains the OFL fallback; no commercial font file is published.
+
+## Stage 33C / 48G / acceptance data — Owner-directed delivery changes
+- Prefer the approved self-hosted Vazirmatn and remove the splash-click gate; all three portal entry buttons open sign-in immediately.
+- Explicit isolated Staging/Development authentication issues the real six-digit challenge, autofills its code on the confirmation screen, and creates a unique canonical mobile account after confirmation. Separate password administrator uses externally configured credentials and the seeded admin identity, with production fail-closed checks.
+- Add a guarded, transactional synthetic PostgreSQL dataset for automotive, beauty and medical services, with actual consent, history, booking and working-hour records. No externally sent messages, real data or fabricated financial entries.
+- Package a local acceptance runner with the actual built product. No destructive migration or production release.

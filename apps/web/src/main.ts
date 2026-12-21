@@ -19,9 +19,9 @@ type ConnectionStatus = 'checking' | 'ready' | 'degraded' | 'unavailable';
     <main class="portal" dir="rtl">
       <section class="portal-hero"><img src="icons/pertime-192.png" alt="پرتایم" width="72" height="72"><div><p class="eyebrow">PerTime</p><h1>پرتایم</h1><p>مدیریت مراجعات دوره‌ای، زمان‌بندی و ارتباط با کسب‌وکارها</p></div></section>
       <section class="portal-panels" aria-label="انتخاب پنل">
-        <a routerLink="/customer" class="portal-card"><span class="portal-symbol customer"></span><h2>پنل مشتریان</h2><p>مدیریت خدمات، موعدها و نوبت‌های من</p><strong>ورود به پنل</strong></a>
-        <a routerLink="/provider" class="portal-card"><span class="portal-symbol provider"></span><h2>پنل کسب‌وکارها</h2><p>مدیریت مشتریان، خدمات و برنامه کاری</p><strong>ورود به پنل</strong></a>
-        <a routerLink="/admin" class="portal-card admin"><span class="portal-symbol manager"></span><h2>پنل مدیریت</h2><p>مدیریت سامانه، گزارش عملکرد و تنظیمات</p><strong>ورود به پنل</strong></a>
+        <a routerLink="/customer/login" class="portal-card"><span class="portal-symbol customer"></span><h2>پنل مشتریان</h2><p>مدیریت خدمات، موعدها و نوبت‌های من</p><strong>ورود به پنل</strong></a>
+        <a routerLink="/provider/login" class="portal-card"><span class="portal-symbol provider"></span><h2>پنل کسب‌وکارها</h2><p>مدیریت مشتریان، خدمات و برنامه کاری</p><strong>ورود به پنل</strong></a>
+        <a routerLink="/admin/login" class="portal-card admin"><span class="portal-symbol manager"></span><h2>پنل مدیریت</h2><p>مدیریت سامانه، گزارش عملکرد و تنظیمات</p><strong>ورود به پنل</strong></a>
       </section>
       <footer><span role="status">{{ messages[status()] }}</span><button type="button" (click)="checkConnection()" [disabled]="status() === 'checking'">بررسی اتصال</button></footer>
     </main>
@@ -61,9 +61,10 @@ class AppShell {}
 
 const routes: Routes = [
   { path: '', component: AdminShell, pathMatch: 'full', title: 'پرتایم | انتخاب پنل' },
+  ...(['customer', 'provider'] as const).map(role => ({path: role, redirectTo: role + '/login', pathMatch: 'full' as const})),
   ...(['customer', 'provider'] as const).flatMap((role) =>
-    (['splash', 'login', 'code'] as const).map((screen) => ({
-      path: screen === 'splash' ? role : `${role}/${screen}`,
+    (['login', 'code'] as const).map((screen) => ({
+      path: `${role}/${screen}`,
       data: { role, screen },
       title: role === 'customer' ? 'پرتایم مشتری' : 'پرتایم کسب‌وکار',
       loadComponent: () => import('./features/access/access-preview').then((module) => module.AccessPreview),

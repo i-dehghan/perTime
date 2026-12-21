@@ -1,49 +1,50 @@
-<main class="access" [class.provider]="role !== 'customer'" [class.splash]="screen === 'splash'">
+<main class="access" [class.provider]="role !== 'customer'">
   <img class="brand-background" [src]="background" alt="" aria-hidden="true">
 
-  @if (screen === 'splash') {
-    <a class="splash-link" [class.customer-splash]="role === 'customer'" [routerLink]="[...path, 'login']" aria-label="ورود به پرتایم">
-      @if (role !== 'customer') {
-        <img [src]="assets + 'provider-splash-logo.png'" width="148" height="192" alt="پرتایم">
-      } @else {
-        <img [src]="assets + 'customer-splash-mark.svg'" alt="">
-        <img [src]="assets + 'customer-splash-wordmark.svg'" alt="پرتایم">
-      }
-    </a>
-  }
-
   @if (screen === 'login') {
-    <form class="card" (submit)="goToCode($event)">
-      <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
-      <header>
-        <h1>{{registration() ? 'ثبت نام در پرتایم' : 'ورود به پرتایم'}}</h1>
-        <p>به پرتایم خوش آمدید. لطفاً شماره موبایل خود را وارد کنید.</p>
-      </header>
-      <div class="field">
-        <input id="phone" type="tel" autocomplete="tel" maxlength="24"
-          placeholder="شماره موبایل" aria-label="شماره موبایل" [formControl]="phone"
-          [attr.aria-invalid]="phone.touched && phone.invalid"
-          [attr.aria-describedby]="phone.touched && phone.invalid ? 'phone-error' : null">
-        @if (phone.touched && phone.invalid) {
-          <p id="phone-error" class="field-error">شماره موبایل را بررسی کنید.</p>
+    @if (modeLoading()) {
+      <section class="card"><img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt=""><p role="status">در حال بررسی ورود…</p></section>
+    } @else if (!mode()) {
+      <section class="card"><p role="alert">{{error()}}</p><button class="primary" type="button" (click)="loadMode()">تلاش مجدد</button></section>
+    } @else if (role === 'admin' && mode()?.adminPasswordEnabled) {
+      <form class="card" (submit)="adminSignIn($event)">
+        <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
+        <header><h1>ورود به پنل مدیریت</h1><p>نام کاربری و رمز عبور مدیر را وارد کنید.</p></header>
+        <div class="field"><label for="username">نام کاربری</label><input id="username" type="text" autocomplete="username" maxlength="128" [formControl]="username" dir="ltr"></div>
+        <div class="field"><label for="password">رمز عبور</label><input id="password" type="password" autocomplete="current-password" maxlength="256" [formControl]="password" dir="ltr"></div>
+        <button class="primary" type="submit" [disabled]="username.invalid || password.invalid || busy()">ورود</button>
+        @if (error()) { <p role="alert">{{error()}}</p> }
+      </form>
+    } @else if (role === 'admin' && mode()?.testAuthentication) {
+      <section class="card"><h1>ورود مدیر</h1><p role="alert">ورود مدیر هنوز پیکربندی نشده است.</p></section>
+    } @else {
+      <form class="card" (submit)="goToCode($event)">
+        <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
+        <header>
+          <h1>{{registration() ? 'ثبت نام در پرتایم' : 'ورود به پرتایم'}}</h1>
+          <p>به پرتایم خوش آمدید. لطفاً شماره موبایل خود را وارد کنید.</p>
+        </header>
+        <div class="field">
+          <input id="phone" type="tel" autocomplete="tel" maxlength="24"
+            placeholder="شماره موبایل" aria-label="شماره موبایل" [formControl]="phone"
+            [attr.aria-invalid]="phone.touched && phone.invalid"
+            [attr.aria-describedby]="phone.touched && phone.invalid ? 'phone-error' : null">
+          @if (phone.touched && phone.invalid) {
+            <p id="phone-error" class="field-error">شماره موبایل را بررسی کنید.</p>
+          }
+        </div>
+        @if (registration()) {
+          <div class="field"><input type="text" autocomplete="name" maxlength="120" placeholder="نام و نام خانوادگی" aria-label="نام و نام خانوادگی" [formControl]="displayName"></div>
+          <p>{{role==='customer'?'با تأیید شماره موبایل، حساب مشتری ایجاد می‌شود؛ ارتباط با کسب‌وکارها جداگانه تأیید خواهد شد.':'با تأیید شماره موبایل، حساب خدمات‌دهنده ایجاد می‌شود و می‌توانید کسب‌وکار خود را ثبت کنید.'}}</p>
         }
-      </div>
-      @if (registration()) {
-        <div class="field"><input type="text" autocomplete="name" maxlength="120" placeholder="نام و نام خانوادگی" aria-label="نام و نام خانوادگی" [formControl]="displayName"></div>
-        <p>{{role==='customer'?'با تأیید شماره موبایل، حساب مشتری ایجاد می‌شود؛ ارتباط با کسب‌وکارها جداگانه تأیید خواهد شد.':'با تأیید شماره موبایل، حساب خدمات‌دهنده ایجاد می‌شود و می‌توانید کسب‌وکار خود را ثبت کنید.'}}</p>
-      }
-      @if (demoReady()) {
-        <p>ورود محلی توسعه؛ سرویس احراز هویت سازمانی هنوز فعال نشده است.</p>
-        <button class="primary" type="button" [disabled]="demoBusy()" (click)="demoLogin()">ورود به محیط توسعه</button>
-
-      } @else {
-        <button class="primary" type="submit" [disabled]="phone.invalid || demoBusy() || (registration() && !displayName.value.trim())">دریافت کد ورود</button>
-        @if (role !== 'admin') {
-          <button type="button" class="resend" [disabled]="demoBusy()" (click)="toggleRegistration()">{{registration() ? 'قبلاً حساب دارم' : (role==='customer'?'ایجاد حساب مشتری':'ایجاد حساب خدمات‌دهنده')}}</button>
+        @if (mode()?.testAuthentication) { <p>کد ورود در این محیط به صورت خودکار در صفحه بعد وارد می‌شود.</p> }
+        <button class="primary" type="submit" [disabled]="phone.invalid || busy() || (registration() && !displayName.value.trim())">دریافت کد ورود</button>
+        @if (role !== 'admin' && !mode()?.testAuthentication) {
+          <button type="button" class="resend" [disabled]="busy()" (click)="toggleRegistration()">{{registration() ? 'قبلاً حساب دارم' : (role==='customer'?'ایجاد حساب مشتری':'ایجاد حساب خدمات‌دهنده')}}</button>
         }
-      }
-      @if (demoError()) { <p role="alert">{{demoError()}}</p> }
-    </form>
+        @if (error()) { <p role="alert">{{error()}}</p> }
+      </form>
+    }
   }
 
   @if (screen === 'code') {
@@ -69,21 +70,21 @@
           }
         </span>
       </div>
-      <button class="primary" type="submit" [disabled]="code().length !== codeLength || demoBusy()">تأیید</button>
+      <button class="primary" type="submit" [disabled]="code().length !== codeLength || busy()">تأیید</button>
       <div class="code-help">
         <p class="change-phone">
           کد فعال‌سازی دریافت نکرده‌اید؟
           @if (remainingSeconds() > 0) {
             <span dir="ltr">{{ countdown() }}</span>
           } @else {
-            <button type="button" class="resend" [disabled]="demoBusy()" (click)="resendPreviewCode()">ارسال دوباره</button>
+            <button type="button" class="resend" [disabled]="busy()" (click)="resendPreviewCode()">ارسال دوباره</button>
           }
         </p>
         <p class="change-phone">می‌خواهید شماره را تغییر دهید؟
           <a [routerLink]="[...path, 'login']" [state]="{ phone: visiblePhone }">تغییر شماره موبایل</a>
         </p>
       </div>
-      @if (demoError()) { <p role="alert">{{demoError()}}</p> }
+      @if (error()) { <p role="alert">{{error()}}</p> }
       @switch (confirmation()) {
         @case ('matched') {
           <p role="status">ورود انجام شد.</p>

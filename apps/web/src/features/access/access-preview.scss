@@ -27,10 +27,6 @@
   background: #161e32;
 }
 
-.access.splash:not(.provider) {
-  background: #12b2b3;
-}
-
 .brand-background {
   position: absolute;
   z-index: -1;
@@ -51,33 +47,6 @@
 }
 
 
-.splash-link {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-}
-
-.customer-splash {
-  position: relative;
-  width: 145px;
-  height: 189px;
-}
-
-.customer-splash img {
-  position: absolute;
-}
-
-.customer-splash img:first-child {
-  left: 7.98%;
-  top: 6.68%;
-}
-
-.customer-splash img:last-child {
-  left: 23.7%;
-  top: 77.08%;
-}
-
-.splash-link img,
 .mark {
   display: block;
 }
@@ -242,4 +211,11 @@
 
 .provider .change-phone span {
   color: #1c263e;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
 }

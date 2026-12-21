@@ -170,3 +170,24 @@ test('admin CSV user input cannot start a spreadsheet formula after whitespace o
   assert.equal(safeCsvCell('متن\nسطر دوم'),'"متن\nسطر دوم"');
   assert.equal(safeCsvCell(null),'""');
 });
+
+test('portal skips the splash and only exposes server-authorized test sign-in', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  const page=await readFile(new URL('../src/features/access/access-preview.html',import.meta.url),'utf8');
+  const source=await readFile(new URL('../src/features/access/access-preview.ts',import.meta.url),'utf8');
+  const api=await readFile(new URL('../src/features/access/identity-api.ts',import.meta.url),'utf8');
+  const styles=await readFile(new URL('../src/styles.scss',import.meta.url),'utf8');
+  assert.match(main,/routerLink="\/customer\/login"/);
+  assert.match(main,/routerLink="\/provider\/login"/);
+  assert.match(main,/routerLink="\/admin\/login"/);
+  assert.doesNotMatch(main,/screen === 'splash'|\['splash'/);
+  assert.match(page,/mode\(\)\?\.adminPasswordEnabled/);
+  assert.match(page,/type="password"/);
+  assert.doesNotMatch(page,/ورود به محیط توسعه/);
+  assert.match(source,/pending.testCode \?\? ''/);
+  assert.match(api,/\/access-mode/);
+  assert.match(api,/\/admin\/login/);
+  assert.doesNotMatch(api,/localStorage\.|sessionStorage\./);
+  assert.match(styles,/--pertime-font-family: 'Vazirmatn', Tahoma, sans-serif;/);
+});

@@ -27,6 +27,7 @@ public static class AccountAuthentication
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy("otp-request", context => SourceLimit(context, 10));
             options.AddPolicy("otp-verify", context => SourceLimit(context, 30));
+            options.AddPolicy("sandbox-admin-login", context => SourceLimit(context, 10));
             options.AddPolicy("check-in", context => SourceLimit(context, 30));
         });
         var otpEnabled=configuration.GetValue<bool>("Kavenegar:OtpEnabled");
@@ -148,7 +149,8 @@ internal sealed class SessionAuthenticationHandler(
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!Request.IsHttps || !Request.Cookies.TryGetValue(AccountAuthentication.Cookie, out var token))
+        if (!Request.IsHttps || !Request.Cookies.TryGetValue(AccountAuthentication.Cookie, out var token) ||
+            (Context.RequestServices.GetService<SandboxAuthentication>() is not null && !SandboxAuthentication.IsLocalRequest(Context)))
             return AuthenticateResult.NoResult();
         var sessions = Context.RequestServices.GetService<AccountSessions>();
         if (sessions is null) return AuthenticateResult.NoResult();

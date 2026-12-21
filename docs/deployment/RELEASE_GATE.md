@@ -1,6 +1,6 @@
 # PerTime release 1.0 go/no-go checklist — 2026-12-21
 
-**Technical package:** 1.0.0-beta.11; branch `feature/phase-zero-integration`.
+**Technical package:** 1.0.0-beta.12; branch `feature/phase-zero-integration`.
 An independently validated candidate is available, not an official published
 production version. Version control is the authoritative implementation; CI
 status and checksums must be verified for the exact candidate commit.
@@ -11,8 +11,8 @@ status and checksums must be verified for the exact candidate commit.
 | Recurring due/reminders/capacity/schedule | Implemented and exercised | Actual PostgreSQL integrity, concurrency, 125-obligation worker paging, one-shot capacity alerts. |
 | Verified-only wallet and payment core | Implemented and exercised | Fake verifier tests exact currency/amount/authority, atomic wallet/paid-subscription settlement and idempotency. Owner-approved isolated test gateway success/failure and verified wallet/subscription settlement implemented; actual merchant gateway selection, credentials and provider-specific callback/verification still required. |
 | Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Administrator-configured audited tariff implemented; real sender/template, approved single-message tariff, cutover, positive local-ID reconciliation is implemented and fake-tested; verified account-specific billing and authorized live query/delivery test missing. No real SMS or charge. |
-| Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. |
-| Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons, owner-provided covers use server-normalized scoped images; complete all-frame visual review and licensed IranSans webfont remain. No direct customer-business chat as requested. |
+| Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. Isolated local Staging acceptance supports actual server-generated OTP autofill, unique synthetic accounts and configured administrator password; none available in Production. |
+| Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons, owner-provided covers use server-normalized scoped images; owner-approved self-hosted Vazirmatn; complete all-frame visual review remains. No direct customer-business chat as requested. |
 | Security | Production package isolates local SQLite, verified secret scan, no private API cache | Local-only SQLite upgrade optional/pending; production-specific security acceptance and credential rotation/storage required. No real-data testing. |
 | PWA | Installed shell/worker behavior tested with Chromium | Native Android/iOS device installation and camera, actual device acceptance not executed. Flutter paused by request. |
 | Infrastructure and recovery | Docker/CI and actual backup/restore proven with synthetic data | Release stack loopback-only by default; production TLS, server, secrets, database/storage encryption, monitoring destination, retention, RPO/RTO and restore plan must be approved and configured. |
@@ -29,7 +29,7 @@ status and checksums must be verified for the exact candidate commit.
 3. Owner confirms target production environment, HTTPS/domain/certificate,
    protected PostgreSQL credentials, external monitoring+backup policy, and
    the existing OTP-verified account for first administrator provisioning.
-4. Sign off on remaining Figma frames/licensed font and target physical-device
+4. Sign off on remaining Figma frames and target physical-device
    tests; agree real traffic/load targets and security review. Re-run the exact
    candidate's CI, migrations on authorized staging data, restore drill and
    acceptance, then obtain explicit publication approval.

@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.11 — Technical release candidate
+# PerTime 1.0.0-beta.12 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -51,7 +51,7 @@ development or CI. The regression uses only synthetic fixture accounts.
 
 ## Optional licensed IranSans typography
 
-The default archive contains the OFL fallback, not proprietary font files.
+Vazirmatn is the owner-approved standard font. The default archive contains it, not proprietary font files.
 With an appropriate IranSans webfont license for PerTime, create the private
 directory `apps/web/.licensed-fonts/` outside version control. Supply original,
 authorized regular and bold files as `regular.woff2` and `bold.woff2` (either may
@@ -65,4 +65,50 @@ and bold across all panels, and the PWA caches the local fonts and notice.
 Do not upload this private build to public GitHub or public CI artifacts.
 Validate the authorized output separately before deploying and use it only
 within the scope of the license. The default `npm run build` and Docker build
-continue to use the free fallback without these files.
+continue to use the owner-approved Vazirmatn without these files.
+
+
+## Local acceptance with populated sample accounts
+
+The owner requested a populated PostgreSQL environment before SMS provisioning:
+each valid mobile number is its own account, the generated six-digit code
+prefills the verification screen and still requires explicit confirmation,
+and the administrator signs in with an operator-configured username/password.
+These shortcuts never run in Production, over public hosts, against a real
+database or with external SMS enabled. The normal production OTP remains
+unchanged. A distinct loopback, disposable database is required and the app
+uses its actual production-shaped APIs and data model.
+
+After extracting the beta package, provision a dedicated local PostgreSQL
+server, .NET 10 runtime and local HTTPS PFX certificate. Set these environment
+variables privately (never paste actual passwords into source control):
+
+```sh
+export PERTIME_ALLOW_DISPOSABLE_DATABASES=1
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=pertime
+# Set PGPASSWORD securely.
+export Identity__OtpKey="$(openssl rand -base64 32)"
+export Identity__SandboxAdminUsername=iman
+# Set Identity__SandboxAdminPassword to the owner-specified password securely,
+# or omit it and enter it at the private terminal prompt.
+# Set ASPNETCORE_Kestrel__Certificates__Default__Path and
+# ASPNETCORE_Kestrel__Certificates__Default__Password securely.
+bash run-local-acceptance.sh ./PerTime.Api.dll ./web pertime_sandbox_delivery
+```
+
+Open https://127.0.0.1:8443 (trust the local certificate on the test device).
+The runner creates only the named isolated sandbox DB if absent, applies both
+non-destructive migration histories, idempotently inserts sample records, and
+starts the actual compiled app in Staging. It enables the isolated test payment
+gateway, not a real merchant processor. No real messages are sent. Existing
+synthetic records are preserved on rerun. Set the same OTP key for subsequent
+runs when appropriate.
+
+Sample customer: `09000001001` (six consent-scoped businesses).
+Sample business owners: `09000002001` auto repair, `09000002002` oil service,
+`09000002003` barber, `09000002004` salon,
+`09000002005` dental and `09000002006` physiotherapy.
+The sample administrator is a separate pre-seeded account, not an automatically
+granted role; the operator sets its username/password externally. A new customer
+or provider number creates a distinct account with no inherited relationships.
+No real customer information, tariff or plan price is invented.

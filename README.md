@@ -73,7 +73,7 @@ Run the independent HTTPS authentication regression suite against a fresh dispos
 loopback database named `pertime_test_*`:
 
 ```sh
-# Set PERTIME_AUTH_TEST_CONNECTION securely in your environment.
+# Set PERTIME_AUTH_TEST_CONNECTION and a separate PERTIME_AUTH_SANDBOX_TEST_CONNECTION (pertime_sandbox_* loopback DB) securely.
 dotnet run --no-build --project apps/backend/tests/PerTime.Authentication.Checks
 ```
 
@@ -135,3 +135,11 @@ published and no production environment is deployed automatically.
 
 The current technical candidate and outstanding go/no-go items are documented in
 [release checklist](docs/deployment/RELEASE_GATE.md).
+
+
+## Local populated product acceptance
+
+For the owner-requested self-contained PostgreSQL acceptance setup, see
+[the beta package instructions](docs/deployment/BETA_PACKAGE.md).
+Use only a dedicated loopback `pertime_sandbox_*` database. The regular
+production login remains OTP-based and no test credential is embedded.

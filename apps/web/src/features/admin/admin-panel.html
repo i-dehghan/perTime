@@ -9,7 +9,7 @@
 @if(error()){<p role="alert" class="alert">{{error()}}</p>}
 @if(notice()){<p role="status" class="notice">{{notice()}}</p>}
 @if(busy()){<p role="status">در حال دریافت اطلاعات…</p>}
-@if(state()==='login'){<section class="card"><h2>ورود مدیر</h2>@if(production()){<a class="primary" routerLink="/admin/login">ورود با شماره موبایل</a>}@else{<p>ورود محلی توسعه</p><button class="primary" type="button" (click)="login()" [disabled]="busy()">ورود به پنل مدیریت</button>}</section>}
+@if(state()==='login'){<section class="card"><h2>ورود مدیر</h2><a class="primary" routerLink="/admin/login">ورود به پنل مدیریت</a></section>}
 @else if(state()==='error'){@if(verified()){<button class="secondary" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}<button class="secondary" type="button" (click)="load()" [disabled]="busy()">تلاش مجدد</button>}
 @else if(state()==='ready'){
 @if(key==='support'){@if(production()){<pertime-support-panel [explicitRole]="'admin'" [embedded]="true"/>}@else{<p>پشتیبانی مرکزی به PostgreSQL نیاز دارد.</p>}}@else if(key==='wallets'){@if(production()){<pertime-wallet-panel [role]="'admin'" [embedded]="true"/>}@else{<p>کیف پول پیامکی به PostgreSQL نیاز دارد.</p>}}@else if(key==='subscriptions'){@if(production()){<pertime-subscription-panel [role]="'admin'" [embedded]="true"/>}@else{<p>مدیریت اشتراک به پایگاه داده PostgreSQL نیاز دارد.</p>}}@else if(key==='dashboard' && summary();as s){

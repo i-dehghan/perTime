@@ -24,8 +24,11 @@ with sync_playwright() as pw:
     def goto(path): page.goto(URL+path,wait_until='domcontentloaded')
     def check_layout(): assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),(page.url,page.evaluate('document.documentElement.scrollWidth'))
     def login(role):
-        goto(role+'/login')
-        page.get_by_role('button',name='ورود به محیط توسعه').click()
+        # Legacy local workspace fixture setup is not a product sign-in journey.
+        response=ctx.request.post('http://127.0.0.1:5080/api/v1/workspace/login/'+role,
+                                  headers={'X-PerTime-Workspace':'1'}, data={})
+        assert response.ok
+        goto(role+'/home')
         expect(page).to_have_url(URL+role+'/home')
     goto('')
     expect(page.locator('.portal-card')).to_have_count(3)

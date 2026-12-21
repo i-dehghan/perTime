@@ -49,6 +49,7 @@ if (migrateIdentity)
     await database.Database.MigrateAsync();
     return;
 }
+var sandboxAuthentication=SandboxAuthentication.Configure(builder.Configuration,builder.Environment);
 if (builder.Configuration.GetValue<bool>("Workspace:Enabled") || builder.Configuration.GetValue<bool>("Demo:Enabled"))
 {
 #if LOCAL_WORKSPACE
@@ -65,13 +66,30 @@ if(builder.Configuration.GetConnectionString("PerTime") is {Length:>0} operation
     builder.Services.AddDbContext<OperationsDbContext>(options=>options.UseNpgsql(operationsConnection,npgsql=>npgsql.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory")));
 var sandboxPayments=SandboxPaymentConfiguration.Enabled(builder.Configuration,builder.Environment);
 if(sandboxPayments)builder.Services.AddScoped<SandboxPayments>();
+if(sandboxAuthentication is not null)builder.Services.AddSingleton(sandboxAuthentication);
 builder.Services.AddAccountAuthentication(builder.Configuration);
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<PostgresReadinessCheck>("postgres", timeout: TimeSpan.FromSeconds(5));
 
 var app = builder.Build();
+var productionSandboxDatabase=app.Environment.IsProduction() &&
+    SandboxAuthentication.IsDedicatedDatabase(app.Configuration.GetConnectionString("PerTime"));
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if(productionSandboxDatabase)
+{
+    // Keep diagnostics reachable but never serve data or product pages from a
+    // dedicated sandbox database, even if a deployment ignores readiness.
+    app.Use(async (context,next)=>{
+        if(!context.Request.Path.StartsWithSegments("/health"))
+        {
+            context.Response.Headers.CacheControl="no-store";
+            context.Response.StatusCode=503;
+            return;
+        }
+        await next();
+    });
+}
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api/v1/identity") ||
@@ -153,6 +171,8 @@ internal sealed class PostgresReadinessCheck(IConfiguration configuration,IWebHo
 
         try
         {
+            if(environment.IsProduction() && SandboxAuthentication.IsDedicatedDatabase(connectionString))
+                return HealthCheckResult.Unhealthy();
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
             await using var command = new NpgsqlCommand("SELECT 1", connection);
@@ -167,7 +187,8 @@ internal sealed class PostgresReadinessCheck(IConfiguration configuration,IWebHo
                    (await operations.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
                     return HealthCheckResult.Unhealthy();
                 // An isolated sandbox database must never become a ready live system.
-                if(await operations.SandboxGatewayTransactions.AnyAsync(cancellationToken))
+                if(await operations.SandboxGatewayTransactions.AnyAsync(cancellationToken) ||
+                   await operations.Accounts.AnyAsync(a=>a.Id==SandboxAuthentication.SampleAdminMarker,cancellationToken))
                     return HealthCheckResult.Unhealthy();
             }
             return HealthCheckResult.Healthy();

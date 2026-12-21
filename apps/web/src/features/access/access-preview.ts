@@ -1,13 +1,12 @@
-import { IdentityApi, AccountRole } from './identity-api';
+import { IdentityApi, AccountRole, AccessMode } from './identity-api';
 import { HttpErrorResponse } from '@angular/common/http';
-import { WorkspaceApi } from '../live/workspace-api';
 import { Location } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 type Role = AccountRole;
-type Screen = 'splash' | 'login' | 'code';
+type Screen = 'login' | 'code';
 
 const assets = '/figma/';
 const codeLength = 6;
@@ -29,11 +28,11 @@ function normalizeDigits(value: string): string {
   styleUrl: './access-preview.scss',
 })
 export class AccessPreview {
-  private readonly api = inject(WorkspaceApi);
   private readonly identity = inject(IdentityApi);
-  protected readonly demoReady = signal(false);
-  protected readonly demoBusy = signal(false);
-  protected readonly demoError = signal('');
+  protected readonly mode = signal<AccessMode | null>(null);
+  protected readonly modeLoading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -63,47 +62,61 @@ export class AccessPreview {
       ) ? null : { mobile: true },
     ],
   });
+  protected readonly username = new FormControl('', {nonNullable: true, validators:[Validators.required, Validators.maxLength(128)]});
+  protected readonly password = new FormControl('', {nonNullable: true, validators:[Validators.required, Validators.maxLength(256)]});
   protected readonly registration = signal(false);
   protected readonly displayName = new FormControl('', {nonNullable: true, validators: [Validators.required, Validators.maxLength(120)]});
   protected toggleRegistration(): void {
     this.registration.update(value => !value);
-    this.demoError.set('');
+    this.error.set('');
   }
   protected readonly visiblePhone = this.identity.pending?.role === this.role ? this.identity.pending.mobile : this.phone.value;
 
   constructor() {
-    if (this.screen === 'login') void this.api.status().then(status => this.demoReady.set(status.workspace === true)).catch(() => this.demoReady.set(false));
+    if (this.screen === 'login') void this.loadMode();
 
     if (this.screen === 'code') {
       if (!this.identity.pending || this.identity.pending.role !== this.role) {
         void this.router.navigate(['/', this.role, 'login'], {replaceUrl: true});
       } else {
+        this.code.set(this.identity.pending.testCode ?? '');
         this.startCountdown();
       }
     }
-    this.destroyRef.onDestroy(() => clearInterval(this.resendTimer));
+    this.destroyRef.onDestroy(() => { clearInterval(this.resendTimer); this.password.reset(); });
   }
 
-  protected async demoLogin(): Promise<void> {
-    if (!this.demoReady() || this.demoBusy()) return;
-    this.demoBusy.set(true);
-    this.demoError.set('');
+  protected async loadMode(): Promise<void> {
+    this.modeLoading.set(true); this.error.set('');
     try {
-      await this.api.post('/login/' + this.role, {});
-      const session = await this.api.get<{role: string}>('/me');
-      if (session.role !== this.role) throw new Error('Role mismatch');
-      await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home']);
+      const mode = await this.identity.accessMode();
+      if (this.destroyRef.destroyed) return;
+      this.mode.set(mode);
     } catch {
-      this.demoError.set('ورود ناموفق بود. دوباره تلاش کنید.');
-    } finally {
-      this.demoBusy.set(false);
-    }
+      this.error.set('ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کنید.');
+    } finally { this.modeLoading.set(false); }
+  }
+
+  protected async adminSignIn(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (this.role !== 'admin' || !this.mode()?.adminPasswordEnabled || this.username.invalid || this.password.invalid || this.busy()) return;
+    this.busy.set(true); this.error.set('');
+    const password = this.password.value;
+    this.password.reset();
+    try {
+      await this.identity.signInAdmin(this.username.value.trim(), password);
+      const me = await this.identity.me();
+      if (me.role !== 'admin') throw new Error('Role mismatch.');
+      await this.router.navigate(['/admin']);
+    } catch (error) {
+      this.error.set(error instanceof HttpErrorResponse && error.status === 401
+        ? 'نام کاربری یا رمز عبور صحیح نیست.' : this.errorMessage(error));
+    } finally { this.busy.set(false); }
   }
 
   protected get background(): string {
     if (this.role !== 'customer') return assets + 'logo-mark.png';
     return assets + {
-      splash: 'customer-splash-background.svg',
       login: 'customer-login-background.svg',
       code: 'customer-code-background.svg',
     }[this.screen];
@@ -111,14 +124,14 @@ export class AccessPreview {
 
   protected async goToCode(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (this.phone.invalid || this.demoBusy() || (this.registration() && !this.displayName.value.trim())) return;
-    this.demoBusy.set(true); this.demoError.set('');
+    if (!this.mode() || this.phone.invalid || this.busy() || (this.registration() && !this.displayName.value.trim())) return;
+    this.busy.set(true); this.error.set('');
     try {
       await this.identity.request(normalizeDigits(this.phone.value), this.role, this.registration() ? this.displayName.value.trim() : undefined);
       await this.router.navigate(['/', this.role, 'code']);
     } catch (error) {
-      this.demoError.set(this.errorMessage(error));
-    } finally { this.demoBusy.set(false); }
+      this.error.set(this.errorMessage(error));
+    } finally { this.busy.set(false); }
   }
   protected onCodeInput(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -130,8 +143,8 @@ export class AccessPreview {
 
   protected async previewConfirmation(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (this.code().length !== codeLength || this.demoBusy()) return;
-    this.demoBusy.set(true); this.demoError.set(''); this.confirmation.set(null);
+    if (this.code().length !== codeLength || this.busy()) return;
+    this.busy.set(true); this.error.set(''); this.confirmation.set(null);
     try {
       await this.identity.verify(this.code(), this.role);
       const me = await this.identity.me();
@@ -140,18 +153,18 @@ export class AccessPreview {
       await this.router.navigate(this.role === 'admin' ? ['/admin'] : ['/', this.role, 'home']);
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) this.confirmation.set('mismatch');
-      else this.demoError.set(this.errorMessage(error));
-    } finally { this.demoBusy.set(false); }
+      else this.error.set(this.errorMessage(error));
+    } finally { this.busy.set(false); }
   }
 
   protected async resendPreviewCode(): Promise<void> {
-    if (this.remainingSeconds() > 0 || this.demoBusy() || !this.identity.pending) return;
-    this.demoBusy.set(true); this.demoError.set(''); this.confirmation.set(null);
+    if (this.remainingSeconds() > 0 || this.busy() || !this.identity.pending) return;
+    this.busy.set(true); this.error.set(''); this.confirmation.set(null);
     try {
       await this.identity.request(this.identity.pending.mobile, this.role, this.identity.pending.displayName);
-      this.code.set(''); this.startCountdown();
-    } catch (error) { this.demoError.set(this.errorMessage(error)); }
-    finally { this.demoBusy.set(false); }
+      this.code.set(this.identity.pending?.testCode ?? ''); this.startCountdown();
+    } catch (error) { this.error.set(this.errorMessage(error)); }
+    finally { this.busy.set(false); }
   }
 
   private startCountdown(): void {

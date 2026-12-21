@@ -12,8 +12,11 @@ with sync_playwright() as pw:
     ctx=browser.new_context(viewport={'width':1440,'height':1000},locale='fa-IR',timezone_id='Asia/Tehran')
     page=ctx.new_page()
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+    # Legacy local workspace fixture setup is separate from product sign-in.
+    response=ctx.request.post('http://127.0.0.1:5080/api/v1/workspace/login/admin',
+                              headers={'X-PerTime-Workspace':'1'},data={})
+    assert response.ok
     page.goto('http://127.0.0.1:5080/#/admin')
-    page.get_by_role('button',name='ورود به پنل مدیریت').click()
     expect(page.locator('.metric')).to_have_count(4)
     expect(page.locator('h1')).to_have_text('داشبورد')
     page.evaluate('document.fonts.ready')

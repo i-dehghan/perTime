@@ -29,16 +29,9 @@ https://www.nuget.org/packages/SkiaSharp/4.159.0.
 
 
 ## Persian typography
-The owner selected IranSans. Its licensed webfont files have not been supplied;
-we do not redistribute unlicensed IranSans. The CSS prefers an installed
-IranSansX/IranSans and bundles the pinned Vazirmatn 33.0.3 variable font as the
-temporary local/offline fallback (SIL Open Font License 1.1). The built app
-includes the original OFL.txt at `fonts/vazirmatn/OFL.txt`. Source:
-https://github.com/rastikerdar/vazirmatn.
-
-The owner-provided hamid80386/iran-sans source includes IranSans v3 WOFF
-with a FontIran all-rights-reserved notice. Its two Iranian Sans TTFs are a
-different face with incomplete Arabic-glyph license metadata. None of those
-binaries are included or redistributed. A private licensed-font configuration
-can build regular/bold WOFF or WOFF2 assets with the project's FontLicense.txt;
-the default public CI build remains free of commercial font binaries.
+The owner approved Vazirmatn as PerTime's standard Persian typeface on
+2026-12-21. The product self-hosts the pinned Vazirmatn 33.0.3 variable font
+(SIL Open Font License 1.1); the original notice is packaged at
+`fonts/vazirmatn/OFL.txt`. Source: https://github.com/rastikerdar/vazirmatn.
+The optional private licensed-font tooling is not enabled by default and no
+commercial IranSans font binary is included or required.

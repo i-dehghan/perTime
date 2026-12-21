@@ -17,6 +17,14 @@ public static class IdentityEndpoints
         });
         group.MapPost("/mobile-format", ValidateMobileFormat)
             .WithSummary("Validate the syntax of an Iranian mobile number");
+        var sandbox = app.Services.GetService<SandboxAuthentication>();
+        group.MapGet("/access-mode", (HttpContext context) =>
+        {
+            var enabled = sandbox is not null && SandboxAuthentication.IsLocalRequest(context);
+            return Results.Ok(new { testAuthentication = enabled, adminPasswordEnabled = enabled && sandbox!.AdminPasswordEnabled });
+        });
+        if (sandbox?.AdminPasswordEnabled == true)
+            group.MapPost("/admin/login", LoginSandboxAdmin).RequireRateLimiting("sandbox-admin-login");
         group.MapPost("/otp/request", RequestOtp).RequireRateLimiting("otp-request");
         group.MapPost("/otp/verify", VerifyOtp).RequireRateLimiting("otp-verify");
         group.MapPost("/customer/register", (RegisterCustomerRequest request,HttpContext context,CancellationToken ct)=>RegisterAccount(request,context,false,ct)).RequireRateLimiting("otp-verify");
@@ -52,6 +60,17 @@ public static class IdentityEndpoints
         if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
         if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile)) return Results.BadRequest();
         var challenges = context.RequestServices.GetService<IOtpChallenges>();
+        var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
+        if (sandbox is not null)
+        {
+            // Use the ordinary durable, rate-limited challenge; no external delivery or
+            // alternative verification secret. No OTP code is ever serialized in live mode.
+            if (!SandboxAuthentication.IsLocalRequest(context)) return Results.StatusCode(403);
+            if (challenges is null) return Results.StatusCode(503);
+            var pending = await challenges.TryIssueAsync(mobile, ct);
+            return pending is null ? Results.StatusCode(429) :
+                Results.Ok(new { challengeId = pending.ChallengeId, resendSeconds = 60, expiresSeconds = 300, testCode = pending.Code });
+        }
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
         if (challenges is null || delivery is null) return Results.StatusCode(503);
         // All syntactically valid destinations take the same path; account existence is not disclosed.
@@ -68,15 +87,33 @@ public static class IdentityEndpoints
             request.Role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
         var challenges = context.RequestServices.GetService<IOtpChallenges>();
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
+        var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
         var sessions = context.RequestServices.GetService<AccountSessions>();
         var db = context.RequestServices.GetService<OperationsDbContext>();
-        if (challenges is null || delivery is null || sessions is null || db is null) return Results.StatusCode(503);
+        var accounts = context.RequestServices.GetService<CustomerAccounts>();
+        if (sandbox is not null && (!SandboxAuthentication.IsLocalRequest(context) || request.Role == "admin"))
+            return Results.StatusCode(403);
+        if (challenges is null || sessions is null || db is null ||
+            (sandbox is null ? delivery is null : accounts is null)) return Results.StatusCode(503);
 
         if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
             return Results.Unauthorized();
-        // OTP confirms possession only. Never register or grant a requested role during sign-in.
-        var accountId = await db.Accounts.AsNoTracking().Where(a => a.Mobile == mobile.CanonicalValue)
-            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
+        Guid? accountId;
+        if (sandbox is not null)
+        {
+            // Local acceptance tests create a unique global account for each verified
+            // mobile. Existing profiles are preserved, and only self-service roles may be granted.
+            const string testName = "کاربر پرتایم";
+            accountId = request.Role == "provider"
+                ? await accounts!.RegisterProviderVerifiedAsync(mobile.CanonicalValue, testName, ct)
+                : await accounts!.RegisterVerifiedAsync(mobile.CanonicalValue, testName, ct);
+        }
+        else
+        {
+            // Live OTP confirms possession only. Never register or grant a requested role during sign-in.
+            accountId = await db.Accounts.AsNoTracking().Where(a => a.Mobile == mobile.CanonicalValue)
+                .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
+        }
         if (accountId is null) return Results.Unauthorized();
         var issued = await sessions.IssueAsync(accountId.Value, request.Role, TimeSpan.FromHours(24), ct);
         if (issued is null) return Results.Unauthorized();
@@ -94,7 +131,9 @@ public static class IdentityEndpoints
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
         var sessions = context.RequestServices.GetService<AccountSessions>();
         var accounts = context.RequestServices.GetService<CustomerAccounts>();
-        if (challenges is null || delivery is null || sessions is null || accounts is null)
+        var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
+        if (sandbox is not null && !SandboxAuthentication.IsLocalRequest(context)) return Results.StatusCode(403);
+        if (challenges is null || sessions is null || accounts is null || (sandbox is null && delivery is null))
             return Results.StatusCode(503);
         if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
             return Results.Unauthorized();
@@ -103,6 +142,23 @@ public static class IdentityEndpoints
         var id = provider ? await accounts.RegisterProviderVerifiedAsync(mobile.CanonicalValue,name,ct)
             : await accounts.RegisterVerifiedAsync(mobile.CanonicalValue,name,ct);
         var issued = await sessions.IssueAsync(id,provider?"provider":"customer",TimeSpan.FromHours(24),ct);
+        return issued is null ? Results.Unauthorized() : await SignIn(context, sessions, issued, ct);
+    }
+
+    private static async Task<IResult> LoginSandboxAdmin(SandboxAdminRequest request, HttpContext context, CancellationToken ct)
+    {
+        if (!AccountAuthentication.IsWriteRequest(context) || !SandboxAuthentication.IsLocalRequest(context))
+            return Results.StatusCode(403);
+        var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
+        if (sandbox?.AdminPasswordEnabled != true || !sandbox.ValidateCredentials(request.Username, request.Password))
+            return Results.Unauthorized();
+        var db = context.RequestServices.GetService<OperationsDbContext>();
+        var sessions = context.RequestServices.GetService<AccountSessions>();
+        if (db is null || sessions is null) return Results.StatusCode(503);
+        var id = await db.Accounts.AsNoTracking().Where(a => a.Mobile == sandbox.AdminMobile)
+            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
+        if (id is null) return Results.Unauthorized();
+        var issued = await sessions.IssueAsync(id.Value, "admin", TimeSpan.FromHours(24), ct);
         return issued is null ? Results.Unauthorized() : await SignIn(context, sessions, issued, ct);
     }
 
@@ -123,6 +179,7 @@ public static class IdentityEndpoints
         return Results.NoContent();
     }
 
+    private sealed record SandboxAdminRequest(string? Username, string? Password);
     private sealed record MobileFormatRequest(string? Mobile);
     private sealed record VerifyOtpRequest(string? Mobile, Guid ChallengeId, string? Code, string? Role);
     private sealed record RegisterCustomerRequest(string? Mobile, Guid ChallengeId, string? Code, string? DisplayName);
