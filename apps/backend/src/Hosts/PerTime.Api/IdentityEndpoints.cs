@@ -49,7 +49,9 @@ public static class IdentityEndpoints
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
         if (challenges is null || delivery is null) return Results.StatusCode(503);
         // All syntactically valid destinations take the same path; account existence is not disclosed.
-        var id = await new OtpLogin(challenges, delivery).RequestAsync(mobile, ct);
+        Guid? id;
+        try { id = await new OtpLogin(challenges, delivery).RequestAsync(mobile, ct); }
+        catch (SmsTransportException) { return Results.StatusCode(503); }
         return id is null ? Results.StatusCode(429) : Results.Ok(new { challengeId = id, resendSeconds = 60, expiresSeconds = 300 });
     }
 

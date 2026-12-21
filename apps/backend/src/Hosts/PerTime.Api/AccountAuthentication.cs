@@ -54,7 +54,19 @@ public static class AccountAuthentication
         services.AddSingleton<IOtpChallenges>(sp => new PostgresOtpChallenges(
             sp.GetRequiredService<IDbContextFactory<IdentityDbContext>>(),
             sp.GetRequiredService<TimeProvider>(), key));
-        // No real delivery implementation is registered until the SMS provider is approved.
+        // Provider selected, but no external delivery is enabled by default. Configuration is
+        // deliberately explicit; key and approved template are provided outside source control.
+        if (configuration.GetValue<bool>("Kavenegar:OtpEnabled"))
+        {
+            var apiKey=configuration["Kavenegar:ApiKey"];
+            var template=configuration["Kavenegar:OtpTemplate"];
+            if(string.IsNullOrWhiteSpace(apiKey)||string.IsNullOrWhiteSpace(template))
+                throw new InvalidOperationException("Kavenegar OTP requires secret key and approved template.");
+            // Singleton direct client: no HttpClientFactory URI logging, redirect forwarding or insecure TLS override.
+            services.AddSingleton<IOtpDelivery>(_=>new KavenegarSms(new HttpClient(new SocketsHttpHandler{AllowAutoRedirect=false,UseCookies=false,
+                PooledConnectionLifetime=TimeSpan.FromMinutes(5),ConnectTimeout=TimeSpan.FromSeconds(10),
+                ActivityHeadersPropagator=null}){Timeout=TimeSpan.FromSeconds(20)},apiKey,template,configuration["Kavenegar:Sender"]));
+        }
     }
 
     private static RateLimitPartition<string> SourceLimit(HttpContext context, int permitLimit) =>

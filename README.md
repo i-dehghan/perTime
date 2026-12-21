@@ -88,3 +88,15 @@ and `Operations__InternalReminderIntervalSeconds` (30–86400). Default is disab
 It writes only internal PostgreSQL notifications for enabled, consented recurring
 preferences, using unique source keys for retry/concurrent deduplication. Never
 configure an external SMS provider until separately approved.
+
+## Kavenegar SMS integration
+The Kavenegar adapter is disabled by default. Once live activation is separately
+approved, set the API key through a secret manager or external environment
+configuration `Kavenegar__ApiKey` and provide an approved VerifyLookup pattern
+as `Kavenegar__OtpTemplate`. The real OTP sender is explicitly enabled by
+`Kavenegar__OtpEnabled=true`. `Kavenegar__Sender` configures the SMS reminder
+transport (not yet enabled as a background sender). Never put the key in source,
+URLs in logs, issue reports, sample configuration, or telemetry. The provider API
+uses the key in the URL path, so exclude/redact that outbound destination from
+exported traces. No real messages have been sent by the development checks.
+See the [official SDK documentation](https://github.com/kavenegar/kavenegar-dotnet).

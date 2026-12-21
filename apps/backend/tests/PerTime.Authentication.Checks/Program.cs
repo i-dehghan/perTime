@@ -12,6 +12,26 @@ using PerTime.Identity.Postgres;
 using PerTime.Operations;
 using PerTime.Operations.Postgres;
 
+// Published Kavenegar wire protocol, tested with a fake HTTP handler and a synthetic key.
+// No actual network request, provider credentials or real SMS.
+var fakeTransport = new KavenegarFakeHandler();
+using(var fakeClient=new HttpClient(fakeTransport))
+using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthetic-template","100000"))
+{
+    IranianMobileNumber.TryParse("09000000001",out var recipient);
+    await adapter.SendAsync(recipient!,"123456",default);
+    Check(fakeTransport.Calls==1&&fakeTransport.ValidOtp,"Kavenegar OTP form protocol");
+    Check(await adapter.SendReminderAsync(recipient!,"Synthetic reminder",42,default)==123,"Kavenegar reminder acknowledgement");
+    Check(fakeTransport.ValidReminder,"Kavenegar reminder form protocol");
+    fakeTransport.Reject=true;
+    try{await adapter.SendAsync(recipient!,"123456",default);throw new Exception("Provider rejection accepted.");}
+    catch(SmsTransportException error){Check(!error.Message.Contains("SyntheticKeyOnlyForTests"),"Safe provider rejection");}
+    fakeTransport.Reject=false;fakeTransport.Unknown=true;
+    var before=fakeTransport.Calls;
+    try{await adapter.SendAsync(recipient!,"123456",default);throw new Exception("Unknown transport accepted.");}
+    catch(SmsTransportException error){Check(fakeTransport.Calls==before+1&&!error.Message.Contains("SyntheticKeyOnlyForTests"),"No blind transport retry");}
+}
+Console.WriteLine("Kavenegar request/acknowledgement fake transport checks passed; no real messages.");
 var connection = Environment.GetEnvironmentVariable("PERTIME_AUTH_TEST_CONNECTION")
     ?? throw new InvalidOperationException("Set a disposable local PostgreSQL connection.");
 var parsed = new NpgsqlConnectionStringBuilder(connection);
@@ -267,4 +287,30 @@ internal sealed class TestDelivery : IOtpDelivery
         return Task.CompletedTask;
     }
     public string Take() => Interlocked.Exchange(ref code, null) ?? throw new InvalidOperationException("Missing delivery.");
+}
+
+internal sealed class KavenegarFakeHandler:HttpMessageHandler
+{
+    public int Calls {get;private set;}
+    public bool ValidOtp {get;private set;}
+    public bool ValidReminder {get;private set;}
+    public bool Reject {get;set;}
+    public bool Unknown {get;set;}
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+    {
+        Calls++;
+        if(Unknown)throw new HttpRequestException("Synthetic failure");
+        var form=await request.Content!.ReadAsStringAsync(ct);
+        var path=request.RequestUri!.AbsolutePath;
+        if(request.Method==HttpMethod.Post&&request.RequestUri.Host=="api.kavenegar.com"&&request.RequestUri.Scheme=="https")
+        {
+            if(path.EndsWith("/verify/lookup.json/"))ValidOtp=form.Contains("receptor=09000000001")&&form.Contains("token=123456")&&form.Contains("template=synthetic-template");
+            if(path.EndsWith("/sms/send.json/"))ValidReminder=form.Contains("receptor=09000000001")&&form.Contains("sender=100000")&&form.Contains("localid=42")&&form.Contains("message=Synthetic+reminder");
+        }
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content=new StringContent(Reject?"{\"return\":{\"status\": 400},\"entries\":[]}" :
+                "{\"return\":{\"status\":200},\"entries\":[{\"messageid\":123}]}")
+        };
+    }
 }

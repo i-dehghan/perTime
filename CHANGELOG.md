@@ -213,3 +213,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 
 ## Step 34B — Approved customer consent
 - Add provider request and explicit customer grant/reject/revoke, privacy-preserving pending state and audit trail. Connect consent management UI, restrict approved operational scopes, preserve data and test actual PostgreSQL/HTTPS workflows.
+
+## Step 42A — Kavenegar transport
+- Add Kavenegar HTTPS OTP and reminder transport with external secret configuration, vendor acknowledgement validation, safe errors/no blind retry, disabled-by-default OTP registration.
+- Test using synthetic fake HTTP handler only; real sending and wallet-reserved reminder processing not activated.
