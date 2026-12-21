@@ -34,8 +34,8 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" dotnet run --no-build --proj
   cd apps/web
   npm ci --no-audit --no-fund
   npm run build
-  node --test tests/preview-models.test.mjs
-  TZ=Asia/Tehran node --test tests/preview-models.test.mjs
+  node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs
+  TZ=Asia/Tehran node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs
 )
 # Browser acceptance runs against the actual non-workspace Release publish, not the debug host.
 release_dir=$(mktemp -d /tmp/pertime-api-release.XXXXXX)

@@ -12,6 +12,8 @@
           "/*.css",
           "/*.js",
           "/media/*.woff2",
+          "/media/*.woff",
+          "/fonts/iransans/FontLicense.txt",
           "/fonts/vazirmatn/OFL.txt",
           "/icons/*.png",
           "/figma/**",

@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build"
+    "build": "ng build",
+    "build:licensed-font": "node scripts/prepare-licensed-font.mjs && ng build --configuration production,licensed-font --output-path dist/licensed-admin"
   },
   "dependencies": {
     "@angular/common": "21.2.26",

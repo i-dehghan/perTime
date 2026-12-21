@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.10 — Technical release candidate
+# PerTime 1.0.0-beta.11 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -48,3 +48,21 @@ unset Release__AllowInitialAdminBootstrap Release__InitialAdminMobile
 
 Actual administrator provisioning against production is not performed by
 development or CI. The regression uses only synthetic fixture accounts.
+
+## Optional licensed IranSans typography
+
+The default archive contains the OFL fallback, not proprietary font files.
+With an appropriate IranSans webfont license for PerTime, create the private
+directory `apps/web/.licensed-fonts/` outside version control. Supply original,
+authorized regular and bold files as `regular.woff2` and `bold.woff2` (either may
+instead use `.woff`), together with the original project-specific
+`FontLicense.txt`. Follow all applicable license conditions, including any
+required site metadata. A public GitHub copy is not evidence of permission.
+
+From `apps/web`, run `npm ci` and `npm run build:licensed-font`. The output is
+separate at `dist/licensed-admin/browser`; the generated CSS selects regular
+and bold across all panels, and the PWA caches the local fonts and notice.
+Do not upload this private build to public GitHub or public CI artifacts.
+Validate the authorized output separately before deploying and use it only
+within the scope of the license. The default `npm run build` and Docker build
+continue to use the free fallback without these files.

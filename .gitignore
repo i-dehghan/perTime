@@ -17,3 +17,6 @@ design/assets/originals/
 
 **/__pycache__/
 *.pyc
+
+# Commercial webfont files and generated CSS: deployment only.
+/apps/web/.licensed-fonts/

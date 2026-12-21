@@ -329,3 +329,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 48E — Consistent Persian typography
 - Remove B Yekan/Dana overrides and prefer installed IranSans across all three panels; self-host OFL Vazirmatn as temporary fallback until authorized IranSans webfont is supplied.
 - Cache the fallback font and original license with the PWA shell; verify responsive font rendering and full checkout regression, beta.10.
+
+## Step 48F — Private licensed-font build support
+- Provide an explicit, separate Angular build for authorized IranSans regular/bold WOFF or WOFF2 and the project-specific license notice. Exclude input files from Git and normal Docker/CI; cache the privately built fonts and notice offline.
+- Fail closed on missing or invalid font containers or missing license notice. The standard build retains the OFL fallback; no commercial font file is published.
