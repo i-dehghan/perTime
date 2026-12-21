@@ -19,12 +19,30 @@ if (parsed.Host != "127.0.0.1" || parsed.Database is null || !parsed.Database.St
     throw new InvalidOperationException("Only a disposable loopback test database is permitted.");
 var identityOptions = new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(connection).Options;
 await using (var identity = new IdentityDbContext(identityOptions)) await identity.Database.MigrateAsync();
+var allowedBusiness = Guid.NewGuid();
+var pendingBusiness = Guid.NewGuid();
+var otherBusiness = Guid.NewGuid();
 await using (var operations = new OperationsDbContext(OperationsDbContext.Configure(new(), connection).Options))
 {
     await operations.Database.MigrateAsync();
     var account = new Account { Id = Guid.NewGuid(), Mobile = "+989000000001", DisplayName = "Synthetic account", CreatedUtc = DateTimeOffset.UtcNow };
     var provider = new Account { Id = Guid.NewGuid(), Mobile = "+989000000002", DisplayName = "Synthetic provider", CreatedUtc = DateTimeOffset.UtcNow };
-    operations.Accounts.AddRange(account, provider);
+    var owner = new Account { Id = Guid.NewGuid(), Mobile = "+989000000005", DisplayName = "Synthetic owner", CreatedUtc = DateTimeOffset.UtcNow };
+    operations.Accounts.AddRange(account, provider, owner);
+    operations.AccountRoles.Add(new AccountRole { AccountId = owner.Id, Role = "provider" });
+    var category = new ServiceCategory { Id = Guid.NewGuid(), Name = "Synthetic category" };
+    var grantedRelation = new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Synthetic account", ConsentState = "granted", ConsentedUtc = DateTimeOffset.UtcNow, CreatedUtc = DateTimeOffset.UtcNow };
+    var service = new BusinessService { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CategoryId = category.Id, Name = "Synthetic service", IntervalDays = 30 };
+    var date = DateOnly.FromDateTime(DateTime.UtcNow);
+    operations.AddRange(category,
+        new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CreatedUtc = DateTimeOffset.UtcNow },
+        new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CreatedUtc = DateTimeOffset.UtcNow },
+        new Business { Id = otherBusiness, OwnerAccountId = provider.Id, Name = "Other business", CreatedUtc = DateTimeOffset.UtcNow },
+        grantedRelation,
+        new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = pendingBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Pending", ConsentState = "pending", CreatedUtc = DateTimeOffset.UtcNow },
+        new CustomerRelationship { Id = Guid.NewGuid(), BusinessId = otherBusiness, CustomerAccountId = account.Id, Mobile = account.Mobile, DisplayName = "Revoked", ConsentState = "revoked", CreatedUtc = DateTimeOffset.UtcNow },
+        service,
+        new ServiceVisit { Id = Guid.NewGuid(), BusinessId = allowedBusiness, CustomerRelationshipId = grantedRelation.Id, BusinessServiceId = service.Id, ServiceName = service.Name, VisitedOn = date, BaseDue = date.AddDays(30), ProviderDue = date.AddDays(30), Note = "Private provider note", CreatedUtc = DateTimeOffset.UtcNow });
     operations.AccountRoles.Add(new AccountRole { AccountId = provider.Id, Role = "provider" });
     operations.AccountRoles.Add(new AccountRole { AccountId = account.Id, Role = "customer" });
     await operations.SaveChangesAsync();
@@ -42,7 +60,7 @@ builder.Services.AddAccountAuthentication(builder.Configuration);
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();
-app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints();
+app.UseAuthentication(); app.UseAuthorization(); app.UseRateLimiter(); app.MapIdentityEndpoints(); app.MapOperationsReadEndpoints();
 await app.StartAsync();
 try
 {
@@ -75,6 +93,15 @@ try
         && cookie.Contains("secure", StringComparison.OrdinalIgnoreCase) && cookie.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase)
         && !cookie.Contains("domain=", StringComparison.OrdinalIgnoreCase), "Secure host-only cookie");
     Check((await client.GetAsync(root + "/me")).IsSuccessStatusCode, "Authenticated session");
+    const string operationsRoot = "/api/v1/operations";
+    var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
+    Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness, "Only granted customer businesses visible");
+    var permittedVisits = await client.GetStringAsync(operationsRoot + $"/customer/businesses/{allowedBusiness}/visits");
+    Check(permittedVisits.Contains("Synthetic service") && !permittedVisits.Contains("Private provider note") && !permittedVisits.Contains("customerRelationshipId"), "Customer visits exclude private provider data");
+    Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{pendingBusiness}/visits")).StatusCode == HttpStatusCode.NotFound, "Pending business inaccessible");
+    Check((await client.GetAsync(operationsRoot + $"/customer/businesses/{otherBusiness}/visits")).StatusCode == HttpStatusCode.NotFound, "Revoked business inaccessible");
+    Check((await client.GetAsync(operationsRoot + "/provider/businesses")).StatusCode == HttpStatusCode.Forbidden, "Customer cannot use provider endpoints");
+    Check((await client.GetAsync(operationsRoot + "/customer/businesses?size=101")).StatusCode == HttpStatusCode.BadRequest, "Pagination bounded");
     Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile, challenge.ChallengeId, code = validCode, role = "admin" })).StatusCode == HttpStatusCode.Unauthorized, "Replay denied");
     var wrongRole = await client.PostAsJsonAsync(root + "/otp/request", new { mobile = wrongRoleMobile });
     var roleChallenge = await wrongRole.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("Missing challenge");
@@ -99,7 +126,17 @@ try
     var profile = await client.GetFromJsonAsync<Profile>(root + "/me");
     Check(profile?.Role == "customer", "Registration ignores unchecked requested role");
     Check((await client.PostAsJsonAsync(root + "/customer/register", new { mobile = registrationMobile, registerChallenge.ChallengeId, code = registerCode, displayName = "Synthetic registration" })).StatusCode == HttpStatusCode.Unauthorized, "Registration OTP replay denied");
-    Console.WriteLine("HTTPS OTP, cookie, authorization, replay, cooldown, provisioning, registration and logout checks passed.");
+    const string ownerMobile = "09000000005";
+    var ownerChallengeResponse = await client.PostAsJsonAsync(root + "/otp/request", new { mobile = ownerMobile });
+    var ownerChallenge = await ownerChallengeResponse.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("Owner challenge missing");
+    Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile = ownerMobile, ownerChallenge.ChallengeId, code = delivery.Take(), role = "provider" })).IsSuccessStatusCode, "Owner login");
+    var owned = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/provider/businesses");
+    Check(owned?.Length == 1 && owned[0].Id == allowedBusiness, "Provider sees only owned businesses");
+    Check((await client.GetAsync(operationsRoot + $"/provider/businesses/{otherBusiness}/customers")).StatusCode == HttpStatusCode.NotFound, "Cross-business lookup denied");
+    var providerVisits = await client.GetStringAsync(operationsRoot + $"/provider/businesses/{allowedBusiness}/visits");
+    Check(providerVisits.Contains("Private provider note"), "Owner can see own granted customer visit");
+    Check((await client.GetAsync(operationsRoot + "/customer/businesses")).StatusCode == HttpStatusCode.Forbidden, "Provider cannot use customer endpoints");
+    Console.WriteLine("HTTPS authentication, registration and tenant-scoped customer/provider read checks passed.");
 }
 finally { await app.StopAsync(); }
 
@@ -110,6 +147,7 @@ static void Check(bool condition, string description)
 
 internal sealed record Challenge(Guid ChallengeId);
 internal sealed record Profile(string Role);
+internal sealed record BusinessResult(Guid Id);
 internal sealed class TestDelivery : IOtpDelivery
 {
     private string? code;

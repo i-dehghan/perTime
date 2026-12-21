@@ -52,7 +52,8 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/v1/identity"))
+    if (context.Request.Path.StartsWithSegments("/api/v1/identity") ||
+        context.Request.Path.StartsWithSegments("/api/v1/operations"))
         context.Response.Headers.CacheControl = "no-store";
     await next();
 });
@@ -87,6 +88,7 @@ app.MapGet("/api/v1/status", async Task<Ok<ServiceStatus>> (
     return TypedResults.Ok(new ServiceStatus(report.Status == HealthStatus.Healthy));
 });
 app.MapIdentityEndpoints();
+app.MapOperationsReadEndpoints();
 app.Run();
 
 internal sealed record ServiceStatus(bool Ready);

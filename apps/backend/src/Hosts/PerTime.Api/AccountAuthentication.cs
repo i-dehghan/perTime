@@ -33,6 +33,7 @@ public static class AccountAuthentication
         services.AddDbContextFactory<IdentityDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<AccountSessions>();
         services.AddScoped<CustomerAccounts>();
+        services.AddScoped<TenantScope>();
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
         byte[] key;
         try { key = Convert.FromBase64String(encodedKey); }

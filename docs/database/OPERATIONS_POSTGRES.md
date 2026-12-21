@@ -67,3 +67,11 @@ Stage 34A uses the unique canonical-mobile index for transactional customer
 registration after OTP verification. Insertions are idempotent under concurrency;
 existing account identifiers and display names are preserved. Only the customer
 role can be self-registered. Business relationships are not granted implicitly.
+
+Stage 35A adds a reusable application-level tenant scope. Provider operations
+require the session provider role and the business owner account ID; customer
+operations require an active granted relationship bound to the exact canonical
+account. Pending, revoked, mismatched and unassigned relationships are excluded
+at SQL query time. This is not a database row-level-security policy; later
+operations writes must authorize under the same predicates and enforce
+concurrency in a transaction.

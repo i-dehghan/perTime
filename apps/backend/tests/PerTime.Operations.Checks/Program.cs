@@ -74,6 +74,23 @@ if ((await db.Accounts.AsNoTracking().SingleAsync(a => a.Id == registered.Id)).D
 var originalId = await new CustomerAccounts(db, clock).RegisterVerifiedAsync(owner.Mobile, "Do not replace owner", default);
 if (originalId != owner.Id) throw new Exception("Registration duplicated existing account.");
 Console.WriteLine("Concurrent global customer registration, role restriction and profile preservation passed.");
+db.AccountRoles.Add(new AccountRole {AccountId=owner.Id, Role="provider"});
+var pending = new CustomerRelationship{Id=Guid.NewGuid(), BusinessId=b1.Id, Mobile=freshMobile, CustomerAccountId=registered.Id, DisplayName="Pending", ConsentState="pending", CreatedUtc=now};
+var wrongBinding = new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=b2.Id,Mobile="+989000000099",CustomerAccountId=registered.Id,DisplayName="Mismatch",ConsentState="granted",ConsentedUtc=now,CreatedUtc=now};
+db.AddRange(pending, wrongBinding); await db.SaveChangesAsync();
+var scope = new TenantScope(db);
+if (await scope.ProviderCustomers(owner.Id,b1.Id).CountAsync()!=1 ||
+    await scope.ProviderCustomers(customer.Id,b1.Id).AnyAsync() ||
+    await scope.ProviderCustomers(owner.Id,b2.Id).AnyAsync() ||
+    await scope.CustomerRelationships(registered.Id).AnyAsync() ||
+    await scope.CustomerVisits(customer.Id,b2.Id).AnyAsync() ||
+    await scope.CustomerVisits(customer.Id,b1.Id).CountAsync()!=1)
+    throw new Exception("Tenant/consent scope failed.");
+await db.CustomerRelationships.Where(r=>r.Id==relation.Id).ExecuteUpdateAsync(set=>set.SetProperty(r=>r.ConsentState,"revoked"));
+if(await scope.CustomerVisits(customer.Id,b1.Id).AnyAsync() || await scope.ProviderVisits(owner.Id,b1.Id).AnyAsync())
+    throw new Exception("Revocation did not hide private records.");
+if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation deleted historical visit.");
+Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

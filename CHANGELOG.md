@@ -171,3 +171,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Step 34A — Unique customer registration
 - Add explicit OTP-verified customer account creation with transactional unique-mobile registration and safe role grant; existing profile names remain unchanged.
 - Connect the customer registration form and HTTPS/PostgreSQL concurrent-registration tests. Consent workflow remains pending its required approval.
+
+## Step 35A — Scoped operational read API
+- Add role, ownership and granted-consent predicates to PostgreSQL business, customer, visit and booking reads.
+- Expose authenticated bounded-paging read endpoints without leaking provider notes or unrelated customer identifiers. Add live PostgreSQL and HTTPS isolation tests. Relationship mutations and production UI adapters remain pending.

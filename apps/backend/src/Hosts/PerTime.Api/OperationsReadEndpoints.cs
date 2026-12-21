@@ -1,0 +1,78 @@
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using PerTime.Api;
+using PerTime.Operations.Postgres;
+
+public static class OperationsReadEndpoints
+{
+    public static void MapOperationsReadEndpoints(this WebApplication app)
+    {
+        var provider = app.MapGroup("/api/v1/operations/provider").WithTags("Provider operations")
+            .RequireAuthorization(policy => policy.RequireRole("provider"));
+        var customer = app.MapGroup("/api/v1/operations/customer").WithTags("Customer operations")
+            .RequireAuthorization(policy => policy.RequireRole("customer"));
+
+        provider.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
+            Scoped(http, page, size, async (scope, account, skip, take) =>
+                await scope.OwnedBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)
+                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address)).ToListAsync(ct)));
+        customer.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
+            Scoped(http, page, size, async (scope, account, skip, take) =>
+                await scope.CustomerBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)
+                    .Select(b => new BusinessView(b.Id, b.Name, b.CategoryId, b.Province, b.City, b.Address)).ToListAsync(ct)));
+
+        provider.MapGet("/businesses/{businessId:guid}/customers", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, false, page, size, ct, async (scope, account, skip, take) =>
+                await scope.ProviderCustomers(account, businessId).OrderBy(r => r.DisplayName).ThenBy(r => r.Id).Skip(skip).Take(take)
+                    .Select(r => new CustomerView(r.Id, r.DisplayName, r.Mobile)).ToListAsync(ct)));
+
+        provider.MapGet("/businesses/{businessId:guid}/visits", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, false, page, size, ct, async (scope, account, skip, take) =>
+                await scope.ProviderVisits(account, businessId).OrderByDescending(v => v.VisitedOn).ThenBy(v => v.Id).Skip(skip).Take(take)
+                    .Select(v => new ProviderVisitView(v.Id, v.CustomerRelationshipId, v.ServiceName, v.VisitedOn, v.ProviderDue, v.Note)).ToListAsync(ct)));
+
+        customer.MapGet("/businesses/{businessId:guid}/visits", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, true, page, size, ct, async (scope, account, skip, take) =>
+                await scope.CustomerVisits(account, businessId).OrderByDescending(v => v.VisitedOn).ThenBy(v => v.Id).Skip(skip).Take(take)
+                    .Select(v => new CustomerVisitView(v.Id, v.ServiceName, v.VisitedOn, v.BaseDue, v.ProviderDue)).ToListAsync(ct)));
+
+        provider.MapGet("/businesses/{businessId:guid}/bookings", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, false, page, size, ct, async (scope, account, skip, take) =>
+                await scope.ProviderBookings(account, businessId).OrderByDescending(v => v.Date).ThenBy(v => v.Id).Skip(skip).Take(take)
+                    .Select(v => new ProviderBookingView(v.Id, v.CustomerRelationshipId, v.BusinessServiceId, v.Date, v.Start, v.End, v.Status)).ToListAsync(ct)));
+
+        customer.MapGet("/businesses/{businessId:guid}/bookings", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
+            BusinessScoped(http, businessId, true, page, size, ct, async (scope, account, skip, take) =>
+                await scope.CustomerBookings(account, businessId).OrderByDescending(v => v.Date).ThenBy(v => v.Id).Skip(skip).Take(take)
+                    .Select(v => new CustomerBookingView(v.Id, v.BusinessServiceId, v.Date, v.Start, v.End, v.Status)).ToListAsync(ct)));
+    }
+
+    private static async Task<IResult> Scoped<T>(HttpContext http, int? page, int? size,
+        Func<TenantScope, Guid, int, int, Task<List<T>>> read)
+    {
+        if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var account)) return Results.Unauthorized();
+        var scope = http.RequestServices.GetService<TenantScope>();
+        if (scope is null) return Results.StatusCode(503);
+        var number = page ?? 1; var limit = size ?? 50;
+        if (number is < 1 or > 10000 || limit is < 1 or > 100) return Results.BadRequest();
+        return Results.Ok(await read(scope, account, (number - 1) * limit, limit));
+    }
+
+    private static async Task<IResult> BusinessScoped<T>(HttpContext http, Guid businessId, bool customer, int? page, int? size,
+        CancellationToken ct, Func<TenantScope, Guid, int, int, Task<List<T>>> read)
+    {
+        if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var account)) return Results.Unauthorized();
+        var scope = http.RequestServices.GetService<TenantScope>();
+        if (scope is null) return Results.StatusCode(503);
+        var visible = customer ? scope.CustomerBusinesses(account) : scope.OwnedBusinesses(account);
+        if (!await visible.AnyAsync(b => b.Id == businessId, ct)) return Results.NotFound();
+        return await Scoped(http, page, size, read);
+    }
+
+    private sealed record BusinessView(Guid Id, string Name, Guid? CategoryId, string Province, string City, string Address);
+    private sealed record CustomerView(Guid Id, string DisplayName, string Mobile);
+    private sealed record ProviderVisitView(Guid Id, Guid CustomerRelationshipId, string ServiceName, DateOnly VisitedOn, DateOnly ProviderDue, string Note);
+    private sealed record CustomerVisitView(Guid Id, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue);
+    private sealed record ProviderBookingView(Guid Id, Guid CustomerRelationshipId, Guid BusinessServiceId, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
+    private sealed record CustomerBookingView(Guid Id, Guid BusinessServiceId, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
+}
