@@ -24,7 +24,8 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
     Workspace__Enabled=false \
     Demo__Enabled=false \
     Kavenegar__OtpEnabled=false \
-    Kavenegar__ReminderEnabled=false
+    Kavenegar__ReminderEnabled=false \
+    Kavenegar__ReconciliationEnabled=false
 EXPOSE 8443
 USER app
 ENTRYPOINT ["dotnet","PerTime.Api.dll"]

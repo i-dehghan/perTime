@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using PerTime.Identity;
+using PerTime.Operations.Postgres;
+using System.Globalization;
 
 namespace PerTime.Api;
 
@@ -12,7 +14,12 @@ public interface IReminderSmsDelivery
     Task<long> SendReminderAsync(IranianMobileNumber destination,string message,long localId,CancellationToken ct);
 }
 
-public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTemplate, string? sender) : IOtpDelivery, IReminderSmsDelivery, IDisposable
+public interface ISmsStatusLookup
+{
+    Task<SmsStatusObservation> LookupAsync(long localId,CancellationToken ct);
+}
+
+public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTemplate, string? sender) : IOtpDelivery, IReminderSmsDelivery, ISmsStatusLookup, IDisposable
 {
     public void Dispose()=>http.Dispose();
     public async Task SendAsync(IranianMobileNumber destination,string code,CancellationToken ct)
@@ -36,7 +43,32 @@ public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTempl
 
     private static string National(IranianMobileNumber destination)=>"0"+destination.CanonicalValue[3..];
 
-    private async Task<long> PostAsync(string action,Dictionary<string,string> values,CancellationToken ct)
+    // Official status-by-local-id endpoint returns localid as a string, with a
+    // twelve-hour lookup window. A mismatched/invalid response cannot settle money.
+    public Task<SmsStatusObservation> LookupAsync(long localId,CancellationToken ct)
+    {
+        if(localId<=0)throw new SmsTransportException("Invalid local message identifier.");
+        return RequestAsync("sms/statuslocalmessageid.json",new Dictionary<string,string>{
+            ["localid"]=localId.ToString(CultureInfo.InvariantCulture)
+        },entry=>{
+            if(!entry.TryGetProperty("localid",out var returned)||
+               (returned.ValueKind==JsonValueKind.String?returned.GetString():returned.GetRawText())!=localId.ToString(CultureInfo.InvariantCulture)||
+               !entry.TryGetProperty("status",out var status)||!status.TryGetInt32(out var code)||code is <0 or >1000)
+                throw new SmsTransportException("SMS status response invalid.");
+            long? providerId=entry.TryGetProperty("messageid",out var provider)&&provider.ValueKind==JsonValueKind.Number&&
+                provider.TryGetInt64(out var number)&&number>0?number:null;
+            return new SmsStatusObservation(localId,code,providerId);
+        },ct);
+    }
+
+    private Task<long> PostAsync(string action,Dictionary<string,string> values,CancellationToken ct)=>
+        RequestAsync(action,values,entry=>{
+            if(!entry.TryGetProperty("messageid",out var messageId)||!messageId.TryGetInt64(out var id)||id<=0)
+                throw new SmsTransportException("SMS provider acknowledgement invalid.");
+            return id;
+        },ct);
+
+    private async Task<T> RequestAsync<T>(string action,Dictionary<string,string> values,Func<JsonElement,T> parse,CancellationToken ct)
     {
         if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit))throw new SmsTransportException("Kavenegar configuration invalid.");
         using var request=new HttpRequestMessage(HttpMethod.Post,new Uri("https://api.kavenegar.com/v1/"+apiKey+"/"+action));
@@ -62,10 +94,8 @@ public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTempl
                 !value.TryGetInt32(out var statusCode)||statusCode!=200||!root.TryGetProperty("entries",out var entries))
                 throw new SmsTransportException("SMS provider did not acknowledge acceptance.");
             var entry=entries.ValueKind==JsonValueKind.Array&&entries.GetArrayLength()==1?entries[0]:entries;
-            if(entry.ValueKind!=JsonValueKind.Object||!entry.TryGetProperty("messageid",out var messageId)||
-                !messageId.TryGetInt64(out var id)||id<=0)
-                throw new SmsTransportException("SMS provider acknowledgement invalid.");
-            return id;
+            if(entry.ValueKind!=JsonValueKind.Object)throw new SmsTransportException("SMS provider acknowledgement invalid.");
+            return parse(entry);
         }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
         catch(HttpRequestException){throw new SmsTransportException("SMS transport outcome unknown.");}

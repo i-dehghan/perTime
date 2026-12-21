@@ -310,3 +310,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Allow owner-only JPEG/PNG upload with bounded decoding, server-side JPEG re-encoding, stripped metadata and persisted cover.
 - Show actual uploaded cover on consent-scoped customer directory/detail; no caching of private image responses.
 - Add non-destructive PostgreSQL migration, restore verification and updated locked runtime package; beta.6.
+
+## Step 42D — Read-only SMS status reconciliation
+- Add default-off Kavenegar local-ID status lookup and durable throttling for uncertain claims, with exact positive evidence and atomic idempotent debit; no resend or ambiguous release.
+- Expose scoped latest status in the SMS wallet panel; retain unsupported/invalid/expired outcomes for investigation.
+- Add non-destructive migration and verify full release regression; beta.7 technical candidate.

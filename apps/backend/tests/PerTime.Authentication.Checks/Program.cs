@@ -24,6 +24,15 @@ using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthe
     Check(fakeTransport.Calls==1&&fakeTransport.ValidOtp,"Kavenegar OTP form protocol");
     Check(await adapter.SendReminderAsync(recipient!,"Synthetic reminder",42,default)==123,"Kavenegar reminder acknowledgement");
     Check(fakeTransport.ValidReminder,"Kavenegar reminder form protocol");
+    var status=await adapter.LookupAsync(42,default);
+    Check(fakeTransport.ValidLookup&&status.LocalId==42&&status.StatusCode==10&&status.ProviderMessageId==123,"Exact local-ID status protocol");
+    fakeTransport.StatusBody="{\"return\":{\"status\":200},\"entries\":[{\"localid\":\"43\",\"messageid\":123,\"status\":10}]}";
+    try{await adapter.LookupAsync(42,default);throw new Exception("Mismatched local id accepted.");}
+    catch(SmsTransportException){ }
+    fakeTransport.StatusBody="{\"return\":{\"status\":200},\"entries\":[{\"localid\":\"42\",\"messageid\":0,\"status\":100}]}";
+    status=await adapter.LookupAsync(42,default);
+    Check(status.StatusCode==100&&status.ProviderMessageId is null,"Unconfirmed lookup does not provide receipt");
+    fakeTransport.StatusBody=null;
     fakeTransport.Reject=true;
     try{await adapter.SendAsync(recipient!,"123456",default);throw new Exception("Provider rejection accepted.");}
     catch(SmsTransportException error){Check(!error.Message.Contains("SyntheticKeyOnlyForTests"),"Safe provider rejection");}
@@ -32,7 +41,7 @@ using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthe
     try{await adapter.SendAsync(recipient!,"123456",default);throw new Exception("Unknown transport accepted.");}
     catch(SmsTransportException error){Check(fakeTransport.Calls==before+1&&!error.Message.Contains("SyntheticKeyOnlyForTests"),"No blind transport retry");}
 }
-Console.WriteLine("Kavenegar request/acknowledgement fake transport checks passed; no real messages.");
+Console.WriteLine("Kavenegar request/acknowledgement and local-ID status fake transport checks passed; no real messages or live lookup.");
 using(var workerMetrics=new ReminderWorkerMetrics())
 using(var listener=new System.Diagnostics.Metrics.MeterListener())
 {
@@ -57,6 +66,15 @@ try
     throw new Exception("Invalid enabled OTP configuration accepted.");
 }
 catch(InvalidOperationException error){Check(error.Message=="Enabled OTP delivery requires the Identity OTP key.","Missing OTP security key fails closed");}
+
+var missingStatusConfig=new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+    .AddInMemoryCollection(new Dictionary<string,string?>{{"ConnectionStrings:PerTime","Host=127.0.0.1;Database=pertime_test_config"},{"Kavenegar:ReconciliationEnabled","true"}}).Build();
+try
+{
+    new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddAccountAuthentication(missingStatusConfig);
+    throw new Exception("Unconfigured status reconciliation accepted.");
+}
+catch(InvalidOperationException error){Check(error.Message=="Enabled SMS reconciliation requires approved secret, cutover and polling interval.","Unconfigured reconciliation fails closed");}
 
 var connection = Environment.GetEnvironmentVariable("PERTIME_AUTH_TEST_CONNECTION")
     ?? throw new InvalidOperationException("Set a disposable local PostgreSQL connection.");
@@ -414,6 +432,30 @@ try
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic owned service",intervalDays=30})).IsSuccessStatusCode,"Provider adds service");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic default service"})).IsSuccessStatusCode,"Provider adds service using configured default");
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/profile")).StatusCode==HttpStatusCode.NotFound,"Other provider profile hidden");
+    Check(app.Services.GetService<ISmsStatusLookup>() is null,"Live SMS status transport disabled by default");
+    var deliveryId=Guid.NewGuid();long localId;
+    await using(var seeded=app.Services.CreateAsyncScope())
+    {
+        var operations=seeded.ServiceProvider.GetRequiredService<OperationsDbContext>();
+        var recipientId=await operations.Notifications.Where(n=>n.Id==ownNotification).Select(n=>n.RecipientAccountId).SingleAsync();
+        var receipt=new VerifiedWalletPayment{Id=Guid.NewGuid(),BusinessId=allowedBusiness,Gateway="synthetic-verifier",Reference="fixture-reconciliation-worker",AmountRial=1000,VerifiedUtc=DateTimeOffset.UtcNow};
+        operations.VerifiedWalletPayments.Add(receipt);await operations.SaveChangesAsync();
+        Check((await seeded.ServiceProvider.GetRequiredService<SmsWallet>().CreditVerifiedPaymentAsync(receipt.Id,default)).Outcome==WalletOutcome.Saved,"Synthetic status worker wallet receipt");
+        var prior=new SmsDelivery{Id=deliveryId,NotificationId=ownNotification,BusinessId=allowedBusiness,RecipientAccountId=recipientId,ChargeRial=300,State="unknown",CreatedUtc=DateTimeOffset.UtcNow.AddMinutes(-3)};
+        operations.SmsDeliveries.Add(prior);await operations.SaveChangesAsync();localId=prior.LocalId;
+    }
+    var fakeLookup=new FakeStatusLookup(localId);
+    var worker=new SmsReconciliationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(),fakeLookup,
+        new(DateTimeOffset.UtcNow.AddDays(-1),60),Microsoft.Extensions.Logging.Abstractions.NullLogger<SmsReconciliationWorker>.Instance);
+    await worker.RunPassAsync(default);await worker.RunPassAsync(default);
+    await using(var confirmed=app.Services.CreateAsyncScope())
+    {
+        var operations=confirmed.ServiceProvider.GetRequiredService<OperationsDbContext>();
+        var row=await operations.SmsDeliveries.AsNoTracking().SingleAsync(s=>s.Id==deliveryId);
+        Check(fakeLookup.Calls==1&&row.State=="accepted"&&row.LastStatusCode==10&&
+            await operations.SmsWalletEntries.CountAsync(x=>x.SourceId==deliveryId)==1,"Actual worker checks and resolves a held debit only once");
+    }
+    Console.WriteLine("Reconciliation service pass with fake status transport and PostgreSQL passed; no outbound send.");
     Console.WriteLine("HTTPS authentication, registration, booking, schedule, QR, subscription, wallet, consent, support and provider onboarding checks passed.");
 }
 finally { await app.StopAsync(); }
@@ -451,11 +493,23 @@ internal sealed class TestDelivery : IOtpDelivery
     public string Take() => Interlocked.Exchange(ref code, null) ?? throw new InvalidOperationException("Missing delivery.");
 }
 
+internal sealed class FakeStatusLookup(long expected):ISmsStatusLookup
+{
+    public int Calls {get;private set;}
+    public Task<SmsStatusObservation> LookupAsync(long localId,CancellationToken ct)
+    {
+        if(localId!=expected)throw new InvalidOperationException("Unexpected status lookup.");
+        Calls++;return Task.FromResult(new SmsStatusObservation(localId,10,9001));
+    }
+}
+
 internal sealed class KavenegarFakeHandler:HttpMessageHandler
 {
     public int Calls {get;private set;}
     public bool ValidOtp {get;private set;}
     public bool ValidReminder {get;private set;}
+    public bool ValidLookup {get;private set;}
+    public string? StatusBody {get;set;}
     public bool Reject {get;set;}
     public bool Unknown {get;set;}
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
@@ -468,6 +522,11 @@ internal sealed class KavenegarFakeHandler:HttpMessageHandler
         {
             if(path.EndsWith("/verify/lookup.json/"))ValidOtp=form.Contains("receptor=09000000001")&&form.Contains("token=123456")&&form.Contains("template=synthetic-template");
             if(path.EndsWith("/sms/send.json/"))ValidReminder=form.Contains("receptor=09000000001")&&form.Contains("sender=100000")&&form.Contains("localid=42")&&form.Contains("message=Synthetic+reminder");
+        }
+        if(path.EndsWith("/sms/statuslocalmessageid.json"))
+        {
+            ValidLookup=request.Method==HttpMethod.Post&&request.RequestUri.Host=="api.kavenegar.com"&&request.RequestUri.Scheme=="https"&&form=="localid=42";
+            return new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(StatusBody??"{\"return\":{\"status\":200},\"entries\":[{\"localid\":\"42\",\"messageid\":123,\"status\":10}]}")};
         }
         return new HttpResponseMessage(HttpStatusCode.OK)
         {

@@ -31,11 +31,12 @@ public static class AccountAuthentication
         });
         var otpEnabled=configuration.GetValue<bool>("Kavenegar:OtpEnabled");
         var reminderEnabled=configuration.GetValue<bool>("Kavenegar:ReminderEnabled");
+        var reconciliationEnabled=configuration.GetValue<bool>("Kavenegar:ReconciliationEnabled");
         if(otpEnabled&&string.IsNullOrWhiteSpace(configuration["Identity:OtpKey"]))
             throw new InvalidOperationException("Enabled OTP delivery requires the Identity OTP key.");
         if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection)
         {
-            if(otpEnabled||reminderEnabled)throw new InvalidOperationException("Enabled SMS delivery requires PostgreSQL.");
+            if(otpEnabled||reminderEnabled||reconciliationEnabled)throw new InvalidOperationException("Enabled SMS delivery requires PostgreSQL.");
             return;
         }
 
@@ -81,6 +82,19 @@ public static class AccountAuthentication
             services.AddSingleton(new SmsDispatchSettings(cutover,interval.Value));
             services.AddSingleton<IReminderSmsDelivery>(_=>new KavenegarSms(CreateSmsClient(),apiKey,"",sender));
             services.AddHostedService<SmsDispatchWorker>();
+        }
+        if(reconciliationEnabled)
+        {
+            var apiKey=configuration["Kavenegar:ApiKey"];
+            var cutoverText=configuration["Kavenegar:ReminderCutoverUtc"];
+            var interval=configuration.GetValue<int?>("Kavenegar:ReconciliationPollSeconds");
+            if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||
+                !DateTimeOffset.TryParse(cutoverText,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var cutover)||
+                cutover.Offset!=TimeSpan.Zero||interval is null or <60 or >1800)
+                throw new InvalidOperationException("Enabled SMS reconciliation requires approved secret, cutover and polling interval.");
+            services.AddSingleton(new SmsReconciliationSettings(cutover,interval.Value));
+            services.AddSingleton<ISmsStatusLookup>(_=>new KavenegarSms(CreateSmsClient(),apiKey,"",null));
+            services.AddHostedService<SmsReconciliationWorker>();
         }
         if (configuration["Identity:OtpKey"] is not { Length: > 0 } encodedKey) return;
         byte[] key;

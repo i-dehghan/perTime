@@ -492,6 +492,42 @@ if(await writes.SavePreferencesAsync(customer.Id,watchBusiness.Id,0,true,4,defau
     await smsOutbox.ClaimAsync(smsNotifications[2].Id,now.AddDays(-1),default)!=null)
     throw new Exception("SMS opt-out not honored.");
 Console.WriteLine("SMS durable claim, explicit opt-in/cutover, concurrent reserve, unknown outcome hold and exactly-once settlement passed; no real messages.");
+var interval=TimeSpan.FromMinutes(1);
+if(await smsOutbox.ClaimStatusAsync(secondSms.Id,now.AddDays(-1),interval,default)!=null)throw new Exception("Fresh in-flight claim should not be queried.");
+clock.Now=now.AddMinutes(3);
+if(!(await smsOutbox.StatusCandidatesAsync(now.AddDays(-1),interval,default)).Contains(secondSms.Id)||
+   (await smsOutbox.StatusCandidatesAsync(now.AddMinutes(1),interval,default)).Contains(secondSms.Id))
+    throw new Exception("Recent status window/cutover incorrect.");
+var statusClaims=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    var scoped=new TenantScope(separate);var ledger=new SmsWallet(separate,scoped,clock);
+    return await new SmsOutbox(separate,new BookingEngine(separate,scoped,clock),new RecurringDueQueries(separate,scoped),ledger,clock)
+        .ClaimStatusAsync(secondSms.Id,now.AddDays(-1),interval,default);
+}));
+var statusClaim=statusClaims.OfType<SmsStatusClaim>().Single();
+if(await smsOutbox.CompleteStatusAsync(statusClaim,new(statusClaim.LocalId+1,10,888),default)!=SmsReconciliationOutcome.Conflict||
+   await smsOutbox.CompleteStatusAsync(statusClaim,new(statusClaim.LocalId,100,888),default)!=SmsReconciliationOutcome.Unconfirmed||
+   await smsOutbox.CompleteStatusAsync(statusClaim,new(statusClaim.LocalId,10,888),default)!=SmsReconciliationOutcome.Conflict||
+   await smsOutbox.ClaimStatusAsync(secondSms.Id,now.AddDays(-1),interval,default)!=null)
+    throw new Exception("Mismatch/invalid lookup or duplicate completion accepted.");
+var unresolved=await wallet.ReadAsync(owner.Id,watchBusiness.Id,false,1,50,default);
+if(unresolved?.ReservedRial!="500"||unresolved.BalanceRial!="700"||unresolved.Deliveries.Single(d=>d.Id==secondSms.Id).LastStatusCode!=100)
+    throw new Exception("Unconfirmed status released/deducted funds.");
+clock.Now=now.AddHours(13);
+if((await smsOutbox.StatusCandidatesAsync(now.AddDays(-1),interval,default)).Contains(secondSms.Id))throw new Exception("Out-of-window lookup attempted.");
+clock.Now=now.AddMinutes(5);
+var retryProof=await smsOutbox.ClaimStatusAsync(secondSms.Id,now.AddDays(-1),interval,default)??throw new Exception("Status recheck missing.");
+if(await smsOutbox.CompleteStatusAsync(statusClaim,new(statusClaim.LocalId,10,888),default)!=SmsReconciliationOutcome.Conflict||
+    await smsOutbox.CompleteStatusAsync(retryProof,new(retryProof.LocalId,4,777),default)!=SmsReconciliationOutcome.Conflict||
+    await smsOutbox.CompleteStatusAsync(retryProof,new(retryProof.LocalId,4,888),default)!=SmsReconciliationOutcome.Settled||
+    await smsOutbox.CompleteStatusAsync(retryProof,new(retryProof.LocalId,4,888),default)!=SmsReconciliationOutcome.Settled)
+    throw new Exception("Reconciled settlement or replay failed.");
+var reconciled=await wallet.ReadAsync(owner.Id,watchBusiness.Id,false,1,50,default);
+if(reconciled?.ReservedRial!="0"||reconciled.BalanceRial!="200"||reconciled.Deliveries.Single(d=>d.Id==secondSms.Id).LastStatusCode!=4||
+   await db.SmsWalletEntries.CountAsync(x=>x.BusinessId==watchBusiness.Id&&x.SourceId==secondSms.Id)!=1)
+    throw new Exception("Reconciliation did not settle immutable debit once.");
+Console.WriteLine("SMS status lookup throttle, concurrent claim, mismatch/invalid and stale proof rejection, 12-hour window, verified settlement and no resend passed.");
+
 // Provider-neutral payment verification: real PostgreSQL, fake verifier, no external charge.
 var paymentCore=new PaymentSettlement(db,scope,bookingEngine,wallet,clock);
 var payRequest=Guid.NewGuid();

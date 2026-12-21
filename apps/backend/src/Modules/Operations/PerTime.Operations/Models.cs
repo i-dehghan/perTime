@@ -308,6 +308,8 @@ public sealed class SmsDelivery
     public long? ProviderMessageId { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset? CompletedUtc { get; set; }
+    public DateTimeOffset? LastStatusCheckUtc { get; set; }
+    public int? LastStatusCode { get; set; }
 }
 
 public sealed class ConsentEvent

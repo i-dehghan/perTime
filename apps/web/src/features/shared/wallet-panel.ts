@@ -4,7 +4,7 @@ import { IdentityApi } from '../access/identity-api';
 import { OperationsApi } from '../live/operations-api';
 
 interface WalletMovement {id:string;sequence:number;kind:string;amountRial:string;balanceAfterRial:string;createdUtc:string}
-interface SmsDelivery {id:string;localId:string;state:string;chargeRial:string;providerMessageId:string|null;createdUtc:string}
+interface SmsDelivery {id:string;localId:string;state:string;chargeRial:string;providerMessageId:string|null;createdUtc:string;lastStatusCheckUtc?:string|null;lastStatusCode?:number|null}
 interface Wallet {balanceRial:string;availableRial:string;reservedRial:string;entries:WalletMovement[];deliveries:SmsDelivery[]}
 interface Payment {id:string;purpose:string;gateway:string;amountRial:string;state:string;createdUtc:string;settledUtc:string|null}
 interface Tariff {amountRial:string;createdUtc:string}
@@ -30,6 +30,7 @@ export class WalletPanel implements OnInit{
   readonly number=new Intl.NumberFormat('fa-IR');
   ngOnInit(){void this.load();}
   deliveryLabel(state:string){return state==='accepted'?'پذیرش تأییدشده سرویس پیامک':state==='unknown'?'وضعیت نامشخص؛ نیازمند پیگیری':'در انتظار نتیجه پذیرش';}
+  statusLabel(code:number|null|undefined){switch(code){case 4:case 5:return 'ارسال به مخابرات';case 10:return 'رسیده به گیرنده';case 1:case 2:return 'در صف یا زمان‌بندی‌شده';case 100:return 'شناسه تأیید نشد';case 6:case 11:return 'عدم تحویل؛ نیازمند پیگیری';default:return 'نتیجه قطعی دریافت نشد';}}
   paymentLabel(state:string){return state==='settled'?'پرداخت تأییدشده':state==='bound'?'در انتظار تأیید درگاه':'درخواست ثبت‌شده';}
   money(value:string){return this.number.format(BigInt(value));}
   format(value:string){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(value));}

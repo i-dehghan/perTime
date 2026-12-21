@@ -5,6 +5,9 @@ using PerTime.Operations;
 namespace PerTime.Operations.Postgres;
 
 public sealed record SmsClaim(Guid Id,long LocalId,string Mobile,string Message);
+public sealed record SmsStatusClaim(Guid Id,long LocalId,DateTimeOffset CheckedUtc);
+public sealed record SmsStatusObservation(long LocalId,int StatusCode,long? ProviderMessageId);
+public enum SmsReconciliationOutcome { Settled, Unconfirmed, Conflict }
 
 /// <summary>Durable claim and reservation before external I/O. Confirmed provider acceptance
 /// settles exactly once; uncertain/crashed sends hold funds and require reconciliation.
@@ -56,7 +59,53 @@ public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,Recurri
         await db.SmsDeliveries.Where(s=>s.Id==id&&s.State=="sending").ExecuteUpdateAsync(set=>set.SetProperty(s=>s.State,"unknown"),ct);
     }
 
-    public async Task<WalletOutcome> AcceptAsync(Guid id,long providerId,CancellationToken ct)
+    private IQueryable<SmsDelivery> StatusCandidates(DateTimeOffset cutover,DateTimeOffset now,TimeSpan interval)
+    {
+        var minimum=now.AddHours(-12)>cutover?now.AddHours(-12):cutover;
+        return db.SmsDeliveries.Where(s=>(s.State=="sending"||s.State=="unknown")&&s.CreatedUtc>minimum&&
+            s.CreatedUtc<=now.AddMinutes(-2)&&(s.LastStatusCheckUtc==null||s.LastStatusCheckUtc<=now-interval));
+    }
+
+    public Task<List<Guid>> StatusCandidatesAsync(DateTimeOffset cutover,TimeSpan interval,CancellationToken ct)=>
+        StatusCandidates(cutover,clock.GetUtcNow(),interval).AsNoTracking()
+            .OrderBy(s=>s.LastStatusCheckUtc.HasValue).ThenBy(s=>s.LastStatusCheckUtc).ThenBy(s=>s.LocalId)
+            .Select(s=>s.Id).Take(100).ToListAsync(ct);
+
+    public async Task<SmsStatusClaim?> ClaimStatusAsync(Guid id,DateTimeOffset cutover,TimeSpan interval,CancellationToken ct)
+    {
+        // Persist the lookup claim before I/O, even across instances or crash.
+        var now=clock.GetUtcNow();
+        if(interval<TimeSpan.FromMinutes(1))return null;
+        // PostgreSQL timestamptz precision is microseconds; compare persisted exact value.
+        now=new DateTimeOffset(now.Ticks-now.Ticks%10,TimeSpan.Zero);
+        var count=await StatusCandidates(cutover,now,interval).Where(s=>s.Id==id)
+            .ExecuteUpdateAsync(set=>set.SetProperty(s=>s.LastStatusCheckUtc,now).SetProperty(s=>s.LastStatusCode,(int?)null),ct);
+        if(count!=1)return null;
+        return await db.SmsDeliveries.AsNoTracking().Where(s=>s.Id==id&&s.LastStatusCheckUtc==now)
+            .Select(s=>new SmsStatusClaim(s.Id,s.LocalId,now)).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<SmsReconciliationOutcome> CompleteStatusAsync(SmsStatusClaim claim,SmsStatusObservation observation,CancellationToken ct)
+    {
+        if(observation.LocalId!=claim.LocalId||observation.StatusCode is <0 or >1000)return SmsReconciliationOutcome.Conflict;
+        // Official Kavenegar states 4/5 (sent to telecom) and 10 (delivered).
+        // Even positive IDs for queued, failed, canceled, unknown or undelivered
+        // messages do not prove enough for an automatic reconciliation debit.
+        if(observation.StatusCode is 4 or 5 or 10 && observation.ProviderMessageId is >0)
+        {
+            var result=await AcceptCoreAsync(claim.Id,observation.ProviderMessageId.Value,claim,observation.StatusCode,ct);
+            return result==WalletOutcome.Saved?SmsReconciliationOutcome.Settled:SmsReconciliationOutcome.Conflict;
+        }
+        var count=await db.SmsDeliveries.Where(s=>s.Id==claim.Id&&s.LocalId==claim.LocalId&&s.LastStatusCheckUtc==claim.CheckedUtc&&s.LastStatusCode==null&&
+                (s.State=="sending"||s.State=="unknown"))
+            .ExecuteUpdateAsync(set=>set.SetProperty(s=>s.LastStatusCode,observation.StatusCode),ct);
+        return count==1?SmsReconciliationOutcome.Unconfirmed:SmsReconciliationOutcome.Conflict;
+    }
+
+    public Task<WalletOutcome> AcceptAsync(Guid id,long providerId,CancellationToken ct)=>
+        AcceptCoreAsync(id,providerId,null,null,ct);
+
+    private async Task<WalletOutcome> AcceptCoreAsync(Guid id,long providerId,SmsStatusClaim? proof,int? statusCode,CancellationToken ct)
     {
         if(providerId<=0)return WalletOutcome.Invalid;
         var current=await db.SmsDeliveries.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id,ct);
@@ -67,10 +116,12 @@ public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,Recurri
         // Tracked rows can be stale if a different worker has already settled; reload under lock.
         await db.Entry(row).ReloadAsync(ct);
         if(row.State=="accepted")return row.ProviderMessageId==providerId?WalletOutcome.Saved:WalletOutcome.Conflict;
+        if(proof is not null&&(row.LocalId!=proof.LocalId||row.LastStatusCheckUtc!=proof.CheckedUtc||row.LastStatusCode!=null))return WalletOutcome.Conflict;
         if(await db.SmsDeliveries.AnyAsync(s=>s.ProviderMessageId==providerId&&s.Id!=id,ct))return WalletOutcome.Conflict;
         var result=await wallet.AppendUnderLockAsync(row.BusinessId,row.Id,"debit",row.ChargeRial,null,row.Id,ct);
         if(result.Outcome!=WalletOutcome.Saved)return result.Outcome;
         row.State="accepted";row.ProviderMessageId=providerId;row.CompletedUtc=clock.GetUtcNow();
+        if(proof is not null)row.LastStatusCode=statusCode;
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return WalletOutcome.Saved;
     }
 }

@@ -8,7 +8,7 @@ url="http://127.0.0.1:$port"
 log=$(mktemp)
 cleanup(){ if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null||true; wait "$pid" 2>/dev/null||true; fi; rm -f "$log"; }
 trap cleanup EXIT
-ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS="$url" Workspace__Enabled=false Demo__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false ConnectionStrings__PerTime="$PERTIME_READINESS_TEST_CONNECTION" dotnet "${PERTIME_READINESS_API_DLL:-$repo/apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll}" > "$log" 2>&1 & pid=$!
+ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS="$url" Workspace__Enabled=false Demo__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ConnectionStrings__PerTime="$PERTIME_READINESS_TEST_CONNECTION" dotnet "${PERTIME_READINESS_API_DLL:-$repo/apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll}" > "$log" 2>&1 & pid=$!
 for i in {1..30}; do
   if curl -fsS "$url/health/live" >/dev/null 2>&1; then break; fi
   kill -0 "$pid" 2>/dev/null || exit 1

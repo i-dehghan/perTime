@@ -1005,6 +1005,12 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<DateTimeOffset>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("LastStatusCheckUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("LastStatusCode")
+                        .HasColumnType("integer");
+
                     b.Property<long>("LocalId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
@@ -1046,11 +1052,15 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.HasIndex("TariffRevisionId", "ChargeRial");
 
+                    b.HasIndex("State", "CreatedUtc", "LastStatusCheckUtc");
+
                     b.ToTable("sms_deliveries", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_sms_delivery_charge", "\"ChargeRial\" > 0 AND \"LocalId\" > 0");
 
                             t.HasCheckConstraint("ck_sms_delivery_state", "(\"State\" IN ('sending','unknown') AND \"ProviderMessageId\" IS NULL AND \"CompletedUtc\" IS NULL) OR (\"State\" = 'accepted' AND \"ProviderMessageId\" IS NOT NULL AND \"ProviderMessageId\" > 0 AND \"CompletedUtc\" IS NOT NULL AND \"CompletedUtc\" >= \"CreatedUtc\")");
+
+                            t.HasCheckConstraint("ck_sms_status_observation", "(\"LastStatusCode\" IS NULL OR (\"LastStatusCheckUtc\" IS NOT NULL AND \"LastStatusCode\" BETWEEN 0 AND 1000)) AND (\"LastStatusCheckUtc\" IS NULL OR \"LastStatusCheckUtc\" >= \"CreatedUtc\")");
                         });
                 });
 

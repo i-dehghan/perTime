@@ -49,3 +49,37 @@ worker is enabled. Each new claim snapshots its revision and exact charge under
 the business lock. Price changes never alter an existing hold or ledger entry;
 historical claims retain their prior exact amount. Configure a real approved
 tariff before separately authorizing and enabling paid send operations.
+
+## Stage 42D — Provider local-ID reconciliation
+
+The independently disabled status worker uses the official Kavenegar
+`sms/statuslocalmessageid.json` endpoint with the original numeric local ID.
+See the provider's [REST documentation](https://kavenegar.com/rest.html)
+(StatusLocalMessageId and the message-status table). Its lookup is limited to
+the previous 12 hours; an invalid/unknown identifier (status 100) does not
+prove that no charge or delivery occurred.
+
+- Only outstanding sending/unknown claims at least two minutes old and inside
+  the approved UTC cutover and 12-hour window are eligible. A persisted
+  atomic check claim throttles duplicate queries across processes; at most
+  100 candidates per pass. The worker performs status lookup only, never send.
+- A response must match the exact local ID. Only a positive provider message
+  ID and status 4 or 5 (forwarded to telecom), or 10 (delivered), can settle the
+  original immutable, already reserved tariff via the existing idempotent wallet
+  transaction. Queue, failed, canceled, unknown, undelivered, expired, malformed
+  or transport-error responses never automatically debit, release or resend.
+  Outstanding holds outside the lookup window require operator investigation
+  and separate approved policy; there is no manual release or credit endpoint.
+- Scoped wallet view shows the latest check time and recognized status,
+  without message text, phone or secret. No handset delivery claim is made
+  from an ordinary send acceptance.
+- The separate flag `Kavenegar__ReconciliationEnabled=true` requires explicit
+  authorization, secure `Kavenegar__ApiKey`, the same
+  `Kavenegar__ReminderCutoverUtc`, and `Kavenegar__ReconciliationPollSeconds`
+  (60–1800); it can be enabled for reconciliation while sending remains off.
+  Before activation, verify a dedicated Kavenegar account/ID namespace,
+  sender/template, tariff/billing and provider-side automatic resend setting
+  disabled, and test actual account behavior with separate authorization.
+  Never reuse credentials across unrelated databases or restore a stale
+  database to an active sender. No real query, send, credit or charge
+  is part of development verification.

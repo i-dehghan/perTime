@@ -134,6 +134,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         });
         m.Entity<SmsDelivery>(b=>{
             b.ToTable("sms_deliveries",t=>{
+                t.HasCheckConstraint("ck_sms_status_observation","(\"LastStatusCode\" IS NULL OR (\"LastStatusCheckUtc\" IS NOT NULL AND \"LastStatusCode\" BETWEEN 0 AND 1000)) AND (\"LastStatusCheckUtc\" IS NULL OR \"LastStatusCheckUtc\" >= \"CreatedUtc\")");
                 t.HasCheckConstraint("ck_sms_delivery_charge","\"ChargeRial\" > 0 AND \"LocalId\" > 0");
                 t.HasCheckConstraint("ck_sms_delivery_state","(\"State\" IN ('sending','unknown') AND \"ProviderMessageId\" IS NULL AND \"CompletedUtc\" IS NULL) OR (\"State\" = 'accepted' AND \"ProviderMessageId\" IS NOT NULL AND \"ProviderMessageId\" > 0 AND \"CompletedUtc\" IS NOT NULL AND \"CompletedUtc\" >= \"CreatedUtc\")");
             });
@@ -141,6 +142,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>x.LocalId).IsUnique();b.HasIndex(x=>x.NotificationId).IsUnique();
             b.HasIndex(x=>x.ProviderMessageId).IsUnique().HasFilter("\"ProviderMessageId\" IS NOT NULL");
             b.HasIndex(x=>new{x.BusinessId,x.State});
+            b.HasIndex(x=>new{x.State,x.CreatedUtc,x.LastStatusCheckUtc});
             b.HasOne<SmsTariffRevision>().WithMany().HasForeignKey(x=>new{x.TariffRevisionId,x.ChargeRial}).HasPrincipalKey(x=>new{x.Id,x.AmountRial}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Notification>().WithMany().HasForeignKey(x=>x.NotificationId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);

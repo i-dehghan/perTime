@@ -7,7 +7,7 @@ namespace PerTime.Operations.Postgres;
 public enum WalletOutcome { Saved, NotFound, Invalid, Conflict, Insufficient }
 public sealed record WalletResult(WalletOutcome Outcome, long? BalanceRial = null);
 public sealed record WalletMovementView(Guid Id,long Sequence,string Kind,string AmountRial,string BalanceAfterRial,DateTimeOffset CreatedUtc);
-public sealed record SmsDeliveryView(Guid Id,string LocalId,string State,string ChargeRial,string? ProviderMessageId,DateTimeOffset CreatedUtc);
+public sealed record SmsDeliveryView(Guid Id,string LocalId,string State,string ChargeRial,string? ProviderMessageId,DateTimeOffset CreatedUtc,DateTimeOffset? LastStatusCheckUtc,int? LastStatusCode);
 public sealed record WalletView(string BalanceRial,List<WalletMovementView> Entries,string AvailableRial,string ReservedRial,List<SmsDeliveryView> Deliveries);
 
 /// <summary>Append-only SMS credit ledger. A credit must refer to an existing verified
@@ -74,6 +74,6 @@ public sealed class SmsWallet(OperationsDbContext db,TenantScope tenant,TimeProv
         var deliveries=await db.SmsDeliveries.AsNoTracking().Where(s=>s.BusinessId==business).OrderByDescending(s=>s.CreatedUtc).ThenBy(s=>s.Id).Take(50).ToListAsync(ct);
         await tx.CommitAsync(ct);return new(balance.ToString(CultureInfo.InvariantCulture),entries.Select(x=>new WalletMovementView(x.Id,x.Sequence,x.Kind,
             x.AmountRial.ToString(CultureInfo.InvariantCulture),x.BalanceAfterRial.ToString(CultureInfo.InvariantCulture),x.CreatedUtc)).ToList(),
-            Math.Max(0,balance-reserved).ToString(CultureInfo.InvariantCulture),reserved.ToString(CultureInfo.InvariantCulture),deliveries.Select(s=>new SmsDeliveryView(s.Id,s.LocalId.ToString(CultureInfo.InvariantCulture),s.State,s.ChargeRial.ToString(CultureInfo.InvariantCulture),s.ProviderMessageId?.ToString(CultureInfo.InvariantCulture),s.CreatedUtc)).ToList());
+            Math.Max(0,balance-reserved).ToString(CultureInfo.InvariantCulture),reserved.ToString(CultureInfo.InvariantCulture),deliveries.Select(s=>new SmsDeliveryView(s.Id,s.LocalId.ToString(CultureInfo.InvariantCulture),s.State,s.ChargeRial.ToString(CultureInfo.InvariantCulture),s.ProviderMessageId?.ToString(CultureInfo.InvariantCulture),s.CreatedUtc,s.LastStatusCheckUtc,s.LastStatusCode)).ToList());
     }
 }
