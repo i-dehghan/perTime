@@ -31,7 +31,7 @@ internal static class WorkspaceCatalog
             if (string.IsNullOrEmpty(WorkspaceIdentity.Mobile(user))) return Results.Forbid();
             var businesses = await db.Database.SqlQuery<CustomerBusinessRow>($"""
                 SELECT b.Id,b.Name,COALESCE(p.CategoryId,0) AS CategoryId,COALESCE(cat.Name,'') AS CategoryName,
-                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled, COALESCE(w.Weekdays,0) AS Weekdays
+                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled, COALESCE(w.Weekdays,0) AS Weekdays,EXISTS(SELECT 1 FROM LocalBusinessPhotos img WHERE img.BusinessId=b.Id) AS HasPhoto
                 FROM DemoBusinesses b JOIN DemoClientMobiles m ON m.BusinessId=b.Id
                 JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=b.Id
                 LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id
@@ -105,7 +105,7 @@ internal static class WorkspaceCatalog
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapGet("/businesses/{id:int}/profile", async Task<IResult> (int id, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
             if (!await Owns(db,id,user,ct)) return Results.NotFound();
-            var rows = await db.Database.SqlQuery<ProfileRow>($"SELECT FirstName, LastName, Province, City, Address, Latitude, Longitude, CategoryId FROM DemoBusinessProfiles WHERE BusinessId={id}").ToListAsync(ct);
+            var rows = await db.Database.SqlQuery<ProfileRow>($"SELECT FirstName, LastName, Province, City, Address, Latitude, Longitude, CategoryId,EXISTS(SELECT 1 FROM LocalBusinessPhotos img WHERE img.BusinessId={id}) AS HasPhoto FROM DemoBusinessProfiles WHERE BusinessId={id}").ToListAsync(ct);
             return Results.Ok(rows.SingleOrDefault());
         }).RequireAuthorization(p => p.RequireRole("provider"));
         api.MapPost("/businesses/profile", async Task<IResult> (ProfileInput input, ClaimsPrincipal user, WorkspaceDb db, CancellationToken ct) => {
@@ -229,7 +229,7 @@ internal static class WorkspaceCatalog
         "select" => field.Options.Contains(value),
         _ => false
     });
-    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled,int Weekdays);
+    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled,int Weekdays,bool HasPhoto);
     internal sealed record CustomerHistoryRow(int Id,int BusinessId,int ServiceId,string Service,string Date,string BaseDue,string NextDate,string SnapshotJson,string? OverrideDate);
     internal sealed record CustomerWeekdaysInput(int? Weekdays);
     internal sealed record CustomerDueInput(DateOnly? OverrideDate);
@@ -244,7 +244,7 @@ internal static class WorkspaceCatalog
     internal sealed record VisitInput(int? Id,int ClientId,int ServiceId,DateOnly Date,DateOnly? NextDate,string? Note,FieldValue[]? Fields = null);
     internal sealed record CustomerVisit(int Id,int ClientId,int ServiceId,int CategoryId,string Service,string Date,string BaseDue,string NextDate,string Note,string SnapshotJson);
     internal sealed record ProfileInput(int? Id,string? Name,string? FirstName,string? LastName,string? Province,string? City,string? Address,double? Latitude,double? Longitude);
-    internal sealed record ProfileRow(string FirstName,string LastName,string Province,string City,string Address,double? Latitude,double? Longitude,int? CategoryId);
+    internal sealed record ProfileRow(string FirstName,string LastName,string Province,string City,string Address,double? Latitude,double? Longitude,int? CategoryId,bool HasPhoto);
     internal sealed record CategoryInput(int CategoryId);
     internal sealed record NameInput(string? Name);
     internal sealed record ServiceInput(string? Name,int CategoryId,int IntervalDays);

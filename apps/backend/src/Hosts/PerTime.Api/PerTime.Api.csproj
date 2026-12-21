@@ -23,10 +23,12 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" GeneratePathProperty="true" />
   </ItemGroup>
   <ItemGroup>
+    <Content Remove="pertime.local-scenario.json" />
     <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup Condition="'$(IncludeLocalWorkspace)' == 'true' and '$(Configuration)' == 'Debug'">
     <EmbeddedResource Include="../../../../../infrastructure/seed-synthetic-data.sql" LogicalName="PerTime.LocalAcceptance.Seed.sql" />
+    <EmbeddedResource Include="LocalPhotos/*.jpg" LogicalName="PerTime.LocalAcceptance.Photos.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true' or '$(Configuration)' != 'Debug'">
     <Compile Remove="LocalAcceptanceBootstrap.cs" />

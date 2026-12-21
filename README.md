@@ -37,6 +37,30 @@ signing out of one panel does not sign out the other two. Production
 PostgreSQL OTP rate limits remain unchanged. After upgrading from beta.15,
 sign in once to establish the new per-panel session cookies.
 
+### Private local appointment scenario
+
+For the owner-requested barber and oil-maintenance scenario, put the private
+`pertime.local-scenario.json` in `apps/backend/src/Hosts/PerTime.Api/` and
+restart the usual Development API. It is intentionally excluded from Git,
+Docker and build/publish output. The file is supplied privately to the operator;
+do not commit real phone numbers. Example shape (fictional numbers only):
+
+```json
+{"customer":{"mobile":"09000003990","firstName":"علی","lastName":"رضایی"},"barber":{"mobile":"09000003991","firstName":"مهدی","lastName":"حسینی"},"autoMaintenance":{"mobile":"09000003992","firstName":"رضا","lastName":"مرادی"}}
+```
+
+The SQLite-only import runs once per local database, adds the two businesses,
+their distinct services, seven-day schedules (10:00–19:00 and 10:00–20:00),
+illustrative shop JPEGs persisted in SQLite, and pending relationship invitations
+for the configured customer. Accept both invitations in the customer panel,
+then open either business and book a service. Vehicle model and mileage are
+required for new oil-maintenance visit records; optional year, oil grade,
+next-service mileage and technical notes are configurable category fields.
+Existing records, visit snapshots, working hours, profile photos and explicit
+consent decisions are not overwritten. The illustrative covers and names do
+not represent verified real businesses. Actual SMS and payments are disabled
+in this path. No PostgreSQL migration or production data import is involved.
+
 ### Local business membership
 A provider opens **Request customer membership** on their dashboard or the
 client list, selects their own business and submits the customer's mobile.

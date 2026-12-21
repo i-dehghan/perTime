@@ -1,0 +1,83 @@
+"""Verify actual SQLite business photos in Figma-derived customer card/detail and provider editor."""
+import argparse
+import re
+import urllib.parse
+from playwright.sync_api import sync_playwright, expect
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--base',required=True)
+parser.add_argument('--chromium',required=True)
+args=parser.parse_args()
+base=args.base.rstrip('/')
+address=urllib.parse.urlsplit(base)
+assert address.scheme=='https' and address.hostname in ('localhost','127.0.0.1')
+expect.set_options(timeout=30000)
+with sync_playwright() as playwright:
+    browser=playwright.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process'])
+    context=browser.new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran',viewport={'width':390,'height':844})
+    page=context.new_page()
+    def enter(role,mobile):
+        page.goto(base+f'/#/{role}/login')
+        page.get_by_role('textbox',name='شماره موبایل').fill(mobile)
+        page.get_by_role('button',name='دریافت کد ورود').click()
+        expect(page.get_by_role('textbox',name='کد شش رقمی ورود')).to_have_value(re.compile(r'[0-9]{6}'))
+        page.get_by_role('button',name='تأیید',exact=True).click()
+        expect(page).to_have_url(base+f'/#/{role}/home')
+    # Synthetic scenario membership has already been accepted by sqlite-scenario-api.py.
+    enter('customer','09000003990')
+    enter('provider','09000003991')
+    page.goto(base+'/#/customer/businesses')
+    images=page.locator('.directory-grid .business-card-photo')
+    expect(images).to_have_count(2,timeout=30000)
+    for i in range(2):
+        image=images.nth(i)
+        image.scroll_into_view_if_needed()
+        expect(image).to_be_visible()
+        page.wait_for_function('(img)=>img.complete && img.naturalWidth>0',arg=image.element_handle())
+    page.locator('.directory-grid .business-card-copy').first.click()
+    photo=page.locator('.business-detail-photo')
+    expect(photo).to_be_visible()
+    page.wait_for_function('(img)=>img.complete && img.naturalWidth>0',arg=photo.element_handle())
+    page.goto(base+'/#/provider/setup')
+    editor=page.locator('.business-photo-editor img')
+    expect(editor).to_be_visible(timeout=30000)
+    page.wait_for_function('(img)=>img.complete && img.naturalWidth>0',arg=editor.element_handle())
+    assert len({c['name'] for c in context.cookies()} & {'__Host-pertime-local-customer','__Host-pertime-local-provider'})==2
+    print('SQLite mobile browser: both customer photo cards, detail and owner editor loaded actual private database images with parallel panel sessions.')
+    # Use the product's actual Jalali selector and customer booking form for both services.
+    for business,service,closing,start,end in [('آرایشگاه مردانه سرو','اصلاح ساده','۱۹:۰۰','15:00','15:30'),('مرکز تعویض روغن راه روشن','تعویض فیلتر هوا','۲۰:۰۰','16:00','16:30')]:
+        page.goto(base+'/#/customer/businesses')
+        page.locator('.business-card-copy').filter(has_text=business).click()
+        hours=page.locator('.work-hours-detail')
+        expect(hours).to_be_visible(timeout=30000)
+        expect(hours.locator('div').filter(has_text='جمعه')).to_contain_text('۱۰:۰۰ تا '+closing)
+        page.get_by_role('link',name='رزرو نوبت').click()
+        expect(page.get_by_role('heading',name='رزرو و نوبت‌های من')).to_be_visible()
+        page.get_by_label('خدمت',exact=True).select_option(label=service)
+        picker=page.locator('pertime-jalali-picker')
+        picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
+        title=page.evaluate("""()=>{const d=new Date();d.setDate(d.getDate()+2);return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'long'}).format(d)}""")
+        day=picker.get_by_role('button',name=title,exact=True)
+        for _ in range(3):
+            if day.count() and day.is_visible():break
+            month=picker.locator('.head strong').inner_text()
+            picker.get_by_role('button',name='ماه بعد').click()
+            expect(picker.locator('.head strong')).not_to_have_text(month)
+        expect(day).to_be_visible()
+        day.click()
+        expect(page.locator('.booking-panel form')).to_contain_text('10:00 تا '+('19:00' if closing=='۱۹:۰۰' else '20:00'))
+        page.get_by_label('ساعت شروع').fill(start)
+        page.get_by_label('ساعت پایان').fill(end)
+        page.get_by_role('button',name='ارسال درخواست').click()
+        expect(page.get_by_text('درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.')).to_be_visible(timeout=30000)
+        expect(page.locator('.booking-panel article').filter(has_text=service)).to_contain_text('در انتظار تأیید')
+    page.goto(base+'/#/provider/requests')
+    pending=page.locator('.booking-panel article').filter(has_text='اصلاح ساده')
+    expect(pending).to_be_visible(timeout=30000)
+    pending.get_by_role('button',name='تأیید',exact=True).click()
+    expect(pending).to_contain_text('تأیید شده')
+    page.goto(base+'/#/customer/appointments')
+    expect(page.locator('.booking-panel article').filter(has_text='اصلاح ساده')).to_contain_text('تأیید شده',timeout=30000)
+    expect(page.locator('.booking-panel article').filter(has_text='تعویض فیلتر هوا')).to_contain_text('در انتظار تأیید')
+    print('SQLite mobile browser: Friday working hours, two real bookings, provider confirmation visible in customer panel passed.')
+    browser.close()

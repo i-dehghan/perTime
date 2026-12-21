@@ -5,6 +5,7 @@ api=$(realpath "${1:?Pass built Debug API DLL}")
 web=$(realpath "${2:?Pass built Angular directory}")
 scratch=$(mktemp -d)
 chmod 700 "$scratch"
+mkdir "$scratch/content"
 host_pid=
 front_pid=
 cleanup() {
@@ -23,7 +24,7 @@ openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 url="https://127.0.0.1:$port"
 start(){
-  ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development LocalAcceptance__Enabled=true LocalAcceptance__Provider=SQLite LocalAcceptance__StateDirectory="$scratch/sqlite" Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ASPNETCORE_URLS="$url" Preview__WebRoot="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$api" > "$scratch/host.log" 2>&1 & host_pid=$!
+  ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development ASPNETCORE_CONTENTROOT="$scratch/content" LocalAcceptance__Enabled=true LocalAcceptance__Provider=SQLite LocalAcceptance__StateDirectory="$scratch/sqlite" Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ASPNETCORE_URLS="$url" Preview__WebRoot="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$api" > "$scratch/host.log" 2>&1 & host_pid=$!
   for i in {1..60}; do
     if curl -ksf "$url/health/ready" >/dev/null; then break; fi
     kill -0 "$host_pid" 2>/dev/null || { tail -15 "$scratch/host.log"; exit 1; }
@@ -87,6 +88,7 @@ python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url" --e
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
 start
 python3 "$(dirname "$0")/../apps/backend/tests/sqlite-consent-api.py" "$url" --verify-only
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-photos-api.py" "$url"
 python3 - "$scratch/sqlite/pertime.db" <<'PYTEST'
 import sqlite3,sys
 c=sqlite3.connect(sys.argv[1])
@@ -94,7 +96,7 @@ assert c.execute("SELECT COUNT(*) FROM DemoClientVisits WHERE Note='Synthetic co
 assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL").fetchone()[0]==1
 assert c.execute("SELECT Name FROM DemoClients c JOIN DemoClientMobiles m ON m.ClientId=c.Id WHERE m.Mobile='09000001977'").fetchone()[0]=="Existing local client"
 PYTEST
-if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
+if [[ -n "${PERTIME_CHROMIUM:-}" && "${PERTIME_TEST_SCENARIO_BROWSER_ONLY:-0}" != 1 ]]; then
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
   if [[ "${PERTIME_TEST_DEV_PROXY_ONLY:-0}" != 1 ]]; then python3 "$(dirname "$0")/../apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"; fi
@@ -112,5 +114,18 @@ if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$front_url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
   python3 "$repo/apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"
+fi
+# Import a private local scenario using only synthetic account values, on an existing database.
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+cat >"$scratch/content/pertime.local-scenario.json" <<'JSON'
+{"customer":{"mobile":"09000003990","firstName":"ایمان","lastName":"آزمایشی"},"barber":{"mobile":"09000003991","firstName":"آرش","lastName":"آزمایشی"},"autoMaintenance":{"mobile":"09000003992","firstName":"مهدی","lastName":"آزمایشی"}}
+JSON
+start
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-scenario-api.py" "$url"
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+start
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-scenario-api.py" "$url" --verify-only
+if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-photos-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

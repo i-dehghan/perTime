@@ -50,14 +50,14 @@ export class PreviewSetup {
   readonly hasPhoto=signal(false);
   readonly photoVersion=signal(0);
   readonly photoNotice=signal('');
-  readonly photoUrl=computed(()=>this.hasPhoto()&&this.productionSchedule()&&this.businessId()!==null?this.operations.businessPhotoUrl('provider',String(this.businessId()),this.photoVersion()):null);
+  readonly photoUrl=computed(()=>this.hasPhoto()&&this.businessId()!==null?(this.productionSchedule()?this.operations:this.api).businessPhotoUrl('provider',String(this.businessId()),this.photoVersion()):null);
   async uploadPhoto(input:HTMLInputElement){
     const file=input.files?.[0],id=this.businessId();input.value='';
-    if(!file||this.busy()||!this.productionSchedule()||id===null)return;
+    if(!file||this.busy()||id===null)return;
     this.error.set('');this.photoNotice.set('');
     if(!['image/jpeg','image/png'].includes(file.type)||file.size===0||file.size>4*1024*1024){this.error.set('تصویر باید JPEG یا PNG و حداکثر ۴ مگابایت باشد.');return;}
     this.busy.set(true);
-    try{await this.operations.uploadBusinessPhoto(String(id),file);this.hasPhoto.set(true);this.photoVersion.update(v=>v+1);this.photoNotice.set('تصویر کسب‌وکار ذخیره شد.');}
+    try{await (this.productionSchedule()?this.operations:this.api).uploadBusinessPhoto(String(id),file);this.hasPhoto.set(true);this.photoVersion.update(v=>v+1);this.photoNotice.set('تصویر کسب‌وکار ذخیره شد.');}
     catch{this.error.set('ثبت تصویر ناموفق بود. تصویر معتبر و حداکثر ۴۰۹۶ پیکسل در هر بعد انتخاب کنید.');}
     finally{this.busy.set(false);}
   }

@@ -23,3 +23,6 @@ design/assets/originals/
 
 # Machine-local PostgreSQL and acceptance overrides, never commit secrets.
 **/appsettings.Local.json
+
+# Explicit private local scenario, never commit account numbers.
+**/pertime.local-scenario.json

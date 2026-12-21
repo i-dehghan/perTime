@@ -56,7 +56,7 @@ export class CustomerConnected {
     await this.saveProduction('/customer/businesses/'+encodeURIComponent(String(b.id))+'/reminder-enabled',{enabled:!b.enabled});
   }
   readonly failedPhotos=signal<ReadonlySet<RowId>>(new Set());
-  photoUrl(id:RowId){return this.operations.businessPhotoUrl('customer',String(id));}
+  photoUrl(id:RowId){return (this.local()?this.api:this.operations).businessPhotoUrl('customer',String(id));}
   photoFailed(id:RowId){this.failedPhotos.update(old=>new Set([...old,id]));}
   readonly visible=computed(()=>this.data().businesses.filter(b=>(!this.category()||this.categoryKey(b)===this.category())&&(!this.savedOnly()||b.isSaved===true)&&normalizeSearch(`${b.name} ${b.categoryName} ${b.mainCategoryName??''} ${b.city}`).includes(normalizeSearch(this.query()))));
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
@@ -99,8 +99,14 @@ export class CustomerConnected {
   name(id:RowId){return this.data().businesses.find(b=>b.id===id)?.name??'—';}
   async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});this.failedPhotos.set(new Set());this.workSchedule.set(null);this.preferences.set(null);try{
     const status=await this.api.status();this.local.set(status.workspace===true);
-    if(this.local())this.data.set(await this.api.get<CustomerData>('/customer/businesses'));
-    else await this.loadOperations();
+    if(this.local()){
+      this.data.set(await this.api.get<CustomerData>('/customer/businesses'));
+      const id=this.businessId();
+      if(this.page()==='details'&&id&&this.business()){
+        const {schedule}=await this.api.get<{schedule:{days:{enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}[];holidays:string[]}}>('/customer/businesses/'+encodeURIComponent(id)+'/booking-options');
+        this.workSchedule.set({holidays:schedule.holidays,workIntervals:schedule.days.flatMap((d,weekday)=>d.enabled?[{weekday,ordinal:0,start:d.start,end:d.end},...(d.second?[{weekday,ordinal:1,start:d.start2,end:d.end2}]:[])]:[])});
+      }
+    }else await this.loadOperations();
     this.ready.set(true);
   }catch{this.error.set('دریافت اطلاعات ناموفق بود. ورود با نقش مشتری را بررسی کنید.');}finally{this.busy.set(false);}}
   private async loadOperations(){

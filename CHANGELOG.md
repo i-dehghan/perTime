@@ -369,3 +369,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Stage 34C follow-up — Preserve existing local customer labels
 - Reuse the pre-existing local client on consent without replacing its saved name. Verify the name and visit history persist after revoke and restart.
 - The browser regression performs supplementary API mutations through the browser's own HTTPS fetch transport instead of Playwright's separate Node API client; no write retry. This avoids stale proxy-socket artifacts while still testing the real origin and cookies.
+
+### Stage 48I / 34D — Local business appointment scenario
+
+- Private one-time SQLite import for barber and vehicle-maintenance provider accounts with distinct service catalogs, seven-day schedules, required vehicle visit details, and pending consent invitations. Personal phone numbers stay outside source control.
+- SQLite-backed normalized business profile photos, scope-checked reads and owner uploads, Figma-derived customer cards/detail, and visible opening hours.
+- Replace generic fixture account labels with realistic fictional Persian names without replacing manually edited names or visit history.

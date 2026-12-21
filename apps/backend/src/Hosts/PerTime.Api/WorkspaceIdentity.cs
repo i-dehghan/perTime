@@ -20,6 +20,14 @@ internal static class WorkspaceIdentity
     {
         if(context.Request.Headers.TryGetValue("X-PerTime-Panel",out var header))
             return header.Count==1 && header[0] is { } role && Roles.Contains(role) ? Scheme(role) : Scheme("invalid");
+        // A same-origin image element has no custom panel header. Select only the
+        // role encoded by a photo read route; the endpoint still enforces consent or ownership.
+        if(HttpMethods.IsGet(context.Request.Method))
+        {
+            var parts=context.Request.Path.Value?.Split('/',StringSplitOptions.RemoveEmptyEntries);
+            if(parts is ["api","v1","workspace","customer" or "provider","businesses",var id,"photo"] && int.TryParse(id,out _))
+                return Scheme(parts[3]);
+        }
         // Headerless integrations can use one session; multiple sessions are ambiguous.
         var present=Roles.Where(role=>context.Request.Cookies.ContainsKey(CookieName(role))).ToArray();
         return present.Length==1?Scheme(present[0]):Scheme("invalid");
@@ -103,10 +111,8 @@ internal static class WorkspaceIdentity
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalAcceptanceAccounts(Id TEXT PRIMARY KEY, Mobile TEXT NOT NULL UNIQUE, DisplayName TEXT NOT NULL)");
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS LocalAcceptanceSeed(Id INTEGER PRIMARY KEY CHECK(Id=1))");
         await using var tx=await db.Database.BeginTransactionAsync();
-        if(await db.Database.SqlQueryRaw<int>("SELECT Id AS Value FROM LocalAcceptanceSeed WHERE Id=1").AnyAsync()){await tx.CommitAsync();return;}
-        var accounts=new List<AccountRow>();
-        for(int i=1;i<=4;i++)accounts.Add(await Account(db,$"+98900000100{i}",$"مشتری نمونه {i}",default));
-        await Account(db,"+989000009999","مدیر پرتایم",default);
+        string[] names=["علی رضایی","سارا محمدی","آرش احمدی","نگار کریمی"];
+        (string First,string Last)[] owners=[("حمید","احمدی"),("رضا","مرادی"),("مهدی","حسینی"),("مریم","کاظمی"),("نرگس","صادقی"),("امیر","جمالی")];
         var businesses=new (string Name,string Category,string First,string Second,int Interval)[]
         {
             ("تعمیرگاه خودرو آفتاب","تعمیرگاه خودرو","بازدید دوره‌ای خودرو","بازدید ترمز",90),
@@ -116,17 +122,43 @@ internal static class WorkspaceIdentity
             ("مرکز دندانپزشکی بهار","دندانپزشکی","معاینه","جرم‌گیری",180),
             ("مرکز فیزیوتراپی سپید","فیزیوتراپی","ویزیت","جلسه فیزیوتراپی",14),
         };
+        if(await db.Database.SqlQueryRaw<int>("SELECT Id AS Value FROM LocalAcceptanceSeed WHERE Id=1").AnyAsync())
+        {
+            for(int i=1;i<=4;i++)
+            {
+                var oldName=$"مشتری نمونه {i}";
+                var mobile=$"+98900000100{i}";
+                var national=$"0900000100{i}";
+                var name=names[i-1];
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE LocalAcceptanceAccounts SET DisplayName={name} WHERE Mobile={mobile} AND DisplayName={oldName}");
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoClients SET Name={name} WHERE Name={oldName} AND Id IN (SELECT ClientId FROM DemoClientMobiles WHERE Mobile={national})");
+            }
+            for(int i=0;i<businesses.Length;i++)
+            {
+                var oldName="مدیر "+businesses[i].Name;
+                var mobile=$"+98900000200{i+1}";
+                var owner=owners[i];
+                var name=owner.First+" "+owner.Last;
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE LocalAcceptanceAccounts SET DisplayName={name} WHERE Mobile={mobile} AND DisplayName={oldName}");
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBusinessProfiles SET FirstName={owner.First},LastName={owner.Last} WHERE FirstName='مدیر' AND LastName='نمونه' AND BusinessId IN (SELECT b.Id FROM DemoBusinesses b JOIN LocalAcceptanceAccounts a ON a.Id=b.Owner WHERE a.Mobile={mobile} AND b.Name={businesses[i].Name})");
+            }
+            await tx.CommitAsync();return;
+        }
+        var accounts=new List<AccountRow>();
+        for(int i=1;i<=4;i++)accounts.Add(await Account(db,$"+98900000100{i}",names[i-1],default));
+        await Account(db,"+989000009999","مدیر پرتایم",default);
         var today=DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3.5));
         string Iso(DateOnly d)=>d.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
         async Task<int> Last()=>await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync();
         for(int i=0;i<businesses.Length;i++)
         {
             var b=businesses[i];
-            var provider=await Account(db,$"+98900000200{i+1}","مدیر "+b.Name,default);
+            var owner=owners[i];
+            var provider=await Account(db,$"+98900000200{i+1}",owner.First+" "+owner.Last,default);
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoCategories(Name) VALUES({b.Category}) ON CONFLICT(Name) DO NOTHING");
             int cat=await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoCategories WHERE Name={b.Category}").SingleAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBusinesses(Owner,Name) VALUES({provider.Id},{b.Name})");int bid=await Last();
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBusinessProfiles(BusinessId,FirstName,LastName,Province,City,Address,CategoryId) VALUES({bid},{"مدیر"},{"نمونه"},{"تهران"},{"تهران"},{"نشانی آزمایشی"},{cat})");
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBusinessProfiles(BusinessId,FirstName,LastName,Province,City,Address,CategoryId) VALUES({bid},{owner.First},{owner.Last},{"تهران"},{"تهران"},{"نشانی آزمایشی"},{cat})");
             if(i<2)await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoFieldDefinitions(CategoryId,Label,Type,Required,OptionsJson) VALUES({cat},{"کارکرد خودرو"},{"number"},0,{"[]"}) ON CONFLICT(CategoryId,Label) DO NOTHING");
             var services=new List<(int Id,string Name,int Days)>();
             foreach(var service in new[]{b.First,b.Second})

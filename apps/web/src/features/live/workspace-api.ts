@@ -16,5 +16,9 @@ export class WorkspaceApi {
  private readonly headers=new HttpHeaders({'X-PerTime-Workspace':'1'});
  status():Promise<{workspace?:boolean;ready?:boolean;localAcceptance?:boolean}>{return firstValueFrom(this.http.get<{workspace?:boolean;ready?:boolean;localAcceptance?:boolean}>('/api/v1/status').pipe(timeout(8000)));}
  get<T>(path:string):Promise<T>{return firstValueFrom(this.http.get<T>(this.base+path).pipe(timeout(8000)));}
+ businessPhotoUrl(role:'provider'|'customer',id:string,version?:number):string {
+   return this.base+'/'+role+'/businesses/'+encodeURIComponent(id)+'/photo'+(version===undefined?'':'?v='+version);
+ }
+ uploadBusinessPhoto(id:string,file:File):Promise<void>{return firstValueFrom(this.http.post<void>(this.base+'/provider/businesses/'+encodeURIComponent(id)+'/photo',file,{headers:this.headers.set('Content-Type',file.type)}).pipe(timeout(20000)));}
  post(path:string,body:object):Promise<unknown>{return firstValueFrom(this.http.post(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}
 }

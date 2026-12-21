@@ -30,3 +30,5 @@
 **/*.key
 **/appsettings.Production.json
 **/appsettings.Local.json
+
+**/pertime.local-scenario.json

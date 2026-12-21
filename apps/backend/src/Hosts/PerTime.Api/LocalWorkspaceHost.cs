@@ -56,6 +56,7 @@ internal static class LocalWorkspaceHost
             var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
             await db.Database.EnsureCreatedAsync();
             await WorkspaceCatalog.Initialize(db);
+            await WorkspacePhotos.Initialize(db);
             await WorkspaceSchedules.Initialize(db);
             await WorkspaceBookings.Initialize(db);
             await WorkspaceNotifications.Initialize(db);
@@ -69,6 +70,7 @@ internal static class LocalWorkspaceHost
                     throw new InvalidOperationException("The SQLite acceptance host requires SQLite 3.50.2 or newer.");
                 await WorkspaceIdentity.InitializeAsync(db);
                 await WorkspaceConsent.Initialize(db);
+                await WorkspaceScenario.ImportAsync(db,Path.Combine(builder.Environment.ContentRootPath,WorkspaceScenario.FileName));
                 Console.WriteLine($"SQLite local acceptance ready (native SQLite {nativeVersion}). No Docker or external SMS required.");
             }
 #endif
@@ -79,6 +81,7 @@ internal static class LocalWorkspaceHost
 #endif
         var api = app.MapGroup("/api/v1/workspace");
         WorkspaceCatalog.Map(api);
+        WorkspacePhotos.Map(api);
         WorkspaceSchedules.Map(api);
         WorkspaceBookings.Map(api);
         WorkspaceNotifications.Map(api);
