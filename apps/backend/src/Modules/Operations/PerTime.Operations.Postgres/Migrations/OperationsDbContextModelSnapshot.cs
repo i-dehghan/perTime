@@ -970,6 +970,45 @@ namespace PerTime.Operations.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PerTime.Operations.ServiceFieldDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessServiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessServiceId", "Label")
+                        .IsUnique();
+
+                    b.ToTable("service_field_definitions", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_field_options", "jsonb_typeof(\"OptionsJson\") = 'array'");
+
+                            t.HasCheckConstraint("ck_service_field_type", "\"Type\" IN ('text','number','select')");
+                        });
+                });
+
             modelBuilder.Entity("PerTime.Operations.ServiceVisit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1032,6 +1071,48 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("visits", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_visit_dates", "\"BaseDue\" > \"VisitedOn\" AND \"ProviderDue\" > \"VisitedOn\"");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.ServiceVisitFieldValue", b =>
+                {
+                    b.Property<Guid>("VisitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessServiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("VisitId", "DefinitionId");
+
+                    b.HasIndex("BusinessServiceId", "DefinitionId");
+
+                    b.HasIndex("BusinessServiceId", "VisitId");
+
+                    b.ToTable("service_visit_field_values", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_snapshot_options", "jsonb_typeof(\"OptionsJson\") = 'array'");
                         });
                 });
 
@@ -1765,6 +1846,15 @@ namespace PerTime.Operations.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("PerTime.Operations.ServiceFieldDefinition", b =>
+                {
+                    b.HasOne("PerTime.Operations.BusinessService", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PerTime.Operations.ServiceVisit", b =>
                 {
                     b.HasOne("PerTime.Operations.BusinessService", null)
@@ -1778,6 +1868,23 @@ namespace PerTime.Operations.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("BusinessId", "CustomerRelationshipId")
                         .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.ServiceVisitFieldValue", b =>
+                {
+                    b.HasOne("PerTime.Operations.ServiceFieldDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessServiceId", "DefinitionId")
+                        .HasPrincipalKey("BusinessServiceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.ServiceVisit", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessServiceId", "VisitId")
+                        .HasPrincipalKey("BusinessServiceId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

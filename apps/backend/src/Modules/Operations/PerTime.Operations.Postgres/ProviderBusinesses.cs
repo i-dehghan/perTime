@@ -1,14 +1,17 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
 public enum BusinessOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record BusinessResult(BusinessOutcome Outcome,Guid? Id=null);
+public sealed record BusinessResult(BusinessOutcome Outcome,Guid? Id=null,string? Reason=null);
 public sealed record ProfileInput(Guid? Id,Guid? RequestId,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude);
 public sealed record BusinessProfile(Guid Id,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude,Guid? CategoryId,bool HasPhoto);
 public sealed record ProviderServiceView(Guid Id,Guid CategoryId,string Name,int IntervalDays);
 public sealed record ProviderServiceManagementView(Guid Id,Guid CategoryId,string Name,int IntervalDays,bool IsActive);
+public sealed record ProviderServiceFieldView(Guid Id,Guid ServiceId,Guid CategoryId,string Label,string Type,bool Required,string[] Options,bool IsActive,bool IsShadowed=false);
+public sealed record ProviderServiceFieldInput(string? Label,string? Type,string[]? Options);
 
 public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
 {
@@ -98,4 +101,93 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
         var service=new BusinessService{Id=Guid.NewGuid(),BusinessId=business,CategoryId=category,Name=label,IntervalDays=effectiveInterval.Value};
         db.BusinessServices.Add(service);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,service.Id);
     }
+
+    private Task<bool> IsOffered(Business business,BusinessService service,CancellationToken ct)=>
+        service.IsActive&&business.CategoryId==service.CategoryId
+            ?db.Categories.AnyAsync(c=>c.Id==service.CategoryId&&c.IsActive,ct):Task.FromResult(false);
+
+    public async Task<BusinessResult> EditServiceAsync(Guid owner,Guid business,Guid serviceId,string? name,int intervalDays,CancellationToken ct)
+    {
+        if(!Valid(name,120)||intervalDays is <1 or >3650)return new(BusinessOutcome.Invalid);
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        var businessRow=await LockOwned(owner,business,ct);
+        if(businessRow is null)return new(BusinessOutcome.NotFound);
+        var row=await db.BusinessServices.SingleOrDefaultAsync(s=>s.Id==serviceId&&s.BusinessId==business,ct);
+        if(row is null)return new(BusinessOutcome.NotFound);
+        if(!await IsOffered(businessRow,row,ct))return new(BusinessOutcome.Conflict);
+        var label=name!.Trim();
+        if(label!=row.Name&&await db.Bookings.AnyAsync(b=>b.BusinessId==business&&b.BusinessServiceId==serviceId,ct))
+            return new(BusinessOutcome.Conflict,Reason:"booking_history");
+        if(await db.BusinessServices.AnyAsync(s=>s.Id!=serviceId&&s.BusinessId==business&&s.CategoryId==row.CategoryId&&s.Name==label,ct))
+            return new(BusinessOutcome.Conflict,Reason:"duplicate_name");
+        row.Name=label;row.IntervalDays=intervalDays;
+        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,row.Id);
+    }
+
+    private static ProviderServiceFieldView FieldView(ServiceFieldDefinition field,Guid category,bool shadowed=false)=>
+        new(field.Id,field.BusinessServiceId,category,field.Label,field.Type,false,JsonSerializer.Deserialize<string[]>(field.OptionsJson)??[],field.IsActive,shadowed);
+
+    public async Task<List<ProviderServiceFieldView>?> ServiceFieldsAsync(Guid owner,Guid business,Guid serviceId,CancellationToken ct)
+    {
+        if(!await tenant.OwnedBusinesses(owner).AnyAsync(b=>b.Id==business,ct))return null;
+        var service=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==serviceId&&s.BusinessId==business,ct);
+        if(service is null)return null;
+        var labels=await db.FieldDefinitions.AsNoTracking().Where(f=>f.CategoryId==service.CategoryId&&f.IsActive).Select(f=>f.Label).ToListAsync(ct);
+        var rows=await db.ServiceFieldDefinitions.AsNoTracking().Where(f=>f.BusinessServiceId==serviceId).OrderBy(f=>f.Label).ThenBy(f=>f.Id).ToListAsync(ct);
+        return rows.Select(f=>FieldView(f,service.CategoryId,labels.Contains(f.Label))).ToList();
+    }
+
+    public async Task<List<ProviderServiceFieldView>?> ActiveVisitFieldsAsync(Guid owner,Guid business,CancellationToken ct)
+    {
+        if(!await tenant.OwnedBusinesses(owner).AnyAsync(b=>b.Id==business,ct))return null;
+        var rows=await (from field in db.ServiceFieldDefinitions.AsNoTracking()
+            join service in db.BusinessServices.AsNoTracking() on field.BusinessServiceId equals service.Id
+            join b in tenant.OwnedBusinesses(owner) on service.BusinessId equals b.Id
+            where b.Id==business&&field.IsActive&&service.IsActive&&b.CategoryId==service.CategoryId&&
+                db.Categories.Any(c=>c.Id==service.CategoryId&&c.IsActive)&&
+                !db.FieldDefinitions.Any(f=>f.CategoryId==service.CategoryId&&f.IsActive&&f.Label==field.Label)
+            orderby service.Id,field.Label,field.Id select new{Field=field,service.CategoryId}).ToListAsync(ct);
+        return rows.Select(r=>FieldView(r.Field,r.CategoryId)).ToList();
+    }
+
+    public async Task<BusinessResult> AddFieldAsync(Guid owner,Guid business,Guid serviceId,ProviderServiceFieldInput input,CancellationToken ct)
+    {
+        if(!Valid(input.Label,120)||input.Type is not ("text" or "number" or "select"))return new(BusinessOutcome.Invalid);
+        var options=input.Options??[];
+        if(options.Length>30||options.Any(o=>!Valid(o,120)))return new(BusinessOutcome.Invalid);
+        var normalized=options.Select(o=>o.Trim()).ToArray();
+        if(normalized.Distinct(StringComparer.Ordinal).Count()!=normalized.Length||
+            (input.Type=="select"?normalized.Length<2:normalized.Length!=0))return new(BusinessOutcome.Invalid);
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        var b=await LockOwned(owner,business,ct);if(b is null)return new(BusinessOutcome.NotFound);
+        var service=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==serviceId&&s.BusinessId==business,ct);
+        if(service is null)return new(BusinessOutcome.NotFound);
+        if(!await IsOffered(b,service,ct))return new(BusinessOutcome.Conflict);
+        // Keep category definitions centrally authoritative. Existing snapshots are
+        // separate; a later administrator field with the same label takes precedence for new visits.
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(76845123)",ct);
+        var label=input.Label!.Trim();
+        if(await db.FieldDefinitions.AnyAsync(f=>f.CategoryId==service.CategoryId&&f.IsActive&&f.Label==label,ct)||
+           await db.ServiceFieldDefinitions.AnyAsync(f=>f.BusinessServiceId==serviceId&&f.Label==label,ct))return new(BusinessOutcome.Conflict);
+        var total=await db.FieldDefinitions.CountAsync(f=>f.CategoryId==service.CategoryId&&f.IsActive,ct)+
+            await db.ServiceFieldDefinitions.CountAsync(f=>f.BusinessServiceId==serviceId,ct);
+        if(total>=100)return new(BusinessOutcome.Conflict);
+        var field=new ServiceFieldDefinition{Id=Guid.NewGuid(),BusinessServiceId=serviceId,Label=label,Type=input.Type,OptionsJson=JsonSerializer.Serialize(normalized)};
+        db.ServiceFieldDefinitions.Add(field);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,field.Id);
+    }
+
+    public async Task<BusinessResult> SetFieldActiveAsync(Guid owner,Guid business,Guid serviceId,Guid fieldId,bool active,CancellationToken ct)
+    {
+        await using var tx=await db.Database.BeginTransactionAsync(ct);
+        var b=await LockOwned(owner,business,ct);if(b is null)return new(BusinessOutcome.NotFound);
+        var service=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==serviceId&&s.BusinessId==business,ct);
+        if(service is null)return new(BusinessOutcome.NotFound);
+        var field=await db.ServiceFieldDefinitions.SingleOrDefaultAsync(f=>f.Id==fieldId&&f.BusinessServiceId==serviceId,ct);
+        if(field is null)return new(BusinessOutcome.NotFound);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(76845123)",ct);
+        if(active&&(!await IsOffered(b,service,ct)||await db.FieldDefinitions.AnyAsync(f=>f.CategoryId==service.CategoryId&&f.IsActive&&f.Label==field.Label,ct)))
+            return new(BusinessOutcome.Conflict);
+        field.IsActive=active;await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,field.Id);
+    }
+
 }

@@ -60,9 +60,9 @@ export class ProviderClientsPreview {
         this.clients.set(clients.map(c=>({...c,confirmed:this.localAcceptance()})));this.clientVisits.set(visits.map(toServiceVisit));this.catalogFields.set([...fields.filter(f=>services.some(s=>s.categoryId===f.categoryId)),...serviceFields]);this.catalogServices.set(services);this.catalogCategories.set(categories.filter(c=>services.some(s=>s.categoryId===c.id)||visits.some(v=>v.categoryId===c.id)));
       }else{
         const base='/provider/businesses/'+encodeURIComponent(String(id));
-        const [clients,visits,services,categories]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ActualVisit>(base+'/customer-visits'),this.operations.get<CatalogService[]>(base+'/services'),this.operations.get<Named[]>('/provider/categories')]);
+        const [clients,visits,services,categories,serviceFields]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ActualVisit>(base+'/customer-visits'),this.operations.get<CatalogService[]>(base+'/services'),this.operations.get<Named[]>('/provider/categories'),this.operations.get<CatalogField[]>(base+'/service-visit-fields')]);
         const fields=await Promise.all([...new Set(services.map(s=>s.categoryId))].map(category=>this.operations.get<CatalogField[]>('/provider/categories/'+category+'/fields')));
-        this.clients.set(clients.map(c=>({id:c.id,name:c.displayName,mobile:c.mobile,confirmed:true})));this.clientVisits.set(visits);this.catalogFields.set(fields.flat());this.catalogServices.set(services);this.catalogCategories.set(categories.filter(c=>services.some(s=>s.categoryId===c.id)||visits.some(v=>v.categoryId===c.id)));
+        this.clients.set(clients.map(c=>({id:c.id,name:c.displayName,mobile:c.mobile,confirmed:true})));this.clientVisits.set(visits);this.catalogFields.set([...fields.flat(),...serviceFields]);this.catalogServices.set(services);this.catalogCategories.set(categories.filter(c=>services.some(s=>s.categoryId===c.id)||visits.some(v=>v.categoryId===c.id)));
       }
       this.chooseVisitService('');this.ready.set(true);this.providerError.set('');
       const param=this.route.snapshot.queryParamMap.get('clientId');const requested=this.local()?Number(param):param;

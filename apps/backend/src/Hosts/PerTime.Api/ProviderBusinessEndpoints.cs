@@ -29,6 +29,30 @@ public static class ProviderBusinessEndpoints
             if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
             var value=await service!.ServiceCatalogAsync(owner,id,ct);return value is null?Results.NotFound():Results.Ok(value);
         });
+        group.MapPost("/{id:guid}/services/{serviceId:guid}",async(Guid id,Guid serviceId,EditServiceInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(await service!.EditServiceAsync(owner,id,serviceId,input.Name,input.IntervalDays,ct));
+        });
+        group.MapGet("/{id:guid}/service-visit-fields",async(Guid id,HttpContext http,CancellationToken ct)=>{
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            var value=await service!.ActiveVisitFieldsAsync(owner,id,ct);return value is null?Results.NotFound():Results.Ok(value);
+        });
+        group.MapGet("/{id:guid}/services/{serviceId:guid}/fields",async(Guid id,Guid serviceId,HttpContext http,CancellationToken ct)=>{
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            var value=await service!.ServiceFieldsAsync(owner,id,serviceId,ct);return value is null?Results.NotFound():Results.Ok(value);
+        });
+        group.MapPost("/{id:guid}/services/{serviceId:guid}/fields",async(Guid id,Guid serviceId,ProviderServiceFieldInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(await service!.AddFieldAsync(owner,id,serviceId,input,ct));
+        });
+        group.MapPost("/{id:guid}/services/{serviceId:guid}/fields/{fieldId:guid}/active",async(Guid id,Guid serviceId,Guid fieldId,ActiveInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(input.IsActive is not bool active)return Results.BadRequest();
+            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
+            return Result(await service!.SetFieldActiveAsync(owner,id,serviceId,fieldId,active,ct));
+        });
         group.MapPost("/{id:guid}/services/{serviceId:guid}/active",async(Guid id,Guid serviceId,ActiveInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(input.IsActive is not bool active)return Results.BadRequest();
@@ -48,8 +72,9 @@ public static class ProviderBusinessEndpoints
     }
     private static IResult Result(BusinessResult result)=>result.Outcome switch
     {
-        BusinessOutcome.Saved=>Results.Ok(new{id=result.Id}),BusinessOutcome.NotFound=>Results.NotFound(),BusinessOutcome.Conflict=>Results.Conflict(),_=>Results.BadRequest()
+        BusinessOutcome.Saved=>Results.Ok(new{id=result.Id}),BusinessOutcome.NotFound=>Results.NotFound(),BusinessOutcome.Conflict=>result.Reason is null?Results.Conflict():Results.Conflict(new{reason=result.Reason}),_=>Results.BadRequest()
     };
+    private sealed record EditServiceInput(string? Name,int IntervalDays);
     private sealed record CategoryInput(Guid CategoryId);
     private sealed record ActiveInput(bool? IsActive);
     private sealed record ServiceInput(Guid CategoryId,string Name,int? IntervalDays);

@@ -15,6 +15,10 @@ existing OTP challenge migrations and local SQLite data are unaffected.
 - field_definitions, visits, visit_field_values: versioned field definitions and
   immutable-in-application history snapshots; business-scoped composite foreign
   keys prevent a visit linking to another business's customer or service.
+- service_field_definitions, service_visit_field_values: additive optional
+  provider-owned service definitions and immutable per-visit snapshots. Composite
+  foreign keys bind each snapshot to the same service as its visit and definition.
+  Existing category field definitions and snapshot rows remain unchanged.
 - reminder_preferences, visit_due_overrides: lead days and preferred weekdays;
   effective schedule algorithm and consent enforcement follow later milestones.
 - work_intervals, holidays, bookings, booking_events: time/date types, valid status

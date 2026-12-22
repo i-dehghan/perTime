@@ -346,6 +346,12 @@ try
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings/{booking.Id}/status",new{status="accepted"})).IsSuccessStatusCode,"Provider accepts booking");
     var providerBookingRead = await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings");
     Check(providerBookingRead.Contains("Synthetic service")&&providerBookingRead.Contains("Synthetic account")&&providerBookingRead.Contains("accepted"),"Provider booking labels and status");
+    var bookedEditPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/services/{allowedService}";
+    var forbiddenRename=await client.PostAsJsonAsync(bookedEditPath,new{name="Synthetic renamed booking",intervalDays=31});
+    Check(forbiddenRename.StatusCode==HttpStatusCode.Conflict&&(await forbiddenRename.Content.ReadAsStringAsync()).Contains("booking_history"),"Provider booked service name protected");
+    Check((await client.PostAsJsonAsync(bookedEditPath,new{name="Synthetic service",intervalDays=31})).IsSuccessStatusCode,"Booked service interval can change for future visits");
+    Check((await client.GetStringAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings")).Contains("Synthetic service"),"Booking name preserved");
+
 
     var schedulePath=operationsRoot+$"/provider/businesses/{allowedBusiness}/work-schedule";
     var savedSchedule=await client.GetFromJsonAsync<WorkSchedule>(schedulePath)??throw new Exception("Schedule unavailable.");
@@ -510,6 +516,21 @@ try
     Check((await client.GetFromJsonAsync<ProviderServiceManagementView[]>(offeredRoot+"/service-catalog"))!.Single(s=>s.Id==offered.Id).IsActive==false,"Inactive service retained");
     Check((await client.PostAsJsonAsync(statePath,new{isActive=true})).IsSuccessStatusCode,"Reactivate owned service");
     Check((await client.GetFromJsonAsync<ProviderServiceView[]>(offeredRoot+"/services"))!.Any(s=>s.Id==offered.Id),"Reactivated service offered");
+    var newServicePath=offeredRoot+$"/services/{offered.Id}";
+    Check((await client.PostAsJsonAsync(newServicePath,new{name="Synthetic edited service",intervalDays=32})).IsSuccessStatusCode,"Owner edits unbooked service");
+    var ownFieldPath=newServicePath+"/fields";
+    Check((await PanelRequest(client,HttpMethod.Get,ownFieldPath,"customer")).StatusCode==HttpStatusCode.Forbidden,"Customer cannot inspect provider field management");
+    Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/services/{allowedService}/fields")).StatusCode==HttpStatusCode.NotFound,"Other provider field management denied");
+    var fieldResponse=await client.PostAsJsonAsync(ownFieldPath,new{label="HTTP service-specific option",type="select",options=new[]{"A","B"},required=true});
+    var ownField=await fieldResponse.Content.ReadFromJsonAsync<BusinessResult>();
+    Check(fieldResponse.IsSuccessStatusCode&&ownField is not null,"Provider creates optional field on own service");
+    var fieldView=(await client.GetFromJsonAsync<ProviderServiceFieldView[]>(ownFieldPath))!.Single();
+    Check(fieldView.Id==ownField!.Id&&!fieldView.Required&&fieldView.ServiceId==offered.Id&&fieldView.IsActive,"Owner cannot turn a service-specific field into a category requirement");
+    Check((await client.GetFromJsonAsync<ProviderServiceFieldView[]>(offeredRoot+"/service-visit-fields"))!.Single().Id==ownField.Id,"Only active offered service fields exposed to visit form");
+    Check((await client.PostAsJsonAsync(ownFieldPath+"/"+ownField.Id+"/active",new{isActive=false})).IsSuccessStatusCode,"Owner deactivates optional field");
+    Check(!(await client.GetFromJsonAsync<ProviderServiceFieldView[]>(offeredRoot+"/service-visit-fields"))!.Any(),"Inactive field excluded from new visit catalog");
+    Check((await client.PostAsJsonAsync(ownFieldPath+"/"+ownField.Id+"/active",new{isActive=true})).IsSuccessStatusCode,"Owner reactivates optional field");
+
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/profile")).StatusCode==HttpStatusCode.NotFound,"Other provider profile hidden");
     Check(app.Services.GetService<ISmsStatusLookup>() is null,"Live SMS status transport disabled by default");
     var deliveryId=Guid.NewGuid();long localId;

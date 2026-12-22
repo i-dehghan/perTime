@@ -87,6 +87,17 @@ public sealed class FieldDefinition
     public int Version { get; set; } = 1;
     public bool IsActive { get; set; } = true;
 }
+/// <summary>Immutable provider-owned optional field definition for one offered service.
+/// Activation changes are separate from definition identity and historical snapshots.</summary>
+public sealed class ServiceFieldDefinition
+{
+    public Guid Id { get; set; }
+    public Guid BusinessServiceId { get; set; }
+    public string Label { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string OptionsJson { get; set; } = "[]";
+    public bool IsActive { get; set; } = true;
+}
 public sealed class ServiceVisit
 {
     public Guid? CreationRequestId { get; set; }
@@ -109,6 +120,18 @@ public sealed class VisitFieldValue
     public string Label { get; set; } = "";
     public string Type { get; set; } = "";
     public bool Required { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+    public string Value { get; set; } = "";
+}
+/// <summary>Independent optional service-field snapshot; both foreign keys bind
+/// to the same service, and legacy category field snapshots remain unchanged.</summary>
+public sealed class ServiceVisitFieldValue
+{
+    public Guid VisitId { get; set; }
+    public Guid DefinitionId { get; set; }
+    public Guid BusinessServiceId { get; set; }
+    public string Label { get; set; } = "";
+    public string Type { get; set; } = "";
     public string OptionsJson { get; set; } = "[]";
     public string Value { get; set; } = "";
 }

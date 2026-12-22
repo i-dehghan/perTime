@@ -195,6 +195,16 @@ deactivated before changing the category; existing visits and bookings are
 preserved. The list shows masked owner mobile, category, actual active service
 count and registration status separately.
 
+Providers can edit an active offered service's recurrence interval and, unless
+it has a booking history, its name. Optional text, number or select fields are
+scoped to that service; category fields are still controlled centrally.
+Activation changes affect new visits only. An administrator's same-label
+category field takes precedence over an optional provider field in future
+visits. Historical labels, values, field options and original recurrence
+intervals are preserved. PostgreSQL uses additive field/snapshot tables and
+requires the normal explicitly authorized operations migration before use.
+
+
 ## Identity and authentication
 The production-shaped host exposes `/api/v1/identity/otp/request`, `/otp/verify`,
 `/me` and `/logout` under the identity namespace. Use HTTPS and the same origin;

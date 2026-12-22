@@ -28,6 +28,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<ConsentEvent> ConsentEvents=>Set<ConsentEvent>();
     public DbSet<BusinessService> BusinessServices=>Set<BusinessService>();
     public DbSet<FieldDefinition> FieldDefinitions=>Set<FieldDefinition>();
+    public DbSet<ServiceFieldDefinition> ServiceFieldDefinitions=>Set<ServiceFieldDefinition>();
+    public DbSet<ServiceVisitFieldValue> ServiceVisitFields=>Set<ServiceVisitFieldValue>();
     public DbSet<ServiceVisit> Visits=>Set<ServiceVisit>();
     public DbSet<VisitFieldValue> VisitFields=>Set<VisitFieldValue>();
     public DbSet<ReminderPreference> ReminderPreferences=>Set<ReminderPreference>();
@@ -228,9 +230,15 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasKey(x=>x.Id);b.Property(x=>x.Label).HasMaxLength(120);b.Property(x=>x.Type).HasMaxLength(16);b.Property(x=>x.OptionsJson).HasColumnType("jsonb");
             b.HasIndex(x=>new{x.CategoryId,x.Label,x.Version}).IsUnique();b.HasIndex(x=>new{x.CategoryId,x.Label}).IsUnique().HasFilter("\"IsActive\" = TRUE");b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         });
+        m.Entity<ServiceFieldDefinition>(b=>{
+            b.ToTable("service_field_definitions",t=>{t.HasCheckConstraint("ck_service_field_type","\"Type\" IN ('text','number','select')");t.HasCheckConstraint("ck_service_field_options","jsonb_typeof(\"OptionsJson\") = 'array'");});
+            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessServiceId,x.Id});b.Property(x=>x.Label).HasMaxLength(120);b.Property(x=>x.Type).HasMaxLength(16);b.Property(x=>x.OptionsJson).HasColumnType("jsonb");
+            b.HasIndex(x=>new{x.BusinessServiceId,x.Label}).IsUnique();b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>x.BusinessServiceId).OnDelete(DeleteBehavior.Restrict);
+        });
         m.Entity<ServiceVisit>(b=>{
             b.ToTable("visits",t=>t.HasCheckConstraint("ck_visit_dates","\"BaseDue\" > \"VisitedOn\" AND \"ProviderDue\" > \"VisitedOn\""));
             b.HasKey(x=>x.Id);b.Property(x=>x.ServiceName).HasMaxLength(120);b.Property(x=>x.Note).HasMaxLength(1000);
+            b.HasAlternateKey(x=>new{x.BusinessServiceId,x.Id});
             b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.BusinessServiceId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x=>new{x.BusinessId,x.ProviderDue});b.HasIndex(x=>new{x.BusinessId,x.CustomerRelationshipId,x.VisitedOn});
@@ -243,6 +251,12 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.ToTable("visit_field_values",t=>t.HasCheckConstraint("ck_snapshot_version","\"DefinitionVersion\" >= 1 AND jsonb_typeof(\"OptionsJson\") = 'array'"));
             b.HasKey(x=>new{x.VisitId,x.DefinitionId});b.Property(x=>x.Label).HasMaxLength(120);b.Property(x=>x.Type).HasMaxLength(16);b.Property(x=>x.Value).HasMaxLength(200);b.Property(x=>x.OptionsJson).HasColumnType("jsonb");
             b.HasOne<ServiceVisit>().WithMany().HasForeignKey(x=>x.VisitId).OnDelete(DeleteBehavior.Restrict);b.HasOne<FieldDefinition>().WithMany().HasForeignKey(x=>x.DefinitionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<ServiceVisitFieldValue>(b=>{
+            b.ToTable("service_visit_field_values",t=>t.HasCheckConstraint("ck_service_snapshot_options","jsonb_typeof(\"OptionsJson\") = 'array'"));
+            b.HasKey(x=>new{x.VisitId,x.DefinitionId});b.Property(x=>x.Label).HasMaxLength(120);b.Property(x=>x.Type).HasMaxLength(16);b.Property(x=>x.Value).HasMaxLength(200);b.Property(x=>x.OptionsJson).HasColumnType("jsonb");
+            b.HasOne<ServiceVisit>().WithMany().HasForeignKey(x=>new{x.BusinessServiceId,x.VisitId}).HasPrincipalKey(x=>new{x.BusinessServiceId,x.Id}).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ServiceFieldDefinition>().WithMany().HasForeignKey(x=>new{x.BusinessServiceId,x.DefinitionId}).HasPrincipalKey(x=>new{x.BusinessServiceId,x.Id}).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ReminderPreference>(b=>{
             b.ToTable("reminder_preferences",t=>t.HasCheckConstraint("ck_reminder_preferences","\"Weekdays\" BETWEEN 0 AND 127 AND (\"LeadDays\" IS NULL OR \"LeadDays\" BETWEEN 1 AND 30)"));

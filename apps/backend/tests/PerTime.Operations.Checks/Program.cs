@@ -409,26 +409,65 @@ var link=await consent.RequestAsync(newProvider,profile.Id.Value,customer.Mobile
 if(link.RelationshipId==null||(await consent.DecideAsync(customer.Id,link.RelationshipId.Value,"granted",default)).Outcome!=ConsentOutcome.Saved)throw new Exception("Visit consent fixture missing");
 var requiredField=await catalog.SaveFieldAsync(admin.Id,null,new FieldInput(category.Id.Value,"Synthetic number","number",true,[]),default);
 if(requiredField.Id==null)throw new Exception("Required field fixture missing");
+var ownFields=providerBusinesses;
+var optional=await ownFields.AddFieldAsync(newProvider,profile.Id.Value,newService.Id!.Value,new("Synthetic optional own","select",["A","B"]),default);
+var secondOptional=await ownFields.AddFieldAsync(newProvider,profile.Id.Value,defaultService.Id!.Value,new("Synthetic optional own","text",[]),default);
+if(optional.Id==null||secondOptional.Id==null)throw new Exception("Own service field creation failed");
+if((await ownFields.AddFieldAsync(newProvider,profile.Id.Value,newService.Id.Value,new("Synthetic number","text",[]),default)).Outcome!=BusinessOutcome.Conflict||
+   (await ownFields.AddFieldAsync(newProvider,profile.Id.Value,newService.Id.Value,new("Synthetic optional own","text",[]),default)).Outcome!=BusinessOutcome.Conflict||
+   (await ownFields.AddFieldAsync(newProvider,profile.Id.Value,newService.Id.Value,new("Invalid options","select",["A"]),default)).Outcome!=BusinessOutcome.Invalid)
+    throw new Exception("Duplicate inherited or invalid service field accepted");
+if(await ownFields.ServiceFieldsAsync(owner.Id,profile.Id.Value,newService.Id.Value,default)!=null||
+   (await ownFields.SetFieldActiveAsync(owner.Id,profile.Id.Value,newService.Id.Value,optional.Id.Value,false,default)).Outcome!=BusinessOutcome.NotFound||
+   (await ownFields.SetFieldActiveAsync(newProvider,profile.Id.Value,newService.Id.Value,secondOptional.Id.Value,false,default)).Outcome!=BusinessOutcome.NotFound||
+   (await ownFields.EditServiceAsync(owner.Id,profile.Id.Value,newService.Id.Value,"Foreign edit",1,default)).Outcome!=BusinessOutcome.NotFound)
+    throw new Exception("Foreign service field or edit accepted");
+var activeOwn=await ownFields.ActiveVisitFieldsAsync(newProvider,profile.Id.Value,default);
+if(activeOwn is null||!activeOwn.Any(f=>f.Id==optional.Id&&f.ServiceId==newService.Id&&!f.Required)||
+   !activeOwn.Any(f=>f.Id==secondOptional.Id&&f.ServiceId==defaultService.Id)|| (await catalog.FieldsAsync(category.Id,default)).Any(f=>f.Label=="Synthetic optional own"))
+    throw new Exception("Service and central field scope mixed");
 var providerVisits=new ProviderVisits(db,scope,clock);
 var visitRequest=Guid.NewGuid();var visitDay=DateOnly.FromDateTime(clock.Now.UtcDateTime);
 var visitInput=new ProductionVisitInput(null,visitRequest,link.RelationshipId.Value,newService.Id!.Value,visitDay,null,"Private visit note",[new(requiredField.Id.Value,"bad")]);
 if((await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default)).Outcome!=VisitOutcome.Invalid)throw new Exception("Invalid numeric field accepted.");
-visitInput=visitInput with {Fields=[new(requiredField.Id.Value,"۱۲۳")]};
+visitInput=visitInput with {Fields=[new(requiredField.Id.Value,"۱۲۳"),new(optional.Id.Value,"B")]};
+if((await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput with {Fields=[new(requiredField.Id.Value,"1"),new(secondOptional.Id.Value,"Forged")]},default)).Outcome!=VisitOutcome.Invalid||
+   (await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput with {Fields=[new(requiredField.Id.Value,"1"),new(optional.Id.Value,"invalid option")]},default)).Outcome!=VisitOutcome.Invalid)
+    throw new Exception("Invalid or wrong-service field accepted");
 var registeredVisit=await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default);
 if(registeredVisit.Id==null||(await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default)).Id!=registeredVisit.Id)throw new Exception("Visit idempotency failed.");
+await Reject(new ServiceVisitFieldValue{VisitId=registeredVisit.Id.Value,DefinitionId=secondOptional.Id.Value,BusinessServiceId=newService.Id.Value,Label="Wrong service",Type="text",Value="forged"},"cross-service optional snapshot");
+if((await ownFields.EditServiceAsync(newProvider,profile.Id.Value,newService.Id.Value,"Synthetic service revised",75,default)).Outcome!=BusinessOutcome.Saved||
+   (await ownFields.SetFieldActiveAsync(newProvider,profile.Id.Value,newService.Id.Value,optional.Id.Value,false,default)).Outcome!=BusinessOutcome.Saved)
+    throw new Exception("Own service edit or archive failed");
+if((await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput,default)).Id!=registeredVisit.Id)throw new Exception("Replay lost immutable prior service-field snapshot");
 if((await providerVisits.SaveAsync(owner.Id,profile.Id.Value,visitInput,default)).Outcome!=VisitOutcome.NotFound)throw new Exception("Foreign provider visit write.");
 var changedField=await catalog.SaveFieldAsync(admin.Id,requiredField.Id,new FieldInput(category.Id.Value,"Synthetic number","number",false,[]),default);
 if(changedField.Id==null)throw new Exception("Catalog revision failed");
-var edited=await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput with {Id=registeredVisit.Id,RequestId=null,NextDate=visitDay.AddDays(80),Fields=[new(requiredField.Id.Value,"456")]},default);
+var edited=await providerVisits.SaveAsync(newProvider,profile.Id.Value,visitInput with {Id=registeredVisit.Id,RequestId=null,NextDate=visitDay.AddDays(80),Fields=[new(requiredField.Id.Value,"456"),new(optional.Id.Value,"A")]},default);
 if(edited.Outcome!=VisitOutcome.Saved)throw new Exception("Historic field snapshot edit failed.");
 var providerHistory=await providerVisits.ProviderHistoryAsync(newProvider,profile.Id.Value,0,50,default);
 var actual=providerHistory?.Single()??throw new Exception("Visit history missing");
-if(actual.BaseDue!=visitDay.AddDays(60)||actual.NextDate!=visitDay.AddDays(80)||actual.CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456"||actual.CustomFields.Any(f=>f.Id==changedField.Id))
+if(actual.BaseDue!=visitDay.AddDays(60)||actual.NextDate!=visitDay.AddDays(80)||actual.Service!="Synthetic service registration"||actual.CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456"||actual.CustomFields.Single(f=>f.Id==optional.Id).Value!="A"||actual.CustomFields.Any(f=>f.Id==changedField.Id))
     throw new Exception("Visit interval or versioned snapshots incorrect.");
 var customerHistory=await providerVisits.CustomerHistoryAsync(customer.Id,profile.Id.Value,0,50,default);
-if(customerHistory?.Single().CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456")throw new Exception("Customer field history missing");
+if(customerHistory?.Single().CustomFields.Single(f=>f.Id==requiredField.Id).Value!="456"||customerHistory?.Single().CustomFields.Single(f=>f.Id==optional.Id).Value!="A")throw new Exception("Customer field history missing");
 if(await providerVisits.CustomerHistoryAsync(registered.Id,profile.Id.Value,0,50,default)!=null)throw new Exception("Cross-customer history.");
 Console.WriteLine("Production visit registration, numeric validation, immutable field version snapshots, idempotency and scoped history passed.");
+var nextInput=visitInput with {RequestId=Guid.NewGuid(),Fields=[new(optional.Id.Value,"A")]};
+if((await providerVisits.SaveAsync(newProvider,profile.Id.Value,nextInput,default)).Outcome!=VisitOutcome.Invalid)throw new Exception("Inactive field accepted in new visit");
+var nextVisit=await providerVisits.SaveAsync(newProvider,profile.Id.Value,nextInput with {Fields=[]},default);
+if(nextVisit.Id==null)throw new Exception("New visit after service edit failed");
+var later=(await providerVisits.ProviderHistoryAsync(newProvider,profile.Id.Value,0,50,default))!.Single(v=>v.Id==nextVisit.Id);
+if(later.Service!="Synthetic service revised"||later.BaseDue!=visitDay.AddDays(75)||later.CustomFields.Any(f=>f.Id==optional.Id))
+    throw new Exception("New service interval or archived field not respected");
+if((await ownFields.SetFieldActiveAsync(newProvider,profile.Id.Value,newService.Id.Value,optional.Id.Value,true,default)).Outcome!=BusinessOutcome.Saved)
+    throw new Exception("Optional field reactivation failed");
+var centralWins=await catalog.SaveFieldAsync(admin.Id,null,new FieldInput(category.Id.Value,"Synthetic optional own","text",false,[]),default);
+if(centralWins.Id==null||(await ownFields.ActiveVisitFieldsAsync(newProvider,profile.Id.Value,default))!.Any(f=>f.Id==optional.Id)||
+   !(await ownFields.ServiceFieldsAsync(newProvider,profile.Id.Value,newService.Id.Value,default))!.Single(f=>f.Id==optional.Id).IsShadowed)
+    throw new Exception("Centrally defined field does not take precedence");
+Console.WriteLine("Provider-owned service editing, optional field scope, immutable snapshots, cross-service FK and inherited-field precedence passed.");
 // Isolated future booking slot; fill and then cancel to trigger a one-shot watch.
 clock.Now=now;
 var watchDate=date.AddDays(75);var weekday=((int)watchDate.DayOfWeek+1)%7;

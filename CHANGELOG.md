@@ -403,3 +403,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 
 - Enable real admin business creation/editing in PostgreSQL, with existing verified provider ownership, active category selection, explicit field-definition link, masked owner mobile and actual active service counts.
 - Prevent owner transfers, duplicate central registration and category switches that conflict with active offers; retain existing service history, visits and bookings.
+
+### Stage 46H — PostgreSQL provider service editing and optional fields
+
+- Enable real provider service editing and service-specific optional text, numeric and select fields. Changes affect new visits only; booked names and existing visit snapshots/intervals remain protected.
+- Add separate PostgreSQL service field and snapshot tables, with service-bound foreign keys and central category field precedence. The shared Persian services/visit UI supports both PostgreSQL and local SQLite.

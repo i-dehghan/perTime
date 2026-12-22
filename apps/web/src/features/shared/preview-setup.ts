@@ -17,7 +17,8 @@ import { IranMap } from './iran-map';
 import type { GeoPoint } from './iran-map-model';
 
 type CatalogService={id:number|string;categoryId:number|string;name:string;intervalDays:number;isActive?:boolean};
-type LocalServiceField={id:number;serviceId:number;label:string;type:'text'|'number'|'select';required:false;options:string[];isActive:boolean};
+type ServiceField={id:number|string;serviceId:number|string;label:string;type:'text'|'number'|'select';required:false;options:string[];isActive:boolean;isShadowed?:boolean};
+type InheritedField=Omit<FieldDefinition,'id'|'categoryId'>&{id:number|string;categoryId:number|string};
 @Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,NgTemplateOutlet],templateUrl:'./preview-setup.html'})
 export class PreviewSetup {
   private readonly api=inject(WorkspaceApi);
@@ -73,9 +74,9 @@ export class PreviewSetup {
   readonly currentCategoryName=computed(()=>this.categoryName(this.serverCategory()));
   readonly hasActiveService=computed(()=>this.serverServices().some(s=>s.isActive!==false&&String(s.categoryId)===String(this.serverCategory())));
   readonly editingServiceId=signal<number|string|null>(null);
-  readonly fieldsServiceId=signal<number|null>(null);
-  readonly serviceFields=signal<LocalServiceField[]>([]);
-  readonly inheritedFields=signal<FieldDefinition[]>([]);
+  readonly fieldsServiceId=signal<number|string|null>(null);
+  readonly serviceFields=signal<ServiceField[]>([]);
+  readonly inheritedFields=signal<InheritedField[]>([]);
   readonly fieldService=computed(()=>this.serverServices().find(s=>s.id===this.fieldsServiceId())??null);
   readonly canAddField=computed(()=>this.fieldService()?.isActive===true&&String(this.fieldService()?.categoryId)===String(this.serverCategory()));
   readonly fieldLabel=new FormControl('',{nonNullable:true});
@@ -172,7 +173,7 @@ export class PreviewSetup {
     }finally{this.busy.set(false);}
   }
   editService(service:CatalogService){
-    if(this.productionSchedule()||service.isActive===false||String(service.categoryId)!==String(this.serverCategory()))return;
+    if(service.isActive===false||String(service.categoryId)!==String(this.serverCategory()))return;
     this.editingServiceId.set(service.id);this.serviceName.setValue(service.name);this.interval.setValue(service.intervalDays);this.error.set('');this.notice.set('');
   }
   cancelServiceEdit(){this.editingServiceId.set(null);this.serviceName.reset();this.resetInterval();}
@@ -182,7 +183,10 @@ export class PreviewSetup {
     if(!name||name.length>120||intervalDays===null||!Number.isInteger(intervalDays)||intervalDays<1||intervalDays>3650){this.error.set('نام و تناوب معتبر وارد کنید.');return;}
     this.busy.set(true);this.error.set('');this.notice.set('');
     try{
-      if(editing!==null&&!this.productionSchedule())await this.api.post(`/businesses/${id}/services/${editing}`,{name,intervalDays});
+      if(editing!==null){
+        if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services/${editing}`,{name,intervalDays});
+        else await this.api.post(`/businesses/${id}/services/${editing}`,{name,intervalDays});
+      }
       else if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services`,{name,categoryId,intervalDays});
       else await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays});
       this.cancelServiceEdit();await this.refreshServices(id);this.notice.set('خدمت ذخیره شد.');
@@ -202,26 +206,30 @@ export class PreviewSetup {
   closeServiceFields(){this.fieldsServiceId.set(null);this.serviceFields.set([]);this.inheritedFields.set([]);this.resetFieldForm();}
   private resetFieldForm(){this.fieldLabel.reset();this.fieldType.setValue('text');this.fieldOptions.reset();}
   async openServiceFields(service:CatalogService){
-    const id=this.businessId();if(id===null||this.productionSchedule()||this.busy()||typeof service.id!=='number')return;
+    const id=this.businessId();if(id===null||this.busy())return;
     this.closeServiceFields();this.fieldsServiceId.set(service.id);this.busy.set(true);this.error.set('');this.notice.set('');
     try{
-      const [own,all]=await Promise.all([this.api.get<LocalServiceField[]>(`/businesses/${id}/services/${service.id}/fields`),this.api.get<FieldDefinition[]>('/fields')]);
+      const [own,all]=this.productionSchedule()
+        ? await Promise.all([this.operations.get<ServiceField[]>(this.fieldPath(id,service.id)),this.operations.get<InheritedField[]>(`/provider/categories/${service.categoryId}/fields`)])
+        : await Promise.all([this.api.get<ServiceField[]>(this.fieldPath(id,service.id)),this.api.get<FieldDefinition[]>('/fields')]);
       this.serviceFields.set(own);this.inheritedFields.set(all.filter(f=>String(f.categoryId)===String(service.categoryId)));
     }catch{this.closeServiceFields();this.error.set('دریافت فیلدهای خدمت ناموفق بود.');}finally{this.busy.set(false);}
   }
+  private fieldPath(id:number|string,service:number|string){return (this.productionSchedule()?'/provider':'')+`/businesses/${id}/services/${service}/fields`;}
+  private async refreshServiceFields(path:string){this.serviceFields.set(this.productionSchedule()?await this.operations.get<ServiceField[]>(path):await this.api.get<ServiceField[]>(path));}
   async addServiceField(){
     const id=this.businessId(),service=this.fieldsServiceId(),label=this.fieldLabel.value.trim(),type=this.fieldType.value,options=type==='select'?splitOptions(this.fieldOptions.value):[];
-    if(id===null||service===null||!this.canAddField()||this.busy()||this.productionSchedule())return;
+    if(id===null||service===null||!this.canAddField()||this.busy())return;
     if(!label||label.length>120||(type==='select'&&options.length<2)){this.error.set('عنوان معتبر و در صورت نوع انتخابی، دست‌کم دو گزینه وارد کنید.');return;}
     this.busy.set(true);this.error.set('');this.notice.set('');
-    try{const path=`/businesses/${id}/services/${service}/fields`;await this.api.post(path,{label,type,options});this.serviceFields.set(await this.api.get<LocalServiceField[]>(path));this.resetFieldForm();this.notice.set('فیلد اختیاری برای مراجعات جدید این خدمت ذخیره شد.');}
+    try{const path=this.fieldPath(id,service);if(this.productionSchedule())await this.operations.post(path,{label,type,options});else await this.api.post(path,{label,type,options});await this.refreshServiceFields(path);this.resetFieldForm();this.notice.set('فیلد اختیاری برای مراجعات جدید این خدمت ذخیره شد.');}
     catch(error){this.error.set((error as {status?:number})?.status===409?'فیلد تکراری، خدمت غیرفعال یا سقف فیلدها پر شده است.':'ثبت فیلد ناموفق بود.');}finally{this.busy.set(false);}
   }
-  async setFieldActive(field:LocalServiceField){
+  async setFieldActive(field:ServiceField){
     const id=this.businessId(),service=this.fieldsServiceId();
-    if(id===null||service===null||field.serviceId!==service||this.busy()||this.productionSchedule())return;
+    if(id===null||service===null||field.serviceId!==service||this.busy())return;
     this.busy.set(true);this.error.set('');this.notice.set('');
-    try{const path=`/businesses/${id}/services/${service}/fields`;await this.api.post(path+'/'+field.id+'/active',{isActive:!field.isActive});this.serviceFields.set(await this.api.get<LocalServiceField[]>(path));this.notice.set('فیلد به‌روز شد؛ سوابق قبلی بدون تغییر باقی می‌مانند.');}
+    try{const path=this.fieldPath(id,service),body={isActive:!field.isActive};if(this.productionSchedule())await this.operations.post(path+'/'+field.id+'/active',body);else await this.api.post(path+'/'+field.id+'/active',body);await this.refreshServiceFields(path);this.notice.set('فیلد به‌روز شد؛ سوابق قبلی بدون تغییر باقی می‌مانند.');}
     catch{this.error.set('تغییر وضعیت فیلد ناموفق بود. دسته و فعال بودن خدمت را بررسی کنید.');}finally{this.busy.set(false);}
   }
   fieldTypeName(type:string){return type==='number'?'عددی':type==='select'?'انتخابی':'متنی';}

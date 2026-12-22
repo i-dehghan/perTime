@@ -14,7 +14,7 @@ dir=$(cd "$(dirname "$archive")" && pwd)
 target="pertime_test_restore_$(openssl rand -hex 6)"
 createdb "$target"
 pg_restore --exit-on-error --no-owner --no-acl --dbname="$target" "$archive"
-for table in accounts account_roles account_sessions businesses business_photos customer_saved_businesses customer_relationships consent_events business_services visits visit_field_values bookings notifications sms_wallet_entries sms_deliveries sms_tariff_revisions verified_wallet_payments payment_intents sandbox_gateway_transactions initial_admin_audit support_tickets support_messages business_subscriptions capacity_watches; do
+for table in accounts account_roles account_sessions businesses business_photos customer_saved_businesses customer_relationships consent_events business_services visits visit_field_values service_field_definitions service_visit_field_values bookings notifications sms_wallet_entries sms_deliveries sms_tariff_revisions verified_wallet_payments payment_intents sandbox_gateway_transactions initial_admin_audit support_tickets support_messages business_subscriptions capacity_watches; do
   source_count=$(psql -At -v ON_ERROR_STOP=1 -c "select count(*) from pertime.$table")
   restored_count=$(psql -d "$target" -At -v ON_ERROR_STOP=1 -c "select count(*) from pertime.$table")
   [[ "$source_count" = "$restored_count" ]]

@@ -54,10 +54,8 @@
             <div><strong>{{service.name}}</strong><small>{{categoryName(service.categoryId)}} · هر {{service.intervalDays.toLocaleString('fa-IR')}} روز · {{service.isActive===false?'غیرفعال':'فعال'}}</small></div>
             <div class="service-actions">
               <button class="panel-link" type="button" [disabled]="busy()||(service.isActive===false&&service.categoryId!==serverCategory())" (click)="setServiceActive(service)">{{service.isActive===false?'فعال‌سازی':'غیرفعال‌سازی'}}</button>
-              @if(!productionSchedule()){
-                <button class="panel-link" type="button" [disabled]="busy()||service.isActive===false||service.categoryId!==serverCategory()" (click)="editService(service)">ویرایش خدمت</button>
-                <button class="panel-link" type="button" [disabled]="busy()" (click)="openServiceFields(service)">فیلدهای اختصاصی</button>
-              }
+              <button class="panel-link" type="button" [disabled]="busy()||service.isActive===false||service.categoryId!==serverCategory()" (click)="editService(service)">ویرایش خدمت</button>
+              <button class="panel-link" type="button" [disabled]="busy()" (click)="openServiceFields(service)">فیلدهای اختصاصی</button>
             </div>
           </article>
         }@empty{<p>خدمتی ثبت نشده است.</p>}
@@ -71,8 +69,8 @@
           <h3>فیلدهای اختصاصی این خدمت</h3>
           @for(field of serviceFields();track field.id){
             <article class="service-management"><div><strong>{{field.label}}</strong><small>{{fieldTypeName(field.type)}} · اختیاری · {{field.isActive?'فعال':'غیرفعال'}}</small>
-              @if(field.options.length){<small>{{field.options.join('، ')}}</small>}</div>
-              <button class="panel-link" type="button" [disabled]="busy()||(!field.isActive&&!canAddField())" (click)="setFieldActive(field)">{{field.isActive?'غیرفعال‌سازی فیلد':'فعال‌سازی فیلد'}}</button></article>
+              @if(field.options.length){<small>{{field.options.join('، ')}}</small>}@if(field.isShadowed){<small>فیلد هم‌نام دسته‌بندی در مراجعات جدید اولویت دارد.</small>}</div>
+              <button class="panel-link" type="button" [disabled]="busy()||(!field.isActive&&(!canAddField()||field.isShadowed))" (click)="setFieldActive(field)">{{field.isActive?'غیرفعال‌سازی فیلد':'فعال‌سازی فیلد'}}</button></article>
           }@empty{<p>فیلد اختصاصی ثبت نشده است.</p>}
           @if(canAddField()){
             <form class="service-field-form" (submit)="$event.preventDefault();addServiceField()">
