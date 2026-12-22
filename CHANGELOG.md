@@ -396,3 +396,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ### Stage 33H — Independent PostgreSQL panel sessions
 
 - Customer, provider and admin can stay signed in concurrently on the PostgreSQL-backed site. Reopening or signing out affects only the selected panel, with no change to OTP, authorization or session lifetime.
+
+- Updated the automatic PostgreSQL startup smoke test to verify the independent-session capability without relying on JSON property order.
