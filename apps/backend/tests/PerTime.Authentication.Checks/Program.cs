@@ -397,9 +397,50 @@ try
     var newCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic catalog",defaultIntervalDays=45,updateDetails=true});
     var newCategory=await newCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Category missing");
     Check(newCategoryResponse.IsSuccessStatusCode,"Admin category mutation");
+    // Real central business administration uses the already verified owner and
+    // never transfers ownership or grants a provider role during creation.
+    var adminBusinessPath=adminRoot+"/businesses";
+    var registrationInput=new AdminBusinessInput("Synthetic admin business",newCategory.Id,ownerMobile,"Tehran","Tehran","Synthetic address");
+    Check((await PanelRequest(client,HttpMethod.Get,adminBusinessPath,"provider")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot list central business administration");
+    Check((await PanelRequest(client,HttpMethod.Post,adminBusinessPath,"provider",registrationInput)).StatusCode==HttpStatusCode.Forbidden,"Provider cannot create centrally");
+    Check((await client.GetAsync(adminBusinessPath+"?size=101")).StatusCode==HttpStatusCode.BadRequest,"Business list paging bounded");
+    Check((await client.PostAsJsonAsync(adminBusinessPath,registrationInput with {OwnerMobile=mobile})).StatusCode==HttpStatusCode.NotFound,"Customer-only account cannot be installed as provider owner");
+    Check((await client.PostAsJsonAsync(adminBusinessPath,registrationInput with {OwnerMobile="09000000997"})).StatusCode==HttpStatusCode.NotFound,"Unknown provider cannot be provisioned");
+    Check((await client.PostAsJsonAsync(adminBusinessPath,registrationInput with {CategoryId=Guid.NewGuid()})).StatusCode==HttpStatusCode.BadRequest,"Unknown category fails");
+    var competing=await Task.WhenAll(client.PostAsJsonAsync(adminBusinessPath,registrationInput),client.PostAsJsonAsync(adminBusinessPath,registrationInput));
+    Check(competing.Count(r=>r.IsSuccessStatusCode)==1&&competing.Count(r=>r.StatusCode==HttpStatusCode.Conflict)==1,"Concurrent duplicate owner/name is rejected");
+    var registered=await competing.Single(r=>r.IsSuccessStatusCode).Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Central business missing.");
+    var registeredPath=adminBusinessPath+"/"+registered.Id;
+    var registeredRow=(await client.GetFromJsonAsync<AdminBusinessRecord[]>(adminBusinessPath))!.Single(b=>b.Id==registered.Id);
+    Check(registeredRow is {OwnerName:"Synthetic owner",OwnerHint:"••••0005",Status:"registered",ActiveServices:0}&&registeredRow.CategoryId==newCategory.Id,"Actual category, status and masked owner fields returned");
+    var businessJson=await client.GetStringAsync(adminBusinessPath);
+    Check(!businessJson.Contains(ownerMobile)&&!businessJson.Contains("+989000000005"),"Admin business list does not disclose full mobile");
+    Check((await client.PostAsJsonAsync(registeredPath,registrationInput with {OwnerMobile=wrongRoleMobile})).StatusCode==HttpStatusCode.BadRequest,"Owner transfer denied");
+    client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
+    Check((await client.PostAsJsonAsync(registeredPath,registrationInput with {OwnerMobile=null})).StatusCode==HttpStatusCode.Forbidden,"Business edit requires same-origin write header");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
+    var adminProviderRoot=operationsRoot+"/provider/businesses/"+registered.Id;
+    var ownerList=await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/provider/businesses");
+    Check(ownerList!.Any(b=>b.Id==registered.Id),"Registered business available to actual verified owner");
+    var editInput=registrationInput with {OwnerMobile=null,Name="Synthetic central edit",City="Karaj"};
+    Check((await client.PostAsJsonAsync(registeredPath,editInput)).IsSuccessStatusCode,"Admin edits business metadata");
+    var createdOfferResponse=await client.PostAsJsonAsync(adminProviderRoot+"/services",new{categoryId=newCategory.Id,name="Synthetic central business service",intervalDays=30});
+    var createdOffer=await createdOfferResponse.Content.ReadFromJsonAsync<BusinessResult>();
+    Check(createdOfferResponse.IsSuccessStatusCode&&createdOffer is not null,"Provider manages service in admin-registered business");
+    Check((await client.GetFromJsonAsync<AdminBusinessRecord[]>(adminBusinessPath))!.Single(b=>b.Id==registered.Id).ActiveServices==1,"Actual active service count updated");
+    Check((await client.PostAsJsonAsync(adminBusinessPath+"/"+allowedBusiness,editInput)).StatusCode==HttpStatusCode.Conflict,"Existing active visit/booking service prevents incompatible category edit");
+
     var childCategoryResponse=await client.PostAsJsonAsync(adminRoot+"/categories",new{name="HTTP synthetic child",parentId=newCategory.Id,defaultIntervalDays=21,updateDetails=true});
     var childCategory=await childCategoryResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Child category missing");
     Check(childCategoryResponse.IsSuccessStatusCode,"Admin creates child category");
+    Check((await client.PostAsJsonAsync(registeredPath,editInput with {CategoryId=childCategory.Id})).StatusCode==HttpStatusCode.Conflict,"Active incompatible service blocks category switch");
+    Check((await client.PostAsJsonAsync(adminProviderRoot+"/services/"+createdOffer!.Id+"/active",new{isActive=false})).IsSuccessStatusCode,"Provider explicitly archives service");
+    Check((await client.PostAsJsonAsync(registeredPath,editInput with {CategoryId=childCategory.Id})).IsSuccessStatusCode,"Admin switches category without deleting inactive service");
+    var editedRow=(await client.GetFromJsonAsync<AdminBusinessRecord[]>(adminBusinessPath))!.Single(b=>b.Id==registered.Id);
+    Check(editedRow is {Name:"Synthetic central edit",City:"Karaj",OwnerHint:"••••0005",ActiveServices:0}&&editedRow.CategoryId==childCategory.Id,"Edited metadata persists with same owner");
+    Check((await client.GetFromJsonAsync<ProviderServiceManagementView[]>(adminProviderRoot+"/service-catalog"))!.Any(s=>s.Id==createdOffer.Id&&!s.IsActive),"Inactive offer remains available in historical catalog");
+    Check((await client.GetStringAsync(adminRoot+"/records/visits")).Contains("Synthetic service"),"Earlier visits remain after central operations");
+
     Check((await client.PostAsJsonAsync(adminRoot+"/categories/"+newCategory.Id,new{name="HTTP synthetic catalog",parentId=childCategory.Id,defaultIntervalDays=45,updateDetails=true})).StatusCode==HttpStatusCode.BadRequest,"Admin category cycle denied");
     var newFieldResponse=await client.PostAsJsonAsync(adminRoot+"/fields",new{categoryId=newCategory.Id,label="Synthetic field",type="select",required=true,options=new[]{"A","B"}});
     var newField=await newFieldResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Field missing");

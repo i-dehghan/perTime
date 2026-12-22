@@ -58,8 +58,8 @@ public sealed class AdminReports(OperationsDbContext db,TimeProvider clock)
                 return users.Select(a=>new AdminReportRow(a.Id,a.DisplayName,"••••"+a.Hint,"customer",Iso(a.CreatedUtc))).ToList();
             case "businesses":
                 var businesses=await db.Businesses.AsNoTracking().OrderByDescending(b=>b.CreatedUtc).ThenBy(b=>b.Id).Skip(skip).Take(take)
-                    .Select(b=>new{b.Id,b.Name,b.City,b.CreatedUtc}).ToListAsync(ct);
-                return businesses.Select(b=>new AdminReportRow(b.Id,b.Name,b.City,"registered",Iso(b.CreatedUtc))).ToList();
+                    .Select(b=>new{b.Id,b.Name,b.City,b.CategoryId,b.CreatedUtc}).ToListAsync(ct);
+                return businesses.Select(b=>new AdminReportRow(b.Id,b.Name,b.City,b.CategoryId==null?"incomplete":"registered",Iso(b.CreatedUtc))).ToList();
             case "services":
                 var services=await (from s in db.BusinessServices.AsNoTracking()
                     join b in db.Businesses.AsNoTracking() on s.BusinessId equals b.Id

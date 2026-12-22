@@ -398,3 +398,8 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Customer, provider and admin can stay signed in concurrently on the PostgreSQL-backed site. Reopening or signing out affects only the selected panel, with no change to OTP, authorization or session lifetime.
 
 - Updated the automatic PostgreSQL startup smoke test to verify the independent-session capability without relying on JSON property order.
+
+### Stage 46G — Central PostgreSQL business management
+
+- Enable real admin business creation/editing in PostgreSQL, with existing verified provider ownership, active category selection, explicit field-definition link, masked owner mobile and actual active service counts.
+- Prevent owner transfers, duplicate central registration and category switches that conflict with active offers; retain existing service history, visits and bookings.

@@ -14,8 +14,8 @@ type AdminId=number|string;
 interface AdminCategory{id:AdminId;name:string;parentId?:AdminId|null;defaultIntervalDays?:number|null;}
 interface AdminField{id:AdminId;categoryId:AdminId;label:string;type:string;required:boolean;options:string[];}
 interface Row{id:number|string;name:string;detail:string;status:string;date:string}
-interface AdminBusiness extends Row {categoryId:number|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;activeServices:number}
-interface BusinessData {id:number;name:string;categoryId:number|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;status:string;activeServices:number}
+interface AdminBusiness extends Row {categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;activeServices:number}
+interface BusinessData {id:AdminId;name:string;categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;status:string;activeServices:number}
 interface Series{date:string;visits:number;bookings:number}
 interface Count{label:string;total:number}
 interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
@@ -48,18 +48,27 @@ export class AdminPanel {
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){
       if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));
+      else if(this.key==='businesses'){
+        const [rows,categories]=await Promise.all([this.operations.list<BusinessData>('/admin/businesses'),this.operations.get<AdminCategory[]>('/admin/categories')]);
+        this.setBusinessRows(rows,categories);
+      }
       else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.operations.get<AdminCategory[]>('/admin/categories'));if(this.key==='fields')this.fields.set(await this.operations.get<AdminField[]>('/admin/fields'));}
       else if(this.key==='settings')this.days.setValue((await this.operations.get<{days:number|null}>('/admin/reminder-default')).days);
       else this.records.set(await this.operations.list<Row>('/admin/records/'+this.key));
       return;
     }
-    if(this.key==='businesses'&&this.localAcceptance()){const [rows,categories]=await Promise.all([this.api.get<BusinessData[]>('/admin/businesses'),this.api.get<NamedRow[]>('/categories')]);this.categories.set(categories);this.businesses.set(rows.map(r=>({...r,detail:r.city,date:''})));this.records.set(rows.map(r=>({id:r.id,name:r.name,detail:r.city,date:'',status:r.status})));}else if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
+    if(this.key==='businesses'&&this.localAcceptance()){const [rows,categories]=await Promise.all([this.api.get<BusinessData[]>('/admin/businesses'),this.api.get<NamedRow[]>('/categories')]);this.setBusinessRows(rows,categories);}else if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
+ private setBusinessRows(rows:BusinessData[],categories:AdminCategory[]){
+   this.categories.set(categories);
+   const mapped=rows.map(r=>({...r,detail:r.city,date:''}));
+   this.businesses.set(mapped);this.records.set(mapped);
+ }
  async mutate(path:string,body:object){if(this.busy()||this.state()!=='ready')return;this.busy.set(true);this.error.set('');this.notice.set('');try{if(this.production())await this.operations.post(path.startsWith('/admin/')?path:'/admin'+path,body);else await this.api.post(path,body);await this.refresh();this.reset();this.notice.set('تغییرات ذخیره شد.');}catch(error){const status=(error as {status?:number})?.status;this.error.set(this.key==='businesses'&&status===404?'شماره باید متعلق به خدمات‌دهنده‌ای باشد که قبلاً وارد پنل کسب‌وکار شده است.':this.key==='businesses'&&status===409?'نام تکراری یا تغییر دسته‌بندی ناسازگار با خدمات ثبت‌شده است.':'ذخیره ناموفق بود؛ مقادیر و ارتباط سرور را بررسی کنید.');}finally{this.busy.set(false);}}
  reset(){this.editing.set(null);if(this.key==='businesses'){this.businessName.reset();this.ownerMobile.reset();this.province.reset();this.city.reset();this.address.reset();this.category.reset();}this.name.setValue('');this.parent.setValue('');this.defaultInterval.setValue(null);this.options.setValue('');this.required.setValue(false);}
  editCategory(r:AdminCategory){this.editing.set(r.id);this.name.setValue(r.name);this.parent.setValue(r.parentId==null?'':String(r.parentId));this.defaultInterval.setValue(r.defaultIntervalDays??null);}
  editField(r:AdminField){this.editing.set(r.id);this.name.setValue(r.label);this.category.setValue(String(r.categoryId));this.type.setValue(r.type);this.required.setValue(r.required);this.options.setValue(r.options.join('، '));}
  editBusiness(r:AdminBusiness){this.editing.set(r.id);this.businessName.setValue(r.name);this.category.setValue(r.categoryId==null?'':String(r.categoryId));this.ownerMobile.setValue('');this.province.setValue(r.province);this.city.setValue(r.city);this.address.setValue(r.address);}
- saveBusiness(){const name=this.businessName.value.trim(),categoryId=Number(this.category.value),ownerMobile=this.ownerMobile.value.trim(),id=this.editing();
+ saveBusiness(){const name=this.businessName.value.trim(),categoryId=this.production()?this.category.value:Number(this.category.value),ownerMobile=this.ownerMobile.value.trim(),id=this.editing();
    if(!name||!categoryId||(id===null&&!ownerMobile)){this.error.set('نام، دسته‌بندی و شماره خدمات‌دهنده را مشخص کنید.');return;}
    void this.mutate(id===null?'/admin/businesses':'/admin/businesses/'+id,{name,categoryId,ownerMobile:id===null?ownerMobile:null,province:this.province.value.trim(),city:this.city.value.trim(),address:this.address.value.trim()});}
  editService(r:Row){this.editing.set(r.id);this.name.setValue(r.name);this.interval.setValue(Number(r.status));}

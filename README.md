@@ -185,6 +185,16 @@ migration checks; see [database documentation](docs/database/OPERATIONS_POSTGRES
 No production database is migrated automatically and no real authentication
 provider is enabled by these migrations.
 
+### Central business administration
+On the PostgreSQL-backed site the administrator can register a business under
+an existing verified provider account, select its actual service category,
+edit business metadata, and open the category's field definitions. The
+provider can then configure services and operating hours. The owner cannot be
+changed using this form. Incompatible active services must be explicitly
+deactivated before changing the category; existing visits and bookings are
+preserved. The list shows masked owner mobile, category, actual active service
+count and registration status separately.
+
 ## Identity and authentication
 The production-shaped host exposes `/api/v1/identity/otp/request`, `/otp/verify`,
 `/me` and `/logout` under the identity namespace. Use HTTPS and the same origin;

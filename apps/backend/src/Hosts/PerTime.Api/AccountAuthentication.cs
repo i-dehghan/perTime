@@ -106,6 +106,7 @@ public static class AccountAuthentication
         services.AddScoped<CustomerConsent>();
         services.AddScoped<SupportTickets>();
         services.AddScoped<AdminReports>();
+        services.AddScoped<AdminBusinesses>();
         services.AddScoped<AdminCatalog>();
         services.AddScoped<ProviderBusinesses>();
         services.AddScoped<BusinessPhotos>();
