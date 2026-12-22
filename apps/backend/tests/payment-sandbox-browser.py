@@ -24,8 +24,13 @@ with sync_playwright() as pw:
     context=browser.new_context(ignore_https_errors=True,viewport={"width":390,"height":844},locale="fa-IR",timezone_id="Asia/Tehran")
     def cookie(token):
         return {"name":"__Host-pertime-session","value":token,"url":args.base,"secure":True,"httpOnly":True,"sameSite":"Strict"}
-    context.add_cookies([cookie(os.environ["PERTIME_TEST_PROVIDER_TOKEN"])])
+    context.add_cookies([cookie(os.environ["PERTIME_TEST_ADMIN_TOKEN"])])
     page=context.new_page()
+    report_url=args.base+"/api/v1/operations/admin/financial-report?days=30"
+    initial_report=page.request.get(report_url).json()
+    assert not any(r["gateway"]=="pertime-sandbox" for r in initial_report["verifiedFunding"])
+    context.clear_cookies()
+    context.add_cookies([cookie(os.environ["PERTIME_TEST_PROVIDER_TOKEN"])])
     errors=[];page.on("pageerror",lambda e: errors.append(str(e)))
     assert page.request.get(api+"/payment-capabilities").json()=={"sandboxEnabled":True}
     initial=int(page.request.get(wallet).json()["balanceRial"])
@@ -92,6 +97,26 @@ with sync_playwright() as pw:
     results=page.evaluate("""async (url)=>await Promise.all(Array.from({length:6},async()=> (await fetch(url,{method:'POST',headers:{'X-PerTime-Identity':'1','Content-Type':'application/json'},body:JSON.stringify({decision:'paid'})})).status))""",checkout(simultaneous)+"/decision")
     assert results==[200]*6,results
     assert int(page.request.get(wallet).json()["balanceRial"])==initial+3227
+    report_url=args.base+"/api/v1/operations/admin/financial-report?days=30"
+    assert page.request.get(report_url,headers={"X-PerTime-Panel":"provider"}).status==403
+    context.clear_cookies()
+    context.add_cookies([cookie(os.environ["PERTIME_TEST_ADMIN_TOKEN"])])
+    report=page.request.get(report_url).json()
+    assert all(set(r)=={"gateway","purpose","count","amountRial"} for r in report["verifiedFunding"])
+    sandbox_rows=[r for r in report["verifiedFunding"] if r["gateway"]=="pertime-sandbox"]
+    deposits=next(r for r in sandbox_rows if r["purpose"]=="wallet")
+    assert deposits["amountRial"]=="3227" and deposits["count"]==2
+    assert next(r for r in sandbox_rows if r["purpose"]=="subscription")["count"]==1
+    assert report["smsSettledRial"]==initial_report["smsSettledRial"]
+    page.goto(args.base+"/#/admin/financial-report")
+    row=page.get_by_role("row").filter(has_text="درگاه آزمایشی پرتایم").filter(has_text="شارژ کیف پول")
+    expect(row).to_contain_text("۳٬۲۲۷ ریال",timeout=15000)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+    page.screenshot(path=str(out/"payment-sandbox-financial-report.png"),full_page=True)
+    with page.expect_download() as downloaded:
+        page.get_by_role("button",name="خروجی CSV خلاصه").click()
+    csv=Path(downloaded.value.path()).read_text(encoding="utf-8-sig")
+    assert '"درگاه آزمایشی پرتایم","شارژ کیف پول","2","3227"' in csv
     assert not errors,errors
     browser.close()
 print("Isolated compiled staging sandbox: durable successful/failed wallet checkout, subscription, exact amounts, ownership, header, idempotency and return verified. No real merchant.")

@@ -121,6 +121,15 @@ retains the comprehensive PostgreSQL acceptance path (requires local PostgreSQL
 or a running local Docker Desktop). Both acceptance profiles are development
 only and are unavailable in the compiled product Release.
 
+In PostgreSQL, the central administrator's **گزارش مالی و پیامک** page
+(`/admin/financial-report`) shows exact verified wallet funding and paid
+subscription receipts by gateway, current ledger balance and unresolved SMS
+reservations, settled SMS ledger charges, and paged attempt states. Use 7/30/90
+Tehran calendar-day ranges; CSV exports the selected summary. Sandbox gateway
+receipts are explicitly labeled. Wallet funding is not revenue, provider
+acceptance does not establish handset delivery, and the tariff/ledger charge is
+not the external carrier cost or profit. No financial values are invented in SQLite.
+
 To run Angular separately for live development, leave the backend running and
 if using a non-default API port only, set the proxy target to its actual **HTTPS origin** (no /api suffix). The
 browser uses the frontend origin, and Angular forwards every API and health

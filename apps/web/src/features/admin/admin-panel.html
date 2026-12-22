@@ -5,14 +5,42 @@
 <div class="account"><img src="admin-icons/users.svg" alt=""><span>{{adminName()||'مدیر سامانه'}}<small>پنل مدیریت مرکزی</small></span></div>
 <a class="primary" routerLink="/">صفحه اصلی پرتایم</a>@if(verified()){<button class="secondary panel-logout" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}
 </aside>
-<main><header><div><h1>{{title}}</h1><p>مدیریت و مشاهده وضعیت پرتایم</p></div><div class="actions">@if(state()==='ready'){@if(key!=='settings' && key!=='subscriptions' && key!=='wallets' && key!=='support'){<button type="button" class="secondary" (click)="export()"><img src="admin-icons/export.svg" alt=""> خروجی CSV</button>}<button type="button" class="primary" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>}</div></header>
+<main><header><div><h1>{{title}}</h1><p>مدیریت و مشاهده وضعیت پرتایم</p></div><div class="actions">@if(state()==='ready'){@if(key!=='settings' && key!=='subscriptions' && key!=='wallets' && key!=='support' && key!=='financial-report'){<button type="button" class="secondary" (click)="export()"><img src="admin-icons/export.svg" alt=""> خروجی CSV</button>}<button type="button" class="primary" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>}</div></header>
 @if(error()){<p role="alert" class="alert">{{error()}}</p>}
 @if(notice()){<p role="status" class="notice">{{notice()}}</p>}
 @if(busy()){<p role="status">در حال دریافت اطلاعات…</p>}
 @if(state()==='login'){<section class="card"><h2>ورود مدیر</h2><a class="primary" routerLink="/admin/login">ورود به پنل مدیریت</a></section>}
 @else if(state()==='error'){@if(verified()){<button class="secondary panel-logout" type="button" (click)="logout()" [disabled]="busy()">خروج از حساب</button>}<button class="secondary" type="button" (click)="load()" [disabled]="busy()">تلاش مجدد</button>}
 @else if(state()==='ready'){
-@if(key==='support'){@if(production()){<pertime-support-panel [explicitRole]="'admin'" [embedded]="true"/>}@else{<p>پشتیبانی مرکزی به PostgreSQL نیاز دارد.</p>}}@else if(key==='wallets'){@if(production()){<pertime-wallet-panel [role]="'admin'" [embedded]="true"/>}@else{<p>کیف پول پیامکی به PostgreSQL نیاز دارد.</p>}}@else if(key==='subscriptions'){@if(production()){<pertime-subscription-panel [role]="'admin'" [embedded]="true"/>}@else{<p>مدیریت اشتراک به پایگاه داده PostgreSQL نیاز دارد.</p>}}@else if(key==='dashboard' && summary();as s){
+@if(key==='support'){@if(production()){<pertime-support-panel [explicitRole]="'admin'" [embedded]="true"/>}@else{<p>پشتیبانی مرکزی به PostgreSQL نیاز دارد.</p>}}@else if(key==='wallets'){@if(production()){<pertime-wallet-panel [role]="'admin'" [embedded]="true"/>}@else{<p>کیف پول پیامکی به PostgreSQL نیاز دارد.</p>}}@else if(key==='subscriptions'){@if(production()){<pertime-subscription-panel [role]="'admin'" [embedded]="true"/>}@else{<p>مدیریت اشتراک به پایگاه داده PostgreSQL نیاز دارد.</p>}}@else if(key==='financial-report'){
+@if(!production()){<section class="card"><p>گزارش مالی و پیامک به PostgreSQL نیاز دارد؛ در SQLite مبلغ یا آمار تخمینی نمایش داده نمی‌شود.</p></section>}
+@else{
+<section class="card"><h2>بازه گزارش</h2><form (submit)="$event.preventDefault();changeReport(1)">
+<label>بازه زمانی<select [formControl]="reportDays" (change)="reportPage.set(1)"><option [ngValue]="7">۷ روز اخیر</option><option [ngValue]="30">۳۰ روز اخیر</option><option [ngValue]="90">۹۰ روز اخیر</option></select></label>
+<button type="submit" class="primary" [disabled]="busy()">نمایش گزارش</button></form>
+<p class="helper">مبالغ به ریال، بر اساس ثبت قطعی در پایگاه داده و تاریخ تهران هستند. شارژ کیف پول درآمد یا سود نیست. پرداخت آزمایشی جدا از سایر درگاه‌ها نمایش داده می‌شود.</p>
+@if(financial();as f){<p class="helper">{{date(f.from)}} تا {{date(f.through)}} · آخرین دریافت: {{reportDate(f.asOfUtc)}}</p><button type="button" class="secondary" (click)="exportFinancial()" [disabled]="busy()">خروجی CSV خلاصه</button>}</section>
+@if(financial();as f){
+<h2 class="section-title">وضعیت فعلی کیف پول‌ها (کل دوره‌ها)</h2>
+<div class="metrics financial-metrics">
+@for(m of [{label:'مانده ثبت‌شده',value:f.walletBalanceRial},{label:'وجه مسدود برای ارسال نامشخص',value:f.reservedRial},{label:'مانده قابل استفاده',value:f.availableRial},{label:'تعرفه فعلی هر پیامک',value:f.currentTariffRial}];track m.label){
+<article class="card metric"><small>{{m.label}}</small><strong>{{m.value===null?'تعریف نشده':money(m.value)}}</strong></article>}
+</div>
+<p class="helper">این مانده‌ها مجموع دفتر کل این محیط هستند (شامل داده‌های آزمایشی در محیط‌های آزمایشی).</p>
+<section class="card"><h2>پرداخت‌های تأییدشده در بازه انتخابی</h2>
+<div class="table-wrap"><table><thead><tr><th>درگاه</th><th>نوع پرداخت</th><th>تعداد</th><th>مبلغ ثبت‌شده</th></tr></thead><tbody>
+@for(r of f.verifiedFunding;track r.gateway+'-'+r.purpose){<tr><td>{{gateway(r.gateway)}}</td><td>{{r.purpose==='wallet'?'شارژ کیف پول':'خرید اشتراک'}}</td><td>{{number.format(r.count)}}</td><td>{{money(r.amountRial)}}</td></tr>}
+@empty{<tr><td colspan="4">پرداخت تأییدشده‌ای در این بازه ثبت نشده است.</td></tr>}</tbody></table></div></section>
+<div class="reports"><section class="card"><h2>وضعیت پیامک‌های ایجادشده در بازه</h2><p>کل تلاش‌های ثبت‌شده: <b>{{number.format(f.smsAttemptCount)}}</b></p>
+@for(r of f.smsStates;track r.state){<div class="report-row"><span>{{smsState(r.state)}}</span><b>{{number.format(r.count)}}</b></div>}@empty{<p>پیامکی ثبت نشده است.</p>}</section>
+<section class="card"><h2>مبلغ کسرشده بابت پیامک در بازه</h2><strong class="finance-value">{{money(f.smsSettledRial)}}</strong><p class="helper">فقط بدهکار شدن قطعی دفتر کل؛ هزینه واقعی اپراتور یا سود نیست. پذیرش توسط سرویس به معنی تحویل قطعی به گوشی نیست. پیامک‌های نامشخص تا زمان بررسی وجه مسدود دارند.</p></section></div>
+<section class="card"><h2>جزئیات پیامک‌های ثبت‌شده در بازه</h2><div class="table-wrap"><table><thead><tr><th>کسب‌وکار</th><th>وضعیت</th><th>تعرفه ثبت‌شده</th><th>زمان ایجاد</th><th>زمان تسویه</th><th>کد آخرین بررسی</th></tr></thead><tbody>
+@for(r of f.smsRows;track r.id){<tr><td>{{r.business}}</td><td><span class="badge" [attr.data-status]="r.state">{{smsState(r.state)}}</span></td><td>{{money(r.chargeRial)}}</td><td>{{reportDate(r.createdUtc)}}</td><td>{{r.completedUtc?reportDate(r.completedUtc):'—'}}</td><td>{{r.lastStatusCode===null?'—':number.format(r.lastStatusCode)}}</td></tr>}
+@empty{<tr><td colspan="6">پیامکی در این صفحه ثبت نشده است.</td></tr>}</tbody></table></div>
+<div class="actions report-pagination"><button type="button" class="secondary" [disabled]="busy()||f.page===1" (click)="changeReport(f.page-1)">صفحه قبل</button><span>صفحه {{number.format(f.page)}}</span><button type="button" class="secondary" [disabled]="busy()||f.page*f.size>=f.smsAttemptCount||f.page>=10000" (click)="changeReport(f.page+1)">صفحه بعد</button></div></section>
+}
+}
+}@else if(key==='dashboard' && summary();as s){
 <div class="metrics">@for(m of metrics();track m.key){<a class="card metric" [routerLink]="link(m.key)"><small><img [src]="'admin-icons/'+m.icon+'.svg'" alt="">{{m.label}}</small><strong>{{number.format(m.value)}}</strong></a>}</div>
 <section class="chart-grid card"><div class="trend"><small>روند فعالیت در ۷ روز گذشته</small><h2>{{number.format(s.visits)}} مراجعه ثبت‌شده</h2><p class="legend"><span>مراجعات</span><span>نوبت‌ها</span></p><svg viewBox="0 0 640 215" role="img" aria-label="نمودار تعداد مراجعات و نوبت‌ها در هفت روز"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#cb3cff" stop-opacity=".35"/><stop offset="100%" stop-color="#cb3cff" stop-opacity="0"/></linearGradient></defs>@for(y of [35,74,113,152,190];track y){<line x1="20" x2="620" [attr.y1]="y" [attr.y2]="y" stroke="#293651" stroke-width="1"/>}<polygon [attr.points]="'20,190 '+points('visits')+' 620,190'" fill="url(#chartFill)"/><polyline [attr.points]="points('visits')" stroke="#cb3cff" stroke-width="2.5" fill="none"/><polyline [attr.points]="points('bookings')" stroke="#00c2ff" stroke-width="2.5" fill="none"/></svg><div class="chart-labels">@for(d of s.series;track d.date){<small>{{date(d.date)}}</small>}</div></div>
 <div class="side-metrics"><article><small>درخواست‌های نوبت</small><h2>{{number.format(s.bookings)}}</h2><div class="bars">@for(d of s.series;track d.date){<i [style.height.%]="d.bookings/maxValue()*100"></i><b [style.height.%]="d.visits/maxValue()*100"></b>}</div><a routerLink="/admin/bookings">مشاهده نوبت‌ها</a></article><article><small>کسب‌وکارهای ثبت‌شده</small><h2>{{number.format(s.businesses)}}</h2><div class="progress-track"><div [style.width.%]="s.businesses?100:0"></div></div><a routerLink="/admin/businesses">مشاهده کسب‌وکارها</a></article></div></section>

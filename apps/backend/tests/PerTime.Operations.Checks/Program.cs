@@ -598,6 +598,15 @@ if(await smsOutbox.CompleteStatusAsync(statusClaim,new(statusClaim.LocalId+1,10,
 var unresolved=await wallet.ReadAsync(owner.Id,watchBusiness.Id,false,1,50,default);
 if(unresolved?.ReservedRial!="500"||unresolved.BalanceRial!="700"||unresolved.Deliveries.Single(d=>d.Id==secondSms.Id).LastStatusCode!=100)
     throw new Exception("Unconfirmed status released/deducted funds.");
+var finance=new AdminFinancialReports(db,clock);
+var financeHeld=await finance.ReadAsync(admin.Id,7,1,1,default);
+if(financeHeld is not {ReservedRial:"500",SmsSettledRial:"300",SmsAttemptCount:2,CurrentTariffRial:"500"}||
+    financeHeld.SmsRows.Count!=1||financeHeld.SmsStates.Single(x=>x.State=="unknown").Count!=1||
+    await finance.ReadAsync(owner.Id,7,1,1,default)!=null)
+    throw new Exception("Financial reports must distinguish held amounts from settled SMS and deny providers.");
+var financeOtherPage=await finance.ReadAsync(admin.Id,7,2,1,default);
+if(financeOtherPage?.SmsRows.Count!=1||financeOtherPage.SmsRows[0].Id==financeHeld.SmsRows[0].Id)
+    throw new Exception("SMS report pagination failed.");
 clock.Now=now.AddHours(13);
 if((await smsOutbox.StatusCandidatesAsync(now.AddDays(-1),interval,default)).Contains(secondSms.Id))throw new Exception("Out-of-window lookup attempted.");
 clock.Now=now.AddMinutes(5);
@@ -659,6 +668,25 @@ var paymentHistory=await paymentCore.HistoryAsync(owner.Id,watchBusiness.Id,fals
 if(paymentHistory?.Count!=2||paymentHistory.Any(p=>p.State!="settled")||await paymentCore.HistoryAsync(customer.Id,watchBusiness.Id,false,1,50,default)!=null)
     throw new Exception("Payment history tenant scope failed.");
 Console.WriteLine("Verified-only payment intent ownership, currency/amount/authority checks, concurrent atomic wallet credit and purchased subscription snapshot passed; no real charge.");
+// Distinct gateway and exact-integer reporting above JavaScript's safe integer range.
+var sandboxFixture=new VerifiedWalletPayment {Id=Guid.NewGuid(),BusinessId=b2.Id,Gateway=SandboxPayments.Gateway,
+    Reference="synthetic-report-fixture",AmountRial=9007199254740993,VerifiedUtc=clock.Now};
+db.Add(sandboxFixture);await db.SaveChangesAsync();
+if((await wallet.CreditVerifiedPaymentAsync(sandboxFixture.Id,default)).Outcome!=WalletOutcome.Saved)throw new Exception("Sandbox reporting fixture missing.");
+var finalFinance=await finance.ReadAsync(admin.Id,30,1,25,default);
+if(finalFinance is not {ReservedRial:"0",SmsSettledRial:"800",SmsAttemptCount:2}||
+    finalFinance.SmsStates.Single().State!="accepted"||
+    finalFinance.VerifiedFunding.Single(x=>x.Gateway=="test-verified-gateway"&&x.Purpose=="wallet").AmountRial!="123"||
+    finalFinance.VerifiedFunding.Single(x=>x.Gateway=="test-verified-gateway"&&x.Purpose=="subscription").AmountRial!="2000"||
+    finalFinance.VerifiedFunding.Single(x=>x.Gateway==SandboxPayments.Gateway).AmountRial!="9007199254740993")
+    throw new Exception("Financial report misstated verified funding, sandbox separation, or exact SMS debit.");
+clock.Now=now.AddDays(8);
+var laterFinance=await finance.ReadAsync(admin.Id,7,1,25,default);
+if(laterFinance is not {SmsSettledRial:"0",SmsAttemptCount:0,VerifiedFunding.Count:0}||
+    laterFinance.WalletBalanceRial!=finalFinance.WalletBalanceRial)
+    throw new Exception("Financial range must not hide current wallet balances or include older movements.");
+clock.Now=now.AddMinutes(5);
+Console.WriteLine("Admin financial reports: exact verified funding and SMS settlements, sandbox separation, holds, role isolation, bounded pages and range filtering passed.");
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

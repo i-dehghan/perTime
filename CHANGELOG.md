@@ -408,3 +408,10 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 
 - Enable real provider service editing and service-specific optional text, numeric and select fields. Changes affect new visits only; booked names and existing visit snapshots/intervals remain protected.
 - Add separate PostgreSQL service field and snapshot tables, with service-bound foreign keys and central category field precedence. The shared Persian services/visit UI supports both PostgreSQL and local SQLite.
+
+
+### Stage 45B — Central financial and SMS reporting
+
+- Add administrator-only PostgreSQL reporting, Tehran-calendar ranges and paged SMS attempts, with verified wallet funding and purchased subscriptions separated by gateway.
+- Keep exact Rial strings, current balances and unresolved reservations separate from interval-based settled SMS debits; label sandbox payments explicitly and avoid claiming handset delivery, revenue or profit.
+- Provide responsive Persian dashboard views and a summary CSV, without exposing recipient mobile, message text, payment references or gateway credentials. SQLite shows an explicit unavailable state.

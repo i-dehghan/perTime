@@ -18,16 +18,18 @@ interface AdminBusiness extends Row {categoryId:AdminId|null;categoryName:string
 interface BusinessData {id:AdminId;name:string;categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;status:string;activeServices:number}
 interface Series{date:string;visits:number;bookings:number}
 interface Count{label:string;total:number}
+interface FinancialReport{from:string;through:string;asOfUtc:string;walletBalanceRial:string;reservedRial:string;availableRial:string;smsSettledRial:string;currentTariffRial:string|null;verifiedFunding:{gateway:string;purpose:string;count:number;amountRial:string}[];smsStates:{state:string;count:number}[];smsAttemptCount:number;smsRows:{id:string;business:string;state:string;chargeRial:string;createdUtc:string;completedUtc:string|null;lastStatusCode:number|null}[];page:number;size:number;}
 interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
 @Component({selector:'pertime-admin-panel',imports:[RouterLink,ReactiveFormsModule,SubscriptionPanel,WalletPanel,SupportPanel],templateUrl:'./admin-panel.html',styleUrl:'./admin-panel.scss'})
 export class AdminPanel {
  private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);private readonly identity=inject(IdentityApi);readonly production=signal(false);readonly localAcceptance=signal(false);readonly verified=signal(false);readonly adminName=signal('');
  private readonly route=inject(ActivatedRoute);readonly key=this.route.snapshot.data['screen'] as string;
- readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'},{key:'subscriptions',title:'اشتراک و پلن‌ها',icon:'settings'},{key:'wallets',title:'کیف پول پیامکی',icon:'features'},{key:'support',title:'پشتیبانی',icon:'features'}];
+ readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'},{key:'subscriptions',title:'اشتراک و پلن‌ها',icon:'settings'},{key:'wallets',title:'کیف پول پیامکی',icon:'features'},{key:'financial-report',title:'گزارش مالی و پیامک',icon:'features'},{key:'support',title:'پشتیبانی',icon:'features'}];
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
  readonly state=signal<'loading'|'login'|'ready'|'error'>('loading');readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');
  readonly businesses=signal<AdminBusiness[]>([]);readonly businessName=new FormControl('',{nonNullable:true});readonly ownerMobile=new FormControl('',{nonNullable:true});readonly province=new FormControl('',{nonNullable:true});readonly city=new FormControl('',{nonNullable:true});readonly address=new FormControl('',{nonNullable:true});
  readonly shownBusinesses=computed(()=>this.businesses().filter(r=>this.search([r.name,r.city,r.categoryName,r.ownerName,r.ownerHint].join(' '))));
+ readonly financial=signal<FinancialReport|null>(null);readonly reportDays=new FormControl(30,{nonNullable:true});readonly reportPage=signal(1);
  readonly summary=signal<Summary|null>(null);readonly records=signal<Row[]>([]);readonly categories=signal<AdminCategory[]>([]);readonly fields=signal<AdminField[]>([]);
  readonly query=signal('');readonly navQuery=signal('');readonly nav=computed(()=>this.pages.filter(p=>p.title.includes(this.navQuery())));
  readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
@@ -39,15 +41,16 @@ export class AdminPanel {
  date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
  label(v:string){return this.status[v]??v;}
  categoryName(id:AdminId){return this.categories().find(c=>c.id===id)?.name??'—';}
- async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();this.localAcceptance.set(status.localAcceptance===true);if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');this.adminName.set(this.verified()?me.displayName??'':'');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','categories','fields','settings'].includes(this.key);
+ async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();this.localAcceptance.set(status.localAcceptance===true);if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');this.adminName.set(this.verified()?me.displayName??'':'');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','financial-report','categories','fields','settings'].includes(this.key);
       this.state.set(this.verified()&&supported?'ready':this.verified()?'error':'login');
       if(this.verified()&&supported)await this.refresh();
       else {this.clearPrivateResults();if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');}return;}try{const me=await this.api.get<{role:string;displayName?:string}>('/me');this.verified.set(me.role==='admin');this.adminName.set(me.role==='admin'?me.displayName??'':'');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.verified.set(false);this.clearPrivateResults();this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
  async logout(){if(this.busy())return;this.busy.set(true);try{await this.identity.logout();this.verified.set(false);this.clearPrivateResults();this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}finally{this.busy.set(false);}}
- private clearPrivateResults(){this.adminName.set('');this.summary.set(null);this.records.set([]);this.businesses.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
+ private clearPrivateResults(){this.adminName.set('');this.summary.set(null);this.financial.set(null);this.records.set([]);this.businesses.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){
       if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));
+      else if(this.key==='financial-report')this.financial.set(await this.operations.get<FinancialReport>('/admin/financial-report?days='+this.reportDays.value+'&page='+this.reportPage()+'&size=25'));
       else if(this.key==='businesses'){
         const [rows,categories]=await Promise.all([this.operations.list<BusinessData>('/admin/businesses'),this.operations.get<AdminCategory[]>('/admin/categories')]);
         this.setBusinessRows(rows,categories);
@@ -57,7 +60,17 @@ export class AdminPanel {
       else this.records.set(await this.operations.list<Row>('/admin/records/'+this.key));
       return;
     }
+    if(this.key==='financial-report')return;
     if(this.key==='businesses'&&this.localAcceptance()){const [rows,categories]=await Promise.all([this.api.get<BusinessData[]>('/admin/businesses'),this.api.get<NamedRow[]>('/categories')]);this.setBusinessRows(rows,categories);}else if(this.key==='dashboard')this.summary.set(await this.api.get<Summary>('/admin/summary'));else if(this.key==='categories'||this.key==='fields'){this.categories.set(await this.api.get<NamedRow[]>('/categories'));if(this.key==='fields')this.fields.set(await this.api.get<FieldDefinition[]>('/fields'));}else if(this.key==='settings'){this.days.setValue((await this.api.get<{days:number}>('/admin/reminder-default')).days);}else this.records.set(await this.api.get<Row[]>('/admin/records/'+this.key));}
+ async changeReport(page:number){if(this.busy()||page<1||page>10000)return;this.reportPage.set(page);this.financial.set(null);await this.load();}
+ money(value:string){return this.number.format(BigInt(value))+' ریال';}
+ reportDate(value:string){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(value));}
+ smsState(value:string){return ({sending:'در حال ارسال',unknown:'نیازمند بررسی',accepted:'پذیرفته‌شده توسط سرویس پیامک'} as Record<string,string>)[value]??value;}
+ gateway(value:string){return value==='pertime-sandbox'?'درگاه آزمایشی پرتایم':value;}
+ exportFinancial(){const f=this.financial();if(!f)return;
+   const rows:(string|number)[][]=[['از',f.from,'تا',f.through,'زمان دریافت',f.asOfUtc],['شاخص','مبلغ (ریال)'],['مانده کل',f.walletBalanceRial],['وجه مسدود',f.reservedRial],['قابل استفاده',f.availableRial],['کسر قطعی پیامک در بازه',f.smsSettledRial],['تعرفه فعلی',f.currentTariffRial??'تعریف نشده'],['درگاه','نوع','تعداد','مبلغ (ریال)'],...f.verifiedFunding.map(r=>[this.gateway(r.gateway),r.purpose==='wallet'?'شارژ کیف پول':'خرید اشتراک',r.count,r.amountRial]),['وضعیت پیامک','تعداد'],...f.smsStates.map(r=>[this.smsState(r.state),r.count])];
+   const csv='\ufeff'+rows.map(r=>r.map(safeCsvCell).join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pertime-financial-'+f.from+'-'+f.through+'.csv';a.click();URL.revokeObjectURL(url);
+ }
  private setBusinessRows(rows:BusinessData[],categories:AdminCategory[]){
    this.categories.set(categories);
    const mapped=rows.map(r=>({...r,detail:r.city,date:''}));

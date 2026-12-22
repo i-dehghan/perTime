@@ -363,6 +363,7 @@ try
     Check(redeemed.IsSuccessStatusCode,"Owner redeems QR");
     Check((await client.PostAsJsonAsync(redeemPath,new{code=qr.Code})).StatusCode==HttpStatusCode.NotFound,"QRCode replay denied");
     var adminRoot=operationsRoot+"/admin";
+    Check((await PanelRequest(client,HttpMethod.Get,adminRoot+"/financial-report","provider")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access financial report");
     Check((await PanelRequest(client,HttpMethod.Get,adminRoot+"/summary","provider")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin report");
     Check((await PanelRequest(client,HttpMethod.Get,adminRoot+"/plans","provider")).StatusCode==HttpStatusCode.Forbidden,"Provider cannot access admin plans");
     Check((await client.GetAsync(operationsRoot+"/provider/plans")).IsSuccessStatusCode,"Provider reads plans");
@@ -391,6 +392,10 @@ try
     var adminChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=adminMobile});
     var adminChallenge=await adminChallengeResponse.Content.ReadFromJsonAsync<Challenge>()??throw new Exception("Admin challenge missing");
     Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=adminMobile,adminChallenge.ChallengeId,code=delivery.Take(),role="admin"})).IsSuccessStatusCode,"Admin login");
+    var financialReport=await client.GetFromJsonAsync<AdminFinancialReport>(adminRoot+"/financial-report?days=7&page=1&size=1");
+    Check(financialReport is {WalletBalanceRial:"0",ReservedRial:"0",SmsSettledRial:"0",SmsAttemptCount:0,VerifiedFunding.Count:0},"Admin report empty data is actual zero");
+    Check((await client.GetAsync(adminRoot+"/financial-report?days=400")).StatusCode==HttpStatusCode.BadRequest,"Financial report dates bounded");
+    Check((await client.GetAsync(adminRoot+"/financial-report?size=101")).StatusCode==HttpStatusCode.BadRequest,"Financial report pagination bounded");
     var adminSummary=await client.GetFromJsonAsync<AdminSummary>(adminRoot+"/summary");
     Check(adminSummary is {Businesses:3, Bookings:1, Series.Count:7},"Admin actual summary");
     var adminVisitRows=await client.GetStringAsync(adminRoot+"/records/visits");

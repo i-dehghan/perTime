@@ -159,6 +159,7 @@ const routes: Routes = [
   { path: 'admin/bookings', data: { screen: 'bookings' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/notifications', data: { screen: 'notifications' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/support', data: { screen: 'support' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
+  { path: 'admin/financial-report', data: { screen: 'financial-report' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/wallets', data: { screen: 'wallets' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/subscriptions', data: { screen: 'subscriptions' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },
   { path: 'admin/settings', data: { screen: 'settings' }, loadComponent: () => import('./features/admin/admin-panel').then(m => m.AdminPanel) },

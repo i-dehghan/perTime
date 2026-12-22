@@ -36,6 +36,10 @@ with sync_playwright() as pw:
         expect(page).to_have_url(args.base+'/#/admin')
     except Exception:
         raise RuntimeError('Private local administrator sign-in was not confirmed') from None
+    page.goto(args.base+'/#/admin/financial-report')
+    expect(page.get_by_text('گزارش مالی و پیامک به PostgreSQL نیاز دارد؛ در SQLite مبلغ یا آمار تخمینی نمایش داده نمی‌شود.',exact=True)).to_be_visible()
+    expect(page.get_by_role('button',name='خروجی CSV خلاصه')).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
     page.goto(args.base+'/#/admin/categories')
     page.get_by_label('نام دسته').fill(category)
     page.get_by_role('button',name='ذخیره',exact=True).click()

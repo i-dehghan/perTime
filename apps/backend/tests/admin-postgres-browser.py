@@ -54,6 +54,16 @@ with sync_playwright() as pw:
             page.goto(args.base+"/#/admin/"+route)
             expect(page.locator("table")).to_be_visible(timeout=10000)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+2")
+        page.goto(args.base+"/#/admin/financial-report")
+        expect(page.get_by_role("heading",name="پرداخت‌های تأییدشده در بازه انتخابی")).to_be_visible(timeout=15000)
+        expect(page.get_by_text("مانده ثبت‌شده",exact=True)).to_be_visible()
+        expect(page.get_by_label("بازه زمانی").locator("option:checked")).to_have_text("۳۰ روز اخیر")
+        page.get_by_label("بازه زمانی").select_option(label="۷ روز اخیر")
+        page.get_by_role("button",name="نمایش گزارش").click()
+        expect(page.get_by_role("heading",name="جزئیات پیامک‌های ثبت‌شده در بازه")).to_be_visible(timeout=15000)
+        expect(page.get_by_role("button",name="صفحه قبل")).to_be_disabled()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
+        page.screenshot(path=str(out/f"admin-financial-{width}.png"),full_page=True)
     if args.catalog:
         page.set_viewport_size({"width":1440,"height":900})
         name="Synthetic browser catalog "+uuid.uuid4().hex[:8]

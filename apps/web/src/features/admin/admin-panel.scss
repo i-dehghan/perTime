@@ -34,3 +34,5 @@ button.panel-logout{font-size:13px;line-height:20px;font-weight:500;min-height:4
 @media(max-width:700px){form > .actions > button{flex:1}}
 
 .helper{font-size:13px;line-height:1.9;color:var(--muted);margin:8px 0 16px}.helper a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}.badge[data-status=registered]{color:#14d394;background:#0b3934}.badge[data-status=incomplete]{color:#f5b64a;background:#453b27}.table-wrap td .actions{flex-wrap:nowrap}
+
+.financial-metrics .metric strong,.finance-value{font-size:clamp(16px,2vw,24px);overflow-wrap:anywhere;line-height:1.55}.report-pagination{margin-top:16px;justify-content:center}.report-pagination button{min-height:44px}.badge[data-status=unknown]{color:#ffcb78;background:#453b27}.financial-metrics .metric{min-width:0;margin-bottom:12px}

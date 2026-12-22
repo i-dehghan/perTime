@@ -18,6 +18,14 @@ public static class AdminReportEndpoints
         });
         group.MapPost("/businesses",(AdminBusinessInput input,HttpContext http,CancellationToken ct)=>SaveBusiness(http,null,input,ct));
         group.MapPost("/businesses/{id:guid}",(Guid id,AdminBusinessInput input,HttpContext http,CancellationToken ct)=>SaveBusiness(http,id,input,ct));
+        group.MapGet("/financial-report",async(int? days,int? page,int? size,HttpContext http,CancellationToken ct)=>{
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<AdminFinancialReports>() is not { } reports)
+                return Results.StatusCode(503);
+            var range=days??30;var number=page??1;var limit=size??25;
+            if(range is not (7 or 30 or 90)||number is <1 or >10000||limit is <1 or >100)return Results.BadRequest();
+            var value=await reports.ReadAsync(actor,range,number,limit,ct);
+            return value is null?Results.NotFound():Results.Ok(value);
+        });
         group.MapGet("/summary",async(HttpContext http,CancellationToken ct)=>{
             if(!Resolve(http,out var actor,out var reports))return Results.StatusCode(503);
             var value=await reports!.SummaryAsync(actor,ct);return value is null?Results.NotFound():Results.Ok(value);
