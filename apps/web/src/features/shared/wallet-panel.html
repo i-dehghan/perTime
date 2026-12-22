@@ -1,9 +1,8 @@
-<section dir="rtl">
-@if(!embedded()){<a routerLink="/provider/profile">بازگشت به حساب</a>}
-<h1>کیف پول پیامکی</h1>
+<section dir="rtl" [class.wallet-mobile]="!embedded()">
+@if(!embedded()){<pertime-mobile-page-header role="provider" title="کیف پول پیامکی" back="/provider/profile"/>}@else{<h1>کیف پول پیامکی</h1>}
 <p>شارژ فقط پس از تأیید پرداخت از درگاه انجام می‌شود. @if(sandboxEnabled()){درگاه پرداخت تستی فعال است و هیچ پول واقعی جابه‌جا نمی‌شود.}@else{درگاه و ارسال واقعی پیامک هنوز فعال نیستند.}</p>
 @if(paymentResult();as result){<article role="status">@if(result.state==='settled'){پرداخت تستی موفق؛ شارژ کیف پول ثبت شد.}@else if(result.state==='failed'){پرداخت تستی ناموفق؛ کیف پول شارژ نشد.}@else{در انتظار تأیید پرداخت تستی.}</article>}
-<article><h2>تعرفه هر پیامک</h2>
+@if(role()==='admin'){<article><h2>تعرفه هر پیامک</h2>
 @if(tariff();as t){<strong>{{money(t.amountRial)}} ریال</strong><span>آخرین تغییر: {{format(t.createdUtc)}}</span>}@else{<p>هنوز تعرفه تعریف نشده است.</p>}
 @if(role()==='admin'){
 <label>تعرفه هر پیامک (ریال) <input inputmode="numeric" dir="ltr" [value]="tariffInput()" (input)="tariffInput.set($any($event.target).value)" maxlength="19" [disabled]="busy()"></label>
@@ -12,20 +11,23 @@
 <p>تغییر تعرفه فقط بر ارسال‌های آینده اثر دارد و اعتبار کیف پول را تغییر نمی‌دهد.</p>
 }
 </article>
+}
 <label>کسب‌وکار <select [value]="business()" [disabled]="busy()||!!checkoutRequest()" (change)="choose($any($event.target).value)"><option value="">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id">{{b.name}}</option>}</select></label>
 <button type="button" [disabled]="busy()" (click)="load()">به‌روزرسانی</button>
 @if(error()){<p role="alert">{{error()}}</p>}
+@if(role()==='provider'&&!wallet()){<article class="tariff"><h2>تعرفه هر پیامک</h2>@if(tariff();as t){<strong>{{money(t.amountRial)}} ریال</strong><span>آخرین تغییر: {{format(t.createdUtc)}}</span>}@else{<p>هنوز تعرفه تعریف نشده است.</p>}</article>}
 @if(wallet();as w){
-<article><p>موجودی قابل استفاده</p><h2>{{money(w.availableRial)}} ریال</h2><p>موجودی کل: {{money(w.balanceRial)}} ریال</p><p>اعتبار رزروشده: {{money(w.reservedRial)}} ریال</p></article>
+<article class="credit-balance"><p>موجودی قابل استفاده</p><h2>{{money(w.availableRial)}} ریال</h2><p>موجودی کل: {{money(w.balanceRial)}} ریال</p><p>اعتبار رزروشده: {{money(w.reservedRial)}} ریال</p></article>
 @if(sandboxEnabled()){<article><h2>شارژ کیف پول تستی</h2><label>مبلغ شارژ (ریال)<input inputmode="numeric" dir="ltr" [disabled]="busy()||!!checkoutRequest()" [value]="amount()" (input)="amount.set($any($event.target).value)"></label>
-<button type="button" [disabled]="busy()||!amount()" (click)="checkout()">{{checkoutRequest()?'تکرار ورود به همان درگاه':'ورود به درگاه تستی'}}</button>
+<button class="payment-action" type="button" [disabled]="busy()||!amount()" (click)="checkout()">{{checkoutRequest()?'تکرار ورود به همان درگاه':'ورود به درگاه تستی'}}</button>
 @if(checkoutRequest()){<button type="button" [disabled]="busy()" (click)="checkoutRequest.set(null)">شروع درخواست جدید</button>}</article>}
+@if(role()==='provider'){<article class="tariff"><h2>تعرفه هر پیامک</h2>@if(tariff();as t){<strong>{{money(t.amountRial)}} ریال</strong><span>آخرین تغییر: {{format(t.createdUtc)}}</span>}@else{<p>هنوز تعرفه تعریف نشده است.</p>}</article>}
 <h2>سوابق پرداخت درگاه (۵۰ مورد آخر)</h2>
 @for(item of payments();track item.id){<article><strong>{{item.purpose==='wallet'?'شارژ کیف پول':'اشتراک'}} @if(item.gateway==='pertime-sandbox'){ (تستی)}</strong><span>{{paymentLabel(item.state)}} · {{money(item.amountRial)}} ریال</span><p>{{format(item.createdUtc)}}</p></article>}@empty{<p>پرداختی ثبت نشده است.</p>}
 <h2>وضعیت ارسال پیامک (۵۰ مورد آخر)</h2>
 @for(item of w.deliveries;track item.id){<article><strong>{{deliveryLabel(item.state)}}</strong><span>شناسه پیگیری: <bdi>{{item.localId}}</bdi></span><span>{{money(item.chargeRial)}} ریال · {{format(item.createdUtc)}}</span>@if(item.providerMessageId){<span>شناسه پذیرش سرویس: <bdi>{{item.providerMessageId}}</bdi></span>}@if(item.lastStatusCheckUtc){<span>آخرین استعلام: {{format(item.lastStatusCheckUtc)}} · {{statusLabel(item.lastStatusCode)}}</span>}</article>}@empty{<p>هنوز پیامکی برای ارسال ثبت نشده است.</p>}
 <h2>تراکنش‌ها</h2>
-@for(entry of w.entries;track entry.id){<article><strong>{{entry.kind==='credit'?'شارژ تأییدشده':'مصرف پیامک'}}</strong><span>{{money(entry.amountRial)}} ریال</span><p>{{format(entry.createdUtc)}} · موجودی پس از تراکنش: {{money(entry.balanceAfterRial)}} ریال</p></article>}@empty{<p>تراکنشی ثبت نشده است.</p>}
+@for(entry of w.entries;track entry.id){<article class="transaction-card" [attr.data-kind]="entry.kind"><strong>{{entry.kind==='credit'?'شارژ تأییدشده':'مصرف پیامک'}}</strong><span>{{money(entry.amountRial)}} ریال</span><p>{{format(entry.createdUtc)}} · موجودی پس از تراکنش: {{money(entry.balanceAfterRial)}} ریال</p></article>}@empty{<p>تراکنشی ثبت نشده است.</p>}
 <button [disabled]="busy()||page()===1" (click)="changePage(-1)">صفحه قبل</button><button [disabled]="busy()||w.entries.length<50" (click)="changePage(1)">صفحه بعد</button>
 }
 </section>

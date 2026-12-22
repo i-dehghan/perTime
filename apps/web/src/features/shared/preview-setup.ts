@@ -69,6 +69,7 @@ export class PreviewSetup {
   readonly serverCategories=signal<{id:number|string;name:string;parentId?:number|string|null;defaultIntervalDays?:number|null}[]>([]);
   readonly serverCategory=signal<number|string|null>(null);
   readonly serverServices=signal<CatalogService[]>([]);
+  readonly filteredServerServices=computed(()=>this.serverServices().filter(s=>s.name.includes(this.query().trim())));
   readonly draftCategory=signal<number|string|null>(null);
   readonly conflictingServices=computed(()=>this.draftCategory()===null?[]:this.serverServices().filter(s=>s.isActive!==false&&String(s.categoryId)!==String(this.draftCategory())));
   readonly currentCategoryName=computed(()=>this.categoryName(this.serverCategory()));

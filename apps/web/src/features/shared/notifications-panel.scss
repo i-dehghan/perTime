@@ -1,0 +1,28 @@
+:host{display:block;color:#27262c;background:#f8f8f8;min-height:100svh}
+main{max-width:400px;margin:auto;padding:0 16px calc(105px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;box-sizing:border-box;min-height:100svh;background:#fff}
+pertime-mobile-page-header{margin-inline:-16px}
+h1{font-size:16px;margin:6px 0}
+h2{font-size:15px;margin:0}
+main>p{font-size:12px;color:#777;line-height:1.75}
+.notice-controls{display:flex;gap:8px;flex-wrap:wrap}
+.notice-controls button{flex:1}
+button,input{font:inherit;border:1px solid #e1e1e1;border-radius:12px;padding:8px 12px;color:inherit;background:#f8f8f8;min-height:44px;box-sizing:border-box;max-width:100%}
+button:disabled{opacity:.5}
+button[aria-pressed=true]{border-color:#0caeb0;background:#e5f5f4;color:#087e80}
+article{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eee;min-width:0}
+.notice-avatar{inline-size:42px;block-size:42px;display:grid;place-items:center;flex:none;border-radius:50%;background:#ececed;color:#8c8d90}
+.notice-avatar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+article.unread .notice-avatar{background:#e5f5f4;color:#0caeb0;position:relative}
+article.unread .notice-avatar::after{content:'';position:absolute;inset-block-start:0;inset-inline-end:0;width:10px;height:10px;border-radius:50%;background:#ff6b5a;border:2px solid white}
+.notice-copy{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.65}
+.notice-copy strong{font-size:13px;font-weight:650}
+.notice-copy p{font-size:12px;color:#777;margin:4px 0}
+.notice-copy small{font-size:11px;color:#888}
+.read-action{font-size:12px;background:#fff;color:#087e80;flex:none}
+form{display:grid;gap:12px;padding:16px;background:#f8f8f8;border-radius:16px;margin-block-start:12px}
+form label{display:flex;align-items:center;gap:8px;font-size:13px}
+form input[type=checkbox]{min-height:0;width:20px;height:20px}
+form input[type=number]{min-width:0;flex:1}
+form button[type=submit]{background:#0caeb0;color:#fff;border:0}
+p{margin:0}p[role=alert]{color:#b43e30}
+.notice-copy strong{line-height:1.7}

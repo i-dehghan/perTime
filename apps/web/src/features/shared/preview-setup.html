@@ -41,17 +41,19 @@
   }@else if(key==='services'){
     @if(serverCategory()===null){<a class="menu" routerLink="/provider/category" [queryParams]="{businessId:businessId()}">انتخاب دسته‌بندی</a>}@else{
     <section class="provider-service-editor">
-      <h2>{{editingServiceId()===null?'ثبت خدمت جدید':'ویرایش خدمت'}}</h2>
-      <p>دسته‌بندی فعلی: <strong>{{currentCategoryName()}}</strong></p>
+      <h2>خدمات قابل ارائه</h2>
+      <p class="service-hint">دسته‌بندی فعلی: <strong>{{currentCategoryName()}}</strong> · {{serverServices().length.toLocaleString('fa-IR')}} خدمت ثبت‌شده</p>
+      <label class="services-search">جستجوی خدمات<input type="search" aria-label="جستجوی خدمات" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)"></label>
+      <h3>{{editingServiceId()===null?'ثبت خدمت جدید':'ویرایش خدمت'}}</h3>
       <form class="service-form" (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120" placeholder="مثلاً پیرایش داماد"></label><label>تناوب (روز)<input type="number" min="1" max="3650" [formControl]="interval" required></label>
         <div class="category-actions"><button type="submit" [disabled]="busy()">{{editingServiceId()===null?'ثبت خدمت':'ذخیره ویرایش'}}</button>
         @if(editingServiceId()!==null){<button class="panel-link" type="button" [disabled]="busy()" (click)="cancelServiceEdit()">انصراف</button>}</div>
       </form>
       @if(editingServiceId()!==null){<p class="service-hint">تناوب جدید برای مراجعات آینده است. نام خدمات دارای سابقه نوبت برای حفظ عنوان قبلی تغییر نمی‌کند.</p>}
       <section class="info" aria-label="خدمات ثبت‌شده"><h2>خدمات ثبت‌شده</h2>
-        @for(service of serverServices();track service.id){
-          <article class="service-management">
-            <div><strong>{{service.name}}</strong><small>{{categoryName(service.categoryId)}} · هر {{service.intervalDays.toLocaleString('fa-IR')}} روز · {{service.isActive===false?'غیرفعال':'فعال'}}</small></div>
+        @for(service of filteredServerServices();track service.id){
+          <article class="service-management" [class.inactive-service]="service.isActive===false">
+            <div class="service-name-row"><span class="service-check" aria-hidden="true">{{service.isActive===false?'':'✓'}}</span><strong>{{service.name}}</strong><small>{{categoryName(service.categoryId)}} · هر {{service.intervalDays.toLocaleString('fa-IR')}} روز · {{service.isActive===false?'غیرفعال':'فعال'}}</small></div>
             <div class="service-actions">
               <button class="panel-link" type="button" [disabled]="busy()||(service.isActive===false&&service.categoryId!==serverCategory())" (click)="setServiceActive(service)">{{service.isActive===false?'فعال‌سازی':'غیرفعال‌سازی'}}</button>
               <button class="panel-link" type="button" [disabled]="busy()||service.isActive===false||service.categoryId!==serverCategory()" (click)="editService(service)">ویرایش خدمت</button>
@@ -117,15 +119,15 @@
     <p class="schedule-hint">روز و ساعات کاری خود را انتخاب کنید. حداقل یک روز و یک بازه زمانی باید فعال باشد.</p>
     @for(day of days;track day.label){
       <article class="hours-card" [class.closed]="!day.enabled.value">
-        @if(productionSchedule()){
+        @if(mode()==='demo'){
           <button type="button" class="hours-row" [attr.aria-expanded]="editingDay()===day.label" [attr.aria-label]="'ویرایش '+day.label" (click)="editingDay.set(editingDay()===day.label?null:day.label)">
             <span><strong>{{day.label}}‌ها</strong><small>@if(day.enabled.value){<bdi>{{displayTime(day.start.value)}} تا {{displayTime(day.end.value)}}</bdi>@if(day.second.value){ · <bdi>{{displayTime(day.start2.value)}} تا {{displayTime(day.end2.value)}}</bdi>}}@else{غیرفعال}</small></span><i class="hours-edit"><img src="assets/figma/edit-hours.svg" alt=""></i>
           </button>
         }
-        @if(!productionSchedule()||editingDay()===day.label){
+        @if(mode()!=='demo'||editingDay()===day.label){
           <div class="hours-editor"><label><input type="checkbox" [formControl]="day.enabled"> {{day.label}} فعال باشد</label>
           @if(day.enabled.value){<div class="hours-grid"><pertime-persian-time-picker [label]="day.label+' از'" [control]="day.start"/><pertime-persian-time-picker [label]="day.label+' تا'" [control]="day.end"/></div><label><input type="checkbox" [formControl]="day.second"> بازه دوم</label>@if(day.second.value){<div class="hours-grid"><pertime-persian-time-picker [label]="day.label+' بازه دوم از'" [control]="day.start2"/><pertime-persian-time-picker [label]="day.label+' بازه دوم تا'" [control]="day.end2"/></div>}}
-          @if(productionSchedule()){<button type="button" class="panel-link" (click)="editingDay.set(null)">تأیید و بستن</button>}</div>
+          @if(mode()==='demo'){<button type="button" class="panel-link" (click)="editingDay.set(null)">تأیید و بستن</button>}</div>
         }
       </article>
     }

@@ -152,3 +152,97 @@ pertime-design-preview .provider-category-picker .category-conflict .service-man
 pertime-design-preview .provider-category-picker .category-conflict .service-management > .panel-link {
   inline-size: auto; max-inline-size: 100%; flex-shrink: 1; white-space: normal;
 }
+
+/* Original 400px Figma exports: full-width heading, compact content and
+   navigation only on the four tab destinations. Native status bars stay native. */
+pertime-design-preview main{max-width:400px;padding:0 16px 28px;background:#fff}
+pertime-design-preview main.top-level{padding-block-end:calc(106px + env(safe-area-inset-bottom,0px))}
+pertime-design-preview main > pertime-mobile-page-header{margin-inline:-16px;margin-block-end:12px}
+pertime-design-preview main.dashboard-page,pertime-design-preview main.directory-page{background:#f8f8f8}
+pertime-design-preview main.profile-page{padding-inline:0;background:#fff}
+pertime-design-preview main.profile-page > pertime-mobile-page-header{margin:0}
+pertime-design-preview main > pertime-provider-clients,pertime-design-preview main > pertime-preview-setup{padding-block-start:8px}
+pertime-design-preview main :is(h2,h3){font-size:15px;font-weight:700}
+pertime-design-preview main :is(input:not([type=checkbox]),select,textarea){border-radius:16px}
+pertime-design-preview main .action{border-radius:17px;font-size:14px;font-weight:650;min-block-size:44px}
+pertime-design-preview main.provider{--accent:#192237}
+pertime-design-preview main.customer-cards{--accent:#0caeb0}
+pertime-design-preview .provider-category-picker .categories{grid-template-columns:minmax(0,1fr)}
+pertime-design-preview .provider-category-picker .category-card{min-height:74px;padding:13px 15px;border:1px solid transparent;background:#f8f8f8;border-radius:16px;color:#44444a}
+pertime-design-preview .provider-category-picker .category-card[aria-pressed=true]{outline:0;border-color:#1c263e;background:white;color:#1c263e}
+pertime-design-preview .provider-service-editor .service-management{background:#f8f8f8;border-color:transparent;border-radius:14px}
+pertime-design-preview .provider-service-editor :is(form,.info,.service-fields){box-shadow:none}
+pertime-design-preview .provider-service-editor .category-actions .action,pertime-design-preview .provider-category-picker .category-actions .action{flex:1}
+pertime-design-preview .schedule-form{padding:0;margin-block:16px;box-shadow:none}
+pertime-design-preview .schedule-form .hours-row{min-block-size:60px}
+pertime-design-preview .schedule-form .hours-card{border-color:#d6d6d6}
+
+/* Figma 18: the ring, service counts and real customer list are the visual
+   focal point; operational extras remain below instead of burying the list. */
+pertime-design-preview .dashboard-overview{padding:0}
+pertime-design-preview .provider-service-counts{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:12px 0 25px}
+pertime-design-preview .provider-service-counts>div{display:grid;min-width:60px;justify-items:center;gap:4px;padding:8px 10px;background:#f0f0f0;border-radius:8px;font-size:12px;color:#777}
+pertime-design-preview .provider-service-counts strong{font-size:15px;color:#27262c}
+pertime-design-preview .provider-service-counts p{margin:0;color:#888;font-size:12px}
+pertime-design-preview .provider-primary{display:flex;align-items:center;justify-content:center;gap:8px;margin-block:0 22px}
+pertime-design-preview .provider-primary span{font-size:20px;line-height:1;font-weight:400}
+pertime-design-preview .dashboard-list-heading{display:flex;align-items:center;justify-content:space-between;margin-block:15px}
+pertime-design-preview .dashboard-list-heading h2{margin:0}
+pertime-design-preview .dashboard-list-heading>span{font-size:13px;color:#ff6b5a}
+pertime-design-preview .provider-search-row{display:flex;gap:16px;align-items:center;margin-block:12px 24px}
+pertime-design-preview .provider-search{display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:#fff;border:1px solid #e6e6e6;border-radius:16px;padding-inline:12px}
+pertime-design-preview .provider-search input{border:0;padding:8px 4px;min-height:42px}
+pertime-design-preview .provider-search svg,.provider-filter svg{flex:none;width:23px;height:23px;fill:none;stroke:#9b9ba0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+pertime-design-preview .provider-filter{background:white;border:1px solid #e6e6e6;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:16px;padding:6px}
+pertime-design-preview .dashboard-filter-options{display:flex;gap:8px;margin-block:6px 12px}
+pertime-design-preview .dashboard-filter-options button{background:white;color:#1c263e;border:1px solid #ddd}
+pertime-design-preview .dashboard-filter-options button[aria-pressed=true]{background:#e5f5f4;border-color:#0caeb0}
+pertime-design-preview .dashboard-client{display:flex;align-items:center;gap:10px;min-height:80px;padding:10px 12px;box-sizing:border-box;margin-block:10px}
+pertime-design-preview .dashboard-client .avatar{width:54px;height:54px;background:#e8e8e8;flex:none}
+pertime-design-preview .dashboard-client .avatar svg{width:36px;height:36px;fill:#fff;stroke:none}
+pertime-design-preview .dashboard-client-copy{flex:1;min-width:0;line-height:1.5}
+pertime-design-preview .dashboard-client-copy>strong{font-size:14px;color:#27262c}
+pertime-design-preview .dashboard-client-copy>small{display:inline;color:#85858a;font-size:11px;margin-inline-start:5px}
+pertime-design-preview .dashboard-client-copy p{margin:4px 0;color:#85858a;font-size:11px}
+pertime-design-preview .dashboard-tags{display:flex;gap:4px;flex-wrap:wrap;margin-block-start:5px}
+pertime-design-preview .dashboard-tags span{background:#e6f5f4;color:#334247;border-radius:4px;padding:3px 6px;font-size:11px}
+pertime-design-preview .dashboard-more{flex:none;width:22px;height:22px;fill:#62656b}
+pertime-design-preview .dashboard-empty{text-align:center;background:#fff;border-radius:14px;padding:18px;font-size:13px;color:#666}
+pertime-design-preview .secondary-action{background:#fff;color:#1c263e;border:1px solid #1c263e}
+pertime-design-preview .dashboard-extra{margin-block:14px;padding:12px;border:1px solid #e1e1e1;background:white;border-radius:14px}
+pertime-design-preview .dashboard-extra summary{cursor:pointer;font-size:13px}
+pertime-design-preview .dashboard-business-picker{display:grid;gap:8px;border-top:1px solid #eee;margin-block-start:12px;padding-block-start:12px}
+pertime-design-preview .dashboard-business-picker label{font-size:12px}
+pertime-design-preview .dashboard-business-picker .panel-link{font-size:12px;text-align:center;border:1px solid #ddd;border-radius:12px;background:white}
+@media(max-width:360px){pertime-design-preview .dashboard-client .avatar{width:44px;height:44px}pertime-design-preview .provider-search-row{gap:8px}}
+
+/* Figma 24/56: edge-to-edge branded account hero, rounded white sheet and
+   actual scoped account data. Never copy a reference portrait or fake balance. */
+pertime-design-preview .profile-hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(44svh,384px);border-radius:0;background:#161d2e;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px 16px 38px;box-sizing:border-box;text-align:center}
+pertime-design-preview .profile-hero.customer-hero{background:#10aeb0;min-height:min(49svh,432px)}
+pertime-design-preview .profile-hero::before{content:'';position:absolute;inset:-70px auto auto -190px;width:516px;height:507px;background:url('/figma/customer-login-background.svg') center/contain no-repeat;opacity:.035;pointer-events:none;z-index:-1}
+pertime-design-preview .profile-hero.customer-hero::before{opacity:.13}
+pertime-design-preview .profile-hero .big{inline-size:96px;block-size:96px;border-radius:24px;background:linear-gradient(145deg,#fff,#e4e6ec);color:#97a0ab;margin-block-end:14px}
+pertime-design-preview .profile-hero .big svg{stroke:#99a3ae}
+pertime-design-preview .profile-hero strong{font-size:15px;font-weight:600;max-width:90%;overflow-wrap:anywhere;line-height:1.75}
+pertime-design-preview .profile-hero>span:not(.avatar){font-size:13px;color:#e3e7ed}
+pertime-design-preview .profile-links{background:#fff;position:relative;margin-block-start:-16px;border-radius:17px 17px 0 0;padding:12px 16px 20px;box-sizing:border-box}
+pertime-design-preview .profile-menu .menu{min-height:48px;display:flex;justify-content:flex-start;gap:12px;border-block-end:1px solid #eee;padding:10px 0;font-size:13px;font-weight:550;color:#27262c}
+pertime-design-preview .profile-menu .menu img{flex:none;display:block}
+pertime-design-preview .profile-menu .menu span{min-width:0;flex:1}
+pertime-design-preview .profile-menu .menu::after{color:#aaa;margin-inline-start:8px}
+pertime-design-preview .profile-secondary{margin-top:8px}
+pertime-design-preview pertime-preview-profile .profile-links button.menu.exit{display:flex;justify-content:flex-start;gap:12px;text-align:start;border:0;border-radius:0;background:white;color:#ff6b5a;margin:0;padding:10px 0;border-block-end:1px solid #eee}
+pertime-design-preview .profile-links .exit svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;flex:none}
+/* Reference onboarding progress rails and compact service list. */
+pertime-design-preview .setup-steps{display:flex;justify-content:center;align-items:center;gap:4px;margin:6px 0 24px}
+pertime-design-preview .setup-steps span{width:19px;height:6px;border-radius:20px;background:#e6e6e6}
+pertime-design-preview .setup-steps .done{background:#1c263e}
+pertime-design-preview .setup-steps .current{width:56px;background:#737b8a}
+pertime-design-preview .provider-service-editor .services-search{font-size:12px;color:#777}
+pertime-design-preview .provider-service-editor .services-search input{border-radius:16px;background:white}
+pertime-design-preview .provider-service-editor .service-name-row{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:5px 8px}
+pertime-design-preview .provider-service-editor .service-name-row small{grid-column:2}
+pertime-design-preview .provider-service-editor .service-check{width:16px;height:16px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;display:grid;place-items:center;line-height:1;font-size:12px;background:#1c263e;color:#fff;border-color:#1c263e}
+pertime-design-preview .provider-service-editor .inactive-service .service-check{background:#fff;border-color:#ccc}
+pertime-design-preview .profile-menu .menu img{filter:grayscale(1);opacity:.7}

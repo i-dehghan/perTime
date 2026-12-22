@@ -2,7 +2,7 @@ type Kind = 'list' | 'profile' | 'form' | 'chat' | 'schedule' | 'categories' | '
 interface Screen { title: string; kind: Kind; frame: number; fields?: string[]; }
 export const customer: Record<string, Screen> = {
   details: {title:'جزئیات کسب‌وکار',kind:'details',frame:47},
-  appointments: {title:'جزئیات کسب‌وکار',kind:'details',frame:49},
+  appointments: {title:'درخواست‌های من',kind:'details',frame:49},
   reviews: {title:'نظرات',kind:'details',frame:50},
   booking: {title:'افزودن وقت جدید',kind:'booking',frame:49},
   scanner: {title:'اسکن کد',kind:'scanner',frame:62},

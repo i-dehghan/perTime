@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { WorkspaceApi, NamedRow } from '../live/workspace-api';
 import { IdentityApi } from '../access/identity-api';
+import { MobilePageHeader } from './mobile-page-header';
 import type { IScannerControls } from '@zxing/browser';
 
 interface Grant { code:string; expiresUtc:string }
@@ -10,9 +11,21 @@ interface Receipt { id:string; customerRelationshipId:string; displayName:string
 
 @Component({
   selector:'pertime-check-in-panel',
-  imports:[RouterLink],
+  imports:[RouterLink,MobilePageHeader],
   templateUrl:'./check-in-panel.html',
-  styles:[`:host{display:block;color:#1c263e}main{max-width:480px;margin:auto;padding:20px;display:grid;gap:14px}section{display:grid;gap:12px;padding:16px;border:1px solid #d5e0e0;border-radius:16px}select,button,input{font:inherit;padding:10px;border:1px solid #9bb9b8;border-radius:12px;background:white;color:inherit}button:disabled{opacity:.5}.qr{max-width:280px;width:100%;margin:auto}video{width:100%;border-radius:16px}p{margin:0}p[role=alert]{color:#b43e30}.code{overflow-wrap:anywhere;direction:ltr;font-family:monospace;font-size:.75rem}`]
+  styles:[`:host{display:block;color:#1c263e}main{max-width:480px;margin:auto;padding:20px;display:grid;gap:14px}section{display:grid;gap:12px;padding:16px;border:1px solid #d5e0e0;border-radius:16px}select,button,input{font:inherit;padding:10px;border:1px solid #9bb9b8;border-radius:12px;background:white;color:inherit}button:disabled{opacity:.5}.qr{max-width:280px;width:100%;margin:auto}video{width:100%;border-radius:16px}p{margin:0}p[role=alert]{color:#b43e30}.code{overflow-wrap:anywhere;direction:ltr;font-family:monospace;font-size:.75rem}
+main{max-width:400px;box-sizing:border-box;padding:0 16px 30px}
+pertime-mobile-page-header{margin-inline:-16px}
+main>p{font-size:13px;color:#777;line-height:1.75}
+main label{display:grid;gap:6px;min-width:0;font-size:13px}select,input{width:100%;min-width:0;box-sizing:border-box;min-height:44px;border-radius:16px;border-color:#ddd}
+button{min-height:44px;border-radius:16px}
+.scan-surface{position:relative;min-height:320px;display:grid;place-items:center;gap:12px;padding:22px;background:#080808;border-radius:16px;color:#fff;isolation:isolate;overflow:hidden}
+.scan-surface video{grid-area:1/1;inline-size:100%;object-fit:cover}
+.scan-surface .scan-corners{grid-area:1/1;inline-size:min(100%,250px);aspect-ratio:1;border:2px solid #ff6b5a;border-radius:7px;box-shadow:0 0 0 200px #0003;pointer-events:none}
+.scan-surface button{z-index:1;width:100%;border:0;background:#0caeb0;color:#fff}
+.scan-surface p{z-index:1;text-align:center;font-size:12px;color:#eee;margin:0}
+.qr-card button{background:#0caeb0;color:white;border:0}
+`]
 })
 export class CheckInPanel {
   private readonly route=inject(ActivatedRoute);

@@ -130,6 +130,12 @@ receipts are explicitly labeled. Wallet funding is not revenue, provider
 acceptance does not establish handset delivery, and the tariff/ledger charge is
 not the external carrier cost or profit. No financial values are invented in SQLite.
 
+The current customer/provider mobile styling references the owner-supplied
+`Provider.pdf` and `end user.pdf` Figma canvas exports; see
+[the visual alignment inventory](design/figma-mapping/STEP-48L-PDF-ACCEPTANCE.md).
+The product keeps real data and the approved six-digit verification flow
+instead of reproducing reference-only sample content.
+
 To run Angular separately for live development, leave the backend running and
 if using a non-default API port only, set the proxy target to its actual **HTTPS origin** (no /api suffix). The
 browser uses the frontend origin, and Angular forwards every API and health

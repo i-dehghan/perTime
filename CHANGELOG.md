@@ -415,3 +415,10 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Add administrator-only PostgreSQL reporting, Tehran-calendar ranges and paged SMS attempts, with verified wallet funding and purchased subscriptions separated by gateway.
 - Keep exact Rial strings, current balances and unresolved reservations separate from interval-based settled SMS debits; label sandbox payments explicitly and avoid claiming handset delivery, revenue or profit.
 - Provide responsive Persian dashboard views and a summary CSV, without exposing recipient mobile, message text, payment references or gateway credentials. SQLite shows an explicit unavailable state.
+
+
+### Stage 48L — Align customer and provider screens with the supplied Figma PDFs
+
+- Rework the actual connected mobile dashboards, brand header, four-tab navigation, profile hero and menu, directory, business identity, provider catalog and compact schedules using the owner's `Provider.pdf` and `end user.pdf` references.
+- Add fast date selection and live availability-driven hour tiles, retaining precise time controls and existing booking protections. Style real booking records, notifications, wallet and QR flows without copying full-screen exports or fabricated data.
+- Keep the approved six-digit OTP, existing real permissions, history, consent, guide and server data. No database or backend changes; admin uses its separate approved design.

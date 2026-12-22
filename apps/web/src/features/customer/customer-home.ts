@@ -2,14 +2,14 @@ import { CustomerConnected, CustomerConnection } from './customer-connected';
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PreviewNav } from '../shared/preview-nav';
-import { RoleGuide } from '../shared/role-guide';
+import { MobilePageHeader } from '../shared/mobile-page-header';
 import { PreviewDialog } from '../shared/preview-dialog';
 import { previewVisits, customerUnreadContacts } from '../design-preview/preview-state';
 import { jalaliFormat } from '../design-preview/jalali-date';
 import { availableBusinesses } from './business-directory-state';
 import { filterVisits, isInCurrentWeek, demoBusinesses, type DateFilter, type StatusFilter, type CustomerVisit } from './business-directory-model';
 
-@Component({selector:'pertime-customer-home',imports:[CustomerConnected,RouterLink,PreviewNav,PreviewDialog,RoleGuide],templateUrl:'./customer-home.html',styleUrl:'./customer-home.scss'})
+@Component({selector:'pertime-customer-home',imports:[CustomerConnected,RouterLink,PreviewNav,PreviewDialog,MobilePageHeader],templateUrl:'./customer-home.html',styleUrl:'./customer-home.scss'})
 export class CustomerHome {
   readonly connection=new CustomerConnection();
   protected readonly query=signal('');

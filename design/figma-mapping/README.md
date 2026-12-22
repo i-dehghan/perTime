@@ -4,6 +4,14 @@
 
 The UI canvas contains 63 full-height frames across Provider and end user, including state variants. Shorter overlays and annotation frames are excluded from this count. The linked canvas `1:11` is empty. The admin design is not identified in the inspected UI canvas.
 
+## Current product visual reference
+
+The owner added `Provider.pdf` and `end user.pdf` in commit `c9a612e`.
+See [Stage 48L PDF alignment](STEP-48L-PDF-ACCEPTANCE.md) for the actual
+connected screens and explicit differences. The following preview inventory
+is historical; it does not describe the current six-digit OTP, connected
+backend, approved Vazirmatn or direct product routes.
+
 ## Angular preview routes
 
 | Flow | Figma node | Preview |

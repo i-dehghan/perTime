@@ -1,9 +1,6 @@
 <main class="home" dir="rtl">
-  <header class="top">
-    <a routerLink="/customer" aria-label="پرتایم"><img src="figma/logo-mark.png" alt="" width="36" height="36"> پرتایم</a>
-    <a class="mail" routerLink="/customer/notifications" aria-label="اعلان‌ها"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M3 6l9 7 9-7"/></svg></a>
-  </header>
-  @if(connection.mode()==='connected'){<pertime-role-guide role="customer"/><pertime-customer-connected [page]="'home'"/>}@else if(connection.mode()==='preview'){
+  <pertime-mobile-page-header role="customer"/>
+  @if(connection.mode()==='connected'){<pertime-customer-connected [page]="'home'"/>}@else if(connection.mode()==='preview'){
 
   <section class="overview" aria-label="مراجعه‌های این هفته">
     <div class="ring"><svg class="ring-art" viewBox="0 0 340 340" aria-hidden="true"><circle cx="170" cy="170" r="153" fill="none" stroke="#fae8e4" stroke-width="34"/><circle cx="170" cy="170" r="153" fill="none" stroke="#ff6b5a" stroke-width="25"/><g fill="#fff"><circle cx="17" cy="170" r="4"/><circle cx="323" cy="170" r="4"/><circle cx="62" cy="62" r="4"/><circle cx="278" cy="62" r="4"/><circle cx="62" cy="278" r="4"/><circle cx="278" cy="278" r="4"/></g></svg><div class="ring-inner"><strong>موعد مراجعه‌های این هفته</strong><span>{{date}}</span><small>{{number.format(weeklyAppointments().length)}} وقت فعال این هفته</small><button type="button" (click)="toggleToday()" [attr.aria-pressed]="dateFilter()==='today'">{{dateFilter()==='today'?'مشاهده همه مراجعه‌ها':'مشاهده مراجعه امروز'}}</button></div><span class="count">{{number.format(services().length)}} سرویس</span></div>

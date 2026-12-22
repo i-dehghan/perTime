@@ -34,7 +34,12 @@ export class ProviderOperationsPreview {
   readonly weekVisits=computed(()=>this.upcomingVisits().filter(v=>{const day=parseDay(v.nextDate);return !!day&&isInCurrentWeek(day,new Date());}));
   readonly weekCustomers=computed(()=>new Set(this.weekVisits().map(v=>v.clientId)).size);
   readonly shownUpcoming=computed(()=>this.upcomingVisits().filter(v=>!this.todayOnly()||v.nextDate===this.todayIso));
-  readonly dashboardClients=computed(()=>this.clients().filter(c=>`${c.name} ${c.mobile}`.includes(this.query().trim())));
+  readonly dashboardClients=computed(()=>this.clients().filter(c=>(!this.todayOnly()||this.shownUpcoming().some(v=>v.clientId===c.id))&&`${c.name} ${c.mobile}`.includes(this.query().trim())));
+  readonly serviceCounts=computed(()=>{const counts=new Map<string,number>();for(const v of this.weekVisits())counts.set(v.service,(counts.get(v.service)??0)+1);return [...counts].sort((a,b)=>b[1]-a[1]);});
+  readonly showClientFilters=signal(false);
+  clientUpcoming(id:DashboardId){return this.upcomingVisits().filter(v=>v.clientId===id);}
+  clientServices(id:DashboardId){const list=this.clientUpcoming(id);return [...new Set((list.length?list:this.clientVisits().filter(v=>v.clientId===id)).map(v=>v.service))].slice(0,3);}
+
   readonly pendingBookings=signal(0);
   readonly clients=signal<DashboardClient[]>([]);
   readonly clientVisits=signal<DashboardVisit[]>([]);

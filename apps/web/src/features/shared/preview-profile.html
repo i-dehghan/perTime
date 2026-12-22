@@ -1,12 +1,24 @@
 @switch (screen.kind) {
 @case ('profile') {
-<section class="profile"><span class="avatar big" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><strong>{{displayName()||(role==='customer'?'حساب مشتری':'حساب کسب‌وکار')}}</strong>@if(maskedMobile()){<span><bdi>{{maskedMobile()}}</bdi></span>}</section>
+<section class="profile profile-hero" [class.customer-hero]="role==='customer'">
+  <span class="avatar big" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span>
+  <strong>{{displayName()||(role==='customer'?'حساب مشتری':'حساب کسب‌وکار')}}</strong>@if(maskedMobile()){<span><bdi>{{maskedMobile()}}</bdi></span>}
+</section>
+<section class="profile-links">
 @if(session()==='loading'){<p role="status">در حال بررسی حساب…</p>}
 @else if(session()==='error'){<p role="alert">برای دسترسی به حساب وارد شوید.</p><a class="action" [routerLink]="path+'/login'">ورود</a>}
 @else{
-@if(role==='customer'){<a class="menu" routerLink="/customer/check-in">کد پذیرش من</a><a class="menu" routerLink="/customer/relationships">درخواست‌های ارتباط و رضایت</a><a class="menu" routerLink="/customer/businesses">کسب‌وکارهای من</a><a class="menu" routerLink="/customer/appointments">درخواست‌ها و نوبت‌های من</a><a class="menu" routerLink="/customer/notifications">اعلان‌ها و تنظیمات یادآوری</a>}
-@else{<a class="menu" routerLink="/provider/check-in">پذیرش مشتری با QR</a><a class="menu" routerLink="/provider/relationships">درخواست ارتباط با مشتری</a><a class="menu" routerLink="/provider/subscriptions">اشتراک و پلن‌ها</a><a class="menu" routerLink="/provider/wallet">کیف پول پیامکی</a><a class="menu" routerLink="/provider/edit">اطلاعات کسب‌وکار</a><a class="menu" routerLink="/provider/category">تنظیمات دسته‌بندی</a><a class="menu" routerLink="/provider/services">تنظیمات خدمات</a><a class="menu" routerLink="/provider/schedule">ساعات کاری</a><a class="menu" routerLink="/provider/clients">مشتریان</a><a class="menu" routerLink="/provider/requests">درخواست‌ها</a><a class="menu" routerLink="/provider/notifications">اعلان‌ها</a>}
-<a class="menu" [routerLink]="path+'/support'">پشتیبانی پرتایم</a><button class="menu exit" type="button" (click)="logout()">خروج از حساب</button>}
+  <div class="profile-menu" aria-label="تنظیمات اصلی حساب">
+    @for(item of primaryLinks;track item.path){<a class="menu" [routerLink]="item.path"><img [src]="'figma-reference/'+item.icon" alt=""><span>{{item.label}}</span></a>}
+  </div>
+  <button class="menu exit" type="button" (click)="logout()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10 M6 5a9 9 0 1 0 12 0"/></svg><span>خروج از حساب</span></button>
+  <div class="profile-menu profile-secondary" aria-label="امکانات حساب">
+    @for(item of secondaryLinks;track item.path){<a class="menu" [routerLink]="item.path"><img [src]="'figma-reference/'+item.icon" alt=""><span>{{item.label}}</span></a>}
+    <a class="menu" [routerLink]="path+'/support'"><img src="figma-reference/information-circle.svg" width="24" height="24" alt=""><span>پشتیبانی پرتایم</span></a>
+  </div>
+
+}
+</section>
 }
 }
 @if(notice()){<p role="status">{{notice()}}</p>}

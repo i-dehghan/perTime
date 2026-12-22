@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process'])
     ctx=browser.new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran',viewport={'width':390,'height':844})
     page=ctx.new_page()
-    for role,mobile,selector in [('customer','09000003990','.top a.mail'),('provider','09000003991','.directory-top a.directory-mail')]:
+    for role,mobile,selector in [('customer','09000003990','pertime-mobile-page-header a.mail'),('provider','09000003991','pertime-mobile-page-header a.mail')]:
         page.goto(base+f'/#/{role}/login')
         page.get_by_role('textbox',name='شماره موبایل').fill(mobile)
         page.get_by_role('button',name='دریافت کد ورود').click()

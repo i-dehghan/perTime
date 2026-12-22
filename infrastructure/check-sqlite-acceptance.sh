@@ -132,6 +132,7 @@ if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-photos-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-navigation-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/role-guide-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+  python3 "$(dirname "$0")/../apps/backend/tests/figma-mobile-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM" --output "$scratch/figma-mobile"
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-check-in-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-api.py" "$url"

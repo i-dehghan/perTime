@@ -61,9 +61,9 @@ docs/api/
 ```
 
 ## Figma and design system
-Official URL: https://www.figma.com/design/oYDdfZHeS3luJcBxJozQbI/Pertime--Copy-?node-id=1-11&p=f&t=ibMAdD61CEERHgjs-0
-File key: `oYDdfZHeS3luJcBxJozQbI`; initial node: `1:11`.
-Use authorized Figma MCP. Before UI implementation inspect relevant frames, screenshots, components, variants, variables, typography, spacing, assets and navigation. Compare PRD and existing UI, reuse components, map nodes to screens and test visual fidelity, responsive layouts, RTL and accessibility. Adapt generated code to Angular or Flutter; do not copy React code directly. Never modify approved Figma designs without authorization. Report unavailable design access and do not invent specifications.
+Official URL: https://www.figma.com/design/oYDdfZHeS3luJcBxJozQbI/Pertime--Copy-?node-id=1-8&p=f&t=ibMAdD61CEERHgjs-0
+UI canvas node: `1:8` (file identifier is in the official URL above).
+The owner-supplied Figma PDF exports `Provider.pdf` and `end user.pdf` are the current offline visual reference when Figma tools are unavailable. Use authorized Figma MCP. Before UI implementation inspect relevant frames, screenshots, components, variants, variables, typography, spacing, assets and navigation. Compare PRD and existing UI, reuse components, map nodes to screens and test visual fidelity, responsive layouts, RTL and accessibility. Adapt generated code to Angular or Flutter; do not copy React code directly. Never modify approved Figma designs without authorization. Report unavailable design access and do not invent specifications.
 Brand colors: primary #1BC5BD, navy #1C263E, accent #FF6B5A. Use official logos and centralized semantic tokens shared across web and mobile. Support Persian, RTL, Jalali calendar, loading/empty/error states and approved themes. Use approved fonts.
 
 ## Backend rules

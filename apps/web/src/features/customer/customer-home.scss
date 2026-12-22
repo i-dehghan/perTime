@@ -43,3 +43,8 @@ nav a[aria-current="page"] { color: #1c263e; font-weight: 700; }
 .filter-panel{background:white;border:1px solid #e8ebeb;border-radius:16px;margin-block-start:10px;padding:12px}.filter-panel p{margin:8px 0;font-size:13px;font-weight:600}.filter-options{display:flex;flex-wrap:wrap;gap:6px}.filter-options button{background:#f1f3f3;border:0;border-radius:10px;color:#1c263e;padding:8px 12px}.filter-options button[aria-pressed=true]{background:#008b89;color:white}.filter-reset{border:0;background:transparent;color:#008b89;margin-block-start:8px;text-decoration:underline}
 .action-caption{font-size:13px;color:#62656b}.visit-action{display:block;box-sizing:border-box;width:100%;min-block-size:44px;padding:12px 4px;border:0;border-block-end:1px solid #e8ebeb;background:white;color:#1c263e;text-decoration:none;text-align:start;font:inherit}.visit-action.cancel-action{color:#b24b42}.visit-action.close-action{text-align:center;color:#008b89;border-block-end:0}
 @media(max-width:360px){.visit{padding:10px;gap:5px}.visit .avatar{inline-size:40px;block-size:40px}.visit .visit-more{inline-size:36px}}
+
+.home{max-width:400px;padding-block-start:0;background:#f8f8f8}
+.home>pertime-mobile-page-header{margin-inline:-16px;margin-block-end:14px}
+@media(max-width:360px){.home>pertime-mobile-page-header{margin-inline:-12px}}
+.home{min-inline-size:0;max-inline-size:400px}

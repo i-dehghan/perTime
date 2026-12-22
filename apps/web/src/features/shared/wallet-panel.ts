@@ -2,6 +2,7 @@ import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IdentityApi } from '../access/identity-api';
 import { OperationsApi, SandboxCheckout } from '../live/operations-api';
+import { MobilePageHeader } from './mobile-page-header';
 
 interface WalletMovement {id:string;sequence:number;kind:string;amountRial:string;balanceAfterRial:string;createdUtc:string}
 interface SmsDelivery {id:string;localId:string;state:string;chargeRial:string;providerMessageId:string|null;createdUtc:string;lastStatusCheckUtc?:string|null;lastStatusCode?:number|null}
@@ -9,8 +10,24 @@ interface Wallet {balanceRial:string;availableRial:string;reservedRial:string;en
 interface Payment {id:string;purpose:string;gateway:string;amountRial:string;state:string;createdUtc:string;settledUtc:string|null}
 interface Tariff {amountRial:string;createdUtc:string}
 interface Business {id:string;name:string}
-@Component({selector:'pertime-wallet-panel',imports:[RouterLink],templateUrl:'./wallet-panel.html',
- styles:[`:host{display:block;color:inherit}section{display:grid;gap:12px;padding:12px}article{display:grid;gap:8px;border:1px solid #71829a;border-radius:12px;padding:14px}select,button,input{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}p{margin:0}p[role=alert]{color:#e06757}`]})
+@Component({selector:'pertime-wallet-panel',imports:[RouterLink,MobilePageHeader],templateUrl:'./wallet-panel.html',
+ styles:[`:host{display:block;color:inherit}section{display:grid;gap:12px;padding:12px}article{display:grid;gap:8px;border:1px solid #71829a;border-radius:12px;padding:14px}select,button,input{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}p{margin:0}p[role=alert]{color:#e06757}
+.wallet-mobile{max-width:400px;margin:auto;padding:0 16px 30px;background:#fff;color:#27262c;box-sizing:border-box;min-height:100svh}
+.wallet-mobile>pertime-mobile-page-header{margin-inline:-16px}
+.wallet-mobile h1,.wallet-mobile h2{margin:0;font-size:15px}
+.wallet-mobile>p,.wallet-mobile article p,.wallet-mobile article span{font-size:12px;line-height:1.75;color:#777}
+.wallet-mobile article{border:0;background:#f8f8f8;border-radius:16px;padding:14px}
+.wallet-mobile .credit-balance{text-align:center;background:#f5f5f5}
+.wallet-mobile .credit-balance h2{font-size:26px;font-weight:750;color:#27262c;margin-block:8px}
+.wallet-mobile .tariff{background:#e8f7f6;color:#087e80}
+.wallet-mobile :is(select,input,button){min-height:44px;border-radius:16px;border-color:#ddd;box-sizing:border-box;max-width:100%}
+.wallet-mobile label{display:grid;gap:6px;min-width:0;font-size:13px;color:#68686c}
+.wallet-mobile select,.wallet-mobile input{width:100%;min-width:0;background:white}
+.wallet-mobile .payment-action{background:#1c263e;color:#fff;border:0}
+.wallet-mobile .transaction-card[data-kind=credit]{background:#e6f4e3;color:#4b6f3a}
+.wallet-mobile .transaction-card[data-kind=debit]{background:#fce7e6;color:#ac4846}
+.wallet-mobile .transaction-card strong{font-size:13px}
+`]})
 export class WalletPanel implements OnInit{
   readonly role=input<'admin'|'provider'>('provider');
   readonly embedded=input(false);

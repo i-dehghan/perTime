@@ -1,6 +1,6 @@
-<section class="connected" dir="rtl">
+<section class="connected" [class.dashboard-connected]="page()==='home'" [class.directory-connected]="page()==='directory'" [class.details-connected]="page()==='details'" dir="rtl">
 
-  <button type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
+  @if(!ready()||error()){<button class="reload-link" type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>}
   @if(busy()){<p role="status">در حال دریافت یا ذخیره اطلاعات…</p>}
   @if(error()){<p role="alert">{{error()}}</p>}
   @if(ready()){
@@ -9,15 +9,21 @@
         <pertime-weekly-due-ring audience="customer" [total]="week().length" [badge]="number.format(weekServices().length)+' سرویس'" [todayOnly]="todayOnly()" (toggleToday)="todayOnly.set(!todayOnly())"/>
         <div class="chips">@for(service of weekServices();track service){<button type="button" [attr.aria-pressed]="query()===service" (click)="query.set(query()===service?'':service)">{{service}}</button>}</div>
       </section>
+      <div class="heading due-heading"><h3>وقت‌های من</h3><span>{{number.format(shownDue().length)}} موعد</span></div>
+      <div class="figma-search-row"><label class="figma-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="جستجوی موعدها" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)"></label><button class="filter-toggle" type="button" aria-label="فیلتر موعدها" [attr.aria-expanded]="showDueFilters()" (click)="showDueFilters.set(!showDueFilters())"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16l-6 8v6l-4 2v-8z"/></svg></button></div>
+      @if(showDueFilters()){<div class="filters due-filters"><button type="button" [attr.aria-pressed]="!todayOnly()" (click)="todayOnly.set(false)">همه موعدها</button><button type="button" [attr.aria-pressed]="todayOnly()" (click)="todayOnly.set(true)">امروز</button></div>}
+      @for(v of shownDue();track v.id){<article class="visit due-card">
+        <span class="avatar" aria-hidden="true">@if(businessFor(v.businessId);as b){@if(b.hasPhoto&&!failedPhotos().has(b.id)){<img [src]="photoUrl(b.id)" alt="" (error)="photoFailed(b.id)">}@else{<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><ellipse cx="12" cy="18" rx="7" ry="4"/></svg>}}</span>
+        <div class="visit-copy"><a routerLink="/customer/details" [queryParams]="{business:v.businessId,from:'home'}"><strong>{{name(v.businessId)}}</strong></a> <small>{{businessFor(v.businessId)?.categoryName||''}}</small><p>موعد مراجعه: {{date(v.effectiveDue)}}</p><div class="tags"><span>{{v.service}}</span></div></div>
+        <a class="detail-link" routerLink="/customer/details" [queryParams]="{business:v.businessId,from:'home'}" aria-label="مشاهده جزئیات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></a>
+      </article>}@empty{<p class="empty" role="status">موعد فعالی وجود ندارد.</p>}
+      <p class="hint due-caption">موعدهای مراجعه آینده از تاریخچه خدمات محاسبه می‌شوند؛ این‌ها نوبت رزروشده نیستند.</p>
+      <pertime-role-guide role="customer"/>
+      <section class="quick-actions" aria-label="دسترسی سریع"><a routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a></section>
       <div class="stats"><span>{{number.format(data().businesses.length)}} کسب‌وکار</span><span>{{number.format(data().visits.length)}} {{local()?'مراجعه ثبت‌شده':'خدمت دوره‌ای'}}</span><span>{{number.format(upcoming().length)}} موعد آینده</span></div>
-      <div class="heading"><h3>موعدهای مراجعه آینده</h3><span>{{number.format(shownDue().length)}} موعد</span></div>
-      <p class="hint">موعدهای ثبت‌شده در تاریخچه، نه نوبت رزروشده.</p>
-      <input type="search" aria-label="جستجوی موعدها" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
-      @for(v of shownDue();track v.id){<article class="visit due-card"><span class="avatar" aria-hidden="true">{{name(v.businessId).slice(0,1)}}</span><div class="visit-copy"><a routerLink="/customer/details" [queryParams]="{business:v.businessId}"><strong>{{name(v.businessId)}}</strong></a><p>موعد مراجعه: {{date(v.effectiveDue)}}</p><div class="tags"><span>{{v.service}}</span></div></div><a class="detail-link" routerLink="/customer/details" [queryParams]="{business:v.businessId}" aria-label="مشاهده جزئیات">‹</a></article>}@empty{<p>موعد فعالی وجود ندارد.</p>}
-      <a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a>
+      <button class="reload-link" type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
     }@else if(page()==='directory'){
-      <h2>کسب‌وکارهای من</h2><a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a>
-      <input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)">
+      <label class="figma-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)"></label>
       <div class="filters directory-filters"><button type="button" (click)="category.set('');savedOnly.set(false)" [attr.aria-pressed]="category()===''&&!savedOnly()">همه</button>@if(!local()){<button type="button" (click)="savedOnly.set(!savedOnly())" [attr.aria-pressed]="savedOnly()">نشان‌شده‌ها</button>}@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
         <div class="directory-grid">
         @for(b of visible();track b.id){<div class="directory-card-wrap"><article class="connected-business-card">
@@ -25,14 +31,23 @@
           @if(b.hasPhoto&&!failedPhotos().has(b.id)){<img class="business-card-photo" [src]="photoUrl(b.id)" alt="" loading="lazy" (error)="photoFailed(b.id)"><span class="business-card-shade" aria-hidden="true"></span>}
           @if(!local()){<button type="button" class="bookmark" [disabled]="busy()" [attr.aria-label]="(b.isSaved?'حذف نشان ':'نشان کردن ')+b.name" [attr.aria-pressed]="b.isSaved===true" (click)="toggleSaved(b)"><img src="assets/figma/bookmark.svg" alt="" width="17" height="21"></button>}
           <a class="business-card-copy" routerLink="/customer/details" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span>@if(!local()){<small class="next-visit-label">موعد بعدی: {{nextDue(b)}}</small>}</a>
-        </article><button class="mute-business" type="button" [disabled]="busy()" [attr.aria-label]="(b.enabled?'بی‌صدا کردن ':'فعال کردن یادآوری ')+b.name" [attr.aria-pressed]="!b.enabled" (click)="local()?toggle(b):setBusinessActive(b)">{{b.enabled?'یادآوری فعال':'بی‌صدا'}}</button></div>}@empty{<p class="directory-empty">{{savedOnly()?'کسب‌وکار نشان‌شده‌ای وجود ندارد.':'کسب‌وکاری پیدا نشد.'}}</p>}
+          <button class="mute-business card-reminder" type="button" [disabled]="busy()" [attr.aria-label]="(b.enabled?'بی‌صدا کردن ':'فعال کردن یادآوری ')+b.name" [attr.title]="b.enabled?'یادآوری فعال':'یادآوری بی‌صدا'" [attr.aria-pressed]="!b.enabled" (click)="local()?toggle(b):setBusinessActive(b)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4"/>@if(!b.enabled){<path d="m4 4 16 16"/>}</svg></button>
+        </article></div>}@empty{<p class="directory-empty">{{savedOnly()?'کسب‌وکار نشان‌شده‌ای وجود ندارد.':'کسب‌وکاری پیدا نشد.'}}</p>}
         </div>
+      <a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><button class="reload-link" type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
     }@else if(page()==='details'){
-      @if(business();as b){@if(b.hasPhoto&&!failedPhotos().has(b.id)){<img class="business-detail-photo" [src]="photoUrl(b.id)" alt="تصویر کسب‌وکار" (error)="photoFailed(b.id)">}<h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p><p>{{b.city}} {{b.address}}</p>
-      @if(!local()){<button type="button" class="mute-business" [disabled]="busy()" [attr.aria-pressed]="!b.enabled" (click)="setBusinessActive(b)">{{b.enabled?'بی‌صدا کردن یادآوری‌ها':'فعال کردن یادآوری‌ها'}}</button><p class="hint">بی‌صدا کردن، یادآوری‌ها و اعلان ظرفیت را متوقف می‌کند؛ پیام‌های ضروری نوبت و ارتباط باقی می‌مانند.</p>}
+      @if(business();as b){
+      <section class="connected-identity"><div class="detail-banner">
+        @if(b.hasPhoto&&!failedPhotos().has(b.id)){<img class="business-detail-photo" [src]="photoUrl(b.id)" alt="" (error)="photoFailed(b.id)">}
+        @if(!local()){<button type="button" class="bookmark detail-bookmark" [disabled]="busy()" [attr.aria-label]="(b.isSaved?'حذف نشان ':'نشان کردن ')+b.name" [attr.aria-pressed]="b.isSaved===true" (click)="toggleSaved(b)"><img src="assets/figma/bookmark.svg" alt="" width="17" height="21"></button>}
+      </div><div class="identity-heading"><span class="detail-avatar">@if(b.hasPhoto&&!failedPhotos().has(b.id)){<img [src]="photoUrl(b.id)" alt="تصویر کسب‌وکار" (error)="photoFailed(b.id)">}@else{ {{b.name.slice(0,1)}} }</span><div><h2>{{b.name}}</h2><p>{{b.categoryName||'بدون دسته‌بندی'}}</p></div></div></section>
+      <nav class="detail-tabs" aria-label="اطلاعات کسب‌وکار"><span aria-current="page">اطلاعات</span><a routerLink="/customer/appointments" [queryParams]="{business:b.id}">وقت‌های من</a><a routerLink="/customer/booking" [queryParams]="{business:b.id}">رزرو نوبت</a></nav>
+      <section class="detail-services"><h3>خدمات قابل ارائه</h3><div class="tags">@for(service of detailServices();track service.id){<span>{{service.name}}</span>}@empty{<p class="hint">خدمت فعالی ثبت نشده است.</p>}</div></section>
       @if(workSchedule();as schedule){<section class="work-hours-detail" aria-label="ساعات کاری کسب‌وکار"><h3>ساعات کاری</h3>@for(day of weekDays;track day;let i=$index){<div><strong>{{day}}</strong><span>{{workingHours(i)}}</span></div>}<p>تعطیلی‌های آتی: @for(holiday of futureHolidays();track holiday){<span class="holiday-date">{{date(holiday)}} </span>}@empty{<span>تعطیلی ثبت نشده</span>}</p></section>}
+      <section class="detail-address"><h3>آدرس</h3><p>{{b.city}} {{b.address}}</p></section>
+      @if(!local()){<button type="button" class="mute-business" [disabled]="busy()" [attr.aria-pressed]="!b.enabled" (click)="setBusinessActive(b)">{{b.enabled?'بی‌صدا کردن یادآوری‌ها':'فعال کردن یادآوری‌ها'}}</button><p class="hint">بی‌صدا کردن، یادآوری‌ها و اعلان ظرفیت را متوقف می‌کند؛ پیام‌های ضروری نوبت و ارتباط باقی می‌مانند.</p>}
       @if(local()){<button type="button" [disabled]="busy()" (click)="toggle(b)" [attr.aria-pressed]="b.enabled">{{b.enabled?'فعال — غیرفعال کردن':'غیرفعال — فعال کردن'}}</button>}
-        <a routerLink="/customer/booking" [queryParams]="{business:b.id}">رزرو نوبت</a><a routerLink="/customer/appointments" [queryParams]="{business:b.id}">نوبت‌های من</a>@if(local()){<h3>روزهای ترجیحی مراجعه</h3><p class="hint">اولین روز انتخابی پس از موعد خدمات‌دهنده پیشنهاد می‌شود. بدون انتخاب، همان موعد ثبت‌شده است.</p>
+@if(local()){<h3>روزهای ترجیحی مراجعه</h3><p class="hint">اولین روز انتخابی پس از موعد خدمات‌دهنده پیشنهاد می‌شود. بدون انتخاب، همان موعد ثبت‌شده است.</p>
         <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="isPreferred(b,d.bit)" (click)="setWeekday(b,d.bit)">{{d.label}}</button>}</div>}@else if(preferences()){
         <h3>روزهای ترجیحی و یادآوری</h3>
         <div class="filters">@for(d of weekdays;track d.bit){<button type="button" [disabled]="busy()" [attr.aria-pressed]="draftPreferred(d.bit)" (click)="toggleDraft(d.bit)">{{d.label}}</button>}</div>
@@ -49,6 +64,6 @@
           @for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}
       }@else{<p>کسب‌وکار پیدا نشد یا به این حساب تعلق ندارد.</p>}
       <a routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>
-    }@else if(page()==='booking'||page()==='appointments'){<pertime-booking-panel role="customer" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
+    }@else if(page()==='booking'||page()==='appointments'){<pertime-booking-panel role="customer" [view]="page()==='appointments'?'appointments':'booking'" [initialBusinessId]="businessId()"/>}@else{<p>این بخش هنوز به دیتابیس متصل نشده است.</p><a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a>}
   }
 </section>

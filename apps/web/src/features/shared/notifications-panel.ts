@@ -4,9 +4,10 @@ import { ActivatedRoute,RouterLink } from '@angular/router';
 import { OperationsApi } from '../live/operations-api';
 import { WorkspaceApi } from '../live/workspace-api';
 import { PreviewNav } from './preview-nav';
+import { MobilePageHeader } from './mobile-page-header';
 import { parseDay,jalaliFormat } from '../design-preview/jalali-date';
 interface Notice {id:number|string;message?:string;kind:string;action:string;businessName:string;service:string;date:string;createdUtc:string;isRead:boolean}
-@Component({selector:'pertime-notifications-panel',imports:[ReactiveFormsModule,RouterLink,PreviewNav],templateUrl:'./notifications-panel.html',styles:[`:host{display:block;color:#1c263e}main{max-width:480px;margin:auto;padding:16px 16px 100px;display:grid;gap:12px}article,form{padding:12px;border:1px solid #d5e0e0;border-radius:12px;display:grid;gap:8px}article.unread{border-color:#1bc5bd}button,input{font:inherit;border:1px solid #9bb9b8;border-radius:8px;padding:8px;background:transparent;color:inherit}button:disabled{opacity:.5}p{margin:0}p[role=alert]{color:#b43e30}`]})
+@Component({selector:'pertime-notifications-panel',imports:[ReactiveFormsModule,RouterLink,PreviewNav,MobilePageHeader],templateUrl:'./notifications-panel.html',styleUrl:'./notifications-panel.scss'})
 export class NotificationsPanel {
  private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);readonly local=signal(true);
  readonly role=inject(ActivatedRoute).snapshot.data['role'] as 'customer'|'provider';

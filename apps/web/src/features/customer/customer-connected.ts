@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { WeeklyDueRing } from '../shared/weekly-due-ring';
+import { RoleGuide } from '../shared/role-guide';
 import { BookingPanel } from '../shared/booking-panel';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
@@ -24,7 +25,7 @@ export class CustomerConnection {
   async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.workspace||status.ready?'connected':'error');}catch(error){this.mode.set('error');}}
 }
 
-@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel,WeeklyDueRing],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
+@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel,WeeklyDueRing,RoleGuide],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
 export class CustomerConnected {
   readonly page=input.required<string>();
   readonly businessId=input<string|null>(null);
@@ -46,6 +47,7 @@ export class CustomerConnected {
   categoryKey(b:Business){return String(b.mainCategoryId||b.categoryId||'uncategorized');}
   readonly categories=computed(()=>[...new Map(this.data().businesses.map(b=>[this.categoryKey(b),b.mainCategoryName||b.categoryName||'بدون دسته‌بندی'])).entries()]);
   readonly workSchedule=signal<BusinessSchedule|null>(null);
+  readonly detailServices=signal<{id:RowId;name:string}[]>([]);
   readonly weekDays=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
   workingHours(day:number){return (this.workSchedule()?.workIntervals??[]).filter(i=>i.weekday===day).map(i=>this.localizedTime(i.start)+' تا '+this.localizedTime(i.end)).join('، ')||'روز غیرکاری';}
   localizedTime(value:string){return value.slice(0,5).replace(/[0-9]/g,x=>'۰۱۲۳۴۵۶۷۸۹'[Number(x)]);}
@@ -62,6 +64,8 @@ export class CustomerConnected {
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
   readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
   readonly todayOnly=signal(false);
+  readonly showDueFilters=signal(false);
+  businessFor(id:RowId){return this.data().businesses.find(b=>b.id===id);}
   readonly week=computed(()=>this.upcoming().filter(v=>{const d=parseDay(v.effectiveDue);return !!d&&isInCurrentWeek(d,new Date());}));
   readonly weekServices=computed(()=>[...new Set(this.week().map(v=>v.service))]);
   readonly shownDue=computed(()=>this.upcoming().filter(v=>(!this.todayOnly()||v.effectiveDue===isoDay(new Date()))&&`${this.name(v.businessId)} ${v.service}`.includes(this.query().trim())));
@@ -97,14 +101,14 @@ export class CustomerConnected {
   constructor(){void this.reload();}
   date(value:string){const day=parseDay(value);return day?jalaliFormat.format(day):'—';}
   name(id:RowId){return this.data().businesses.find(b=>b.id===id)?.name??'—';}
-  async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});this.failedPhotos.set(new Set());this.workSchedule.set(null);this.preferences.set(null);try{
+  async reload(){if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.data.set({businesses:[],visits:[]});this.failedPhotos.set(new Set());this.workSchedule.set(null);this.detailServices.set([]);this.preferences.set(null);try{
     const status=await this.api.status();this.local.set(status.workspace===true);
     if(this.local()){
       this.data.set(await this.api.get<CustomerData>('/customer/businesses'));
       const id=this.businessId();
       if(this.page()==='details'&&id&&this.business()){
-        const {schedule}=await this.api.get<{schedule:{days:{enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}[];holidays:string[]}}>('/customer/businesses/'+encodeURIComponent(id)+'/booking-options');
-        this.workSchedule.set({holidays:schedule.holidays,workIntervals:schedule.days.flatMap((d,weekday)=>d.enabled?[{weekday,ordinal:0,start:d.start,end:d.end},...(d.second?[{weekday,ordinal:1,start:d.start2,end:d.end2}]:[])]:[])});
+        const {schedule,services}=await this.api.get<{services:{id:RowId;name:string}[];schedule:{days:{enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}[];holidays:string[]}}>('/customer/businesses/'+encodeURIComponent(id)+'/booking-options');
+        this.detailServices.set(services);this.workSchedule.set({holidays:schedule.holidays,workIntervals:schedule.days.flatMap((d,weekday)=>d.enabled?[{weekday,ordinal:0,start:d.start,end:d.end},...(d.second?[{weekday,ordinal:1,start:d.start2,end:d.end2}]:[])]:[])});
       }
     }else await this.loadOperations();
     this.ready.set(true);
@@ -120,9 +124,9 @@ export class CustomerConnected {
       const [history,preferences,schedule]=await Promise.all([
         this.operations.list<OperationVisit>('/customer/businesses/'+encodeURIComponent(businessId)+'/visit-history'),
         this.operations.get<{weekdays:number;enabled:boolean;leadDays:number|null;smsEnabled:boolean}>('/customer/businesses/'+encodeURIComponent(businessId)+'/preferences'),
-        this.operations.get<BusinessSchedule>('/customer/businesses/'+encodeURIComponent(businessId)+'/booking-options')
+        this.operations.get<BusinessSchedule&{services:{id:RowId;name:string}[]}>('/customer/businesses/'+encodeURIComponent(businessId)+'/booking-options')
       ]);
-      this.preferences.set(preferences);this.preferenceDraft.set(preferences);this.workSchedule.set(schedule);
+      this.preferences.set(preferences);this.preferenceDraft.set(preferences);this.workSchedule.set(schedule);this.detailServices.set(schedule.services);
       this.data.set({businesses:rows,visits:history.map(v=>{const current=due.find(r=>r.id===v.id);return current?{...current,customFields:v.customFields??[]}:{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:v.customFields??[]};})});
     }else{
       this.data.set({businesses:rows,visits:due});

@@ -30,3 +30,71 @@
 .business-detail-photo{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:16px}
 
 .directory-card-wrap{min-width:0;display:grid;gap:6px;align-content:start}.mute-business{display:block;width:100%;border-radius:10px;font-size:12px;min-height:36px;border:1px solid #b2cccc;background:#e7f7f7;color:#075b5d}.mute-business[aria-pressed=true]{background:#f0f1f3;color:#4b5563;border-color:#cdd2d7}.connected-business-card .next-visit-label{font-size:11px;color:#fff}.work-hours-detail{display:grid;gap:4px;padding:12px;border:1px solid #dce5e6;border-radius:12px}.work-hours-detail div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f2;font-size:13px}.work-hours-detail p{font-size:12px}.holiday-date{display:inline-block}
+
+/* Figma exports 45–49: ring first, pill shapes, photo-first directory and a
+   full-bleed identity banner. All information remains sourced by the real API. */
+.connected.dashboard-connected{gap:12px}
+.dashboard-connected>.overview{display:grid;gap:12px;margin:0;padding:0}
+.dashboard-connected .chips{justify-content:center;margin-block:0;gap:8px}
+.dashboard-connected .chips button{font-weight:700;min-height:32px;font-size:13px;border-radius:8px;background:#f0f0f0;padding:5px 10px}
+.due-heading{margin-block:18px 8px;align-items:center}
+.due-heading h3{font-size:16px;line-height:1.55}
+.due-heading span{color:#ff6b5a;font-weight:600}
+.figma-search-row{display:flex;align-items:center;gap:16px}
+.figma-search{display:flex;align-items:center;gap:8px;min-width:0;flex:1;background:#fff;border:1px solid #e6e6e6;border-radius:16px;min-height:42px;padding-inline:12px;box-sizing:border-box}
+.figma-search svg,.figma-search-row .filter-toggle svg{flex:none;inline-size:23px;block-size:23px;fill:none;stroke:#9b9ba0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.connected .figma-search input[type=search]{border:0;padding:6px;min-height:40px;min-width:0;flex:1;background:transparent;outline:0}
+.figma-search:focus-within{outline:2px solid #0caeb0;outline-offset:2px}
+.figma-search-row .filter-toggle{background:#fff;display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #e4e4e4;border-radius:16px;padding:8px}
+.due-filters button[aria-pressed=true]{background:#e5f5f4;color:#087e80}
+.connected .due-card{min-height:80px;padding:10px 12px;gap:9px}
+.connected .due-card .avatar{width:54px;height:54px;overflow:hidden;color:#fff;background:#e8e8e8}
+.connected .due-card .avatar svg{width:36px;height:36px;fill:#fff}
+.connected .due-card .avatar img{width:100%;height:100%;object-fit:cover}
+.connected .due-card .visit-copy strong{font-size:14px;color:#27262c}
+.connected .due-card .visit-copy small{color:#999;font-size:11px}
+.connected .due-card .visit-copy p{color:#85858a;margin:5px 0;font-size:12px}
+.connected .due-card .detail-link{inline-size:32px;min-width:32px;color:#4f4f56}
+.connected .due-card .detail-link svg{width:20px;height:20px;fill:currentColor}
+.connected .tags span{background:#e5f5f4;color:#334247;border-radius:5px}
+.due-caption{color:#777;font-size:12px}
+.quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick-actions a,.reload-link{display:grid;place-items:center;min-height:44px;border:1px solid #e4e4e4;border-radius:12px;background:white;text-align:center;padding:8px;color:#087e80;text-decoration:none;font-size:12px}
+.connected .reload-link{justify-self:end;padding-inline:14px}
+.directory-connected .directory-grid{margin-block:8px}
+.directory-connected .filters{gap:10px;margin-block:0}
+.directory-connected .directory-filters button{background:#f0f0f0;border-radius:8px;color:#333;font-weight:600}
+.directory-connected .directory-filters button[aria-pressed=true]{background:#0caeb0;color:#fff}
+.connected-business-card{border-radius:16px}
+.connected-business-card .business-card-copy span{background:#e3f6f5;color:#059b9e;border:1px solid #0caeb0}
+.directory-connected .mute-business{margin-block-start:2px;min-height:44px;background:white}
+.connected-identity{margin-inline:-16px;position:relative}
+.detail-banner{height:88px;position:relative;overflow:hidden;background:linear-gradient(100deg,#a4c9c8,#92a0a0)}
+.detail-banner .business-detail-photo{width:100%;height:100%;object-fit:cover;border-radius:0;filter:brightness(.7);max-height:none}
+.detail-banner .detail-bookmark{inset-inline-start:auto;inset-inline-end:16px;inset-block-start:16px}
+.identity-heading{display:flex;align-items:center;gap:14px;margin-inline:16px;min-height:72px;position:relative}
+.detail-avatar{display:grid;place-items:center;overflow:hidden;background:#e7f5f4;color:#1c263e;border:3px solid white;box-sizing:border-box;width:84px;height:84px;border-radius:50%;margin-block-start:-35px;font-size:26px;font-weight:700;flex:none;box-shadow:0 2px 6px #0001}
+.detail-avatar img{width:100%;height:100%;object-fit:cover}
+.identity-heading h2{color:#27262c;font-size:15px;margin:0}
+.identity-heading p{color:#888;font-size:12px;margin:4px 0}
+.detail-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;border-bottom:1px solid #eee;min-height:44px}
+.detail-tabs a,.detail-tabs span{padding:10px 0;font-size:13px;color:#777;text-decoration:none}
+.detail-tabs span[aria-current=page]{border-bottom:3px solid #ff6b5a;color:#e95b4d;font-weight:600}
+.details-connected .detail-address{padding-block:12px;border-bottom:1px solid #eee}
+.details-connected article{background:#f8f8f8;border:0}
+.details-connected .work-hours-detail{border:0;border-bottom:1px solid #e7e7e7;padding:12px 0;border-radius:0}
+@media(max-width:360px){.connected .due-card .avatar{width:44px;height:44px}.figma-search-row{gap:8px}}
+/* The old prototype had a generic fixed nav rule; details now have inline tabs. */
+.details-connected .detail-tabs{position:static;transform:none;width:auto;inset:auto;box-shadow:none;border-radius:0;padding:0;display:grid;justify-content:stretch;background:#fff}
+.details-connected .detail-tabs a{display:block;min-inline-size:0;min-block-size:44px;font-weight:500;box-sizing:border-box}
+.connected{min-inline-size:0;grid-template-columns:minmax(0,1fr)}
+.connected .overview,.connected .figma-search-row,.connected .due-card,.connected .quick-actions,.connected .stats{min-inline-size:0;max-inline-size:100%}
+.connected .overview>*{min-inline-size:0;max-inline-size:100%}
+.connected .due-card .visit-copy small{margin-inline-start:4px;display:inline-block}
+:host:has(.details-connected){background:#fff}
+.details-connected .detail-services{padding-block:12px;border-bottom:1px solid #eee;display:grid;gap:10px}
+.details-connected .detail-services .tags span{background:#e5f5f4;color:#334247}
+.details-connected .detail-tabs a{gap:0;justify-items:center;align-content:center}
+.directory-connected .card-reminder{position:absolute;inset-block-start:8px;inset-inline-start:8px;z-index:2;display:grid;place-items:center;inline-size:42px;block-size:42px;min-height:42px;padding:0;border:0;border-radius:50%;background:#ffffffd9;color:#087e80;margin:0}
+.directory-connected .card-reminder[aria-pressed=true]{color:#666;background:#eceef0e6}
+.directory-connected .card-reminder svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
