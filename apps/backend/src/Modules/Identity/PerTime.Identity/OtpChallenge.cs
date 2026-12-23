@@ -9,6 +9,7 @@ public sealed class OtpChallenge
     private static readonly TimeSpan Validity = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
     private const int MaximumAttempts = 5;
+    public const int CodeLength = 4;
 
     private readonly object gate = new();
     private readonly byte[] digest;
@@ -50,7 +51,7 @@ public sealed class OtpChallenge
         }
 
         var id = Guid.NewGuid();
-        code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        code = RandomNumberGenerator.GetInt32(10_000).ToString("D4", CultureInfo.InvariantCulture);
         return new OtpChallenge(id, issuedAt, ComputeDigest(id, code, key));
     }
 
@@ -63,7 +64,7 @@ public sealed class OtpChallenge
                 return false;
             }
 
-            if (candidate is { Length: 6 } &&
+            if (candidate is { Length: CodeLength } &&
                 !candidate.AsSpan().ContainsAnyExceptInRange('0', '9') &&
                 CryptographicOperations.FixedTimeEquals(digest, ComputeDigest(Id, candidate, key)))
             {
@@ -78,7 +79,7 @@ public sealed class OtpChallenge
 
     private static byte[] ComputeDigest(Guid id, string code, ReadOnlySpan<byte> key)
     {
-        Span<byte> message = stackalloc byte[22];
+        Span<byte> message = stackalloc byte[16 + CodeLength];
         id.TryWriteBytes(message);
         Encoding.ASCII.GetBytes(code, message[16..]);
         return HMACSHA256.HashData(key, message);

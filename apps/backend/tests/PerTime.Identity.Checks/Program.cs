@@ -11,7 +11,8 @@ Check(IranianMobileNumber.TryParse("00989120000000", out var international), "In
 Check(national == international && national?.CanonicalValue == "+989120000000", "Equivalent inputs normalize identically");
 
 var challenge = OtpChallenge.Issue(now, key, out var code);
-Check(code.Length == 6 && code.All(char.IsAsciiDigit), "OTP has six digits");
+Check(code.Length == 4 && code.All(char.IsAsciiDigit), "OTP has four digits");
+Check(!challenge.TryConsume("123456", now, key), "Previous six-digit input rejected");
 Check(challenge.NextSendAt == now.AddSeconds(60), "Resend cooldown");
 Check(challenge.TryConsume(code, now.AddMinutes(5).AddTicks(-1), key), "Valid before expiry");
 Check(!challenge.TryConsume(code, now.AddMinutes(5).AddTicks(-1), key), "Replay rejected");

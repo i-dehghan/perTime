@@ -8,7 +8,7 @@ public sealed record BookingResult(BookingOutcome Outcome, Guid? BookingId = nul
 public sealed record BookingSlot(DateOnly Date, TimeOnly Start, TimeOnly End);
 public sealed record BookingServiceOption(Guid Id,string Name);
 public sealed record BookingInterval(int Weekday,int Ordinal,TimeOnly Start,TimeOnly End);
-public sealed record BookingOptions(int Capacity,List<BookingServiceOption> Services,List<BookingInterval> WorkIntervals,List<DateOnly> Holidays,bool IsMuted);
+public sealed record BookingOptions(int Capacity,List<BookingServiceOption> Services,List<BookingInterval> WorkIntervals,List<DateOnly> Holidays,bool IsMuted,int SlotMinutes);
 
 public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, TimeProvider clock)
 {
@@ -21,10 +21,10 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
                 .OrderBy(s => s.Name).Select(s => new BookingServiceOption(s.Id,s.Name)).ToListAsync(ct),
             await db.WorkIntervals.AsNoTracking().Where(i => i.BusinessId == businessId && i.IsActive).OrderBy(i => i.Weekday).ThenBy(i => i.Ordinal).Select(i=>new BookingInterval(i.Weekday,i.Ordinal,i.Start,i.End)).ToListAsync(ct),
             await db.Holidays.AsNoTracking().Where(h => h.BusinessId == businessId && h.IsActive).Select(h=>h.Date).Order().ToListAsync(ct),
-            await tenant.MutedBusinesses(account).ContainsAsync(businessId,ct));
+            await tenant.MutedBusinesses(account).ContainsAsync(businessId,ct),business.BookingSlotMinutes);
     }
 
-    public async Task<IReadOnlyList<AvailableBookingInterval>?> AvailabilityAsync(Guid account,Guid businessId,DateOnly date,Guid? exclude,CancellationToken ct)
+    public async Task<IReadOnlyList<AvailableBookingInterval>?> AvailabilityAsync(Guid account,Guid businessId,DateOnly date,Guid? exclude,CancellationToken ct,bool slots=false)
     {
         var business=await tenant.CustomerBusinesses(account).SingleOrDefaultAsync(b=>b.Id==businessId,ct);
         if(business is null)return null;
@@ -39,8 +39,9 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         var businessBookings=await active.Where(b=>b.BusinessId==businessId).Select(b=>new{b.Start,b.End}).ToListAsync(ct);
         var ownBookings=await active.Where(b=>db.CustomerRelationships.Any(r=>r.Id==b.CustomerRelationshipId&&r.CustomerAccountId==account))
             .Select(b=>new{b.Start,b.End}).ToListAsync(ct);
-        return BookingAvailability.FreeIntervals(windows.Select(i=>(i.Start,i.End)),businessBookings.Select(i=>(i.Start,i.End)),
+        var free=BookingAvailability.FreeIntervals(windows.Select(i=>(i.Start,i.End)),businessBookings.Select(i=>(i.Start,i.End)),
             ownBookings.Select(i=>(i.Start,i.End)),business.BookingCapacity,date==today?now.Hour*60+now.Minute+1:0);
+        return slots?BookingAvailability.Slots(windows.Select(i=>(i.Start,i.End)),free,business.BookingSlotMinutes):free;
     }
 
     internal async Task LockAccount(Guid account,CancellationToken ct) =>
@@ -63,7 +64,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
 
     private static bool Active(string status)=>status is "pending" or "accepted";
 
-    internal async Task<bool> ValidScheduleSlot(Business business,BookingSlot slot,CancellationToken ct)
+    internal async Task<bool> ValidScheduleSlot(Business business,BookingSlot slot,CancellationToken ct,bool enforceSlot=false)
     {
         var now=TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
         var today=DateOnly.FromDateTime(now.DateTime);
@@ -73,12 +74,17 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         var weekday=((int)slot.Date.DayOfWeek+1)%7;
         if(await db.Holidays.AnyAsync(h=>h.BusinessId==business.Id&&h.Date==slot.Date&&h.IsActive,ct)||
            !await db.WorkIntervals.AnyAsync(i=>i.BusinessId==business.Id&&i.IsActive&&i.Weekday==weekday&&i.Start<=slot.Start&&i.End>=slot.End,ct))return false;
+        if(enforceSlot)
+        {
+            var windows=await db.WorkIntervals.AsNoTracking().Where(i=>i.BusinessId==business.Id&&i.IsActive&&i.Weekday==weekday).Select(i=>new{i.Start,i.End}).ToListAsync(ct);
+            if(!windows.Any(i=>BookingAvailability.IsSlot(i.Start,i.End,slot.Start,slot.End,business.BookingSlotMinutes)))return false;
+        }
         return true;
     }
 
-    internal async Task<bool> Available(Business business,Guid customer,BookingSlot slot,Guid? exclude,CancellationToken ct)
+    internal async Task<bool> Available(Business business,Guid customer,BookingSlot slot,Guid? exclude,CancellationToken ct,bool enforceSlot=false)
     {
-        if(!await ValidScheduleSlot(business,slot,ct))return false;
+        if(!await ValidScheduleSlot(business,slot,ct,enforceSlot))return false;
         var active=db.Bookings.AsNoTracking().Where(b=>b.Id!=exclude&&b.Date==slot.Date&&
             (b.Status=="pending"||b.Status=="accepted")&&b.Start<slot.End&&b.End>slot.Start);
         if(await active.AnyAsync(b=>db.CustomerRelationships.Any(r=>r.Id==b.CustomerRelationshipId&&r.CustomerAccountId==customer),ct))return false;
@@ -96,7 +102,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         var relationship=await LockRelationship(account,businessId,ct);
         if(business is null||relationship is null||!await db.BusinessServices.AnyAsync(s=>s.Id==service&&s.BusinessId==businessId&&s.IsActive,ct))
             return new(BookingOutcome.NotFound);
-        if(!await Available(business,account,slot,null,ct))return new(BookingOutcome.Conflict);
+        if(!await Available(business,account,slot,null,ct,true))return new(BookingOutcome.Conflict);
         var booking=new Booking{Id=Guid.NewGuid(),BusinessId=businessId,CustomerRelationshipId=relationship.Id,BusinessServiceId=service,
             Date=slot.Date,Start=slot.Start,End=slot.End,Status="pending",CreatedUtc=clock.GetUtcNow()};
         db.Bookings.Add(booking);Event(booking,account,"created");await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
@@ -129,7 +135,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
             // only rescheduling a future slot requires the service to remain offered.
             if(action=="rescheduled"&&!await db.BusinessServices.AnyAsync(s=>s.Id==row.BusinessServiceId&&s.BusinessId==businessId&&s.IsActive,ct))return new(BookingOutcome.Conflict);
             var proposed=slot??new BookingSlot(row.Date,row.Start,row.End);
-            if(!await Available(business,customer.Value,proposed,row.Id,ct))return new(BookingOutcome.Conflict);
+            if(!await Available(business,customer.Value,proposed,row.Id,ct,action=="rescheduled"))return new(BookingOutcome.Conflict);
             if(action=="rescheduled"){row.Date=proposed.Date;row.Start=proposed.Start;row.End=proposed.End;row.Status="pending";}
             else row.Status="accepted";
         }

@@ -1,6 +1,6 @@
 # PerTime release 1.0 go/no-go checklist — 2026-12-21
 
-**Technical package:** 1.0.0-beta.26; branch `feature/phase-zero-integration`.
+**Technical package:** 1.0.0-beta.27; branch `feature/phase-zero-integration`.
 An independently validated candidate is available, not an official published
 production version. Version control is the authoritative implementation; CI
 status and checksums must be verified for the exact candidate commit.
@@ -8,11 +8,11 @@ status and checksums must be verified for the exact candidate commit.
 | Area | Current status | Evidence / remaining |
 |---|---|---|
 | Customer/provider/admin, RTL and Jalali | Implemented and exercised | Real PostgreSQL, Chromium role flows, dashboards, onboarding, history, booking, support, consent, QR, catalog and administration. |
-| Recurring due/reminders/capacity/schedule | Implemented and exercised | Actual PostgreSQL integrity, concurrency, 125-obligation worker paging, one-shot capacity alerts. |
+| Recurring due/reminders/capacity/schedule | Implemented and exercised | Actual PostgreSQL integrity, concurrency, 125-obligation worker paging, one-shot capacity alerts. Booking offers business-configured whole slots via selectable buttons. |
 | Verified-only wallet and payment core | Implemented and exercised | Fake verifier tests exact currency/amount/authority, atomic wallet/paid-subscription settlement and idempotency. Owner-approved isolated test gateway success/failure and verified wallet/subscription settlement implemented; actual merchant gateway selection, credentials and provider-specific callback/verification still required. |
 | Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Administrator-configured audited tariff implemented; real sender/template, approved single-message tariff, cutover, positive local-ID reconciliation is implemented and fake-tested; verified account-specific billing and authorized live query/delivery test missing. No real SMS or charge. |
 | Central financial and SMS reports | Implemented | Verified deposits and subscription receipts grouped by gateway, exact posted SMS debits, current reservations and bounded attempts; no inferred carrier expense or profit. Actual merchant/operator reconciliation remains a release gate. |
-| Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. Isolated local Staging acceptance supports actual server-generated OTP autofill, unique synthetic accounts and configured administrator password; none available in Production. |
+| Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Owner requested four-digit OTP on 2026-12-24; cryptographic server generation and existing security limits remain. Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. Isolated local Staging acceptance supports actual server-generated OTP autofill, unique synthetic accounts and configured administrator password; none available in Production. |
 | Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons, owner-provided covers use server-normalized scoped images; owner-approved self-hosted Vazirmatn; complete all-frame visual review remains. No direct customer-business chat as requested. |
 | Security | Production package isolates local SQLite, verified secret scan, no private API cache | Local-only SQLite upgrade optional/pending; production-specific security acceptance and credential rotation/storage required. No real-data testing. |
 | PWA | Installed shell/worker behavior tested with Chromium | Native Android/iOS device installation and camera, actual device acceptance not executed. Flutter paused by request. |

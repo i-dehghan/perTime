@@ -44,13 +44,14 @@ visit={'serviceId':sid,'clientId':client['id'],'date':today,'nextDate':None,'not
 provider.call(prefix+'/customer-visits',visit,204)
 saved=next(r for r in provider.call(prefix+'/customer-visits') if r['serviceId']==sid)
 # Existing customer bookings survive deactivation. Find future workday from actual schedule.
-schedule=customer.call(options)['schedule']['days']
+schedule_info=customer.call(options)['schedule']
+schedule=schedule_info['days']
 day=datetime.date.today()+datetime.timedelta(days=21)
 for offset in range(7):
     candidate=day+datetime.timedelta(days=offset)
     work=schedule[(candidate.weekday()+2)%7]
     if work['enabled'] and work['start']<work['end']:
-        start=work['start'];parts=start.split(':');end=(datetime.datetime.combine(candidate,datetime.time(int(parts[0]),int(parts[1])))+datetime.timedelta(minutes=15)).strftime('%H:%M')
+        start=work['start'];parts=start.split(':');end=(datetime.datetime.combine(candidate,datetime.time(int(parts[0]),int(parts[1])))+datetime.timedelta(minutes=schedule_info["slotMinutes"])).strftime('%H:%M')
         if end<=work['end']:break
 else:raise AssertionError('No valid workday')
 reservation={'businessId':bid,'serviceId':sid,'date':candidate.isoformat(),'start':start,'end':end}

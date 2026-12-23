@@ -116,6 +116,8 @@
 
 <ng-template #hoursForm>
   <form class="schedule-form" (submit)="$event.preventDefault();saveHours()">
+    <label>مدت هر نوبت (دقیقه)<input type="number" min="5" max="240" step="1" [formControl]="slotMinutes" aria-label="مدت هر نوبت (دقیقه)"/></label>
+    <p>ساعت‌های قابل انتخاب مشتری بر اساس این مدت و بازه‌های کاری تنظیم می‌شوند.</p>
     <p class="schedule-hint">روز و ساعات کاری خود را انتخاب کنید. حداقل یک روز و یک بازه زمانی باید فعال باشد.</p>
     @for(day of days;track day.label){
       <article class="hours-card" [class.closed]="!day.enabled.value">

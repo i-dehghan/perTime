@@ -35,7 +35,7 @@ start(){
 login(){
   local mobile=$1 role=$2 challenge request
   challenge=$(curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d "{\"mobile\":\"$mobile\",\"role\":\"$role\"}" "$url/api/v1/identity/otp/request")
-  request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["testCode"])==6; print(json.dumps({"mobile":sys.argv[1],"role":sys.argv[2],"challengeId":c["challengeId"],"code":c["testCode"]}))' "$mobile" "$role")
+  request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["testCode"])==4; print(json.dumps({"mobile":sys.argv[1],"role":sys.argv[2],"challengeId":c["challengeId"],"code":c["testCode"]}))' "$mobile" "$role")
   printf '%s' "$request" | curl -ksf -b "$scratch/cookies" -c "$scratch/cookies" -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d @- "$url/api/v1/identity/otp/verify"
 }
 start
@@ -132,7 +132,14 @@ if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-photos-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-navigation-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/role-guide-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
-  python3 "$(dirname "$0")/../apps/backend/tests/figma-mobile-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM" --output "$scratch/figma-mobile"
+  mobile_output="${PERTIME_TEST_ARTIFACTS:-$scratch}/figma-mobile"
+  mkdir -p "$mobile_output"
+  python3 "$(dirname "$0")/../apps/backend/tests/figma-mobile-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM" --output "$mobile_output"
+  for width in 400 320; do
+    for screen in customer-home customer-directory customer-booking provider-home provider-services provider-schedule; do
+      test -s "$mobile_output/$screen-$width.png"
+    done
+  done
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-check-in-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-api.py" "$url"

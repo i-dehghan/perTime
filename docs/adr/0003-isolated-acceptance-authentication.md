@@ -12,7 +12,7 @@ replace ADR 0002 in Production.
   workspace mode and external SMS/reconciliation switches, and requires actual
   loopback HTTPS client and host for test authentication endpoints.
 - The regular challenge is issued and stored using the existing secure OTP
-  engine, with six digits, five-minute expiry, attempt limit, cooldown and
+  engine, with four digits, five-minute expiry, attempt limit, cooldown and
   atomic consumption. Only the isolated response contains the generated code
   for in-memory autofill. The visitor still cannot proceed without verification.
   Verification creates or retrieves the canonical unique account and assigns

@@ -31,7 +31,7 @@ export class IdentityApi {
   async request(mobile: string, role: AccountRole, displayName?: string): Promise<void> {
     const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile, role}, {headers: this.headers}).pipe(timeout(15000)));
     this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000, displayName,
-      testCode: typeof result.testCode === 'string' && /^[0-9]{6}$/.test(result.testCode) ? result.testCode : undefined};
+      testCode: typeof result.testCode === 'string' && /^[0-9]{4}$/.test(result.testCode) ? result.testCode : undefined};
   }
 
   async verify(code: string, role: AccountRole): Promise<AccountIdentity> {

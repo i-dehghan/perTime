@@ -21,11 +21,8 @@
 @else if(availabilityState()==='error'){<p role="alert">دریافت زمان‌های آزاد ناموفق بود.</p><button type="button" (click)="refreshAvailability()">تلاش مجدد</button>}
 @else if(availabilityState()==='ready'&&!availability().length){<p class="hint">برای این روز زمان آزادی وجود ندارد؛ تاریخ دیگری انتخاب کنید.</p>}
 @if(selectableRanges().length){
-  <div class="date-heading"><strong>انتخاب ساعات</strong><small>زمان شروع آزاد را انتخاب کنید؛ دقیقه و پایان قابل تنظیم هستند.</small></div>
-  <div class="hour-tiles" aria-label="ساعات پیشنهادی">@for(t of hourTiles();track t){<button type="button" [disabled]="busy()" [attr.aria-pressed]="start.value===t" (click)="start.setValue(t)"><strong>{{timeLabel(t).split(' ')[0]}}</strong><small>{{timeLabel(t).split(' ').slice(1).join(' ')}}</small></button>}</div>
-  <div class="time-row"><label>ساعت شروع <select aria-label="ساعت شروع" [formControl]="start"><option value="">انتخاب ساعت</option>@for(s of startChoices();track s){<option [value]="s">{{timeLabel(s)}}</option>}</select></label>
-  <label>ساعت پایان <select aria-label="ساعت پایان" [formControl]="end"><option value="">انتخاب ساعت</option>@for(s of endChoices();track s){<option [value]="s">{{timeLabel(s)}}</option>}</select></label></div>
-  @if(!watchMode()){<p class="status-caption">زمان پیشنهادی قابل تغییر است؛ رزرو فقط پس از ارسال درخواست ثبت می‌شود.</p>}
+  <div class="date-heading"><strong>انتخاب ساعت نوبت</strong><small>مدت هر نوبت: {{durationLabel()}}؛ یکی از ساعت‌ها را انتخاب کنید.</small></div>
+  <div class="hour-tiles" aria-label="ساعات پیشنهادی">@for(t of hourTiles();track t.start){<button type="button" [disabled]="busy()" [attr.data-start]="t.start" [attr.data-end]="t.end" [attr.aria-pressed]="start.value===t.start&&end.value===t.end" (click)="chooseSlot(t)"><strong>{{timeLabel(t.start).split(' ')[0]}}</strong><small>{{timeLabel(t.start).split(' ').slice(1).join(' ')}}</small></button>}</div>
 }
 @if(!day.value||(!service.value&&editing()===null)){<p class="status-caption">برای ثبت درخواست، خدمت و تاریخ شمسی را انتخاب کنید.</p>}
 @if(watchMode()){<button type="button" [disabled]="!canWatch()" (click)="watch()">ثبت درخواست اطلاع ظرفیت</button>}

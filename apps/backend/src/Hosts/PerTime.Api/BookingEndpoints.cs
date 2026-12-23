@@ -14,9 +14,9 @@ public static class BookingEndpoints
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
             var options=await engine!.OptionsAsync(actor,businessId,ct);return options is null?Results.NotFound():Results.Ok(options);
         });
-        customer.MapGet("/booking-availability",async (Guid businessId,DateOnly date,Guid? exclude,HttpContext context,CancellationToken ct)=>{
+        customer.MapGet("/booking-availability",async (Guid businessId,DateOnly date,Guid? exclude,bool? slots,HttpContext context,CancellationToken ct)=>{
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            var ranges=await engine!.AvailabilityAsync(actor,businessId,date,exclude,ct);
+            var ranges=await engine!.AvailabilityAsync(actor,businessId,date,exclude,ct,slots==true);
             return ranges is null?Results.NotFound():Results.Ok(ranges);
         });
         customer.MapPost("/bookings",async (Guid businessId,NewBooking input,HttpContext context,CancellationToken ct)=>{

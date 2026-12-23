@@ -23,12 +23,21 @@ internal static class WorkspaceBookings
     private static Task<int> Client(WorkspaceDb db,int id,ClaimsPrincipal user,CancellationToken ct)=>db.Database.SqlQuery<int>($"SELECT m.ClientId AS Value FROM DemoClientMobiles m JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=m.BusinessId WHERE m.BusinessId={id} AND m.Mobile={WorkspaceIdentity.Mobile(user)} AND ({WorkspaceIdentity.IsLegacy(user)} OR EXISTS(SELECT 1 FROM LocalGrantedClients g WHERE g.ClientId=m.ClientId))").SingleOrDefaultAsync(ct);
     private static Task<BookingIdentity?> Find(WorkspaceDb db,int id,CancellationToken ct)=>db.Database.SqlQuery<BookingIdentity>($"SELECT Id,BusinessId,ServiceId,CustomerId,Date,Start,End,Status FROM DemoBookings WHERE Id={id}").SingleOrDefaultAsync(ct);
     private static bool Active(BookingIdentity row)=>row.Status is "pending" or "accepted";
-    private static async Task<bool> Available(WorkspaceDb db,int businessId,DateOnly date,string start,string end,int exclude,string customerId,CancellationToken ct)
+    private static async Task<bool> Available(WorkspaceDb db,int businessId,DateOnly date,string start,string end,int exclude,string customerId,CancellationToken ct,bool enforceSlot=false)
     {
         var now=DateTime.UtcNow.AddHours(3.5);
         var nowDate=DateOnly.FromDateTime(now);
         if(date<nowDate||date.Year>2100||string.IsNullOrEmpty(start)||string.IsNullOrEmpty(end)||(date==nowDate&&string.CompareOrdinal(start,now.ToString("HH:mm",CultureInfo.InvariantCulture))<=0))return false;
-        if(!WorkspaceSchedules.Available(await WorkspaceSchedules.Read(db,businessId,ct),date,start,end))return false;
+        var schedule=await WorkspaceSchedules.Read(db,businessId,ct);
+        if(!WorkspaceSchedules.Available(schedule,date,start,end))return false;
+        if(enforceSlot)
+        {
+            var work=schedule.Days[((int)date.DayOfWeek+1)%7];
+            var from=TimeOnly.ParseExact(start,"HH:mm",CultureInfo.InvariantCulture);
+            var until=TimeOnly.ParseExact(end,"HH:mm",CultureInfo.InvariantCulture);
+            bool Fits(string x,string y)=>BookingAvailability.IsSlot(TimeOnly.ParseExact(x,"HH:mm",CultureInfo.InvariantCulture),TimeOnly.ParseExact(y,"HH:mm",CultureInfo.InvariantCulture),from,until,schedule.SlotMinutes??BookingAvailability.DefaultSlotMinutes);
+            if(!Fits(work.Start,work.End)&&!(work.Second&&Fits(work.Start2,work.End2)))return false;
+        }
         var day=Iso(date);
         return !await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBookings WHERE Id<>{exclude} AND Date={day} AND Status IN ('pending','accepted') AND (BusinessId={businessId} OR CustomerId={customerId}) AND Start<{end} AND End>{start}").AnyAsync(ct);
     }
@@ -44,7 +53,7 @@ internal static class WorkspaceBookings
         }).RequireAuthorization(p=>p.RequireRole("customer"));
         // The schedule is not availability: return only free time ranges for the consented
         // customer/business and date. The mutation still re-checks under its transaction.
-        api.MapGet("/customer/businesses/{id:int}/booking-availability",async Task<IResult> (int id,DateOnly date,int? exclude,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
+        api.MapGet("/customer/businesses/{id:int}/booking-availability",async Task<IResult> (int id,DateOnly date,int? exclude,bool? slots,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(string.IsNullOrEmpty(WorkspaceIdentity.Mobile(user)))return Results.Forbid();
             if(await Client(db,id,user,ct)==0)return Results.NotFound();
             var actor=Owner(user);
@@ -62,7 +71,8 @@ internal static class WorkspaceBookings
             static (TimeOnly Start,TimeOnly End) Interval(string start,string end)=>(TimeOnly.ParseExact(start,"HH:mm",CultureInfo.InvariantCulture),TimeOnly.ParseExact(end,"HH:mm",CultureInfo.InvariantCulture));
             var windows=new List<(TimeOnly Start,TimeOnly End)>{Interval(work.Start,work.End)};
             if(work.Second)windows.Add(Interval(work.Start2,work.End2));
-            return Results.Ok(BookingAvailability.FreeIntervals(windows,rows.Select(r=>Interval(r.Start,r.End)),[],1,date==today?now.Hour*60+now.Minute+1:0));
+            var free=BookingAvailability.FreeIntervals(windows,rows.Select(r=>Interval(r.Start,r.End)),[],1,date==today?now.Hour*60+now.Minute+1:0);
+            return Results.Ok(slots==true?BookingAvailability.Slots(windows,free,schedule.SlotMinutes??BookingAvailability.DefaultSlotMinutes):free);
         }).RequireAuthorization(p=>p.RequireRole("customer"));
         api.MapGet("/customer/bookings",async Task<IResult> (ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)=>{
             if(string.IsNullOrEmpty(WorkspaceIdentity.Mobile(user)))return Results.Forbid();
@@ -73,7 +83,7 @@ internal static class WorkspaceBookings
             await using var tx=await db.Database.BeginTransactionAsync(ct);
             var client=await Client(db,input.BusinessId,user,ct);
             if(client==0||!await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoServices s WHERE Id={input.ServiceId} AND BusinessId={input.BusinessId} AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id)").AnyAsync(ct))return Results.NotFound();
-            if(!await Available(db,input.BusinessId,input.Date,input.Start,input.End,0,Owner(user),ct))return Results.Conflict();
+            if(!await Available(db,input.BusinessId,input.Date,input.Start,input.End,0,Owner(user),ct,true))return Results.Conflict();
             var day=Iso(input.Date);
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO DemoBookings(BusinessId,ServiceId,ClientId,CustomerId,Date,Start,End,Status) VALUES ({input.BusinessId},{input.ServiceId},{client},{Owner(user)},{day},{input.Start},{input.End},'pending')",ct);
             var id=await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync(ct);
@@ -86,7 +96,7 @@ internal static class WorkspaceBookings
             var row=await Find(db,id,ct);
             if(row is null||row.CustomerId!=Owner(user)||await Client(db,row.BusinessId,user,ct)==0)return Results.NotFound();
             if(await db.Database.SqlQuery<int>($"SELECT ServiceId AS Value FROM LocalInactiveServices WHERE ServiceId={row.ServiceId}").AnyAsync(ct))return Results.Conflict();
-            if(!Active(row)||!await Available(db,row.BusinessId,input.Date,input.Start,input.End,id,Owner(user),ct))return Results.Conflict();
+            if(!Active(row)||!await Available(db,row.BusinessId,input.Date,input.Start,input.End,id,Owner(user),ct,true))return Results.Conflict();
             var day=Iso(input.Date);
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoBookings SET Date={day},Start={input.Start},End={input.End},Status='pending' WHERE Id={id}",ct);
             await Event(db,id,Owner(user),"rescheduled",day,input.Start,input.End,ct);

@@ -20,8 +20,13 @@ using(var fakeClient=new HttpClient(fakeTransport))
 using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthetic-template","100000"))
 {
     IranianMobileNumber.TryParse("09000000001",out var recipient);
-    await adapter.SendAsync(recipient!,"123456",default);
-    Check(fakeTransport.Calls==1&&fakeTransport.ValidOtp,"Kavenegar OTP form protocol");
+    await adapter.SendAsync(recipient!,"0123",default);
+    Check(fakeTransport.Calls==1&&fakeTransport.ValidOtp,"Kavenegar OTP form protocol including leading zero");
+    foreach(var malformed in new[]{"123", "123456", "۱۲۳۴", "12a4"})
+    {
+        try{await adapter.SendAsync(recipient!,malformed,default);throw new Exception("Invalid OTP accepted.");}
+        catch(SmsTransportException){Check(fakeTransport.Calls==1,"Invalid OTP rejected before sending");}
+    }
     Check(await adapter.SendReminderAsync(recipient!,"Synthetic reminder",42,default)==123,"Kavenegar reminder acknowledgement");
     Check(fakeTransport.ValidReminder,"Kavenegar reminder form protocol");
     var status=await adapter.LookupAsync(42,default);
@@ -34,11 +39,11 @@ using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthe
     Check(status.StatusCode==100&&status.ProviderMessageId is null,"Unconfirmed lookup does not provide receipt");
     fakeTransport.StatusBody=null;
     fakeTransport.Reject=true;
-    try{await adapter.SendAsync(recipient!,"123456",default);throw new Exception("Provider rejection accepted.");}
+    try{await adapter.SendAsync(recipient!,"0123",default);throw new Exception("Provider rejection accepted.");}
     catch(SmsTransportException error){Check(!error.Message.Contains("SyntheticKeyOnlyForTests"),"Safe provider rejection");}
     fakeTransport.Reject=false;fakeTransport.Unknown=true;
     var before=fakeTransport.Calls;
-    try{await adapter.SendAsync(recipient!,"123456",default);throw new Exception("Unknown transport accepted.");}
+    try{await adapter.SendAsync(recipient!,"0123",default);throw new Exception("Unknown transport accepted.");}
     catch(SmsTransportException error){Check(fakeTransport.Calls==before+1&&!error.Message.Contains("SyntheticKeyOnlyForTests"),"No blind transport retry");}
 }
 Console.WriteLine("Kavenegar request/acknowledgement and local-ID status fake transport checks passed; no real messages or live lookup.");
@@ -166,7 +171,7 @@ try
         "Live password shortcut route absent");
     Check((await client.PostAsJsonAsync(root + "/otp/request", new { mobile })).StatusCode == HttpStatusCode.TooManyRequests, "Resend blocked");
     var validCode = delivery.Take();
-    var wrongCode = validCode == "000000" ? "000001" : "000000";
+    var wrongCode = validCode == "0000" ? "0001" : "0000";
     Check((await client.PostAsJsonAsync(root + "/otp/verify", new { mobile, challenge.ChallengeId, code = wrongCode, role = "customer" })).StatusCode == HttpStatusCode.Unauthorized, "Incorrect code denied");
     var verified = await client.PostAsJsonAsync(root + "/otp/verify", new { mobile, challenge.ChallengeId, code = validCode, role = "customer" });
     Check(verified.IsSuccessStatusCode, "Valid code signs in");
@@ -290,7 +295,7 @@ try
     var registration = await client.PostAsJsonAsync(root + "/otp/request", new { mobile = registrationMobile });
     var registerChallenge = await registration.Content.ReadFromJsonAsync<Challenge>() ?? throw new Exception("Registration challenge missing");
     var registerCode = delivery.Take();
-    var invalid = registerCode == "000000" ? "000001" : "000000";
+    var invalid = registerCode == "0000" ? "0001" : "0000";
     Check((await client.PostAsJsonAsync(root + "/customer/register", new { mobile = registrationMobile, registerChallenge.ChallengeId, code = invalid, displayName = "Synthetic registration" })).StatusCode == HttpStatusCode.Unauthorized, "Registration requires valid OTP");
     Check((await client.PostAsJsonAsync(root + "/customer/register", new { mobile = registrationMobile, registerChallenge.ChallengeId, code = registerCode, displayName = "Synthetic registration", role = "admin" })).IsSuccessStatusCode, "Explicit customer registration");
     var profile = await client.GetFromJsonAsync<Profile>(root + "/me");
@@ -676,7 +681,7 @@ try
         "Identical canonical mobile is subject to resend cooldown");
     Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=firstChallenge.TestCode,role="admin"})).StatusCode==HttpStatusCode.Forbidden,
         "OTP can never self-register administrator in sandbox");
-    var wrongCode=firstChallenge.TestCode=="000000"?"000001":"000000";
+    var wrongCode=firstChallenge.TestCode=="0000"?"0001":"0000";
     Check((await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=wrongCode,role="customer"})).StatusCode==HttpStatusCode.Unauthorized,
         "Wrong test OTP still rejected");
     var firstLogin=await client.PostAsJsonAsync(root+"/otp/verify",new{mobile=firstMobile,firstChallenge.ChallengeId,code=firstChallenge.TestCode,role="customer"});
@@ -747,7 +752,7 @@ static async Task<Challenge> IssueTestOtp(HttpClient client,string root,string m
     using var response=await client.PostAsJsonAsync(root+"/otp/request",new{mobile});
     Check(response.IsSuccessStatusCode&&response.Headers.CacheControl?.NoStore==true,"Test OTP issue succeeds without SMS, no-store");
     var challenge=await response.Content.ReadFromJsonAsync<Challenge>();
-    Check(challenge?.TestCode is {Length:6} code&&code.All(char.IsAsciiDigit),"Actual six digit test OTP in response only");
+    Check(challenge?.TestCode is {Length:4} code&&code.All(char.IsAsciiDigit),"Actual four digit test OTP in response only");
     return challenge!;
 }
 
@@ -826,7 +831,7 @@ internal sealed class KavenegarFakeHandler:HttpMessageHandler
         var path=request.RequestUri!.AbsolutePath;
         if(request.Method==HttpMethod.Post&&request.RequestUri.Host=="api.kavenegar.com"&&request.RequestUri.Scheme=="https")
         {
-            if(path.EndsWith("/verify/lookup.json/"))ValidOtp=form.Contains("receptor=09000000001")&&form.Contains("token=123456")&&form.Contains("template=synthetic-template");
+            if(path.EndsWith("/verify/lookup.json/"))ValidOtp=form.Contains("receptor=09000000001")&&form.Contains("token=0123")&&form.Contains("template=synthetic-template");
             if(path.EndsWith("/sms/send.json/"))ValidReminder=form.Contains("receptor=09000000001")&&form.Contains("sender=100000")&&form.Contains("localid=42")&&form.Contains("message=Synthetic+reminder");
         }
         if(path.EndsWith("/sms/statuslocalmessageid.json"))

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         page.goto(base+f'/#/{role}/login')
         page.get_by_role('textbox',name='شماره موبایل').fill(mobile)
         page.get_by_role('button',name='دریافت کد ورود').click()
-        expect(page.get_by_role('textbox',name='کد شش رقمی ورود')).to_have_value(re.compile(r'[0-9]{6}'))
+        expect(page.get_by_role('textbox',name='کد چهار رقمی ورود')).to_have_value(re.compile(r'[0-9]{4}'))
         page.get_by_role('button',name='تأیید',exact=True).click()
         expect(page).to_have_url(base+f'/#/{role}/home')
     def image(name):

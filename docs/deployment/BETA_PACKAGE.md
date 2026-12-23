@@ -1,4 +1,4 @@
-# PerTime 1.0.0-beta.26 — Technical release candidate
+# PerTime 1.0.0-beta.27 — Technical release candidate
 
 This is the actual PostgreSQL-backed product package, not a local sample.
 It includes the built Angular PWA for all three panels and the framework-dependent
@@ -71,7 +71,7 @@ continue to use the owner-approved Vazirmatn without these files.
 ## Local acceptance with populated sample accounts
 
 The owner requested a populated PostgreSQL environment before SMS provisioning:
-each valid mobile number is its own account, the generated six-digit code
+each valid mobile number is its own account, the generated four-digit code
 prefills the verification screen and still requires explicit confirmation,
 and the administrator signs in with an operator-configured username/password.
 These shortcuts never run in Production, over public hosts, against a real

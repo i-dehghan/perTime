@@ -27,6 +27,7 @@ public sealed class Business
     public Guid Id { get; set; }
     public Guid OwnerAccountId { get; set; }
     public int BookingCapacity { get; set; } = 1;
+    public int BookingSlotMinutes { get; set; } = BookingAvailability.DefaultSlotMinutes;
     public Guid? CreationRequestId { get; set; }
     public string ContactFirstName { get; set; } = "";
     public string ContactLastName { get; set; } = "";

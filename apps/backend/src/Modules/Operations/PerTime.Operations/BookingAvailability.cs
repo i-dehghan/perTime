@@ -6,6 +6,30 @@ public sealed record AvailableBookingInterval(string Start, string End);
 
 public static class BookingAvailability
 {
+    public const int DefaultSlotMinutes = 60;
+    public static bool ValidDuration(int minutes) => minutes is >= 5 and <= 240;
+    public static bool IsSlot(TimeOnly opening, TimeOnly closing, TimeOnly start, TimeOnly end, int minutes) =>
+        ValidDuration(minutes) && start >= opening && end <= closing &&
+        (end - start).TotalMinutes == minutes && (start - opening).Ticks % TimeSpan.FromMinutes(minutes).Ticks == 0;
+
+    // Slots are anchored to the opening of each shift, never to the edge of a busy booking.
+    public static IReadOnlyList<AvailableBookingInterval> Slots(
+        IEnumerable<(TimeOnly Start, TimeOnly End)> working, IEnumerable<AvailableBookingInterval> free, int minutes)
+    {
+        if (!ValidDuration(minutes)) return [];
+        var ranges = free.ToArray();
+        var result = new List<AvailableBookingInterval>();
+        foreach (var (opening, closing) in working.OrderBy(i => i.Start))
+            for (var start = opening.ToTimeSpan(); start + TimeSpan.FromMinutes(minutes) <= closing.ToTimeSpan(); start += TimeSpan.FromMinutes(minutes))
+            {
+                var from = TimeOnly.FromTimeSpan(start).ToString("HH:mm", CultureInfo.InvariantCulture);
+                var until = TimeOnly.FromTimeSpan(start + TimeSpan.FromMinutes(minutes)).ToString("HH:mm", CultureInfo.InvariantCulture);
+                if (ranges.Any(r => string.CompareOrdinal(r.Start, from) <= 0 && string.CompareOrdinal(r.End, until) >= 0))
+                    result.Add(new(from, until));
+            }
+        return result;
+    }
+
     // Available ranges contain no customer details. Any overlap with an appointment of the
     // requesting account blocks the range, independently of the business' parallel capacity.
     // Retain individual working-interval boundaries, including adjacent shifts.

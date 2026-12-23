@@ -1,0 +1,5 @@
+# Booking slots
+
+Business owners set the duration (5–240 minutes; default 60 minutes) on their work schedule. The server persists the setting per business in PostgreSQL and in the local SQLite schedule. Existing bookings keep their original intervals and can be approved after a duration change. New bookings and rescheduling must match a whole slot anchored to the beginning of a working interval. No slot crosses a break or working interval boundary. Existing capacity, holiday, same-account clash, and tenant rules continue to apply.
+
+Customer booking-options includes slotMinutes (in schedule.slotMinutes for SQLite). booking-availability?date=YYYY-MM-DD&slots=true returns exact free start/end pairs; the legacy free-range response without slots=true remains available. The UI presents the start time as a selectable button, displays duration, and submits the server-provided pair; it never exposes manually editable start/end fields. Capacity watch requests use the same configured grid. Providers can explicitly adjust the duration in the work schedule form.

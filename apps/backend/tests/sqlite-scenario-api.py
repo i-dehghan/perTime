@@ -47,7 +47,11 @@ for i,(provider,bid,end,service_name) in enumerate(zip(providers,ids,['19:00','2
     assert provider.call(path+'/profile')['hasPhoto']
     photo=provider.call(f'/workspace/provider/businesses/{bid}/photo',raw=True)
     assert photo.startswith(b'\xff\xd8\xff') and customer.call(f'/workspace/customer/businesses/{bid}/photo',raw=True)==photo
+    schedule=provider.call(path+'/work-schedule')
+    provider.call(path+'/work-schedule',{**schedule,'slotMinutes':4},400)
+    provider.call(path+'/work-schedule',{**schedule,'slotMinutes':30},204)
     options=customer.call(f'/workspace/customer/businesses/{bid}/booking-options')
+    assert options['schedule']['slotMinutes']==30
     assert all(d['enabled'] and d['start']=='10:00' and d['end']==end and not d['second'] for d in options['schedule']['days'])
     assert len(options['services'])==[5,7][i]
     service=next(s for s in options['services'] if s['name']==service_name)
@@ -57,6 +61,11 @@ for i,(provider,bid,end,service_name) in enumerate(zip(providers,ids,['19:00','2
     availability=f'/workspace/customer/businesses/{bid}/booking-availability?date={date.isoformat()}'
     expected=[{'start':'10:00','end':end}] if i==0 else [{'start':'10:00','end':'11:00'},{'start':'11:30','end':end}]
     assert customer.call(availability)==expected
+    slots=customer.call(availability+'&slots=true')
+    assert {'start':'10:00','end':'10:30'} in slots
+    assert all((datetime.datetime.strptime(r['end'],'%H:%M')-datetime.datetime.strptime(r['start'],'%H:%M')).seconds==1800 for r in slots)
+    customer.call('/workspace/customer/bookings',{**booking,'start':'10:10','end':'10:40'},409)
+    customer.call('/workspace/customer/bookings',{**booking,'start':'10:00','end':'11:00'},409)
     provider.call(availability,status=403)
     if i==1:
         customer.call(availability+'&exclude='+str(barber_booking_id),status=404)
@@ -72,7 +81,9 @@ for i,(provider,bid,end,service_name) in enumerate(zip(providers,ids,['19:00','2
     assert not any(r['start']<=booking['start'] and r['end']>=booking['end'] for r in remaining)
     assert customer.call(availability+'&exclude='+str(created['id']))==expected
 
+    provider.call(path+'/work-schedule',{**schedule,'slotMinutes':45},204)
     provider.call(path+'/bookings/'+str(created['id'])+'/status',{'status':'accepted'},204)
+    provider.call(path+'/work-schedule',{**schedule,'slotMinutes':30},204)
     providers[1-i].call(path+'/bookings',status=404)
     if i==1:
         fields=[f for f in provider.call('/workspace/fields') if f['categoryId']==service['categoryId']]

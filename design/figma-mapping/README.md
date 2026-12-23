@@ -9,7 +9,7 @@ The UI canvas contains 63 full-height frames across Provider and end user, inclu
 The owner added `Provider.pdf` and `end user.pdf` in commit `c9a612e`.
 See [Stage 48L PDF alignment](STEP-48L-PDF-ACCEPTANCE.md) for the actual
 connected screens and explicit differences. The following preview inventory
-is historical; it does not describe the current six-digit OTP, connected
+is historical; it does not describe the current four-digit OTP, connected
 backend, approved Vazirmatn or direct product routes.
 
 ## Angular preview routes

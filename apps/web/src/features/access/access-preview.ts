@@ -9,7 +9,7 @@ type Role = AccountRole;
 type Screen = 'login' | 'code';
 
 const assets = '/figma/';
-const codeLength = 6;
+const codeLength = 4;
 const resendDelaySeconds = 60;
 const minutesFormat = new Intl.NumberFormat('fa-IR');
 const secondsFormat = new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 });

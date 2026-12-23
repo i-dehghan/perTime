@@ -68,12 +68,12 @@ with sync_playwright() as pw:
         assert response.ok
         assert "no-store" in response.headers.get("cache-control","")
         payload=response.json()
-        assert re.fullmatch(r"[0-9]{6}",payload["testCode"])
+        assert re.fullmatch(r"[0-9]{4}",payload["testCode"])
         expect(page).to_have_url(args.base+f"/#/{role}/code")
-        code=page.get_by_role("textbox",name="کد شش رقمی ورود")
+        code=page.get_by_role("textbox",name="کد چهار رقمی ورود")
         assert code.input_value()==payload["testCode"], "Server-generated code not autofilled"
         # A separate wrong code attempt must not establish a session.
-        code.fill("000000" if payload["testCode"]!="000000" else "111111")
+        code.fill("0000" if payload["testCode"]!="0000" else "1111")
         page.get_by_role("button",name="تأیید",exact=True).click()
         expect(page.get_by_role("alert")).to_contain_text("کد نامعتبر")
         assert read(api+"/me",headers=role_headers).status==401
@@ -270,5 +270,5 @@ with sync_playwright() as pw:
         page.goto(args.base+"/#/admin/users")
         expect(page).to_have_url(args.base+"/#/admin/login")
     assert not errors,errors
-    print("Isolated browser sign-in: no splash, real automatic 6-digit challenge, wrong-code and replay denial, scoped seeded customer/provider and distinct new account, admin password sign-in passed.")
+    print("Isolated browser sign-in: no splash, real automatic 4-digit challenge, wrong-code and replay denial, scoped seeded customer/provider and distinct new account, admin password sign-in passed.")
     browser.close()

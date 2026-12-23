@@ -5,13 +5,14 @@ using PerTime.Operations;
 namespace PerTime.Operations.Postgres;
 
 public sealed record ScheduleDay(bool Enabled,string Start,string End,bool Second,string Start2,string End2);
-public sealed record WorkSchedule(ScheduleDay[] Days,DateOnly[] Holidays);
+public sealed record WorkSchedule(ScheduleDay[] Days,DateOnly[] Holidays,int? SlotMinutes=null);
 
 public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
 {
     public async Task<WorkSchedule?> ReadAsync(Guid owner,Guid business,CancellationToken ct)
     {
-        if(!await tenant.OwnedBusinesses(owner).AnyAsync(b=>b.Id==business,ct))return null;
+        var site=await tenant.OwnedBusinesses(owner).SingleOrDefaultAsync(b=>b.Id==business,ct);
+        if(site is null)return null;
         var intervals=await db.WorkIntervals.AsNoTracking().Where(i=>i.BusinessId==business&&i.IsActive).ToListAsync(ct);
         var holidays=await db.Holidays.AsNoTracking().Where(h=>h.BusinessId==business&&h.IsActive).Select(h=>h.Date).Order().ToArrayAsync(ct);
         var days=Enumerable.Range(0,7).Select(day=>{
@@ -19,7 +20,7 @@ public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,T
             var second=intervals.SingleOrDefault(i=>i.Weekday==day&&i.Ordinal==2);
             return new ScheduleDay(first!=null,Format(first?.Start,"09:00"),Format(first?.End,"13:00"),second!=null,Format(second?.Start,"15:00"),Format(second?.End,"18:00"));
         }).ToArray();
-        return new(days,holidays);
+        return new(days,holidays,site.BookingSlotMinutes);
     }
 
     private static string Format(TimeOnly? time,string fallback)=>time?.ToString("HH:mm",CultureInfo.InvariantCulture)??fallback;
@@ -45,7 +46,7 @@ public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,T
 
     public async Task<BookingOutcome> SaveAsync(Guid owner,Guid business,WorkSchedule schedule,CancellationToken ct)
     {
-        if(!Normalize(schedule,out var proposed))return BookingOutcome.Invalid;
+        if(!Normalize(schedule,out var proposed)||schedule.SlotMinutes is int minutes&&!BookingAvailability.ValidDuration(minutes))return BookingOutcome.Invalid;
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         // Same lock as booking creation and capacity changes: never change availability
         // underneath a concurrent reservation or strand an existing future active booking.
@@ -69,6 +70,7 @@ public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,T
         var oldHolidays=await db.Holidays.Where(h=>h.BusinessId==business).ToListAsync(ct);
         foreach(var h in oldHolidays)h.IsActive=schedule.Holidays.Contains(h.Date);
         foreach(var day in schedule.Holidays.Where(d=>!oldHolidays.Any(h=>h.Date==d)))db.Holidays.Add(new Holiday{BusinessId=business,Date=day,IsActive=true});
+        if(schedule.SlotMinutes is int configured)await db.Businesses.Where(b=>b.Id==business).ExecuteUpdateAsync(set=>set.SetProperty(b=>b.BookingSlotMinutes,configured),ct);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return BookingOutcome.Saved;
     }
 }

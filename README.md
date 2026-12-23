@@ -24,7 +24,7 @@ dotnet run --project apps/backend/src/Hosts/PerTime.Api
 
 Visual Studio's default `PerTime.Api` profile does the same. In Development it
 automatically creates/reuses an isolated SQLite file, populates synthetic
-businesses and accounts once, and enables local-only 6-digit OTP autofill
+businesses and accounts once, and enables local-only 4-digit OTP autofill
 and password admin sign-in. Account IDs are unique by mobile; customer
 history and bookings use the scoped granted relationships, and providers
 only access their own businesses. The default HTTPS API origin is
@@ -133,7 +133,7 @@ not the external carrier cost or profit. No financial values are invented in SQL
 The current customer/provider mobile styling references the owner-supplied
 `Provider.pdf` and `end user.pdf` Figma canvas exports; see
 [the visual alignment inventory](design/figma-mapping/STEP-48L-PDF-ACCEPTANCE.md).
-The product keeps real data and the approved six-digit verification flow
+The product keeps real data and the approved four-digit verification flow
 instead of reproducing reference-only sample content.
 
 To run Angular separately for live development, leave the backend running and

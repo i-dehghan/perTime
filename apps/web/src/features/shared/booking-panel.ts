@@ -6,13 +6,13 @@ import { RouterLink } from '@angular/router';
 import { OperationsApi, OperationBusiness, OperationBooking } from '../live/operations-api';
 import { WorkspaceApi,NamedRow,ServiceRow } from '../live/workspace-api';
 import { JalaliPicker } from '../design-preview/jalali-picker';
-import { startTimes,endTimes,suggestedEnd,validTimeRange,persianTime,tehranClock,minuteTime,timeMinutes,type TimeRange } from './persian-time-model';
+import { persianTime,persianDigits,tehranClock,minuteTime,timeMinutes,type TimeRange } from './persian-time-model';
 import { parseDay,jalaliFormat,isoDay } from '../design-preview/jalali-date';
 type BookingId=number|string;
 interface Booking {id:BookingId;businessId:BookingId;businessName:string;serviceId:BookingId;service:string;date:string;start:string;end:string;status:string;customerName:string}
 interface CapacityWatch {id:string;businessServiceId:string;serviceName:string;date:string;start:string;end:string;isActive:boolean;fulfilledUtc:string|null}
 interface WorkDay {enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}
-interface Options {isMuted?:boolean;services:{id:BookingId;name:string}[];schedule:{days:WorkDay[];holidays:string[]}}
+interface Options {isMuted?:boolean;services:{id:BookingId;name:string}[];schedule:{days:WorkDay[];holidays:string[];slotMinutes:number}}
 @Component({selector:'pertime-booking-panel',imports:[ReactiveFormsModule,JalaliPicker,RouterLink],templateUrl:'./booking-panel.html',styles:[`:host{display:block}.booking-panel{display:grid;gap:1rem;padding:4px 0}.booking-panel h2,.booking-panel h3{margin:0}.booking-panel article,.booking-panel form{display:grid;gap:.85rem;border:1px solid #d5e0e0;border-radius:16px;padding:1rem;background:#fff}.booking-panel article{gap:.65rem}.booking-panel button,.booking-panel input,.booking-panel select{font:inherit;border:1px solid #b6cecc;border-radius:10px;padding:.65rem;color:inherit;background:#fff;min-height:44px;min-width:0;box-sizing:border-box}.booking-panel button:disabled{opacity:.5}.booking-panel button[type=submit]{background:#1bc5bd;color:#16263b;border-color:#1bc5bd;font-weight:700}.booking-panel label{display:grid;gap:.4rem;font-weight:500;min-width:0}.booking-panel select{width:100%}.time-row{display:flex;flex-wrap:wrap;gap:.65rem}.time-row>*{flex:1;min-width:0}.filters{display:flex;flex-wrap:wrap;gap:6px}.filters button[aria-pressed=true]{background:#1c263e;color:#fff}.booking-panel p{margin:0;line-height:1.75}.booking-panel p[role=alert]{color:#b43e30}.booking-panel .hint{font-size:.875rem;background:#f0f8f7;border-radius:10px;padding:.6rem .8rem;color:#3d5d63}.booking-panel .status-caption{font-size:.9rem;color:#556879}.booking-panel .watch-switch{justify-self:start}.booking-panel .schedule-caption{font-size:.9rem;color:#556879}
 .booking-panel{color:#27262c;gap:12px}
 .booking-panel h2{font-size:16px}.booking-panel h3{font-size:15px}
@@ -56,7 +56,9 @@ export class BookingPanel implements OnInit {
  readonly quickDates=[{offset:0,label:'امروز'},{offset:7,label:'۱ هفته بعد'},{offset:30,label:'۳۰ روز بعد'},{offset:45,label:'۴۵ روز بعد'},{offset:60,label:'۶۰ روز بعد'}];
  quickDate(offset:number){const d=parseDay(this.today)!;d.setDate(d.getDate()+offset);return isoDay(d);}
  selectQuickDate(offset:number){this.day.setValue(this.quickDate(offset));this.day.markAsDirty();}
- hourTiles(){const all=this.startChoices();return all.filter((time,index)=>index===0||time.endsWith(':00')||time===this.start.value);}
+ hourTiles(){return this.selectableRanges();}
+ durationLabel(){return persianDigits(String(this.options()?.schedule.slotMinutes??60))+' دقیقه';}
+ chooseSlot(slot:TimeRange){this.start.setValue(slot.start,{emitEvent:false});this.end.setValue(slot.end,{emitEvent:false});}
  private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);readonly local=signal(true);readonly capacity=new FormControl(1,{nonNullable:true});
  readonly businesses=signal<{id:BookingId;name:string;bookingCapacity?:number}[]>([]);readonly businessId=signal<BookingId|null>(null);
  readonly bookings=signal<Booking[]>([]);readonly watches=signal<CapacityWatch[]>([]);readonly options=signal<Options|null>(null);
@@ -71,7 +73,7 @@ export class BookingPanel implements OnInit {
  constructor(){
    this.day.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(()=>{this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});void this.refreshAvailability();});
    this.service.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(()=>this.defaultTimes());
-   this.start.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value=>this.end.setValue(suggestedEnd(this.selectableRanges(),value),{emitEvent:false}));
+
  }
  readonly statusLabels:Record<string,string>={pending:'در انتظار تأیید',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده'};
  readonly filters=['all','pending','accepted','rejected','cancelled'];
@@ -99,9 +101,9 @@ export class BookingPanel implements OnInit {
      (await this.operations.list<OperationBooking>('/'+this.role()+'/businesses/'+encodeURIComponent(String(b.id))+'/bookings')).map(v=>({id:v.id,businessId:b.id,businessName:b.name,serviceId:v.businessServiceId,service:v.serviceName,date:v.date,start:v.start.slice(0,5),end:v.end.slice(0,5),status:v.status,customerName:v.customerName??''}))))).flat());
    if(this.role()==='provider'){this.capacity.setValue(this.businesses().find(b=>b.id===id)?.bookingCapacity??1);return;}
    if(id===null){this.options.set(null);this.watches.set([]);return;}
-   const opt=await this.operations.get<{services:{id:string;name:string}[];workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[];isMuted:boolean}>('/customer/businesses/'+encodeURIComponent(String(id))+'/booking-options');
+   const opt=await this.operations.get<{services:{id:string;name:string}[];workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[];isMuted:boolean;slotMinutes:number}>('/customer/businesses/'+encodeURIComponent(String(id))+'/booking-options');
    const days=Array.from({length:7},(_,i)=>{const a=opt.workIntervals.filter(w=>w.weekday===i).sort((a,b)=>a.ordinal-b.ordinal);return {enabled:a.length>0,start:a[0]?.start.slice(0,5)??'',end:a[0]?.end.slice(0,5)??'',second:a.length>1,start2:a[1]?.start.slice(0,5)??'',end2:a[1]?.end.slice(0,5)??''};});
-   this.options.set({isMuted:opt.isMuted,services:opt.services,schedule:{days,holidays:opt.holidays}});
+   this.options.set({isMuted:opt.isMuted,services:opt.services,schedule:{days,holidays:opt.holidays,slotMinutes:opt.slotMinutes}});
    await this.refreshAvailability();
    this.watches.set(await this.operations.get<CapacityWatch[]>('/customer/businesses/'+encodeURIComponent(String(id))+'/capacity-watches'));
  }
@@ -111,28 +113,29 @@ export class BookingPanel implements OnInit {
    const d=opts.schedule.days[(date.getDay()+1)%7];if(!d?.enabled)return [];
    const now=tehranClock(new Date());if(this.day.value<now.date)return [];
    const min=this.day.value===now.date?now.minute+1:0;
-   return [{start:d.start,end:d.end},...(d.second?[{start:d.start2,end:d.end2}]:[])]
-     .filter(r=>timeMinutes(r.end)>Math.max(timeMinutes(r.start),min))
-     .map(r=>({start:minuteTime(Math.max(timeMinutes(r.start),min)),end:r.end}));
+   const slots:TimeRange[]=[], duration=opts.schedule.slotMinutes??60;
+   if(duration<5||duration>240)return [];
+   for(const r of [{start:d.start,end:d.end},...(d.second?[{start:d.start2,end:d.end2}]:[])]){
+      for(let m=timeMinutes(r.start);m>=0&&m+duration<=timeMinutes(r.end);m+=duration)
+         if(m>=min)slots.push({start:minuteTime(m),end:minuteTime(m+duration)});
+   }
+   return slots;
  }
  hoursLabel(){const date=parseDay(this.day.value),opts=this.options();if(!date||!opts)return 'ابتدا تاریخ انتخاب کنید.';if(opts.schedule.holidays.includes(this.day.value))return 'روز تعطیل است.';const d=opts.schedule.days[(date.getDay()+1)%7];return !d?.enabled?'روز غیرکاری':'ساعات کاری: '+persianTime(d.start)+' تا '+persianTime(d.end)+(d.second?'، '+persianTime(d.start2)+' تا '+persianTime(d.end2):'');}
  selectableRanges(){return this.watchMode()?this.scheduleRanges():this.availability();}
- startChoices(){return startTimes(this.selectableRanges(),this.start.value);}
- endChoices(){return endTimes(this.selectableRanges(),this.start.value,this.end.value);}
+ private selectedSlot(ranges:TimeRange[]){return ranges.some(r=>r.start===this.start.value&&r.end===this.end.value);}
  private defaultTimes(){
-   if(!this.service.value&&this.editing()===null)return;
    if(!this.watchMode()&&this.availabilityState()!=='ready')return;
-   const ranges=this.selectableRanges(),starts=startTimes(ranges,this.start.value);
-   const start=starts.includes(this.start.value)?this.start.value:(starts[0]??'');
-   const end=validTimeRange(ranges,start,this.end.value)&&start===this.start.value?this.end.value:suggestedEnd(ranges,start);
-   this.start.setValue(start,{emitEvent:false});this.end.setValue(end,{emitEvent:false});
+   if(!this.selectedSlot(this.selectableRanges())){
+      this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});
+   }
  }
  async refreshAvailability(){
    const request=++this.availabilityRequest,id=this.businessId(),date=this.day.value,edit=this.editing();
    this.availability.set([]);this.availabilityState.set('idle');
    if(this.role()!=='customer'||id===null||!parseDay(date)||!this.options())return;
    this.availabilityState.set('loading');
-   const query=new URLSearchParams({date});if(edit!==null)query.set('exclude',String(edit));
+   const query=new URLSearchParams({date,slots:"true"});if(edit!==null)query.set('exclude',String(edit));
    const path='/customer/businesses/'+encodeURIComponent(String(id))+'/booking-availability?'+query.toString();
    try{
      const rows=await (this.local()?this.api:this.operations).get<TimeRange[]>(path);
@@ -145,8 +148,8 @@ export class BookingPanel implements OnInit {
    }
  }
  toggleWatchMode(){this.watchMode.update(v=>!v);this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});this.defaultTimes();}
- canSubmit(){return !this.busy()&&!this.watchMode()&&this.availabilityState()==='ready'&&(this.editing()!==null||!!this.service.value)&&!!this.day.value&&validTimeRange(this.availability(),this.start.value,this.end.value);}
- canWatch(){return this.watchMode()&&!this.busy()&&!this.options()?.isMuted&&!!this.day.value&&!!this.service.value&&validTimeRange(this.scheduleRanges(),this.start.value,this.end.value);}
+ canSubmit(){return !this.busy()&&!this.watchMode()&&this.availabilityState()==='ready'&&(this.editing()!==null||!!this.service.value)&&!!this.day.value&&this.selectedSlot(this.availability());}
+ canWatch(){return this.watchMode()&&!this.busy()&&!this.options()?.isMuted&&!!this.day.value&&!!this.service.value&&this.selectedSlot(this.scheduleRanges());}
  edit(b:Booking){if(!this.active(b)||this.busy())return;this.watchMode.set(false);this.editing.set(b.id);this.day.setValue(b.date,{emitEvent:false});this.start.setValue(b.start,{emitEvent:false});this.end.setValue(b.end,{emitEvent:false});this.service.setValue(String(b.serviceId),{emitEvent:false});void this.refreshAvailability();}
  reset(){++this.availabilityRequest;this.editing.set(null);this.watchMode.set(false);this.day.setValue('',{emitEvent:false});this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});this.service.setValue('',{emitEvent:false});this.confirming.set(null);this.availability.set([]);this.availabilityState.set('idle');}
  async submit(){const id=this.businessId(),edit=this.editing(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.local()?Number(this.service.value):this.service.value;if(id===null||!this.canSubmit())return;

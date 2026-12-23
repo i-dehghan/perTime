@@ -24,7 +24,7 @@ public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTempl
     public void Dispose()=>http.Dispose();
     public async Task SendAsync(IranianMobileNumber destination,string code,CancellationToken ct)
     {
-        if(string.IsNullOrWhiteSpace(otpTemplate)||code.Length!=6||!code.All(char.IsAsciiDigit))throw new SmsTransportException("Invalid OTP format.");
+        if(string.IsNullOrWhiteSpace(otpTemplate)||code.Length!=OtpChallenge.CodeLength||!code.All(char.IsAsciiDigit))throw new SmsTransportException("Invalid OTP format.");
         _=await PostAsync("verify/lookup.json/",new Dictionary<string,string>{
             ["receptor"]=National(destination),["token"]=code,["template"]=otpTemplate,["type"]="sms"
         },ct);

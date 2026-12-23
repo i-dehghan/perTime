@@ -83,3 +83,22 @@ prove that no charge or delivery occurred.
   Never reuse credentials across unrelated databases or restore a stale
   database to an active sender. No real query, send, credit or charge
   is part of development verification.
+
+
+### Login OTP (four digits)
+
+The login adapter sends one HTTPS VerifyLookup request with the Iranian
+national recipient, ASCII four-digit token (leading zeros preserved),
+approved template name and `type=sms` as form fields, matching the
+[official Kavenegar VerifyLookup example](https://github.com/kavenegar/kavenegar-examples-python/blob/master/verify_lookup.py).
+OTP does not require the reminder sender line. Configure the approved
+four-digit-capable OTP template in the Kavenegar account before enabling.
+Use the protected PostgreSQL connection configuration, a rotated
+`Kavenegar__ApiKey`, an independent random Base64 `Identity__OtpKey`
+(at least 32 bytes), `Kavenegar__OtpTemplate`, and only on an authorized
+deployment set `Kavenegar__OtpEnabled=true`. These settings are excluded
+from test and local SQLite acceptance profiles. Do not copy secret values
+into source or logs. Keep destination attempt ceilings, resend cooldown,
+source limits and the five-minute lifetime; shorter OTPs have less entropy.
+Provider transport acceptance does not prove handset delivery. Live
+provider configuration and authorized paid delivery testing remain release gates.

@@ -54,15 +54,15 @@
         <h1>تأیید کد ورود</h1>
         <p>
           @if (visiblePhone) {
-            کد ۶ رقمی مربوط به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
+            کد ۴ رقمی مربوط به شماره <bdi>{{ visiblePhone }}</bdi> را وارد کنید.
           } @else {
-            کد ۶ رقمی را وارد کنید.
+            کد ۴ رقمی را وارد کنید.
           }
         </p>
       </header>
       <div class="code-field" dir="ltr">
         <input type="text" inputmode="numeric" autocomplete="one-time-code"
-          aria-label="کد شش رقمی ورود" [maxLength]="codeLength" [value]="code()"
+          aria-label="کد چهار رقمی ورود" [maxLength]="codeLength" [value]="code()"
           (input)="onCodeInput($event)">
         <span class="code-cells" aria-hidden="true">
           @for (digit of enteredDigits(); track $index) {

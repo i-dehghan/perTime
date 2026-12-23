@@ -133,6 +133,14 @@ if((await recurring.ForCustomer(customer.Id,b1.Id,0,50,default)).Count!=0) throw
 if(await worker.GenerateAsync(default)!=0)throw new Exception("Revoked reminder generated.");
 if(!await db.Visits.AnyAsync(v=>v.Id==visit.Id)) throw new Exception("Revocation deleted historical visit.");
 Console.WriteLine("Tenant scope, pending and mismatched identity isolation, revocation, history retention passed.");
+// Arbitrary configured duration, non-hour openings, breaks, partial capacity and past time.
+var slotWindows=new (TimeOnly Start,TimeOnly End)[]{(new(9,10),new(11,10)),(new(12,0),new(14,0))};
+var slotFree=BookingAvailability.FreeIntervals(slotWindows,[(new TimeOnly(9,55),new TimeOnly(10,5))],[],1,9*60+20);
+var configuredSlots=BookingAvailability.Slots(slotWindows,slotFree,45);
+if(!configuredSlots.SequenceEqual(new[]{new AvailableBookingInterval("12:00","12:45"),new AvailableBookingInterval("12:45","13:30")})||
+   !BookingAvailability.IsSlot(new(9,10),new(11,10),new(9,55),new(10,40),45)||
+   BookingAvailability.IsSlot(new(9,10),new(11,10),new(10,5),new(10,50),45))
+    throw new Exception("Configured slots must align to each shift; past/occupied/partial slots are unavailable.");
 // Real booking engine capacity and global-account concurrency on separate DB contexts.
 var bookingDate=date.AddDays(60);var bookingWeekday=((int)bookingDate.DayOfWeek+1)%7;
 var bookBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Booking fixture",CreatedUtc=now,CategoryId=cat.Id};
@@ -148,6 +156,13 @@ db.AddRange(bookBusiness,crossBusiness,bookingService,crossService,third,new Acc
     new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CustomerAccountId=third.Id,Mobile=third.Mobile,DisplayName=third.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
     new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=crossBusiness.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now});
 await db.SaveChangesAsync();
+var providerSchedule=new BusinessSchedule(db,scope,clock);
+var editableSchedule=await providerSchedule.ReadAsync(owner.Id,bookBusiness.Id,default)??throw new Exception("Owner schedule missing.");
+if(await providerSchedule.SaveAsync(owner.Id,bookBusiness.Id,editableSchedule with {SlotMinutes=30},default)!=BookingOutcome.Saved||
+   (await providerSchedule.ReadAsync(owner.Id,bookBusiness.Id,default))?.SlotMinutes!=30||
+   await providerSchedule.SaveAsync(owner.Id,bookBusiness.Id,editableSchedule with {SlotMinutes=4},default)!=BookingOutcome.Invalid||
+   await providerSchedule.SaveAsync(owner.Id,bookBusiness.Id,editableSchedule with {SlotMinutes=60},default)!=BookingOutcome.Saved)
+    throw new Exception("Incorrect owner-configured duration.");
 var bookedSlot=new BookingSlot(bookingDate,new(9,0),new(10,0));
 async Task<BookingResult> Compete(Guid accountId,Guid businessId,Guid serviceId,BookingSlot slot)
 {
@@ -157,6 +172,12 @@ async Task<BookingResult> Compete(Guid accountId,Guid businessId,Guid serviceId,
 var race=await Task.WhenAll(Compete(customer.Id,bookBusiness.Id,bookingService.Id,bookedSlot),Compete(registered.Id,bookBusiness.Id,bookingService.Id,bookedSlot));
 if(race.Count(r=>r.Outcome==BookingOutcome.Saved)!=1||race.Count(r=>r.Outcome==BookingOutcome.Conflict)!=1)throw new Exception("Capacity-one race failed.");
 var bookingEngine=new BookingEngine(db,scope,clock);
+if((await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(10,15),new(11,15)))).Outcome!=BookingOutcome.Conflict||
+   (await Compete(third.Id,bookBusiness.Id,bookingService.Id,new(bookingDate,new(10,0),new(10,30)))).Outcome!=BookingOutcome.Conflict)
+    throw new Exception("Unaligned or wrong-duration booking accepted.");
+var exactSlots=await bookingEngine.AvailabilityAsync(third.Id,bookBusiness.Id,bookingDate,null,default,true);
+if(exactSlots is null||exactSlots.Any(r=>r.End=="12:00"&&r.Start!="11:00"))
+    throw new Exception("Availability did not offer exact slots.");
 if(await bookingEngine.SetCapacityAsync(owner.Id,bookBusiness.Id,2,default)!=BookingOutcome.Saved)throw new Exception("Capacity update failed.");
 var loser=race[0].Outcome==BookingOutcome.Saved?registered.Id:customer.Id;
 var second=await Compete(loser,bookBusiness.Id,bookingService.Id,bookedSlot);
@@ -186,8 +207,10 @@ if((await lifecycle.SetServiceActiveAsync(customer.Id,bookBusiness.Id,bookingSer
 if((await lifecycle.ServiceCatalogAsync(owner.Id,bookBusiness.Id,default))!.Single().IsActive||
    (await lifecycle.ServicesAsync(owner.Id,bookBusiness.Id,default))!.Count!=0)
     throw new Exception("Inactive service not retained distinctly from active offers.");
-if((await bookingEngine.ChangeAsync(owner.Id,true,bookBusiness.Id,second.BookingId!.Value,"accepted",null,default)).Outcome!=BookingOutcome.Saved)
-    throw new Exception("Owner approval failed.");
+if(await providerSchedule.SaveAsync(owner.Id,bookBusiness.Id,editableSchedule with {SlotMinutes=45},default)!=BookingOutcome.Saved||
+   (await bookingEngine.ChangeAsync(owner.Id,true,bookBusiness.Id,second.BookingId!.Value,"accepted",null,default)).Outcome!=BookingOutcome.Saved||
+   await providerSchedule.SaveAsync(owner.Id,bookBusiness.Id,editableSchedule with {SlotMinutes=60},default)!=BookingOutcome.Saved)
+    throw new Exception("Owner approval failed after changing duration; existing appointments must be honored.");
 if((await bookingEngine.ChangeAsync(loser,false,bookBusiness.Id,second.BookingId.Value,"rescheduled",new(bookingDate,new(11,0),new(12,0)),default)).Outcome!=BookingOutcome.Conflict||
    (await lifecycle.SetServiceActiveAsync(owner.Id,bookBusiness.Id,bookingService.Id,true,default)).Outcome!=BusinessOutcome.Saved)
     throw new Exception("Inactive service rescheduling or reactivation failed.");
@@ -490,6 +513,12 @@ if(await writes.SetReminderEnabledAsync(registered.Id,watchBusiness.Id,false,def
     (await alertService.ListAsync(registered.Id,watchBusiness.Id,default))?.Single().IsActive!=true||
     await writes.SetReminderEnabledAsync(registered.Id,watchBusiness.Id,true,default)!=DueWriteResult.Saved)
     throw new Exception("Mute should pause a capacity watch without deleting it; unmute resumes it.");
+var watchSchedule=await providerSchedule.ReadAsync(owner.Id,watchBusiness.Id,default)??throw new Exception("Watch schedule missing.");
+if(await providerSchedule.SaveAsync(owner.Id,watchBusiness.Id,watchSchedule with {SlotMinutes=45},default)!=BookingOutcome.Saved||
+    await alertService.GenerateAsync(default)!=0||
+    (await alertService.ListAsync(registered.Id,watchBusiness.Id,default))?.Single().IsActive!=true||
+    await providerSchedule.SaveAsync(owner.Id,watchBusiness.Id,watchSchedule with {SlotMinutes=60},default)!=BookingOutcome.Saved)
+    throw new Exception("A watch must not announce an interval that is no longer a bookable slot.");
 var alerts=await Task.WhenAll(Enumerable.Range(0,6).Select(async _=>{
     await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
     var scoped=new TenantScope(separate);return await new CapacityAlerts(separate,scoped,new BookingEngine(separate,scoped,clock),clock).GenerateAsync(default);

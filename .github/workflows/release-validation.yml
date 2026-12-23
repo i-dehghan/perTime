@@ -66,6 +66,13 @@ jobs:
           name: synthetic-release-browser-checks
           path: test-artifacts/*.png
           if-no-files-found: ignore
+      - name: Upload synthetic mobile design evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-mobile-design-checks
+          path: test-artifacts/figma-mobile/*.png
+          if-no-files-found: warn
       - name: Upload tested release candidate archive
         uses: actions/upload-artifact@v4
         with:

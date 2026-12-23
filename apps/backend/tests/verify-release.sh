@@ -39,6 +39,10 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" PERTIME_AUTH_SANDBOX_TEST_CO
   node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
   TZ=Asia/Tehran node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
 )
+# Retain the actual mobile browser captures alongside the other synthetic evidence.
+out="$(realpath -m "${PERTIME_TEST_ARTIFACTS:-/tmp/pertime-release-$tag}")"
+mkdir -p "$out"
+export PERTIME_TEST_ARTIFACTS="$out"
 # The owner temporarily selected SQLite for the default developer launch.
 bash infrastructure/check-sqlite-acceptance.sh "$repo/apps/backend/src/Hosts/PerTime.Api/bin/Debug/net10.0/PerTime.Api.dll" "$repo/apps/web/dist/admin/browser"
 # Verify the debug launcher's automatic fresh isolated startup before packaging.
@@ -100,8 +104,6 @@ test "$(curl -ks -o /dev/null -w '%{http_code}' "$url/openapi/v1.json")" = 404
 test "$(curl -ks -o /dev/null -w '%{http_code}' "$url/swagger/index.html")" = 404
 curl -ksf "$url/" | grep -q 'pertime-admin'
 curl -ksf "$url/ngsw.json" >/dev/null
-out="${PERTIME_TEST_ARTIFACTS:-/tmp/pertime-release-$tag}"
-mkdir -p "$out"
 python3 apps/backend/tests/dashboard-design-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out"
 PERTIME_TEST_TOKEN="$PERTIME_TEST_ADMIN_TOKEN" python3 apps/backend/tests/admin-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url" --output "$out" --catalog
 python3 apps/backend/tests/visits-postgres-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"

@@ -31,7 +31,7 @@ with sync_playwright() as pw:
         expect(page.get_by_role('textbox',name='شماره موبایل')).to_be_visible()
         page.get_by_role('textbox',name='شماره موبایل').fill(phone)
         page.get_by_role('button',name='دریافت کد ورود').click()
-        expect(page.get_by_role('textbox',name='کد شش رقمی ورود')).to_have_value(re.compile(r'[0-9]{6}'))
+        expect(page.get_by_role('textbox',name='کد چهار رقمی ورود')).to_have_value(re.compile(r'[0-9]{4}'))
         page.get_by_role('button',name='تأیید',exact=True).click()
         expect(page).to_have_url(args.base+'/#/'+role+'/home')
     def snap(name, width):
@@ -90,9 +90,11 @@ with sync_playwright() as pw:
                 # displayed tiles must come from the authoritative availability.
                 tiles=page.locator('.hour-tiles button')
                 expect(tiles.first).to_be_visible()
+                expect(page.get_by_role('button',name='ارسال درخواست')).to_be_disabled()
                 tiles.first.click()
-                expect(page.get_by_label('ساعت شروع',exact=True)).not_to_have_value('')
-                expect(page.get_by_label('ساعت پایان',exact=True)).not_to_have_value('')
+                expect(tiles.first).to_have_attribute('aria-pressed','true')
+                expect(page.get_by_label('ساعت شروع',exact=True)).to_have_count(0)
+                expect(page.get_by_label('ساعت پایان',exact=True)).to_have_count(0)
                 expect(page.get_by_role('button',name='ارسال درخواست')).to_be_enabled()
                 snap('customer-booking',width)
                 goto('customer/appointments')

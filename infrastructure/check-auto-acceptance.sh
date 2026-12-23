@@ -52,7 +52,7 @@ mode=$(curl -ksf "$url/api/v1/identity/access-mode")
 printf '%s' "$mode" | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"testAuthentication":True,"adminPasswordEnabled":True,"independentSessions":True}, "Unexpected automatic access capabilities"'
 # Use the actual protected challenge without displaying its synthetic OTP.
 challenge=$(curl -ksf -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d '{"mobile":"09000001001"}' "$url/api/v1/identity/otp/request")
-request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["testCode"])==6; print(json.dumps({"mobile":"09000001001","role":"customer","challengeId":c["challengeId"],"code":c["testCode"]}))')
+request=$(printf '%s' "$challenge" | python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["testCode"])==4; print(json.dumps({"mobile":"09000001001","role":"customer","challengeId":c["challengeId"],"code":c["testCode"]}))')
 printf '%s' "$request" | curl -ksf -c "$scratch/cookies" -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d @- "$url/api/v1/identity/otp/verify" >/dev/null
 curl -ksf -b "$scratch/cookies" "$url/api/v1/operations/customer/businesses" | python3 -c 'import json,sys; assert len(json.load(sys.stdin))==6'
 test "$(curl -ks -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-PerTime-Identity: 1' -d '{"username":"iman","password":"not-the-configured-password"}' "$url/api/v1/identity/admin/login")" = 401

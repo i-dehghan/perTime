@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         expect(picker.locator('.head strong')).not_to_have_text(month)
     expect(choice).to_be_visible()
     choice.click()
-    page.get_by_label('ساعت شروع').select_option('09:00');page.get_by_label('ساعت پایان').select_option('10:00')
+    page.locator('.hour-tiles button[data-start="09:00"][data-end="10:00"]').click()
     page.get_by_role('button',name='ارسال درخواست').click()
     expect(page.get_by_text('درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.')).to_be_visible()
     expect(page.locator('article').filter(has_text='در انتظار تأیید')).to_have_count(1)

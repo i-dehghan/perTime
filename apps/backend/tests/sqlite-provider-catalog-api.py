@@ -94,7 +94,7 @@ provider.call(sp+'/fields/'+str(select_management['id'])+'/active',{'isActive':T
 assert select_field['id'] in {f['id'] for f in provider.call(path+'/service-visit-fields')}
 # A booked label must not change; pending old booking remains approvable after explicit category change.
 work={'enabled':True,'start':'10:00','end':'19:00','second':False,'start2':'15:00','end2':'18:00'}
-provider.call(path+'/work-schedule',{'days':[work]*7,'holidays':[]},204)
+provider.call(path+'/work-schedule',{'days':[work]*7,'holidays':[],'slotMinutes':30},204)
 book={'businessId':bid,'serviceId':sid,'date':(datetime.date.today()+datetime.timedelta(days=2)).isoformat(),'start':'12:00','end':'12:30'}
 booking=customer.call('/workspace/customer/bookings',book)
 assert provider.call(sp,{'name':name+' ممنوع','intervalDays':60},409)['reason']=='booking_history'
