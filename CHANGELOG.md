@@ -429,3 +429,4 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Return authoritative whole appointment slots aligned to each working interval, using a business-owned duration of 5–240 minutes (default 60). Customer selects a single pressed-state start-time button; no manual start/end inputs for new bookings or rescheduling. Retain prior appointment intervals and approval eligibility.
 - Add a non-destructive PostgreSQL booking-duration column with default and constraint, and persist the duration in the existing local SQLite work-schedule JSON. Preserve prior consent, capacity, holiday and conflict checks.
 - Retain dedicated synthetic mobile captures in the hosted CI artifact for review. Actual Kavenegar credentials/template and authorized live sending remain separate release gates.
+- Stabilize the mobile screenshot regression by asserting the selected notifications route and text separately from its variable unread badge.

@@ -66,7 +66,11 @@ with sync_playwright() as pw:
             expect(page.get_by_role('button',name='خروج از حساب')).to_have_css('font-size','13px')
             snap(role+'-profile',width)
             goto(role+'/notifications')
-            expect(page.get_by_role('navigation',name='ناوبری اصلی').locator('a[aria-current=page]')).to_have_text('اعلان‌ها')
+            active=page.get_by_role('navigation',name='ناوبری اصلی').locator('a[aria-current=page]')
+            # Unread count is part of the link text; verify selected route and label independently.
+            expect(active).to_have_count(1)
+            expect(active).to_have_attribute('href',f'#/{role}/notifications')
+            expect(active).to_contain_text('اعلان‌ها')
             snap(role+'-notifications',width)
             if role=='customer':
                 goto('customer/businesses')
