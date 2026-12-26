@@ -19,10 +19,12 @@ with sync_playwright() as pw:
     def enter(role,mobile):
         page.goto(base+f'/#/{role}/login')
         page.get_by_role('textbox',name='شماره موبایل').fill(mobile)
-        page.get_by_role('button',name='دریافت کد ورود').click()
+        with page.expect_response(lambda r:r.url.endswith("/api/v1/identity/otp/request") and r.request.method=="POST") as otp_response:
+            page.get_by_role('button',name='دریافت کد ورود').click()
+        fixture_code=otp_response.value.json()["testCode"]
         code_input=page.get_by_role('textbox',name='کد چهار رقمی ورود')
         expect(code_input).to_be_visible()
-        page.wait_for_function(r'(field)=>/^\d{4}$/.test(field.value)',arg=code_input.element_handle())
+        expect(code_input).to_have_value('');code_input.fill(fixture_code)
         page.get_by_role('button',name='تأیید',exact=True).click()
         expect(page).to_have_url(base+f'/#/{role}/home')
     enter('customer','09000001001')

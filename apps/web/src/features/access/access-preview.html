@@ -37,7 +37,7 @@
           <div class="field"><input type="text" autocomplete="name" maxlength="120" placeholder="نام و نام خانوادگی" aria-label="نام و نام خانوادگی" [formControl]="displayName"></div>
           <p>{{role==='customer'?'با تأیید شماره موبایل، حساب مشتری ایجاد می‌شود؛ ارتباط با کسب‌وکارها جداگانه تأیید خواهد شد.':'با تأیید شماره موبایل، حساب خدمات‌دهنده ایجاد می‌شود و می‌توانید کسب‌وکار خود را ثبت کنید.'}}</p>
         }
-        @if (mode()?.testAuthentication) { <p>کد ورود در این محیط به صورت خودکار در صفحه بعد وارد می‌شود.</p> }
+        @if (mode()?.testAuthentication) { <p>کد چهار رقمی را به صورت دستی وارد کنید.</p> }
         <button class="primary" type="submit" [disabled]="phone.invalid || busy() || (registration() && !displayName.value.trim())">دریافت کد ورود</button>
         @if (role !== 'admin' && !mode()?.testAuthentication) {
           <button type="button" class="resend" [disabled]="busy()" (click)="toggleRegistration()">{{registration() ? 'قبلاً حساب دارم' : (role==='customer'?'ایجاد حساب مشتری':'ایجاد حساب خدمات‌دهنده')}}</button>
@@ -61,7 +61,7 @@
         </p>
       </header>
       <div class="code-field" dir="ltr">
-        <input type="text" inputmode="numeric" autocomplete="one-time-code"
+        <input type="text" inputmode="numeric" autocomplete="off"
           aria-label="کد چهار رقمی ورود" [maxLength]="codeLength" [value]="code()"
           (input)="onCodeInput($event)">
         <span class="code-cells" aria-hidden="true">

@@ -23,6 +23,8 @@ internal static class LocalAcceptanceBootstrap
             throw new InvalidOperationException("Automatic local acceptance is restricted to Development.");
         // Optional machine-local file, excluded from Git. Normal launch needs no shell variables.
         builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
+        if (!builder.Configuration.GetValue<bool>("LocalAcceptance:TestOtpEnabled"))
+            throw new InvalidOperationException("For real PostgreSQL OTP use the regular configured PostgreSQL host; automatic acceptance is fixture-only.");
         if (ExternalFlags.Any(flag => builder.Configuration.GetValue<bool>(flag)))
             throw new InvalidOperationException("Local acceptance requires legacy workspace and all external SMS features disabled.");
         Console.WriteLine("Preparing the isolated local acceptance database (first start may take a moment).");

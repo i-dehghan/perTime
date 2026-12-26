@@ -46,7 +46,34 @@ using(var adapter=new KavenegarSms(fakeClient,"SyntheticKeyOnlyForTests","synthe
     try{await adapter.SendAsync(recipient!,"0123",default);throw new Exception("Unknown transport accepted.");}
     catch(SmsTransportException error){Check(fakeTransport.Calls==before+1&&!error.Message.Contains("SyntheticKeyOnlyForTests"),"No blind transport retry");}
 }
+var plainTransport = new KavenegarFakeHandler();
+using(var plainClient=new HttpClient(plainTransport))
+using(var plainAdapter=new KavenegarSms(plainClient,"SyntheticKeyOnlyForTests","",null,"send"))
+{
+    IranianMobileNumber.TryParse("09000000001",out var recipient);
+    await plainAdapter.SendAsync(recipient!,"0123",default);
+    Check(plainTransport.Calls==1&&plainTransport.ValidPlainOtp,"Standard OTP SMS protocol omits optional sender and retains leading zero");
+    plainTransport.Unknown=true;
+    try{await plainAdapter.SendAsync(recipient!,"0123",default);throw new Exception("Unknown SMS outcome accepted.");}
+    catch(SmsTransportException){Check(plainTransport.Calls==2,"No resend or verify fallback after unknown SMS outcome");}
+}
+#if LOCAL_ACCEPTANCE_TEST
+// A failed, timed-out, or cancelled local delivery invalidates only its matching
+// challenge; the original shared-mobile cooldown remains in force.
+var localOtp=new WorkspaceIdentity.Challenges(true);
+var failedIssue=localOtp.Issue("+989000009090","customer")!.Value;
+localOtp.Invalidate("+989000009090","customer",Guid.NewGuid());
+Check(localOtp.Issue("+989000009090","provider") is null,"Live SQLite cooldown cannot be bypassed via another role");
+localOtp.Invalidate("+989000009090","customer",failedIssue.Id);
+Check(!localOtp.Consume("+989000009090","customer",failedIssue.Id,failedIssue.Code),"Failed delivery invalidates exact local challenge");
+Check(localOtp.Issue("+989000009090","customer") is null,"Failed local delivery retains cooldown");
+var localFixture=new WorkspaceIdentity.Challenges(false);
+var fixtureIssue=localFixture.Issue("+989000009091","customer")!.Value;
+localFixture.Invalidate("+989000009091","customer",Guid.NewGuid());
+Check(localFixture.Consume("+989000009091","customer",fixtureIssue.Id,fixtureIssue.Code),"Wrong challenge invalidation cannot cancel another fixture");
+#endif
 Console.WriteLine("Kavenegar request/acknowledgement and local-ID status fake transport checks passed; no real messages or live lookup.");
+if(args is ["--otp-only"])return;
 using(var workerMetrics=new ReminderWorkerMetrics())
 using(var listener=new System.Diagnostics.Metrics.MeterListener())
 {
@@ -778,7 +805,7 @@ try
         Check(rejected.StatusCode==HttpStatusCode.Unauthorized,"Repeated incorrect admin credentials rejected");
     }
     Check(limited==HttpStatusCode.TooManyRequests,"Repeated password guesses are source rate limited");
-    Console.WriteLine("Isolated local sandbox authentication: actual OTP autofill, unique verified accounts, admin password session, role/security guards and no live shortcut passed.");
+    Console.WriteLine("Isolated local sandbox authentication: actual fixture OTP without live shortcut, unique verified accounts, admin password session, role/security guards and no live shortcut passed.");
 }
 finally { await sandboxApp.StopAsync(); }
 
@@ -864,6 +891,7 @@ internal sealed class KavenegarFakeHandler:HttpMessageHandler
 {
     public int Calls {get;private set;}
     public bool ValidOtp {get;private set;}
+    public bool ValidPlainOtp {get;private set;}
     public bool ValidReminder {get;private set;}
     public bool ValidLookup {get;private set;}
     public string? StatusBody {get;set;}
@@ -878,6 +906,7 @@ internal sealed class KavenegarFakeHandler:HttpMessageHandler
         if(request.Method==HttpMethod.Post&&request.RequestUri.Host=="api.kavenegar.com"&&request.RequestUri.Scheme=="https")
         {
             if(path.EndsWith("/verify/lookup.json/"))ValidOtp=form.Contains("receptor=09000000001")&&form.Contains("token=0123")&&form.Contains("template=synthetic-template");
+            if(path.EndsWith("/sms/send.json/"))ValidPlainOtp=form.Contains("receptor=09000000001")&&System.Net.WebUtility.UrlDecode(form).Contains("message=کد ورود پرتایم: 0123")&&!form.Contains("sender=")&&!form.Contains("localid=");
             if(path.EndsWith("/sms/send.json/"))ValidReminder=form.Contains("receptor=09000000001")&&form.Contains("sender=100000")&&form.Contains("localid=42")&&form.Contains("message=Synthetic+reminder");
         }
         if(path.EndsWith("/sms/statuslocalmessageid.json"))

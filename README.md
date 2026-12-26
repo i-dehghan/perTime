@@ -24,14 +24,12 @@ dotnet run --project apps/backend/src/Hosts/PerTime.Api
 
 Visual Studio's default `PerTime.Api` profile does the same. In Development it
 automatically creates/reuses an isolated SQLite file, populates synthetic
-businesses and accounts once, and enables local-only 4-digit OTP autofill
-and password admin sign-in. Account IDs are unique by mobile; customer
+businesses and accounts once, and uses real four-digit SMS OTP when the operator-supplied private repository-root
+`.pertime-sms.local.json` is installed, and preserves password admin sign-in. Account IDs are unique by mobile; customer
 history and bookings use the scoped granted relationships, and providers
 only access their own businesses. The default HTTPS API origin is
 `https://localhost:8443`. No manual PowerShell variables or container needed.
-Temporary SQLite sign-in has no request throttle or resend delay; OTPs still
-expire after five minutes, are single-use, and have five verification attempts
-per challenge. The three panels each receive an independent Secure, HttpOnly
+Real SQLite SMS has a request throttle, a 60-second mobile cooldown shared across roles, five-minute expiry, single-use codes and a five-attempt limit. The Angular client never fills the code automatically. Missing provider configuration fails closed; only explicitly opted-in isolated fixtures return a test code to automated checks. The three panels each receive an independent Secure, HttpOnly
 24-hour cookie. Reopening the login page while signed in reopens that panel;
 signing out of one panel does not sign out the other two. Production
 PostgreSQL OTP rate limits remain unchanged. After upgrading from beta.15,
@@ -323,3 +321,20 @@ For the owner-requested self-contained PostgreSQL acceptance setup, see
 [the beta package instructions](docs/deployment/BETA_PACKAGE.md).
 Use only a dedicated loopback `pertime_sandbox_*` database. The regular
 production login remains OTP-based and no test credential is embedded.
+
+### Real local SMS authorization
+
+The private ignored repository-root `.pertime-sms.local.json` has an `otp`
+object containing `enabled`, `apiKey`, `mode` (default `send`), optional
+`template` and `sender`, and an independent 64+ character random
+`signingKey`. Do not commit the file or send it to CI. Restart the normal
+Development SQLite profile after the operator installs the file. The
+verification page starts empty; enter the actual text-message code yourself.
+An enabled provider with incorrect allowlisted source IP, credentials or sender
+fails closed, with no automatic retry/fallback. VerifyLookup is available only
+when explicitly configured with an approved template. Production PostgreSQL
+continues using explicit environment configuration (Kavenegar__OtpEnabled,
+Kavenegar__ApiKey, Kavenegar__OtpMode, Kavenegar__OtpTemplate for verify mode,
+optional Kavenegar__Sender, Identity__OtpKey as Base64). No repository file is
+read in Production. The legacy automatic Docker/PostgreSQL acceptance launcher
+is fixture-only and requires explicit LocalAcceptance__TestOtpEnabled=true.

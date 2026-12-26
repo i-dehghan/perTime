@@ -159,12 +159,8 @@ public static class AccountAuthentication
         // deliberately explicit; key and approved template are provided outside source control.
         if (otpEnabled)
         {
-            var apiKey=configuration["Kavenegar:ApiKey"];
-            var template=configuration["Kavenegar:OtpTemplate"];
-            if(string.IsNullOrWhiteSpace(apiKey)||apiKey.Length>256||!apiKey.All(char.IsAsciiLetterOrDigit)||string.IsNullOrWhiteSpace(template))
-                throw new InvalidOperationException("Kavenegar OTP requires secret key and approved template.");
-            // Singleton direct client: no HttpClientFactory URI logging, redirect forwarding or insecure TLS override.
-            services.AddSingleton<IOtpDelivery>(_=>new KavenegarSms(CreateSmsClient(),apiKey,template,configuration["Kavenegar:Sender"]));
+            LocalSmsSettings.Validate(configuration);
+            services.AddSingleton<IOtpDelivery>(_=>LocalSmsSettings.CreateDelivery(configuration));
         }
     }
 

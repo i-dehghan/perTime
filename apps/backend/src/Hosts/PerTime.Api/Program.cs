@@ -49,6 +49,7 @@ if (migrateIdentity)
     await database.Database.MigrateAsync();
     return;
 }
+LocalSmsSettings.Load(builder);
 SandboxAuthentication? localAcceptanceAuthentication=null;
 if(builder.Configuration.GetValue<bool>("LocalAcceptance:Enabled"))
 {

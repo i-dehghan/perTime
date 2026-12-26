@@ -34,3 +34,7 @@ replace ADR 0002 in Production.
   to the sign-in form rather than requiring clicking through a splash screen.
 
 Retire the acceptance switches and synthetic database from a live deployment.
+
+## Superseding decision (2026-12-26)
+
+Customer/provider OTP is entered manually. The default local SQLite profile requires real Kavenegar SMS configuration; test code disclosure is restricted to explicit isolated fixtures. The Angular client never retains or autofills a returned code.

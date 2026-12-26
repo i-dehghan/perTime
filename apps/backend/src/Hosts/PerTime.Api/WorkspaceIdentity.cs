@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using PerTime.Identity;
 
+#if LOCAL_ACCEPTANCE
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("PerTime.Authentication.Checks")]
+#endif
+
 internal static class WorkspaceIdentity
 {
     internal static string Owner(ClaimsPrincipal user)=>user.FindFirstValue(ClaimTypes.NameIdentifier)??"";
@@ -33,15 +37,15 @@ internal static class WorkspaceIdentity
         return present.Length==1?Scheme(present[0]):Scheme("invalid");
     }
     private sealed record MobileInput(string? Mobile,string? Role);
-    private sealed record VerifyInput(string? Mobile,Guid ChallengeId,string? Code,string? Role);
+    private sealed record VerifyInput(string? Mobile,Guid ChallengeId,string? Code,string? Role,string? DisplayName=null);
     private sealed record AdminInput(string? Username,string? Password);
     internal sealed record AccountRow(string Id,string Mobile,string DisplayName);
 
-    internal sealed class Challenges
+    internal sealed class Challenges(bool live,byte[]? signingKey=null)
     {
-        private sealed record Entry(OtpChallenge Challenge,int Failed,bool Consumed);
-        private readonly byte[] key=RandomNumberGenerator.GetBytes(32);
-        private readonly Dictionary<(string Mobile,string Role),Entry> entries=new();
+        private sealed record Entry(OtpChallenge Challenge,int Failed,bool Consumed,string Role);
+        private readonly byte[] key=signingKey?.ToArray()??RandomNumberGenerator.GetBytes(32);
+        private readonly Dictionary<string,Entry> entries=new();
         private readonly object gate=new();
         public (Guid Id,string Code)? Issue(string mobile,string role)
         {
@@ -49,20 +53,32 @@ internal static class WorkspaceIdentity
             {
                 var now=DateTimeOffset.UtcNow;
                 foreach(var expired in entries.Where(x=>x.Value.Challenge.ExpiresAt<=now).Select(x=>x.Key).ToArray()) entries.Remove(expired);
-                var destination=(mobile,role);
+                var destination=live?mobile:mobile+":"+role;
+                entries.TryGetValue(destination,out var prior);
+                if(live&&prior is not null&&(prior.Challenge.NextSendAt>now||(!prior.Consumed&&prior.Failed>=5)))return null;
                 if(!entries.ContainsKey(destination)&&entries.Count>=1000)return null;
                 var challenge=OtpChallenge.Issue(now,key,out var code);
-                entries[destination]=new(challenge,0,false);
+                entries[destination]=new(challenge,live&&prior is {Consumed:false}?prior.Failed:0,false,role);
                 return(challenge.Id,code);
+            }
+        }
+        public void Invalidate(string mobile,string role,Guid id)
+        {
+            lock(gate)
+            {
+                var destination=live?mobile:mobile+":"+role;
+                if(entries.TryGetValue(destination,out var entry)&&entry.Role==role&&entry.Challenge.Id==id)
+                    entries[destination]=entry with {Consumed=true};
             }
         }
         public bool Consume(string mobile,string role,Guid id,string? code)
         {
             lock(gate)
             {
-                if(!entries.TryGetValue((mobile,role),out var pending)||pending.Challenge.Id!=id||pending.Consumed||pending.Failed>=5||pending.Challenge.ExpiresAt<=DateTimeOffset.UtcNow)return false;
+                var destination=live?mobile:mobile+":"+role;
+                if(!entries.TryGetValue(destination,out var pending)||pending.Role!=role||pending.Challenge.Id!=id||pending.Consumed||pending.Failed>=5||pending.Challenge.ExpiresAt<=DateTimeOffset.UtcNow)return false;
                 var valid=pending.Challenge.TryConsume(code,DateTimeOffset.UtcNow,key);
-                entries[(mobile,role)]=pending with {Consumed=valid,Failed=valid?pending.Failed:pending.Failed+1};
+                entries[destination]=pending with {Consumed=valid,Failed=valid?pending.Failed:pending.Failed+1};
                 return valid;
             }
         }
@@ -85,20 +101,42 @@ internal static class WorkspaceIdentity
     public static void Map(WebApplication app)
     {
         var group=app.MapGroup("/api/v1/identity");
-        group.MapGet("/access-mode",()=>Results.Ok(new{testAuthentication=true,adminPasswordEnabled=true,independentSessions=true}));
-        group.MapPost("/otp/request",(MobileInput input,Challenges challenges)=>{
+        var live=app.Configuration.GetValue<bool>("Kavenegar:OtpEnabled");
+        var fixture=app.Configuration.GetValue<bool>("LocalAcceptance:TestOtpEnabled");
+        group.MapGet("/access-mode",()=>Results.Ok(new{testAuthentication=fixture,adminPasswordEnabled=true,independentSessions=true}));
+        var requestRoute=group.MapPost("/otp/request",async Task<IResult> (MobileInput input,Challenges challenges,HttpContext context,CancellationToken ct)=>{
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile)||input.Role is not ("customer" or "provider"))return Results.BadRequest();
+            if(!live&&!fixture)return Results.StatusCode(503);
             var issued=challenges.Issue(mobile.CanonicalValue,input.Role);
-            return issued is null?Results.StatusCode(503):Results.Ok(new{challengeId=issued.Value.Id,resendSeconds=0,expiresSeconds=300,testCode=issued.Value.Code});
+            if(issued is null)return Results.StatusCode(live?429:503);
+            if(fixture)return Results.Ok(new{challengeId=issued.Value.Id,resendSeconds=0,expiresSeconds=300,testCode=issued.Value.Code});
+            try{await context.RequestServices.GetRequiredService<IOtpDelivery>().SendAsync(mobile,issued.Value.Code,ct);}
+            catch(PerTime.Api.SmsTransportException){challenges.Invalidate(mobile.CanonicalValue,input.Role,issued.Value.Id);return Results.StatusCode(503);}
+            catch{challenges.Invalidate(mobile.CanonicalValue,input.Role,issued.Value.Id);throw;}
+            return Results.Ok(new{challengeId=issued.Value.Id,resendSeconds=60,expiresSeconds=300});
         });
-        group.MapPost("/otp/verify",async Task<IResult> (VerifyInput input,Challenges challenges,WorkspaceDb db,HttpContext context,CancellationToken ct)=>{
+        if(live)requestRoute.RequireRateLimiting("local-otp-request");
+        async Task<IResult> Verify(VerifyInput input,Challenges challenges,WorkspaceDb db,HttpContext context,CancellationToken ct)
+        {
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile)||input.Role is not ("customer" or "provider"))return Results.BadRequest();
+            if(!live&&!fixture)return Results.StatusCode(503);
+            var name=input.DisplayName?.Trim();
+            if(name is {Length:>120} || name?.Any(char.IsControl)==true)return Results.BadRequest();
             if(!challenges.Consume(mobile.CanonicalValue,input.Role,input.ChallengeId,input.Code))return Results.Unauthorized();
-            var account=await Account(db,mobile.CanonicalValue,"کاربر پرتایم",ct);
+            var account=await Account(db,mobile.CanonicalValue,string.IsNullOrWhiteSpace(name)?"کاربر پرتایم":name,ct);
             if(input.Role=="provider")
                 await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalVerifiedProviders(AccountId) VALUES({account.Id}) ON CONFLICT(AccountId) DO NOTHING",ct);
             return await SignIn(context,account,input.Role!);
-        });
+        }
+        var verifyRoute=group.MapPost("/otp/verify",Verify);
+        if(live)verifyRoute.RequireRateLimiting("local-otp-verify");
+        // SQLite retains the verified automatic account registration workflow.
+        foreach(var role in new[]{"customer","provider"})
+        {
+            var register=group.MapPost("/"+role+"/register",async Task<IResult> (VerifyInput input,Challenges challenges,WorkspaceDb db,HttpContext context,CancellationToken ct)=>
+                input.Role!=role?Results.BadRequest():await Verify(input,challenges,db,context,ct));
+            if(live)register.RequireRateLimiting("local-otp-verify");
+        }
         var verifier=PerTime.Api.SandboxAuthentication.CreateLocalAcceptanceAdministrator();
         group.MapPost("/admin/login",async Task<IResult> (AdminInput input,WorkspaceDb db,HttpContext context,CancellationToken ct)=>{
             if(!verifier.ValidateCredentials(input.Username,input.Password))return Results.Unauthorized();

@@ -26,3 +26,6 @@ design/assets/originals/
 
 # Explicit private local scenario, never commit account numbers.
 **/pertime.local-scenario.json
+
+# Private shared SMS configuration (never commit or publish).
+.pertime-sms.local.json

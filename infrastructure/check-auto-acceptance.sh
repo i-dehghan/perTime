@@ -32,7 +32,7 @@ port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print
 url="https://127.0.0.1:$port"
 (
   unset Identity__OtpKey Identity__SandboxAdminUsername Identity__SandboxAdminPassword Identity__SandboxAdminMobile Identity__SandboxEnabled
-  export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development LocalAcceptance__Enabled=true LocalAcceptance__StateDirectory="$scratch/state"
+  export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development LocalAcceptance__Enabled=true LocalAcceptance__TestOtpEnabled=true LocalAcceptance__StateDirectory="$scratch/state"
   export Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false
   export ASPNETCORE_URLS="$url" Web__Root="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass"
   if [[ "${PERTIME_TEST_AUTO_DOCKER:-}" == 1 ]]; then

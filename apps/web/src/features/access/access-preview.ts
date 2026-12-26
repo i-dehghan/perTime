@@ -79,7 +79,7 @@ export class AccessPreview {
       if (!this.identity.pending || this.identity.pending.role !== this.role) {
         void this.router.navigate(['/', this.role, 'login'], {replaceUrl: true});
       } else {
-        this.code.set(this.identity.pending.testCode ?? '');
+        this.code.set('');
         this.startCountdown();
       }
     }
@@ -175,7 +175,7 @@ export class AccessPreview {
     this.busy.set(true); this.error.set(''); this.confirmation.set(null);
     try {
       await this.identity.request(this.identity.pending.mobile, this.role, this.identity.pending.displayName);
-      this.code.set(this.identity.pending?.testCode ?? ''); this.startCountdown();
+      this.code.set(''); this.startCountdown();
     } catch (error) { this.error.set(this.errorMessage(error)); }
     finally { this.busy.set(false); }
   }
@@ -189,7 +189,7 @@ export class AccessPreview {
   private errorMessage(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 429) return 'تعداد تلاش‌ها بیش از حد مجاز است. کمی صبر کنید و دوباره تلاش کنید.';
-      if (error.status === 503) return 'سرویس ارسال کد ورود هنوز فعال نیست.';
+      if (error.status === 503) return 'ارسال کد ورود تأیید نشد. کمی صبر کنید و دوباره تلاش کنید.';
     }
     return 'ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کنید.';
   }

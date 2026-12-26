@@ -19,15 +19,26 @@ public interface ISmsStatusLookup
     Task<SmsStatusObservation> LookupAsync(long localId,CancellationToken ct);
 }
 
-public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTemplate, string? sender) : IOtpDelivery, IReminderSmsDelivery, ISmsStatusLookup, IDisposable
+public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTemplate, string? sender, string otpMode="verify") : IOtpDelivery, IReminderSmsDelivery, ISmsStatusLookup, IDisposable
 {
     public void Dispose()=>http.Dispose();
     public async Task SendAsync(IranianMobileNumber destination,string code,CancellationToken ct)
     {
-        if(string.IsNullOrWhiteSpace(otpTemplate)||code.Length!=OtpChallenge.CodeLength||!code.All(char.IsAsciiDigit))throw new SmsTransportException("Invalid OTP format.");
-        _=await PostAsync("verify/lookup.json/",new Dictionary<string,string>{
-            ["receptor"]=National(destination),["token"]=code,["template"]=otpTemplate,["type"]="sms"
-        },ct);
+        if(code.Length!=OtpChallenge.CodeLength||!code.All(char.IsAsciiDigit))throw new SmsTransportException("Invalid OTP format.");
+        if(otpMode=="verify")
+        {
+            if(string.IsNullOrWhiteSpace(otpTemplate))throw new SmsTransportException("OTP template required.");
+            _=await PostAsync("verify/lookup.json/",new Dictionary<string,string>{
+                ["receptor"]=National(destination),["token"]=code,["template"]=otpTemplate,["type"]="sms"
+            },ct);
+        }
+        else if(otpMode=="send")
+        {
+            var values=new Dictionary<string,string>{["receptor"]=National(destination),["message"]="کد ورود پرتایم: "+code};
+            if(!string.IsNullOrWhiteSpace(sender))values["sender"]=sender;
+            _=await PostAsync("sms/send.json/",values,ct);
+        }
+        else throw new SmsTransportException("Invalid OTP delivery mode.");
     }
 
     // Only an explicitly enabled, durable SMS outbox worker may call this capability.

@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <DefineConstants Condition="'$(Configuration)' == 'Debug' and '$(IncludeLocalWorkspace)' != 'false'">$(DefineConstants);LOCAL_ACCEPTANCE_TEST</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Hosts/PerTime.Api/PerTime.Api.csproj" />

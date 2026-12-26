@@ -71,7 +71,7 @@ with sync_playwright() as pw:
         assert re.fullmatch(r"[0-9]{4}",payload["testCode"])
         expect(page).to_have_url(args.base+f"/#/{role}/code")
         code=page.get_by_role("textbox",name="کد چهار رقمی ورود")
-        assert code.input_value()==payload["testCode"], "Server-generated code not autofilled"
+        assert code.input_value()=="", "OTP input must start empty"
         # A separate wrong code attempt must not establish a session.
         code.fill("0000" if payload["testCode"]!="0000" else "1111")
         page.get_by_role("button",name="تأیید",exact=True).click()

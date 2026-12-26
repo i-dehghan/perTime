@@ -5,7 +5,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 
 export type AccountRole = 'customer' | 'provider' | 'admin';
 export interface AccountIdentity { accountId: string; role: AccountRole; displayName?: string; maskedMobile?: string }
-export interface OtpRequest { challengeId: string; resendSeconds: number; expiresSeconds: number; testCode?: string }
+export interface OtpRequest { challengeId: string; resendSeconds: number; expiresSeconds: number }
 export interface AccessMode { testAuthentication: boolean; adminPasswordEnabled: boolean; independentSessions?: boolean }
 
 @Injectable({providedIn: 'root'})
@@ -15,7 +15,7 @@ export class IdentityApi {
   private readonly base = '/api/v1/identity';
   private readonly headers = new HttpHeaders({'X-PerTime-Identity': '1'});
   // Challenge/navigation state is deliberately memory-only, never localStorage or URL.
-  pending: { mobile: string; role: AccountRole; challengeId: string; resendAt: number; displayName?: string; testCode?: string } | null = null;
+  pending: { mobile: string; role: AccountRole; challengeId: string; resendAt: number; displayName?: string } | null = null;
 
   accessMode(): Promise<AccessMode> {
     return firstValueFrom(this.http.get<AccessMode>(this.base + '/access-mode').pipe(timeout(8000)));
@@ -29,9 +29,8 @@ export class IdentityApi {
   }
 
   async request(mobile: string, role: AccountRole, displayName?: string): Promise<void> {
-    const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile, role}, {headers: this.headers}).pipe(timeout(15000)));
-    this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000, displayName,
-      testCode: typeof result.testCode === 'string' && /^[0-9]{4}$/.test(result.testCode) ? result.testCode : undefined};
+    const result = await firstValueFrom(this.http.post<OtpRequest>(this.base + '/otp/request', {mobile, role}, {headers: this.headers}).pipe(timeout(25000)));
+    this.pending = {mobile, role, challengeId: result.challengeId, resendAt: Date.now() + result.resendSeconds * 1000, displayName};
   }
 
   async verify(code: string, role: AccountRole): Promise<AccountIdentity> {

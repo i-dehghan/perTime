@@ -8,7 +8,7 @@ need a reset: pull the branch, restart the usual API, and sign in normally.
 The fixtures are fictional Persian people and businesses, with validly
 formatted Iranian mobiles for **local testing only**. They are not verified
 real phone numbers, recipients, businesses or addresses. No SMS or payment
-is sent; use the local four-digit OTP autofill. Never use these identifiers
+is sent; use only an explicitly opted-in isolated test fixture; manually enter the four-digit code captured by the automated test. Never use these identifiers
 against a live SMS provider or production database.
 
 A clean database receives the additional 14 provider owners, 12 customers,

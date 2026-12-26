@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
@@ -9,8 +10,8 @@ internal static class LocalWorkspaceHost
     public static async Task RunAsync(WebApplicationBuilder builder, bool acceptanceMode=false)
     {
         if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Local workspace requires Development.");
-        if (acceptanceMode && new[]{"Kavenegar:OtpEnabled","Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled"}.Any(flag=>builder.Configuration.GetValue<bool>(flag)))
-            throw new InvalidOperationException("SQLite acceptance requires external SMS disabled.");
+        if (acceptanceMode && new[]{"Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled"}.Any(flag=>builder.Configuration.GetValue<bool>(flag)))
+            throw new InvalidOperationException("SQLite acceptance requires external reminder and reconciliation disabled.");
         if (!acceptanceMode) builder.WebHost.UseUrls("http://127.0.0.1:5080");
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerTime");
         // Preserve the original local database when upgrading; fresh installs use the workspace path.
@@ -35,7 +36,27 @@ internal static class LocalWorkspaceHost
                 .AddPolicyScheme(WorkspaceIdentity.SessionSelector,null,o=>o.ForwardDefaultSelector=WorkspaceIdentity.SelectScheme);
             foreach(var role in WorkspaceIdentity.Roles.Append("invalid"))
                 auth.AddCookie(WorkspaceIdentity.Scheme(role),o=>ConfigureCookie(o,WorkspaceIdentity.CookieName(role),true));
-            builder.Services.AddSingleton<WorkspaceIdentity.Challenges>();
+            var live=builder.Configuration.GetValue<bool>("Kavenegar:OtpEnabled");
+            var fixture=builder.Configuration.GetValue<bool>("LocalAcceptance:TestOtpEnabled");
+            if(live&&fixture)throw new InvalidOperationException("Real and fixture OTP cannot coexist.");
+            byte[]? signingKey=null;
+            if(live)
+            {
+                try{signingKey=Convert.FromBase64String(builder.Configuration["Identity:OtpKey"]??"");}
+                catch(FormatException){throw new InvalidOperationException("Identity OTP key must be Base64 encoded.");}
+                if(signingKey.Length<32)throw new InvalidOperationException("Identity OTP key requires at least 32 bytes.");
+            }
+            builder.Services.AddSingleton(new WorkspaceIdentity.Challenges(live,signingKey));
+            if(live)
+            {
+                PerTime.Api.LocalSmsSettings.Validate(builder.Configuration);
+                builder.Services.AddSingleton<PerTime.Identity.IOtpDelivery>(_=>PerTime.Api.LocalSmsSettings.CreateDelivery(builder.Configuration));
+                builder.Services.AddRateLimiter(options=>{
+                    options.RejectionStatusCode=429;
+                    options.AddFixedWindowLimiter("local-otp-request", o=>{o.PermitLimit=10;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
+                    options.AddFixedWindowLimiter("local-otp-verify", o=>{o.PermitLimit=30;o.Window=TimeSpan.FromMinutes(1);o.QueueLimit=0;});
+                });
+            }
         }
         else
 #endif
@@ -75,11 +96,12 @@ internal static class LocalWorkspaceHost
                 await WorkspaceScenario.ImportAsync(db,Path.Combine(builder.Environment.ContentRootPath,WorkspaceScenario.FileName));
                 if(builder.Configuration.GetValue("LocalAcceptance:ExpandedFixtures",true))
                     await WorkspaceExpandedFixtures.ImportAsync(db);
-                Console.WriteLine($"SQLite local acceptance ready (native SQLite {nativeVersion}). No Docker or external SMS required.");
+                Console.WriteLine($"SQLite local acceptance ready (native SQLite {nativeVersion}). No Docker required.");
             }
 #endif
         }
         app.UseAuthentication(); app.UseAuthorization();
+        if(acceptanceMode&&builder.Configuration.GetValue<bool>("Kavenegar:OtpEnabled"))app.UseRateLimiter();
 #if LOCAL_ACCEPTANCE
         if(acceptanceMode)WorkspaceIdentity.Map(app);
 #endif

@@ -145,7 +145,7 @@ The separate full PostgreSQL acceptance workflow uses the
 
 The developer launcher auto-provisions an isolated local PostgreSQL container
 when none is configured, applies the existing migrations, inserts the fictional
-catalog once, generates a private local OTP key, enables autofill and the test
+catalog once, generates a private local OTP key, requires manually entered fixture OTP when explicitly opted in, and enables the test
 gateway. It supports the owner-designated test administrator with an isolated
 salted verifier, never a plaintext password in Git. For an existing native
 loopback PostgreSQL instance, place its connection in the ignored

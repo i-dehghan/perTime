@@ -27,7 +27,7 @@ url="https://127.0.0.1:$port"
 # default expanded data by restarting the same upgraded database at the end.
 export LocalAcceptance__ExpandedFixtures=false
 start(){
-  ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development ASPNETCORE_CONTENTROOT="$scratch/content" LocalAcceptance__Enabled=true LocalAcceptance__Provider=SQLite LocalAcceptance__StateDirectory="$scratch/sqlite" Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ASPNETCORE_URLS="$url" Preview__WebRoot="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$api" > "$scratch/host.log" 2>&1 & host_pid=$!
+  ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development ASPNETCORE_CONTENTROOT="$scratch/content" LocalAcceptance__Enabled=true LocalAcceptance__TestOtpEnabled=true LocalAcceptance__Provider=SQLite LocalAcceptance__StateDirectory="$scratch/sqlite" Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ASPNETCORE_URLS="$url" Preview__WebRoot="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$api" > "$scratch/host.log" 2>&1 & host_pid=$!
   for i in {1..60}; do
     if curl -ksf "$url/health/ready" >/dev/null; then break; fi
     kill -0 "$host_pid" 2>/dev/null || { tail -15 "$scratch/host.log"; exit 1; }

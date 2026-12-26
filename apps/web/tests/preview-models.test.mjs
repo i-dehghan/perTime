@@ -185,7 +185,8 @@ test('portal skips the splash and only exposes server-authorized test sign-in', 
   assert.match(page,/mode\(\)\?\.adminPasswordEnabled/);
   assert.match(page,/type="password"/);
   assert.doesNotMatch(page,/ورود به محیط توسعه/);
-  assert.match(source,/pending.testCode \?\? ''/);
+  assert.doesNotMatch(source,/testCode/);
+  assert.doesNotMatch(api,/testCode/);
   assert.match(api,/\/access-mode/);
   assert.match(api,/\/admin\/login/);
   assert.doesNotMatch(api,/localStorage\.|sessionStorage\./);
