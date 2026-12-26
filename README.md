@@ -28,7 +28,6 @@ From the repository root:
 ```sh
 cd apps/backend-laravel
 composer setup
-php artisan db:seed --class=DevelopmentSeeder
 php artisan serve --host=127.0.0.1 --port=8080
 ```
 
@@ -42,11 +41,16 @@ npm run dev
 
 Open [http://localhost:4200](http://localhost:4200). The Vite proxy forwards
 `/api` to localhost:8080. Customer, business and admin routes are linked from
-the portal; each has its own server-side session. The isolated development
-seed creates fictional Iranian-format accounts, 14 businesses, and genuine
-database relationships, visits and bookings. Use customer `09000004001` or
-business `09000005001`: the four-digit code is created by the API and filled
-only when the explicit local test mode is enabled. No SMS is sent.
+the portal; each has its own server-side session. For normal local login,
+put the privately supplied, ignored `.pertime-sms.local.json` in the
+repository root and restart Laravel. Enter your own mobile number and
+manually type the four-digit SMS code; register explicitly if your account
+does not yet exist. No code is autofilled.
+
+The isolated development seeder remains available only with explicit
+`PERTIME_LOCAL_TEST_AUTH=true` and no real OTP configuration. It creates
+fictional accounts and 14 businesses; those identifiers must never be used
+for real message delivery. See the backend README for fixture and live mode.
 
 For admin, use a unique local password and this command (hidden prompts):
 
@@ -77,8 +81,9 @@ PostgreSQL is the production-facing target; use a new dedicated database
 configured in the protected backend `.env`. Never reuse the .NET database or
 load development fixtures into a shared database. Keep APP_KEY and real OTP
 credentials out of Git. Local sandbox payments cannot be used outside local
-acceptance, and external SMS/gateway services must remain disabled until
-explicit authorization and real deployment configuration.
+acceptance. The owner-authorized local OTP transport is configured through
+the private file; other external reminder SMS and real gateway services
+remain disabled until explicitly authorized and configured.
 
 ## Delivery policy
 

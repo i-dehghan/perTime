@@ -16,7 +16,8 @@ final class ApiSecurity
             if ($origin = $request->header('Origin')) {
                 $site = parse_url($origin);
                 $allowed = $origin === $request->getSchemeAndHttpHost() ||
-                    (LocalRequest::allows($request) && in_array($site['host'] ?? '', ['localhost', '127.0.0.1', '::1', '[::1]'], true)
+                    (LocalRequest::isLoopback($request) && (LocalRequest::allows($request) || in_array($site['port'] ?? 0, [4200, 4173], true))
+                        && in_array($site['host'] ?? '', ['localhost', '127.0.0.1', '::1', '[::1]'], true)
                         && in_array($site['scheme'] ?? '', ['http', 'https'], true));
                 abort_unless($allowed, 403);
             }

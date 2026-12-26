@@ -13,7 +13,7 @@ final class IdentityController
 
     public function mode(Request $r)
     {
-        return ['testAuthentication' => LocalRequest::allows($r), 'adminPasswordEnabled' => true, 'independentSessions' => true];
+        return ['testAuthentication' => LocalRequest::allowsOtpFixture($r), 'adminPasswordEnabled' => true, 'independentSessions' => true];
     }
 
     public function mobile(Request $r)

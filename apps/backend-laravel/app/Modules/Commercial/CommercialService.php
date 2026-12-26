@@ -16,7 +16,7 @@ final class CommercialService
     /** No external gateway exists in this port. Only the owner-approved isolated local simulation. */
     public function sandbox(Request $r): bool
     {
-        return LocalRequest::allows($r);
+        return LocalRequest::allowsPaymentSandbox($r);
     }
 
     public static function rial(mixed $value): int

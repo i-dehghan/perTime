@@ -52,7 +52,7 @@ final class PerTimeCoreTest extends TestCase
         $this->panel('provider', $pt)->getJson('/api/v1/identity/me')->assertOk();
     }
 
-    public function test_local_only_autofill_mobile_validation_and_csrf(): void
+    public function test_fixture_only_mobile_validation_and_csrf(): void
     {
         $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'])->assertForbidden();
         $this->postJson('/api/v1/identity/mobile-format', ['mobile' => "09000004\n001"], ['X-PerTime-Identity' => '1'])->assertUnprocessable();
@@ -133,7 +133,7 @@ final class PerTimeCoreTest extends TestCase
 
     public function test_live_otp_adapter_contract_and_missing_role_no_implicit_registration(): void
     {
-        config(['pertime.local_test_auth' => false, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 32), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_template' => 'login_four']);
+        config(['pertime.local_test_auth' => false, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 32), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_otp_mode' => 'verify', 'pertime.kavenegar_template' => 'login_four']);
         Http::preventStrayRequests();
         $sentCode = null;
         Http::fake(function ($request) use (&$sentCode) {
@@ -155,9 +155,59 @@ final class PerTimeCoreTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_real_standard_sms_overrides_fixture_and_preserves_cooldown(): void
+    {
+        config(['pertime.local_test_auth' => true, 'pertime.local_otp_resend_seconds' => 0, 'pertime.otp_resend_seconds' => 60,
+            'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 64), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier',
+            'pertime.kavenegar_otp_mode' => 'send', 'pertime.kavenegar_otp_sender' => '', 'pertime.kavenegar_template' => '']);
+        Http::preventStrayRequests();
+        $sentCode = null;
+        Http::fake(function ($request) use (&$sentCode) {
+            $this->assertSame('https://api.kavenegar.com/v1/ExampleTestingIdentifier/sms/send.json/', $request->url());
+            $this->assertSame('09000004001', $request['receptor']);
+            $this->assertArrayNotHasKey('sender', $request->data());
+            $this->assertArrayNotHasKey('token', $request->data());
+            $this->assertMatchesRegularExpression('/کد ورود به پرتایم: ([0-9]{4})/u', $request['message']);
+            preg_match('/کد ورود به پرتایم: ([0-9]{4})/u', $request['message'], $matches);
+            $sentCode = $matches[1];
+
+            return Http::response(['return' => ['status' => 200], 'entries' => [['messageid' => 123]]]);
+        });
+        $header = ['X-PerTime-Identity' => '1', 'Origin' => 'http://localhost:4200'];
+        $this->getJson('/api/v1/identity/access-mode')->assertOk()->assertJsonPath('testAuthentication', false);
+        $body = ['mobile' => '09000004001', 'role' => 'customer'];
+        $challenge = $this->postJson('/api/v1/identity/otp/request', $body, $header)->assertOk()->assertJsonPath('resendSeconds', 60)->json();
+        $this->assertArrayNotHasKey('testCode', $challenge);
+        $this->postJson('/api/v1/identity/otp/request', $body, $header)->assertTooManyRequests();
+        $this->postJson('/api/v1/identity/otp/verify', $body + ['challengeId' => $challenge['challengeId'], 'code' => $sentCode], $header)->assertOk();
+        Http::assertSentCount(1);
+    }
+
+    public function test_invalid_real_config_never_falls_back_to_fixture(): void
+    {
+        config(['pertime.local_test_auth' => true, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => '',
+            'pertime.kavenegar_api_key' => '', 'pertime.kavenegar_otp_mode' => 'send']);
+        Http::preventStrayRequests();
+        $this->getJson('/api/v1/identity/access-mode')->assertOk()->assertJsonPath('testAuthentication', false);
+        $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'], ['X-PerTime-Identity' => '1'])->assertServiceUnavailable();
+        Http::assertNothingSent();
+    }
+
+    public function test_fixture_challenge_is_not_valid_after_real_mode_activated(): void
+    {
+        config(['pertime.local_test_auth' => true, 'pertime.otp_key' => str_repeat('x', 64)]);
+        $header = ['X-PerTime-Identity' => '1'];
+        $body = ['mobile' => '09000004001', 'role' => 'customer'];
+        $challenge = $this->postJson('/api/v1/identity/otp/request', $body, $header)->assertOk()->json();
+        config(['pertime.kavenegar_otp_enabled' => true, 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_otp_mode' => 'send', 'pertime.kavenegar_otp_sender' => '']);
+        Http::preventStrayRequests();
+        $this->postJson('/api/v1/identity/otp/verify', $body + ['challengeId' => $challenge['challengeId'], 'code' => $challenge['testCode']], $header)->assertUnauthorized();
+        Http::assertNothingSent();
+    }
+
     public function test_failed_transport_does_not_expose_provider_or_retry(): void
     {
-        config(['pertime.local_test_auth' => false, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 32), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_template' => 'login_four']);
+        config(['pertime.local_test_auth' => false, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 32), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_otp_mode' => 'verify', 'pertime.kavenegar_template' => 'login_four']);
         Http::preventStrayRequests();
         Http::fake(['https://api.kavenegar.com/*' => Http::response(['return' => ['status' => 503]], 503)]);
         $result = $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'], ['X-PerTime-Identity' => '1'])->assertServiceUnavailable();

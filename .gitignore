@@ -26,3 +26,6 @@ design/assets/originals/
 
 # Explicit private local scenario, never commit account numbers.
 **/pertime.local-scenario.json
+
+# Local real OTP credential, shared across framework variants.
+.pertime-sms.local.json

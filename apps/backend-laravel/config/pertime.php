@@ -1,7 +1,12 @@
 <?php
 
-return [
+use App\Support\LocalOtpConfiguration;
+
+return array_replace([
     'local_test_auth' => env('PERTIME_LOCAL_TEST_AUTH', false),
+    'local_payment_sandbox' => env('PERTIME_LOCAL_PAYMENT_SANDBOX', false),
+    'kavenegar_otp_mode' => env('PERTIME_KAVENEGAR_OTP_MODE', 'send'),
+    'kavenegar_otp_sender' => env('PERTIME_KAVENEGAR_OTP_SENDER', ''),
     'kavenegar_otp_enabled' => env('PERTIME_KAVENEGAR_OTP_ENABLED', false),
     'kavenegar_api_key' => env('PERTIME_KAVENEGAR_API_KEY'),
     'kavenegar_template' => env('PERTIME_KAVENEGAR_TEMPLATE'),
@@ -14,4 +19,4 @@ return [
     'otp_expires_seconds' => 300,
     'session_hours' => 24,
     'timezone' => 'Asia/Tehran',
-];
+], LocalOtpConfiguration::read(dirname(__DIR__, 3).'/.pertime-sms.local.json', (string) env('APP_ENV', 'production')));

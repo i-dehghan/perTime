@@ -33,10 +33,16 @@ async function go(path) {
 async function phoneLogin(role, phone) {
   await go("/login/" + role);
   await page.getByLabel("شماره موبایل").fill(phone);
+  const response = page.waitForResponse((response) =>
+    response.url().endsWith("/api/v1/identity/otp/request") && response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "دریافت کد ورود" }).click();
+  const challenge = await (await response).json();
+  assert.ok(/^\d{4}$/.test(challenge.testCode), "Disposable fixture OTP missing");
   const code = page.getByLabel("کد چهار رقمی");
   await assertVisible(code);
-  assert.match(await code.inputValue(), /^\d{4}$/);
+  assert.equal(await code.inputValue(), "", "OTP must not be autofilled");
+  await code.pressSequentially(challenge.testCode);
   await page.getByRole("button", { name: "تأیید و ورود" }).click();
   await page.waitForURL("**/#/" + role);
   await assertVisible(page.locator(".bottom-nav"));

@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
     {
         foreach (['mobile-format' => 30, 'otp-request' => 12, 'otp-verify' => 30, 'customer-register' => 30, 'provider-register' => 30, 'admin-login' => 5] as $name => $maximum) {
             RateLimiter::for($name, function (Request $request) use ($name, $maximum) {
-                if ($name !== 'admin-login' && LocalRequest::allows($request)) {
+                if ($name !== 'admin-login' && LocalRequest::allowsOtpFixture($request)) {
                     return Limit::none();
                 }
 

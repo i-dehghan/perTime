@@ -5,7 +5,6 @@ import { ArrowRight, Building2, ShieldCheck, UserRound } from "lucide-react";
 import {
   identity,
   type Identity,
-  type AccessMode,
   type OtpChallenge,
   type Role,
 } from "../../lib/api";
@@ -69,8 +68,7 @@ function LoginPanel({ role }: { role: Role }) {
     [resendAt, setResendAt] = useState(0),
     [seconds, setSeconds] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState<unknown>(null),
-    [mode, setMode] = useState<AccessMode | null>(null);
+    [error, setError] = useState<unknown>(null);
   const target =
     typeof loc.state?.returnTo === "string" &&
     loc.state.returnTo.startsWith("/" + role)
@@ -80,20 +78,6 @@ function LoginPanel({ role }: { role: Role }) {
     if (existing.data?.role === role) navigate(target, { replace: true });
   }, [existing.data, role, navigate, target]);
   useEffect(() => {
-    let active = true;
-    identity
-      .get<AccessMode>(role, "/access-mode")
-      .then((m) => {
-        if (active) setMode(m);
-      })
-      .catch((e) => {
-        if (active) setError(e);
-      });
-    return () => {
-      active = false;
-    };
-  }, [role]);
-  useEffect(() => {
     const tick = () =>
       setSeconds(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
     tick();
@@ -101,6 +85,7 @@ function LoginPanel({ role }: { role: Role }) {
     return () => clearInterval(timer);
   }, [resendAt]);
   async function requestCode() {
+    setOtp("");
     setBusy(true);
     setError(null);
     try {
@@ -108,12 +93,12 @@ function LoginPanel({ role }: { role: Role }) {
         mobile: mobile(phone),
         role,
       });
-      setChallenge(result);
-      setOtp(
-        mode?.testAuthentication && /^[0-9]{4}$/.test(result.testCode ?? "")
-          ? result.testCode!
-          : "",
-      );
+      setChallenge({
+        challengeId: result.challengeId,
+        resendSeconds: result.resendSeconds,
+        expiresSeconds: result.expiresSeconds,
+      });
+      setOtp("");
       setResendAt(Date.now() + result.resendSeconds * 1000);
     } catch (e) {
       setError(e);
@@ -202,7 +187,7 @@ function LoginPanel({ role }: { role: Role }) {
                 aria-label="کد چهار رقمی"
                 dir="ltr"
                 inputMode="numeric"
-                autoComplete="one-time-code"
+                autoComplete="off"
                 maxLength={4}
                 pattern="[0-9]{4}"
                 required
@@ -271,8 +256,7 @@ function LoginPanel({ role }: { role: Role }) {
               ? !username || !password
               : challenge
                 ? otp.length !== 4
-                : !mode ||
-                  !validMobile(phone) ||
+                : !validMobile(phone) ||
                   (register && name.trim().length < 2)
           }
         >

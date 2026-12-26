@@ -13,25 +13,27 @@ final class IdentityService
 {
     public function __construct(private KavenegarOtpDelivery $delivery) {}
 
-    private function digest(string $id, string $mobile, string $role, string $code): string
+    private function digest(string $id, string $mobile, string $role, string $code, bool $fixture): string
     {
-        return hash_hmac('sha256', "$id|$mobile|$role|$code", (string) (config('pertime.otp_key') ?: config('app.key')));
+        $purpose = $fixture ? 'fixture' : 'sms';
+
+        return hash_hmac('sha256', "$purpose|$id|$mobile|$role|$code", (string) (config('pertime.otp_key') ?: config('app.key')));
     }
 
     public function issue(Request $request, string $mobile, string $role): array
     {
-        $local = LocalRequest::allows($request);
+        $local = LocalRequest::allowsOtpFixture($request);
         abort_unless($local || $this->delivery->enabled(), 503, 'OTP delivery is not configured.');
         abort_unless(config('app.key'), 503);
         $resend = $local && config('pertime.local_otp_resend_seconds') !== null ? max(0, min(60, (int) config('pertime.local_otp_resend_seconds'))) : (int) config('pertime.otp_resend_seconds');
         $id = (string) Str::uuid();
         $code = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
-        DB::transaction(function () use ($id, $code, $mobile, $role, $resend) {
+        DB::transaction(function () use ($id, $code, $mobile, $role, $resend, $local) {
             // Insert a placeholder to acquire an existing row lock even on first-use races.
-            DB::table('otp_challenges')->insertOrIgnore(['id' => $id, 'mobile' => $mobile, 'role' => $role, 'digest' => $this->digest($id, $mobile, $role, $code), 'expires_at' => now(), 'created_at' => now()->subDay(), 'updated_at' => now()]);
+            DB::table('otp_challenges')->insertOrIgnore(['id' => $id, 'mobile' => $mobile, 'role' => $role, 'digest' => $this->digest($id, $mobile, $role, $code, $local), 'expires_at' => now(), 'created_at' => now()->subDay(), 'updated_at' => now()]);
             $current = DB::table('otp_challenges')->where('mobile', $mobile)->where('role', $role)->lockForUpdate()->first();
             abort_if(now()->diffInSeconds(Carbon::parse($current->created_at), true) < $resend, 429);
-            DB::table('otp_challenges')->where('mobile', $mobile)->where('role', $role)->update(['id' => $id, 'digest' => $this->digest($id, $mobile, $role, $code), 'attempts' => 0, 'expires_at' => now()->addSeconds(config('pertime.otp_expires_seconds')), 'consumed_at' => null, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('otp_challenges')->where('mobile', $mobile)->where('role', $role)->update(['id' => $id, 'digest' => $this->digest($id, $mobile, $role, $code, $local), 'attempts' => 0, 'expires_at' => now()->addSeconds(config('pertime.otp_expires_seconds')), 'consumed_at' => null, 'created_at' => now(), 'updated_at' => now()]);
         }, 3);
         if (! $local && ! $this->delivery->send($mobile, $code)) {
             // Do not retry unknown acknowledgement or expose provider/secret details.
@@ -48,7 +50,7 @@ final class IdentityService
 
     public function verify(Request $request, array $input, bool $registration): ?object
     {
-        $local = LocalRequest::allows($request);
+        $local = LocalRequest::allowsOtpFixture($request);
         abort_unless($local || $this->delivery->enabled(), 503, 'OTP delivery is not configured.');
 
         return DB::transaction(function () use ($input, $registration, $local) {
@@ -57,7 +59,7 @@ final class IdentityService
                 return null;
             }
             DB::table('otp_challenges')->where('id', $challenge->id)->increment('attempts');
-            if (! hash_equals($challenge->digest, $this->digest($challenge->id, $input['mobile'], $input['role'], $input['code']))) {
+            if (! hash_equals($challenge->digest, $this->digest($challenge->id, $input['mobile'], $input['role'], $input['code'], $local))) {
                 return null;
             }
             DB::table('otp_challenges')->where('id', $challenge->id)->update(['consumed_at' => now()]);

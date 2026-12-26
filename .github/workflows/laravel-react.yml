@@ -95,7 +95,7 @@ jobs:
       - run: |
           cd apps/backend-laravel
           composer setup
-          php artisan db:seed --class=DevelopmentSeeder
+          PERTIME_LOCAL_TEST_AUTH=true php artisan db:seed --class=DevelopmentSeeder
           password=$(openssl rand -hex 18)
           printf '%s\n%s\n' "$password" "$password" | php artisan pertime:admin browser-admin
           echo "PERTIME_TEST_ADMIN=browser-admin" >> "$GITHUB_ENV"
@@ -120,6 +120,8 @@ jobs:
           npm run test:e2e
         env:
           PERTIME_TEST_ARTIFACTS: /tmp/pertime-react-browser
+          PERTIME_LOCAL_TEST_AUTH: 'true'
+          PERTIME_KAVENEGAR_OTP_ENABLED: 'false'
       - run: |
           cd apps/web-react
           npm run build

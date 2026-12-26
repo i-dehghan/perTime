@@ -32,3 +32,5 @@
 **/appsettings.Local.json
 
 **/pertime.local-scenario.json
+
+**/.pertime-sms.local.json

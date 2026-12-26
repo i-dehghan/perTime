@@ -63,7 +63,6 @@ export interface OtpChallenge {
   challengeId: string;
   resendSeconds: number;
   expiresSeconds: number;
-  testCode?: string;
 }
 export interface AccessMode {
   testAuthentication: boolean;

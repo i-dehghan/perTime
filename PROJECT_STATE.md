@@ -26,6 +26,14 @@
   Run instructions are in [README](README.md).
 
 
+## Real four-digit OTP — owner-authorized local SMS
+
+- Verified clean remote Laravel/React baseline `963e9ef837c30c75526afe2dac188c54965b0e08`; real SMS is configured privately using the root `.pertime-sms.local.json` only in APP_ENV local. It is ignored by Git and container build contexts; no secret values are committed.
+- Standard Kavenegar SMS send (optional sender) is the default. VerifyLookup is available only through explicit mode and an approved template. Real OTP never exposes a code in the response, does not auto-create login roles, uses independent fixture/real HMAC purpose, normal request throttling, 60-second cooldown and five attempts. No retry/fallback after rejection or uncertain acknowledgement. The React input is blank, manual, and does not retain fixture code.
+- Separate read-only Kavenegar account-info check reported provider HTTP/status 416 (IP configuration mismatch). No login SMS was sent. The transport returns a sanitized unavailable response and invalidates the challenge on failure; provider configuration must be resolved before real delivery can be verified.
+- PHP 8.4.29: locked Composer install, 25 tests / 424 assertions including real-mode protocol tests against a fake HTTP provider, local-only credential loader unit tests, Pint full check and Composer audit passed. React 14 tests and TypeScript/Vite production build passed. Isolated SQLite migrated and seeded, API via Vite proxy status ready. Browser acceptance updated to assert blank OTP, then privately type the intercepted fixture code. Local attempt blocked by missing Chromium runtime (system wrapper exits 127); exact hosted browser CI remains required. No real SMS, payment, user database migration or production deployment.
+- No new database migration. Existing OTP challenges issued before the mode-specific digest change must be reissued after restart. Normal local use requires pulling the branch, placing the privately supplied file at repository root and restarting; no manual PowerShell setting is required.
+
 > The legacy record below belongs to the .NET/Angular reference branch. The current Laravel/React variant status appears first.
 
 

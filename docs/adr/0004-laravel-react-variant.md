@@ -38,7 +38,7 @@ flowchart LR
 - **Identity boundary.** OTP challenges store keyed digests, never plain codes;
   panel sessions store token hashes, with independent cookies and scopes.
   Each operation scopes by the authenticated actor and explicit consent. Same
-  origin, CSRF header and strict cookies; local test OTP autofill is loopback-only.
+  origin, CSRF header and strict cookies; the disposable test fixture is explicit and loopback-only; real and fixture OTP entry is manual.
   Real SMS requires separately configured Kavenegar and production secrets.
 - **Concurrency boundary.** Scheduling and membership state transitions,
   QR consumption, wallet settlement and subscription renewals use transactions,

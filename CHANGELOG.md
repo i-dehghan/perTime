@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — real four-digit login OTP (Laravel/React)
+
+- Added privately configured standard Kavenegar SMS delivery, optional explicit VerifyLookup mode, fail-closed provider acknowledgement, independent real-vs-fixture OTP digests and normal live cooldown/throttling. No OTP code is returned in real mode.
+- Removed all React code autofill; manual four-digit input for both real and disposable test flows. The browser test types the fixture code privately.
+- Shared ignored local configuration is used only in the local environment, with environment-based configuration retained for deployment. Fixture mode is explicitly opt-in.
+
 ## 2026-12-26 — Laravel/React variant 1.0.0-beta.1 (independent branch)
 
 - Added Laravel 13 modular API with SQLite local and separate PostgreSQL schema,
