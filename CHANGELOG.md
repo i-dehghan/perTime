@@ -430,3 +430,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Add a non-destructive PostgreSQL booking-duration column with default and constraint, and persist the duration in the existing local SQLite work-schedule JSON. Preserve prior consent, capacity, holiday and conflict checks.
 - Retain dedicated synthetic mobile captures in the hosted CI artifact for review. Actual Kavenegar credentials/template and authorized live sending remain separate release gates.
 - Stabilize the mobile screenshot regression by asserting the selected notifications route and text separately from its variable unread badge.
+
+### Stage 48M — Customer business explorer and final profile logout action
+
+- Place the existing role-specific logout button after all the account menu items in both customer and provider profiles.
+- Discover registered businesses with active memberships first, then other eligible businesses. Use bounded server-side pages, automatic scrolling, accessible continuation and skeletons, search and categories; keep member-only access and existing consent requirements.
+- Correct the local booking instructions to describe the actual single-button slot UI.

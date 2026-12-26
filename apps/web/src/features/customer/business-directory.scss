@@ -21,3 +21,5 @@
 .bookmark svg{inline-size:24px;block-size:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.bookmark[aria-pressed=true] svg{fill:#008b89;stroke:#008b89}
 .directory-empty{grid-column:1/-1;text-align:center;padding:24px 12px;color:#62656b}.browse-link{display:block;margin-block:16px;text-align:center;color:#008b89;text-decoration:underline;padding:12px}
 @media(max-width:360px){.business-grid{gap:8px}.business-card,.business-card-link{min-block-size:184px}.business-card-link{padding:9px}.business-copy strong{font-size:13px}}
+
+.directory-loading-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.directory-loading-grid p{grid-column:1/-1;text-align:center;font-size:12px;color:#62656b}.directory-skeleton{aspect-ratio:176/209;border-radius:16px;background:linear-gradient(120deg,#e5e9ec 20%,#f3f5f6 45%,#e5e9ec 70%);background-size:200% 100%;animation:directory-loading 1.4s infinite}@keyframes directory-loading{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.directory-skeleton{animation:none}}

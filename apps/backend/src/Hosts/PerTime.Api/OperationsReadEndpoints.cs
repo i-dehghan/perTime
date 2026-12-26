@@ -12,6 +12,8 @@ public static class OperationsReadEndpoints
         var customer = app.MapGroup("/api/v1/operations/customer").WithTags("Customer operations")
             .RequireAuthorization(policy => policy.RequireRole("customer"));
 
+        customer.MapExplore();
+
         provider.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (scope, account, skip, take) =>
                 await scope.OwnedBusinesses(account).OrderBy(b => b.Name).ThenBy(b => b.Id).Skip(skip).Take(take)

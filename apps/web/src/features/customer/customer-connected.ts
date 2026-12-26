@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import { OperationsApi, OperationBusiness, CustomerRecurring, OperationVisit } from '../live/operations-api';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi } from '../live/workspace-api';
-import { isInCurrentWeek, normalizeSearch } from './business-directory-model';
+import { isInCurrentWeek } from './business-directory-model';
 import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
 type RowId=number|string;
@@ -40,27 +40,20 @@ export class CustomerConnected {
   readonly error=signal('');
   readonly ready=signal(false);
   readonly query=signal('');
-  readonly category=signal('');
-  readonly savedOnly=signal(false);
   readonly number=new Intl.NumberFormat('fa-IR');
   readonly business=computed(()=>this.data().businesses.find(b=>String(b.id)===this.businessId()));
-  categoryKey(b:Business){return String(b.mainCategoryId||b.categoryId||'uncategorized');}
-  readonly categories=computed(()=>[...new Map(this.data().businesses.map(b=>[this.categoryKey(b),b.mainCategoryName||b.categoryName||'بدون دسته‌بندی'])).entries()]);
   readonly workSchedule=signal<BusinessSchedule|null>(null);
   readonly detailServices=signal<{id:RowId;name:string}[]>([]);
   readonly weekDays=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
   workingHours(day:number){return (this.workSchedule()?.workIntervals??[]).filter(i=>i.weekday===day).map(i=>this.localizedTime(i.start)+' تا '+this.localizedTime(i.end)).join('، ')||'روز غیرکاری';}
   localizedTime(value:string){return value.slice(0,5).replace(/[0-9]/g,x=>'۰۱۲۳۴۵۶۷۸۹'[Number(x)]);}
   readonly futureHolidays=computed(()=>(this.workSchedule()?.holidays??[]).filter(h=>h>=isoDay(new Date())).slice(0,5));
-  readonly nextDueByBusiness=computed(()=>{const dates=new Map<RowId,string>();for(const v of this.data().visits){if(!v.recurringActive||v.effectiveDue<isoDay(new Date()))continue;const previous=dates.get(v.businessId);if(!previous||v.effectiveDue<previous)dates.set(v.businessId,v.effectiveDue);}return dates;});
-  nextDue(b:Business){const due=this.nextDueByBusiness().get(b.id);return due?this.date(due):'موعد آینده ندارد';}
   async setBusinessActive(b:Business){if(this.local()||this.busy()||!this.ready())return;
     await this.saveProduction('/customer/businesses/'+encodeURIComponent(String(b.id))+'/reminder-enabled',{enabled:!b.enabled});
   }
   readonly failedPhotos=signal<ReadonlySet<RowId>>(new Set());
   photoUrl(id:RowId){return (this.local()?this.api:this.operations).businessPhotoUrl('customer',String(id));}
   photoFailed(id:RowId){this.failedPhotos.update(old=>new Set([...old,id]));}
-  readonly visible=computed(()=>this.data().businesses.filter(b=>(!this.category()||this.categoryKey(b)===this.category())&&(!this.savedOnly()||b.isSaved===true)&&normalizeSearch(`${b.name} ${b.categoryName} ${b.mainCategoryName??''} ${b.city}`).includes(normalizeSearch(this.query()))));
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
   readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
   readonly todayOnly=signal(false);

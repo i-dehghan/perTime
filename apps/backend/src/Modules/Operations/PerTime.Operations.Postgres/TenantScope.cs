@@ -38,6 +38,15 @@ public sealed class TenantScope(OperationsDbContext db)
     public IQueryable<Business> CustomerBusinesses(Guid customerId) =>
         db.Businesses.AsNoTracking().Where(b => CustomerRelationships(customerId).Any(r => r.BusinessId == b.Id));
 
+    // Only the discovery projection may use this wider scope. Private customer data,
+    // uploaded photos, bookings and preferences continue to use CustomerBusinesses.
+    // A configured category and a current provider role represent a registered business.
+    public IQueryable<Business> ExploreBusinesses(Guid customerId) =>
+        db.Businesses.AsNoTracking().Where(b => CustomerBusinesses(customerId).Any(m => m.Id == b.Id) ||
+            (db.AccountRoles.Any(r => r.AccountId == b.OwnerAccountId && r.Role == "provider") &&
+             db.Categories.Any(c => c.Id == b.CategoryId && c.IsActive &&
+                (c.ParentId == null || db.Categories.Any(p => p.Id == c.ParentId && p.IsActive)))));
+
     public IQueryable<ServiceVisit> ProviderVisits(Guid providerId, Guid businessId) =>
         db.Visits.AsNoTracking().Where(v => v.BusinessId == businessId &&
             ProviderCustomers(providerId, businessId).Any(r => r.Id == v.CustomerRelationshipId));

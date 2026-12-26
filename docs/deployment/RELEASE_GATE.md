@@ -1,6 +1,6 @@
 # PerTime release 1.0 go/no-go checklist — 2026-12-21
 
-**Technical package:** 1.0.0-beta.27; branch `feature/phase-zero-integration`.
+**Technical package:** 1.0.0-beta.28; branch `feature/phase-zero-integration`.
 An independently validated candidate is available, not an official published
 production version. Version control is the authoritative implementation; CI
 status and checksums must be verified for the exact candidate commit.
@@ -13,7 +13,7 @@ status and checksums must be verified for the exact candidate commit.
 | Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Administrator-configured audited tariff implemented; real sender/template, approved single-message tariff, cutover, positive local-ID reconciliation is implemented and fake-tested; verified account-specific billing and authorized live query/delivery test missing. No real SMS or charge. |
 | Central financial and SMS reports | Implemented | Verified deposits and subscription receipts grouped by gateway, exact posted SMS debits, current reservations and bounded attempts; no inferred carrier expense or profit. Actual merchant/operator reconciliation remains a release gate. |
 | Authentication/administrator | Secure server-side OTP, role isolation and operator bootstrap implemented | Owner requested four-digit OTP on 2026-12-24; cryptographic server generation and existing security limits remain. Actual OTP provider config and initial administrator explicitly authorized provisioning still required; no admin self-registration. Isolated local Staging acceptance supports actual server-generated OTP autofill, unique synthetic accounts and configured administrator password; none available in Production. |
-| Design | Focused Figma alignment completed | Core dashboards use exact ring assets, directory and working-hour cards use approved Figma references and original icons, owner-provided covers use server-normalized scoped images; owner-approved self-hosted Vazirmatn; complete all-frame visual review remains. No direct customer-business chat as requested. |
+| Design | Focused Figma alignment completed | Core dashboards use exact ring assets, member-first customer exploration uses bounded pages and consent-scoped member actions; directory and working-hour cards use approved Figma references and original icons, owner-provided covers use server-normalized scoped images; owner-approved self-hosted Vazirmatn; complete all-frame visual review remains. No direct customer-business chat as requested. |
 | Security | Production package isolates local SQLite, verified secret scan, no private API cache | Local-only SQLite upgrade optional/pending; production-specific security acceptance and credential rotation/storage required. No real-data testing. |
 | PWA | Installed shell/worker behavior tested with Chromium | Native Android/iOS device installation and camera, actual device acceptance not executed. Flutter paused by request. |
 | Infrastructure and recovery | Docker/CI and actual backup/restore proven with synthetic data | Release stack loopback-only by default; production TLS, server, secrets, database/storage encryption, monitoring destination, retention, RPO/RTO and restore plan must be approved and configured. |

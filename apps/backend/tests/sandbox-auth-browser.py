@@ -184,7 +184,11 @@ with sync_playwright() as pw:
         pending.get_by_role("button",name="تأیید انتخاب").click()
         expect(pending.get_by_text("رضایت لغو شد",exact=True)).to_be_visible()
         page.goto(args.base+"/#/customer/businesses")
-        expect(page.get_by_text("کسب‌وکاری پیدا نشد.",exact=True)).to_be_visible(timeout=30000)
+        public_card=page.locator('.directory-card-wrap[data-member="false"]').filter(has_text="تعمیرگاه خودرو آفتاب")
+        expect(public_card).to_be_visible(timeout=30000)
+        expect(public_card.get_by_text("هنوز عضو نیستید")).to_be_visible()
+        expect(public_card.locator("a, button, .business-card-photo")).to_have_count(0)
+        assert not read(args.base+"/api/v1/workspace/customer/businesses",headers={"X-PerTime-Panel":"customer"}).json()["businesses"]
     if args.sqlite:
         # The two light panels use the same compact, accessible logout control.
         for role in ["customer","provider"]:

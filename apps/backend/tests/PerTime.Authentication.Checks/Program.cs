@@ -112,7 +112,7 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
     var date = DateOnly.FromDateTime(DateTime.UtcNow);
     operations.AddRange(rootCategory,category,
         new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CategoryId=category.Id, CreatedUtc = DateTimeOffset.UtcNow },
-        new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CreatedUtc = DateTimeOffset.UtcNow },
+        new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CategoryId=category.Id, City="كراج", Address="Private business address", ContactFirstName="Private owner name", CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = otherBusiness, OwnerAccountId = provider.Id, Name = "Other business", CreatedUtc = DateTimeOffset.UtcNow },
         new BusinessPhoto{BusinessId=pendingBusiness,Jpeg=Raster(12,12,SKEncodedImageFormat.Jpeg),UpdatedUtc=DateTimeOffset.UtcNow},
         new BusinessPhoto{BusinessId=otherBusiness,Jpeg=Raster(12,12,SKEncodedImageFormat.Jpeg),UpdatedUtc=DateTimeOffset.UtcNow},
@@ -186,6 +186,24 @@ try
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
     Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category"&&customerBusinesses[0].MainCategoryName=="Synthetic main category", "Only granted customer businesses visible with actual category and main category");
+    var explore=operationsRoot+"/customer/explore";
+    var firstExplore=await client.GetFromJsonAsync<ExploreResult>(explore+"?size=1");
+    Check(firstExplore is {HasMore:true}&&firstExplore.Items.Single() is {IsMember:true} member&&member.Id==allowedBusiness,
+        "Discovery places active membership first");
+    var secondExplore=await client.GetFromJsonAsync<ExploreResult>(explore+$"?size=1&afterId={allowedBusiness}&afterMember=true");
+    Check(secondExplore is {HasMore:false}&&secondExplore.Items.Single() is {IsMember:false,HasPhoto:false,IsSaved:false,IsMuted:false} publicBusiness&&publicBusiness.Id==pendingBusiness,
+        "Discovery loads next registered nonmember page and excludes incomplete business; private flags are withheld");
+    var publicJson=await client.GetStringAsync(explore+"?query="+Uri.EscapeDataString("کراج"));
+    Check(publicJson.Contains(pendingBusiness.ToString())&&!publicJson.Contains(allowedBusiness.ToString())&&
+          !publicJson.Contains("Private business address")&&!publicJson.Contains("Private owner name")&&!publicJson.Contains("ownerAccountId")&&!publicJson.Contains("mobile"),
+        "Normalized Persian discovery search and minimal public projection");
+    Check((await client.GetFromJsonAsync<ExploreResult>(explore+"?category="+firstExplore!.Categories.Single().Id))?.Items.Length==2,
+        "Root category filter covers both member and public rows");
+    Check((await client.GetAsync(explore+"?size=51")).StatusCode==HttpStatusCode.BadRequest&&
+          (await client.GetAsync(explore+$"?afterId={allowedBusiness}")).StatusCode==HttpStatusCode.BadRequest,
+        "Discovery size and cursor validation");
+    Check((await client.GetAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/booking-options")).StatusCode==HttpStatusCode.NotFound,
+        "Public discovery never grants booking access");
     var customerPhotoPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/photo";
     var ownerPhotoPath=operationsRoot+$"/provider/businesses/{allowedBusiness}/photo";
     Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Absent photo returns not found");
@@ -212,6 +230,7 @@ try
         (await client.PostAsJsonAsync(savedPath,new{saved=true})).StatusCode==HttpStatusCode.NoContent,"Customer bookmark idempotently saved");
     Check((await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/customer/businesses"))?.Single().IsSaved==true,"Scoped saved preference persisted");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/saved",new{saved=true})).StatusCode==HttpStatusCode.NotFound,"Pending business bookmark denied");
+    Check((await client.GetFromJsonAsync<ExploreResult>(explore+"?savedOnly=true"))?.Items.Single().Id==allowedBusiness,"Discovery saved-only remains membership scoped");
     Check((await client.PostAsJsonAsync(savedPath,new{saved=false})).StatusCode==HttpStatusCode.NoContent&&
         (await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/customer/businesses"))?.Single().IsSaved==false,"Unsave persisted");
 
@@ -346,6 +365,7 @@ try
     var providerVisits = await client.GetStringAsync(operationsRoot + $"/provider/businesses/{allowedBusiness}/visits");
     Check(providerVisits.Contains("Private provider note"), "Owner can see own granted customer visit");
     Check((await PanelRequest(client,HttpMethod.Get,operationsRoot + "/customer/businesses","provider")).StatusCode == HttpStatusCode.Forbidden, "Provider session cannot use customer endpoints");
+    Check((await PanelRequest(client,HttpMethod.Get,explore,"provider")).StatusCode==HttpStatusCode.Forbidden,"Discovery requires customer role");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NoContent,"Provider capacity saved");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/booking-capacity",new{capacity=2})).StatusCode==HttpStatusCode.NotFound,"Cross-tenant capacity denied");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/bookings/{booking.Id}/status",new{status="accepted"})).IsSuccessStatusCode,"Provider accepts booking");
@@ -791,6 +811,9 @@ internal sealed class SandboxClock : TimeProvider
     public void Advance(TimeSpan by)=>now+=by;
 }
 internal sealed record Profile(string Role, Guid AccountId);
+internal sealed record ExploreCategoryResult(Guid Id,string Name);
+internal sealed record ExploreResult(ExploreItemResult[] Items,bool HasMore,ExploreCategoryResult[] Categories);
+internal sealed record ExploreItemResult(Guid Id,bool IsMember,bool HasPhoto,bool IsSaved,bool IsMuted);
 internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false,string? MainCategoryName=null,bool IsMuted=false);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery

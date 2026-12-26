@@ -1,4 +1,4 @@
-<section class="connected" [class.dashboard-connected]="page()==='home'" [class.directory-connected]="page()==='directory'" [class.details-connected]="page()==='details'" dir="rtl">
+<section class="connected" [class.dashboard-connected]="page()==='home'" [class.details-connected]="page()==='details'" dir="rtl">
 
   @if(!ready()||error()){<button class="reload-link" type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>}
   @if(busy()){<p role="status">در حال دریافت یا ذخیره اطلاعات…</p>}
@@ -22,19 +22,6 @@
       <section class="quick-actions" aria-label="دسترسی سریع"><a routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><a routerLink="/customer/businesses">کسب‌وکارهای من</a><a routerLink="/customer/appointments">نوبت‌های من</a><a routerLink="/customer/notifications">اعلان‌ها و یادآوری</a></section>
       <div class="stats"><span>{{number.format(data().businesses.length)}} کسب‌وکار</span><span>{{number.format(data().visits.length)}} {{local()?'مراجعه ثبت‌شده':'خدمت دوره‌ای'}}</span><span>{{number.format(upcoming().length)}} موعد آینده</span></div>
       <button class="reload-link" type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
-    }@else if(page()==='directory'){
-      <label class="figma-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="query.set($any($event.target).value)"></label>
-      <div class="filters directory-filters"><button type="button" (click)="category.set('');savedOnly.set(false)" [attr.aria-pressed]="category()===''&&!savedOnly()">همه</button>@if(!local()){<button type="button" (click)="savedOnly.set(!savedOnly())" [attr.aria-pressed]="savedOnly()">نشان‌شده‌ها</button>}@for(c of categories();track c[0]){<button type="button" (click)="category.set(''+c[0])" [attr.aria-pressed]="category()===(''+c[0])">{{c[1]}}</button>}</div>
-        <div class="directory-grid">
-        @for(b of visible();track b.id){<div class="directory-card-wrap"><article class="connected-business-card">
-          <span class="business-card-mark" aria-hidden="true">{{b.name.slice(0,1)}}</span>
-          @if(b.hasPhoto&&!failedPhotos().has(b.id)){<img class="business-card-photo" [src]="photoUrl(b.id)" alt="" loading="lazy" (error)="photoFailed(b.id)"><span class="business-card-shade" aria-hidden="true"></span>}
-          @if(!local()){<button type="button" class="bookmark" [disabled]="busy()" [attr.aria-label]="(b.isSaved?'حذف نشان ':'نشان کردن ')+b.name" [attr.aria-pressed]="b.isSaved===true" (click)="toggleSaved(b)"><img src="assets/figma/bookmark.svg" alt="" width="17" height="21"></button>}
-          <a class="business-card-copy" routerLink="/customer/details" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span>@if(!local()){<small class="next-visit-label">موعد بعدی: {{nextDue(b)}}</small>}</a>
-          <button class="mute-business card-reminder" type="button" [disabled]="busy()" [attr.aria-label]="(b.enabled?'بی‌صدا کردن ':'فعال کردن یادآوری ')+b.name" [attr.title]="b.enabled?'یادآوری فعال':'یادآوری بی‌صدا'" [attr.aria-pressed]="!b.enabled" (click)="local()?toggle(b):setBusinessActive(b)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4"/>@if(!b.enabled){<path d="m4 4 16 16"/>}</svg></button>
-        </article></div>}@empty{<p class="directory-empty">{{savedOnly()?'کسب‌وکار نشان‌شده‌ای وجود ندارد.':'کسب‌وکاری پیدا نشد.'}}</p>}
-        </div>
-      <a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a><button class="reload-link" type="button" (click)="reload()" [disabled]="busy()">به‌روزرسانی</button>
     }@else if(page()==='details'){
       @if(business();as b){
       <section class="connected-identity"><div class="detail-banner">

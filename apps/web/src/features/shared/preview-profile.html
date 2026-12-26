@@ -11,12 +11,11 @@
   <div class="profile-menu" aria-label="تنظیمات اصلی حساب">
     @for(item of primaryLinks;track item.path){<a class="menu" [routerLink]="item.path"><img [src]="'figma-reference/'+item.icon" alt=""><span>{{item.label}}</span></a>}
   </div>
-  <button class="menu exit" type="button" (click)="logout()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10 M6 5a9 9 0 1 0 12 0"/></svg><span>خروج از حساب</span></button>
   <div class="profile-menu profile-secondary" aria-label="امکانات حساب">
     @for(item of secondaryLinks;track item.path){<a class="menu" [routerLink]="item.path"><img [src]="'figma-reference/'+item.icon" alt=""><span>{{item.label}}</span></a>}
     <a class="menu" [routerLink]="path+'/support'"><img src="figma-reference/information-circle.svg" width="24" height="24" alt=""><span>پشتیبانی پرتایم</span></a>
   </div>
-
+  <button class="menu exit" type="button" (click)="logout()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10 M6 5a9 9 0 1 0 12 0"/></svg><span>خروج از حساب</span></button>
 }
 </section>
 }

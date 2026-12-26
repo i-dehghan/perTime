@@ -1,4 +1,4 @@
-@if(connection.mode()==='connected'){<pertime-customer-connected [page]="savedOnly?'saved':'directory'"/>}@else if(connection.mode()==='preview'){
+@if(connection.mode()==='connected'){<pertime-customer-explore [savedInitially]="savedOnly"/>}@else if(connection.mode()==='preview'){
 <section class="directory" aria-label="فهرست کسب‌وکارهای نمونه">
   <div class="directory-search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
@@ -33,4 +33,4 @@
   @if(savedOnly){<a class="browse-link" routerLink="/customer/businesses">مشاهده همه کسب‌وکارها</a>}
 </section>
 
-}@else if(connection.mode()==='error'){<p role="alert">ارتباط با سرور برقرار نشد.</p><button type="button" (click)="connection.detect()">تلاش مجدد</button>}@else{<p role="status">در حال بارگذاری…</p>}
+}@else if(connection.mode()==='error'){<p role="alert">ارتباط با سرور برقرار نشد.</p><button type="button" (click)="connection.detect()">تلاش مجدد</button>}@else{<div class="directory-loading-grid" aria-busy="true"><p role="status">در حال بارگذاری کسب‌وکارها…</p>@for(i of [0,1,2,3,4,5];track i){<div class="directory-skeleton" aria-hidden="true"></div>}</div>}

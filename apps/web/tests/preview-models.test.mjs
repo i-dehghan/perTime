@@ -228,3 +228,25 @@ test('guide steps cover real role-scoped routes in workflow order and role prefe
   }
   assert.equal(guideProgress(-2,5),20);assert.equal(guideProgress(99,5),100);assert.equal(guideProgress(0,0),0);
 });
+
+import { exploreCursor, explorePath, mergeExploreBusinesses } from '../src/features/customer/explore-model.ts';
+test('explore accumulates unique member-first pages and uses the actual final row cursor',()=>{
+ const first=[{id:'m',isMember:true},{id:'a',isMember:false}];
+ const second=[{id:'a',isMember:true},{id:'b',isMember:false}];
+ assert.deepEqual(mergeExploreBusinesses(first,second).map(r=>[r.id,r.isMember]),[['m',true],['a',true],['b',false]]);
+ assert.deepEqual(exploreCursor({items:second,hasMore:true,categories:[]}),{id:'b',isMember:false});
+ assert.equal(exploreCursor({items:[],hasMore:false,categories:[]}),null);
+ const url=new URL(explorePath(' كراج ','7',true,{id:5,isMember:false}), 'https://localhost');
+ assert.equal(url.pathname,'/customer/explore');
+ assert.equal(url.searchParams.get('query'),'كراج');assert.equal(url.searchParams.get('category'),'7');
+ assert.equal(url.searchParams.get('afterId'),'5');assert.equal(url.searchParams.get('afterMember'),'false');
+ assert.equal(url.searchParams.get('savedOnly'),'true');assert.equal(url.searchParams.get('size'),'12');
+});
+test('explore skeleton, accessible fallback, and member-only controls are present in actual template',()=>{
+ const template=source('customer/customer-explore.html');
+ assert.match(template,/@if\(loading\(\)\)/);assert.match(template,/explore-skeleton/);
+ assert.match(template,/#sentinel/);assert.match(template,/\(click\)="loadMore\(\)"/);
+ assert.match(template,/@if\(b\.isMember\)/);assert.match(template,/هنوز عضو نیستید/);
+ const component=source('customer/customer-explore.ts');
+ assert.match(component,/IntersectionObserver/);assert.match(component,/generation!==this\.generation/);
+});

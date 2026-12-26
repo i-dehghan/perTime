@@ -82,6 +82,7 @@ internal static class LocalWorkspaceHost
 #endif
         var api = app.MapGroup("/api/v1/workspace");
         WorkspaceCatalog.Map(api);
+        WorkspaceExplore.Map(api);
         WorkspacePhotos.Map(api);
         WorkspaceSchedules.Map(api);
         WorkspaceBookings.Map(api);

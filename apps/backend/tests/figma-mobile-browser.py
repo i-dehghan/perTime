@@ -63,7 +63,19 @@ with sync_playwright() as pw:
             expect(hero).to_be_visible()
             assert hero.bounding_box()['height'] > 320
             assert hero.bounding_box()['width']==width
-            expect(page.get_by_role('button',name='خروج از حساب')).to_have_css('font-size','13px')
+            menu=page.locator('.profile-links')
+            logout=menu.get_by_role('button',name='خروج از حساب',exact=True)
+            expect(logout).to_be_visible()
+            expect(logout).to_have_css('font-size','13px')
+            # Logout is the final focusable menu action, after the support link,
+            # in both DOM and visible RTL layout (customer and provider).
+            expect(menu.locator('a,button').last).to_have_text('خروج از حساب')
+            support=menu.get_by_role('link',name='پشتیبانی پرتایم',exact=True)
+            expect(support).to_be_visible()
+            support_box,logout_box=support.bounding_box(),logout.bounding_box()
+            assert support_box['y']+support_box['height']<=logout_box['y']+1
+            # The fixed bottom navigation must not intercept the last action.
+            logout.click(trial=True)
             snap(role+'-profile',width)
             goto(role+'/notifications')
             active=page.get_by_role('navigation',name='ناوبری اصلی').locator('a[aria-current=page]')

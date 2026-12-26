@@ -26,7 +26,49 @@ with sync_playwright() as playwright:
     # Synthetic scenario membership has already been accepted by sqlite-scenario-api.py.
     enter('customer','09000003990')
     enter('provider','09000003991')
-    page.goto(base+'/#/customer/businesses')
+    # Hold the first real discovery request to inspect its in-flight skeleton,
+    # then shrink real page size so the isolated fixture needs infinite scrolling.
+    pending=[]
+    requested=[]
+    pattern='**/api/v1/workspace/customer/explore?*'
+    def paged_request(route):
+        parts=urllib.parse.urlsplit(route.request.url)
+        query=urllib.parse.parse_qs(parts.query)
+        query['size']=['2']
+        url=urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query,doseq=True)))
+        requested.append(query)
+        if len(requested)==1: pending.append((route,url))
+        else: route.continue_(url=url)
+    page.route(pattern,paged_request)
+    page.goto(base+'/#/customer/businesses',wait_until='domcontentloaded')
+    expect(page.locator('.explore-skeleton').first).to_be_visible(timeout=30000)
+    for _ in range(50):
+        if pending: break
+        page.wait_for_timeout(100)
+    assert len(pending)==1
+    pending[0][0].continue_(url=pending[0][1])
+    cards=page.locator('.directory-card-wrap')
+    expect(cards.first).to_have_attribute('data-member','true')
+    # Scroll to the actual bottom of the mobile page. The next request must
+    # include the backend cursor, not download an unbounded directory.
+    page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
+    expect(page.locator('.directory-card-wrap[data-member="false"]').first).to_be_visible()
+    assert len(requested)>1 and requested[1]['afterMember']==['true'] and requested[1]['afterId']
+    ids=cards.evaluate_all('(cards)=>cards.map(c=>c.dataset.businessId)')
+    assert len(ids)==len(set(ids))
+    assert cards.first.get_attribute('data-member')=='true'
+    public=page.locator('.directory-card-wrap[data-member="false"]').first
+    expect(public.locator('a,button,.business-card-photo')).to_have_count(0)
+    # Changing search after multiple pages must reset the cursor and filter
+    # on the server, including rows not yet downloaded.
+    page.get_by_role('searchbox',name='جستجوی کسب‌وکار').fill('مرکز تعویض روغن راه روشن')
+    expect(cards).to_have_count(1)
+    expect(cards.first).to_contain_text('مرکز تعویض روغن راه روشن')
+    assert requested[-1].get('query')==['مرکز تعویض روغن راه روشن'] and 'afterId' not in requested[-1]
+    page.get_by_role('searchbox',name='جستجوی کسب‌وکار').fill('')
+    expect(page.locator('.directory-grid .business-card-photo')).to_have_count(2)
+    page.unroute(pattern,paged_request)
+    print('SQLite mobile explore: actual cursor requests, skeleton, member-first ordering, unique cards, server-side search and private controls all passed.')
     images=page.locator('.directory-grid .business-card-photo')
     expect(images).to_have_count(2,timeout=30000)
     for i in range(2):

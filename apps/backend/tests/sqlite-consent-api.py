@@ -56,6 +56,19 @@ foreign=Client('customer','09000001002')
 foreign.call('/workspace/customer/relationships/'+rid+'/decision',{'state':'granted'},404)
 customer=Client('customer',new)
 assert not customer_businesses(customer)
+explore='/workspace/customer/explore'
+page=customer.call(explore+'?size=1')
+assert len(page['items'])==1 and not page['items'][0]['isMember'] and not page['items'][0]['hasPhoto']
+all_rows=page['items']
+while page['hasMore']:
+    row=page['items'][-1]
+    page=customer.call(explore+f"?size=1&afterId={row['id']}&afterMember={str(row['isMember']).lower()}")
+    all_rows.extend(page['items'])
+assert len(all_rows)>1 and len({r['id'] for r in all_rows})==len(all_rows)
+assert all(set(r)=={'id','name','city','categoryId','categoryName','mainCategoryId','mainCategoryName','isMember','isSaved','hasPhoto','isMuted'} and not r['isMember'] for r in all_rows)
+provider.call(explore,status=403)
+customer.call(explore+'?size=51',status=400)
+customer.call(explore+'?afterId=1',status=400)
 assert any(r['relationshipId']==rid and r['state']=='pending' for r in customer.call('/workspace/customer/relationships'))
 assert len(membership_notices(customer,'relationship_invite'))==1
 assert not membership_notices(other_provider,'relationship_granted')
@@ -73,6 +86,14 @@ provider.call('/workspace/notifications/'+str(accepted[0]['id'])+'/read',{},204)
 customer.call(decision,{'state':'granted'},204)
 assert len(by_hint(provider,'relationship_granted',new))==1 and by_hint(provider,'relationship_granted',new)[0]['isRead']
 assert any(b['id']==bid for b in customer_businesses(customer))
+page=customer.call(explore+'?size=1')
+assert page['items'][0]['isMember'] and page['items'][0]['id']==bid and page['hasMore']
+member=page['items'][0]
+page=customer.call(explore+f"?size=1&afterId={bid}&afterMember=true")
+assert len(page['items'])==1 and not page['items'][0]['isMember'] and page['items'][0]['id']!=bid
+matched=customer.call(explore+'?query='+urllib.parse.quote(member['name']))
+assert matched['items'][0]['id']==bid
+assert all(r['categoryId']==member['categoryId'] for r in customer.call(explore+f"?category={member['categoryId']}")['items'])
 client=next(c for c in provider.call(records) if c['mobile']==new)
 if expect_existing: assert client['name']=='Existing local client'
 customer.call(f'/workspace/customer/businesses/{bid}/booking-options')
@@ -88,6 +109,9 @@ assert len(membership_notices(customer,'relationship_customer_revoked'))==1
 assert not customer_businesses(customer) and not any(r['mobile']==new for r in provider.call(records))
 assert not any(v['clientId']==client['id'] for v in provider.call(path+'/customer-visits'))
 customer.call(f'/workspace/customer/businesses/{bid}/booking-options',status=404)
+public_row=next(r for r in customer.call(explore+'?size=50')['items'] if r['id']==bid)
+assert not public_row['isMember'] and not public_row['hasPhoto'] and not public_row['isSaved']
+customer.call(f'/workspace/customer/businesses/{bid}/photo',status=404)
 customer.call(decision,{'state':'granted'},409)
 provider.call(invite,{'mobile':new},409)
 provider.call(path+'/customer-visits',visit,404)

@@ -1,0 +1,38 @@
+<section class="connected directory-connected explore" dir="rtl" aria-label="جستجو و کشف کسب‌وکارها">
+  <div class="explore-heading"><h2>کسب‌وکارها</h2><p>ابتدا عضویت‌های شما، سپس سایر کسب‌وکارها</p></div>
+  <label class="figma-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input maxlength="120" type="search" aria-label="جستجوی کسب‌وکار" placeholder="جستجو" [value]="query()" (input)="search($any($event.target).value)" [disabled]="!initialized()"></label>
+  <div class="filters directory-filters" aria-label="فیلتر دسته‌بندی کسب‌وکار">
+    <button type="button" (click)="filter('',false)" [attr.aria-pressed]="category()===''&&!savedOnly()">همه</button>
+    @if(initialized()&&!local()){<button type="button" (click)="filter(category(),!savedOnly())" [attr.aria-pressed]="savedOnly()">نشان‌شده‌ها</button>}
+    @for(c of categories();track c.id){<button type="button" (click)="filter(''+c.id)" [attr.aria-pressed]="category()===(''+c.id)">{{c.name}}</button>}
+  </div>
+  @if(actionError()){<p role="alert">{{actionError()}}</p>}
+  <div class="directory-grid" [attr.aria-busy]="loading()">
+    @for(b of rows();track b.id;let first=$first;let index=$index){
+      @if(first||rows()[index-1].isMember!==b.isMember){
+        <h3 class="explore-section-title">{{b.isMember?'عضویت‌های من':'سایر کسب‌وکارها'}}</h3>
+      }
+      <div class="directory-card-wrap" [attr.data-business-id]="b.id" [attr.data-member]="b.isMember"><article class="connected-business-card" [class.discovery-card]="!b.isMember">
+        <span class="business-card-mark" aria-hidden="true">{{b.name.slice(0,1)}}</span>
+        @if(b.isMember&&b.hasPhoto&&!failedPhotos().has(b.id)){<img class="business-card-photo" [src]="photoUrl(b.id)" alt="" loading="lazy" (error)="photoFailed(b.id)"><span class="business-card-shade" aria-hidden="true"></span>}
+        @if(b.isMember){
+          @if(!local()){<button type="button" class="bookmark" [disabled]="mutating()" [attr.aria-label]="(b.isSaved?'حذف نشان ':'نشان کردن ')+b.name" [attr.aria-pressed]="b.isSaved" (click)="toggleSaved(b)"><img src="assets/figma/bookmark.svg" alt="" width="17" height="21"></button>}
+          <a class="business-card-copy" routerLink="/customer/details" [attr.aria-label]="b.name" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span>@if(!local()&&nextDueByBusiness()!==null){<small class="next-visit-label">موعد بعدی: {{nextDue(b)}}</small>}</a>
+          <button class="mute-business card-reminder" type="button" [disabled]="mutating()" [attr.aria-label]="(b.isMuted?'فعال کردن یادآوری ':'بی‌صدا کردن ')+b.name" [attr.aria-pressed]="b.isMuted" (click)="toggleReminder(b)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4"/>@if(b.isMuted){<path d="m4 4 16 16"/>}</svg></button>
+        }@else{
+          <div class="business-card-copy public-business-copy"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span><small class="membership-note">هنوز عضو نیستید</small></div>
+        }
+      </article></div>
+    }
+    @if(loading()){
+      @for(i of skeletons;track i){<div class="explore-skeleton" aria-hidden="true"><span></span><i></i><i></i><i></i></div>}
+    }@else if(!rows().length&&!pageError()){<p class="directory-empty">{{savedOnly()?'کسب‌وکار نشان‌شده‌ای وجود ندارد.':'کسب‌وکاری پیدا نشد.'}}</p>}
+  </div>
+  @if(loading()){<p class="explore-status" role="status">در حال بارگذاری کسب‌وکارها…</p>}
+  @if(pageError()){<div class="explore-retry"><p role="alert">{{pageError()}}</p><button class="reload-link" type="button" (click)="retry()">تلاش مجدد</button></div>}
+  @if(hasMore()&&!loading()&&!pageError()){<div #sentinel class="explore-more"><button class="reload-link" type="button" (click)="loadMore()">مشاهده کسب‌وکارهای بیشتر</button></div>}
+  @if(!hasMore()&&rows().length){<p class="explore-status" role="status">{{number.format(rows().length)}} کسب‌وکار • پایان فهرست</p>}
+  <p class="hint">برای عضویت در کسب‌وکار جدید، درخواست ارتباط را از کسب‌وکار دریافت و سپس تأیید کنید.</p>
+  <a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a>
+  <button class="reload-link" type="button" (click)="reset()" [disabled]="loading()||!initialized()">به‌روزرسانی</button>
+</section>

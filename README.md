@@ -76,9 +76,16 @@ The status column conveys registration completeness, not the category.
 Accepting/rejecting/revoking membership creates a durable internal notification
 for the business and the customer. Existing accepted relationships are recovered
 without duplicate notices; the visible navigation refreshes unread counts.
-No real SMS is sent. The booking form lists actual free ranges, suggests an
-editable start/end pair once the date and service are selected, and uses Persian
-clock labels. The server still validates overlaps/working hours at submission.
+No real SMS is sent. After selecting a date and service, choose one available
+start-time button using Persian clock labels. PerTime generates full slots from
+the business working hours and appointment duration (5–240 minutes, default 60);
+there are no editable start/end fields. The server rechecks the selected slot on
+submission.
+The customer business explorer lists granted memberships first, then other registered
+businesses, loading additional pages on scroll with skeleton and retry states.
+Nonmember cards show only discovery metadata; photos, details, history, booking
+and customer settings remain consent-scoped. Logout is last in both profile menus.
+
 Local check-in generates a business-bound one-use QR/passcode that expires
 after two minutes, is stored only as a digest, and can be redeemed by that
 business through scanning or manual entry while customer consent remains active.
