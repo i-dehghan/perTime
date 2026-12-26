@@ -1,0 +1,148 @@
+name: Laravel and React
+on:
+  push:
+    branches: [feature/laravel-react-integration]
+  pull_request:
+    branches: [feature/laravel-react-integration]
+permissions:
+  contents: read
+jobs:
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend-laravel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, mbstring, intl, curl, gd, dom
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --no-check-publish
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: composer audit
+      - run: php artisan test
+      - run: vendor/bin/pint --test
+  backend-postgresql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pertime_ci
+          POSTGRES_PASSWORD: ci-only-disposable
+          POSTGRES_DB: pertime_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pertime_ci"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    defaults:
+      run:
+        working-directory: apps/backend-laravel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pdo_sqlite, mbstring, intl, curl, gd, dom
+          coverage: none
+          tools: composer:v2
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: python3 tests/postgresql-concurrency.py
+        env:
+          PERTIME_PG_INTEGRATION: '1'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_USERNAME: pertime_ci
+          DB_PASSWORD: ci-only-disposable
+          DB_DATABASE: pertime_test_ci
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web-react
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/web-react/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, mbstring, intl, curl, gd, dom
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/web-react/package-lock.json
+      - run: |
+          cd apps/backend-laravel
+          composer setup
+          php artisan db:seed --class=DevelopmentSeeder
+          password=$(openssl rand -hex 18)
+          printf '%s\n%s\n' "$password" "$password" | php artisan pertime:admin browser-admin
+          echo "PERTIME_TEST_ADMIN=browser-admin" >> "$GITHUB_ENV"
+          echo "PERTIME_TEST_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
+      - run: |
+          cd apps/web-react
+          npm ci
+          npx playwright install --with-deps chromium
+      - run: |
+          set -e
+          (cd apps/backend-laravel && php artisan serve --host=127.0.0.1 --port=8080) > /tmp/pertime-api.log 2>&1 &
+          apiPID=$!
+          (cd apps/web-react && npm run dev -- --host=127.0.0.1) > /tmp/pertime-web.log 2>&1 &
+          webPID=$!
+          trap 'kill "$apiPID" "$webPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4200/api/v1/status >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4200/api/v1/status
+          cd apps/web-react
+          npm run test:e2e
+        env:
+          PERTIME_TEST_ARTIFACTS: /tmp/pertime-react-browser
+      - run: |
+          cd apps/web-react
+          npm run build
+          npm run preview -- --host=127.0.0.1 --port=4173 >/tmp/pertime-pwa-preview.log 2>&1 &
+          previewPID=$!
+          trap 'kill "$previewPID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:pwa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: react-browser-acceptance
+          path: /tmp/pertime-react-browser
+          if-no-files-found: ignore
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

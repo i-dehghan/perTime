@@ -1,5 +1,34 @@
 # Project state
 
+## Current variant — Laravel / React (2026-12-26)
+
+- Branch: `feature/laravel-react-integration` (owner-approved stack alternative).
+- Source baseline: `7134b98d3ba9ae5f2f39c81b71ca1e74306a990f`;
+  original `feature/phase-zero-integration` remains unchanged.
+- Active runtime: `apps/backend-laravel`, Laravel 13/PHP 8.4;
+  `apps/web-react`, React 19/TypeScript/Vite. Persian RTL/Jalali, independent
+  customer/provider/admin panels. SQLite local, PostgreSQL production target,
+  separate schema. Flutter paused.
+- Implemented: versioned database-backed identity/session access, catalog,
+  member-first explore, consent/invitation, QR check-in, booking/slots/capacity,
+  visits/custom fields/recurrence, notifications, admin, support, subscriptions,
+  test gateway, verified wallet/ledger, durable gated SMS outbox/reconciliation.
+- Actual verification: 20 PHP tests / 397 assertions, 7 PostgreSQL 17.12
+  migration/concurrency/isolation scenarios, 14 React tests, strict TS/Vite
+  production build, integrated Chromium acceptance and offline public PWA shell; dependency audits clean.
+  Hosted workflow on final pushed SHA is tracked separately.
+- No live SMS, real payment, production deployment, data migration, destructive
+  operation, or merge to the original branch.
+- Next: final exact-SHA hosted CI, complete remaining visual/advanced parity,
+  physical-device and deployment gates as documented in
+  [parity matrix](docs/migration/LARAVEL_REACT_PARITY.md).
+- Architecture: [ADR 0004](docs/adr/0004-laravel-react-variant.md).
+  Run instructions are in [README](README.md).
+
+
+> The legacy record below belongs to the .NET/Angular reference branch. The current Laravel/React variant status appears first.
+
+
 Phase 0 is in progress on `feature/phase-zero-integration`, based on
 `741dae7230236ff8bd043fc26dda585c7c132281` on the same local branch.
 The user confirmed the existing public `i-dehghan/perTime` repository as

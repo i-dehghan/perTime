@@ -1,0 +1,1185 @@
+[
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/identity/access-mode",
+    "handler": "App\\Modules\\Identity\\IdentityController@mode",
+    "middleware": [
+      "api",
+      "api.security"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/admin/login",
+    "handler": "App\\Modules\\Identity\\IdentityController@admin",
+    "middleware": [
+      "api",
+      "api.security",
+      "throttle:admin-login"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/customer/register",
+    "handler": "App\\Modules\\Identity\\IdentityController@registerCustomer",
+    "middleware": [
+      "api",
+      "api.security",
+      "throttle:customer-register"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/logout",
+    "handler": "App\\Modules\\Identity\\IdentityController@logout",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/identity/me",
+    "handler": "App\\Modules\\Identity\\IdentityController@me",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/mobile-format",
+    "handler": "App\\Modules\\Identity\\IdentityController@mobile",
+    "middleware": [
+      "api",
+      "api.security",
+      "throttle:mobile-format"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/otp/request",
+    "handler": "App\\Modules\\Identity\\IdentityController@issue",
+    "middleware": [
+      "api",
+      "api.security",
+      "throttle:otp-request"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/otp/verify",
+    "handler": "App\\Modules\\Identity\\IdentityController@verify",
+    "middleware": [
+      "api",
+      "api.security",
+      "throttle:otp-verify"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/identity/provider/register",
+    "handler": "App\\Modules\\Identity\\IdentityController@registerProvider",
+    "middleware": [
+      "api",
+      "api.security",
+      "throttle:provider-register"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/bookings",
+    "handler": "Closure",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/businesses",
+    "handler": "App\\Modules\\Admin\\AdminController@businesses",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/businesses/{id?}",
+    "handler": "App\\Modules\\Admin\\AdminController@saveBusiness",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/businesses/{id}/payments",
+    "handler": "App\\Modules\\Commercial\\CommercialController@payments",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/businesses/{id}/sms-wallet",
+    "handler": "App\\Modules\\Commercial\\CommercialController@wallet",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/businesses/{id}/subscriptions",
+    "handler": "App\\Modules\\Commercial\\CommercialController@subscriptions",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/categories",
+    "handler": "App\\Modules\\Admin\\AdminController@categories",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/categories/{id?}",
+    "handler": "App\\Modules\\Admin\\AdminController@saveCategory",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/fields",
+    "handler": "App\\Modules\\Admin\\AdminController@fields",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/fields/{id?}",
+    "handler": "App\\Modules\\Admin\\AdminController@saveField",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/financial-report",
+    "handler": "App\\Modules\\Commercial\\CommercialController@report",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/notifications",
+    "handler": "Closure",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/plans",
+    "handler": "App\\Modules\\Commercial\\CommercialController@plans",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/plans/{id?}",
+    "handler": "App\\Modules\\Commercial\\CommercialController@savePlan",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/records/{kind}",
+    "handler": "App\\Modules\\Admin\\AdminController@records",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/reminder-default",
+    "handler": "App\\Modules\\Admin\\AdminController@reminderDefault",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/reminder-default",
+    "handler": "App\\Modules\\Admin\\AdminController@saveReminderDefault",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/services",
+    "handler": "Closure",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/sms-tariff",
+    "handler": "App\\Modules\\Commercial\\CommercialController@tariff",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/sms-tariff",
+    "handler": "App\\Modules\\Commercial\\CommercialController@saveTariff",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/subscription-businesses",
+    "handler": "App\\Modules\\Commercial\\CommercialController@subscriptionBusinesses",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/summary",
+    "handler": "App\\Modules\\Admin\\AdminController@summary",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/support",
+    "handler": "App\\Modules\\Support\\TicketController@index",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/support/{id}",
+    "handler": "App\\Modules\\Support\\TicketController@detail",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/support/{id}/messages",
+    "handler": "App\\Modules\\Support\\TicketController@reply",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/support/{id}/status",
+    "handler": "App\\Modules\\Support\\TicketController@status",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/users",
+    "handler": "Closure",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/admin/visits",
+    "handler": "Closure",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses",
+    "handler": "App\\Modules\\Catalog\\CatalogController@businesses",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/booking-availability",
+    "handler": "App\\Modules\\Scheduling\\BookingController@availability",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/booking-options",
+    "handler": "App\\Modules\\Scheduling\\BookingController@options",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/bookings",
+    "handler": "App\\Modules\\Scheduling\\BookingController@listing",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/bookings",
+    "handler": "App\\Modules\\Scheduling\\BookingController@create",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/bookings/{id}/cancel",
+    "handler": "App\\Modules\\Scheduling\\BookingController@cancel",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/bookings/{id}/reschedule",
+    "handler": "App\\Modules\\Scheduling\\BookingController@reschedule",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/capacity-watches",
+    "handler": "App\\Modules\\Scheduling\\BookingController@watches",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/capacity-watches",
+    "handler": "App\\Modules\\Scheduling\\BookingController@watch",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/capacity-watches/{id}/stop",
+    "handler": "App\\Modules\\Scheduling\\BookingController@stopWatch",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/check-in/issue",
+    "handler": "App\\Modules\\Membership\\MembershipController@checkIn",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer",
+      "throttle:30,1"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/photo",
+    "handler": "App\\Modules\\Catalog\\CatalogController@photo",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/preferences",
+    "handler": "App\\Modules\\Visits\\VisitController@preferences",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/preferences",
+    "handler": "App\\Modules\\Visits\\VisitController@savePreferences",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/recurring",
+    "handler": "App\\Modules\\Visits\\VisitController@recurring",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/reminder-enabled",
+    "handler": "App\\Modules\\Visits\\VisitController@mute",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/saved",
+    "handler": "App\\Modules\\Catalog\\CatalogController@saved",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/visit-history",
+    "handler": "App\\Modules\\Visits\\VisitController@history",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/visits",
+    "handler": "App\\Modules\\Visits\\VisitController@history",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/visits/{visitId}/due-date",
+    "handler": "App\\Modules\\Visits\\VisitController@override",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/explore",
+    "handler": "App\\Modules\\Catalog\\CatalogController@explore",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/notifications",
+    "handler": "App\\Modules\\Notifications\\NotificationController@index",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/notifications/unread-count",
+    "handler": "App\\Modules\\Notifications\\NotificationController@unread",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/notifications/{id}/read",
+    "handler": "App\\Modules\\Notifications\\NotificationController@read",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/recurring",
+    "handler": "App\\Modules\\Visits\\VisitController@recurring",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/relationships",
+    "handler": "App\\Modules\\Membership\\MembershipController@customerRequests",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/relationships/qr/redeem",
+    "handler": "App\\Modules\\Membership\\MembershipController@redeemInvite",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer",
+      "throttle:30,1"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/relationships/{id}/decision",
+    "handler": "App\\Modules\\Membership\\MembershipController@decide",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/support",
+    "handler": "App\\Modules\\Support\\TicketController@index",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/support",
+    "handler": "App\\Modules\\Support\\TicketController@create",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/support/{id}",
+    "handler": "App\\Modules\\Support\\TicketController@detail",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/support/{id}/messages",
+    "handler": "App\\Modules\\Support\\TicketController@reply",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/support/{id}/status",
+    "handler": "App\\Modules\\Support\\TicketController@status",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses",
+    "handler": "App\\Modules\\Catalog\\CatalogController@businesses",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/profile",
+    "handler": "App\\Modules\\Catalog\\CatalogController@saveProfile",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/booking-capacity",
+    "handler": "App\\Modules\\Scheduling\\BookingController@capacity",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/bookings",
+    "handler": "App\\Modules\\Scheduling\\BookingController@listing",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/bookings/{id}/status",
+    "handler": "App\\Modules\\Scheduling\\BookingController@status",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/category",
+    "handler": "App\\Modules\\Catalog\\CatalogController@category",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/check-in/redeem",
+    "handler": "App\\Modules\\Membership\\MembershipController@redeemCheckIn",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider",
+      "throttle:30,1"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/customer-visits",
+    "handler": "App\\Modules\\Visits\\VisitController@history",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/customer-visits",
+    "handler": "App\\Modules\\Visits\\VisitController@create",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/customers",
+    "handler": "App\\Modules\\Catalog\\CatalogController@customers",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/photo",
+    "handler": "App\\Modules\\Catalog\\CatalogController@photo",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/photo",
+    "handler": "App\\Modules\\Catalog\\CatalogController@uploadPhoto",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/profile",
+    "handler": "App\\Modules\\Catalog\\CatalogController@profile",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/recurring",
+    "handler": "App\\Modules\\Visits\\VisitController@recurring",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/relationships",
+    "handler": "App\\Modules\\Membership\\MembershipController@providerRequests",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/relationships",
+    "handler": "App\\Modules\\Membership\\MembershipController@request",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider",
+      "throttle:30,1"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/relationships/qr/issue",
+    "handler": "App\\Modules\\Membership\\MembershipController@invite",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider",
+      "throttle:30,1"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/service-catalog",
+    "handler": "App\\Modules\\Catalog\\CatalogController@serviceCatalog",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/services",
+    "handler": "App\\Modules\\Catalog\\CatalogController@services",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/services",
+    "handler": "App\\Modules\\Catalog\\CatalogController@saveService",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/services/{serviceId}",
+    "handler": "App\\Modules\\Catalog\\CatalogController@saveService",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/services/{serviceId}/active",
+    "handler": "App\\Modules\\Catalog\\CatalogController@serviceActive",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/services/{serviceId}/fields",
+    "handler": "App\\Modules\\Admin\\AdminController@providerFields",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/services/{serviceId}/fields/{id?}",
+    "handler": "App\\Modules\\Admin\\AdminController@providerSaveField",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/visits",
+    "handler": "App\\Modules\\Visits\\VisitController@history",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/visits",
+    "handler": "App\\Modules\\Visits\\VisitController@create",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/work-schedule",
+    "handler": "App\\Modules\\Scheduling\\BookingController@schedule",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/work-schedule",
+    "handler": "App\\Modules\\Scheduling\\BookingController@saveSchedule",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{id}/payment-checkout",
+    "handler": "App\\Modules\\Commercial\\CommercialController@issue",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{id}/payments",
+    "handler": "App\\Modules\\Commercial\\CommercialController@payments",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{id}/sms-wallet",
+    "handler": "App\\Modules\\Commercial\\CommercialController@wallet",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/businesses/{id}/subscriptions",
+    "handler": "App\\Modules\\Commercial\\CommercialController@subscriptions",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/categories",
+    "handler": "App\\Modules\\Catalog\\CatalogController@categories",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/categories/{categoryId}/fields",
+    "handler": "App\\Modules\\Admin\\AdminController@categoryFields",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/notifications",
+    "handler": "App\\Modules\\Notifications\\NotificationController@index",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/notifications/unread-count",
+    "handler": "App\\Modules\\Notifications\\NotificationController@unread",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/notifications/{id}/read",
+    "handler": "App\\Modules\\Notifications\\NotificationController@read",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/payment-capabilities",
+    "handler": "App\\Modules\\Commercial\\CommercialController@capabilities",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/payment-checkout/{id}",
+    "handler": "App\\Modules\\Commercial\\CommercialController@checkout",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/payment-checkout/{id}/decision",
+    "handler": "App\\Modules\\Commercial\\CommercialController@decide",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/plans",
+    "handler": "App\\Modules\\Commercial\\CommercialController@plans",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/sms-tariff",
+    "handler": "App\\Modules\\Commercial\\CommercialController@tariff",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/support",
+    "handler": "App\\Modules\\Support\\TicketController@index",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/support",
+    "handler": "App\\Modules\\Support\\TicketController@create",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/provider/support/{id}",
+    "handler": "App\\Modules\\Support\\TicketController@detail",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/support/{id}/messages",
+    "handler": "App\\Modules\\Support\\TicketController@reply",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/support/{id}/status",
+    "handler": "App\\Modules\\Support\\TicketController@status",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/status",
+    "handler": "Closure",
+    "middleware": [
+      "api",
+      "api.security"
+    ]
+  }
+]

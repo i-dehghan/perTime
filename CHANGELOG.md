@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-26 — Laravel/React variant 1.0.0-beta.1 (independent branch)
+
+- Added Laravel 13 modular API with SQLite local and separate PostgreSQL schema,
+  individual panel sessions, four-digit OTP, consent/QR, catalog and scheduling.
+- Added real visit/custom-field snapshots, recurring reminders, dark admin API,
+  central support, limited sandbox payment and verified ledger, SMS outbox with
+  unknown-outcome holds and gated Kavenegar transport.
+- Added React 19 role portals, Persian RTL/Jalali design, server-state cache,
+  cursor Explore, exact slot buttons, QR and admin.
+- Migrated and tested against disposable SQLite and PostgreSQL, including real
+  concurrency and browser flows. No live communication, real funds, data import
+  or production deployment. Original .NET/Angular branch unchanged.
+- Details and remaining gates: [ADR 0004](docs/adr/0004-laravel-react-variant.md)
+  and [parity matrix](docs/migration/LARAVEL_REACT_PARITY.md).
+
+
 ## Unreleased
 
 - Added a customer dashboard preview with sample appointments, search and a today filter.
