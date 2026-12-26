@@ -344,6 +344,42 @@ var unknownRequest=await consent.RequestAsync(owner.Id,consentBusiness.Id,future
 var newlyRegistered=await new CustomerAccounts(db,clock).RegisterVerifiedAsync(futureMobile,"Synthetic new",default);
 if((await consent.CustomerRequestsAsync(newlyRegistered,default)).All(r=>r.RelationshipId!=unknownRequest.RelationshipId))throw new Exception("Pre-registration consent request lost.");
 Console.WriteLine("Consent pending privacy, duplicate requests, account ownership, grant, reject, revoke and pre-registration request checks passed.");
+
+var membershipQr=new MembershipInvitationTokens(db,scope,clock);
+if(await membershipQr.IssueAsync(customer.Id,consentBusiness.Id,default) is not null)throw new Exception("Foreign provider issued membership QR.");
+var expiredInvite=await membershipQr.IssueAsync(owner.Id,consentBusiness.Id,default)??throw new Exception("Membership QR not issued.");
+clock.Now+=TimeSpan.FromMinutes(2);
+if((await membershipQr.RedeemAsync(third.Id,expiredInvite.Code,default)).Outcome!=ConsentOutcome.NotFound)throw new Exception("Expired membership QR accepted.");
+var oldInvite=await membershipQr.IssueAsync(owner.Id,consentBusiness.Id,default)??throw new Exception("Membership QR not issued.");
+var currentInvite=await membershipQr.IssueAsync(owner.Id,consentBusiness.Id,default)??throw new Exception("Membership QR rotation failed.");
+// The owner was deliberately registered as both customer and provider earlier.
+// Use the admin-only actor to test missing customer role at the domain boundary.
+if((await membershipQr.RedeemAsync(third.Id,oldInvite.Code,default)).Outcome!=ConsentOutcome.NotFound||
+   (await membershipQr.RedeemAsync(admin.Id,currentInvite.Code,default)).Outcome!=ConsentOutcome.NotFound||
+   (await membershipQr.RedeemAsync(third.Id,oldCode.Code,default)).Outcome!=ConsentOutcome.NotFound)
+    throw new Exception("Old, foreign role or wrong QR purpose accepted.");
+if((await membershipQr.RedeemAsync(customer.Id,currentInvite.Code,default)).Outcome!=ConsentOutcome.Conflict||
+   (await membershipQr.RedeemAsync(registered.Id,currentInvite.Code,default)).Outcome!=ConsentOutcome.Conflict)
+    throw new Exception("Previously revoked/rejected consent reopened.");
+var qrScans=await Task.WhenAll(Enumerable.Range(0,8).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new MembershipInvitationTokens(separate,new TenantScope(separate),clock).RedeemAsync(third.Id,currentInvite.Code,default);
+}));
+if(qrScans.Count(r=>r.Outcome==ConsentOutcome.Saved)!=1||qrScans.Count(r=>r.Outcome==ConsentOutcome.NotFound)!=7)throw new Exception("Concurrent membership scan replay accepted.");
+var qrRelationshipId=qrScans.Single(r=>r.Outcome==ConsentOutcome.Saved).RelationshipId!.Value;
+var qrPending=await db.CustomerRelationships.AsNoTracking().SingleAsync(r=>r.Id==qrRelationshipId);
+var qrStored=await db.MembershipInvitations.AsNoTracking().SingleAsync(r=>r.RedeemedRelationshipId==qrRelationshipId);
+if(qrPending.BusinessId!=consentBusiness.Id||qrPending.Mobile!=third.Mobile||qrPending.ConsentState!="pending"||qrPending.CustomerAccountId!=null||qrPending.DisplayName!=""||
+   qrStored.TokenDigest==currentInvite.Code||qrStored.TokenDigest.Length!=64||qrStored.RedeemedByAccountId!=third.Id||qrStored.ProviderAccountId!=owner.Id||
+   await scope.ProviderCustomers(owner.Id,consentBusiness.Id).AnyAsync(r=>r.Id==qrRelationshipId))
+    throw new Exception("Membership scan did not preserve pending privacy and digest audit.");
+if((await consent.DecideAsync(customer.Id,qrRelationshipId,"granted",default)).Outcome!=ConsentOutcome.NotFound||
+   (await consent.DecideAsync(third.Id,qrRelationshipId,"granted",default)).Outcome!=ConsentOutcome.Saved||
+   !await scope.ProviderCustomers(owner.Id,consentBusiness.Id).AnyAsync(r=>r.Id==qrRelationshipId)||
+   (await consent.DecideAsync(third.Id,qrRelationshipId,"revoked",default)).Outcome!=ConsentOutcome.Saved)
+    throw new Exception("Membership QR did not honor explicit actor consent.");
+Console.WriteLine("Membership invitation QR: rotation, expiry, digest-only token, role/purpose, concurrent single use, pending privacy and explicit consent passed.");
+
 var support=new SupportTickets(db,scope,clock);
 var ticketRequest=Guid.NewGuid();
 var ticket=await support.CreateAsync(customer.Id,"customer",null,ticketRequest,"Synthetic concern","Synthetic message",default);

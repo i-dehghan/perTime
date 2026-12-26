@@ -87,3 +87,14 @@ then business and checks matching granted relationship, approved schedule,
 active service and peak active-booking overlap before writing. All lifecycle
 changes append an event in the same transaction. Capacity changes acquire the
 business lock and cannot strand existing future bookings.
+
+Stage 34E/39C adds a separate `membership_invitations` table for short-lived
+business-issued QR invitations. Tokens are cryptographically random and only
+their digest is persisted. Issuance and redemption serialize on the business,
+with tenant-qualified relationships, expiry, revocation and single consumption.
+Redemption uses the authenticated customer's verified identity and creates or
+recovers a pending consent request; it never grants membership or access to
+history. The customer must explicitly decide using the existing consent path.
+Existing check-in QR tokens and validation remain independent. Apply this
+additive migration only to an authorized database; backup/restore includes
+the invitation table.

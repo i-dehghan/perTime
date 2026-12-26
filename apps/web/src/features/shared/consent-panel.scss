@@ -40,3 +40,10 @@ button:disabled{opacity:.52;cursor:not-allowed}
 .consent-page .invite-card{box-shadow:none;border-color:#e8e8e8}
 .consent-page input,.consent-page select{background:#fff;border-radius:16px;border-color:#c9c9c9}
 .consent-page .primary{background:#0caeb0;color:#fff;border-color:#0caeb0}
+.invite-qr{display:grid;gap:12px;border-top:1px solid #e6eeee;padding-top:16px;min-width:0}
+.invite-qr p,.invite-hint{font-size:13px;line-height:1.75;color:#465b62}
+.invite-qr-image{width:min(100%,280px);height:auto;margin:auto;display:block}
+.invite-card input[readonly]{font-family:monospace;font-size:12px;min-width:0}
+.invite-card video{width:100%;border-radius:16px;background:#080808}
+.invite-card video[hidden]{display:none}
+.field-error{font-size:12px;line-height:1.65;color:#a33d32}

@@ -436,3 +436,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Place the existing role-specific logout button after all the account menu items in both customer and provider profiles.
 - Discover registered businesses with active memberships first, then other eligible businesses. Use bounded server-side pages, automatic scrolling, accessible continuation and skeletons, search and categories; keep member-only access and existing consent requirements.
 - Correct the local booking instructions to describe the actual single-button slot UI.
+
+### Stage 34E / 39C / 48N — Expanded local test fixtures and QR membership invitation
+
+- Add a versioned, genuinely persisted, local SQLite-only fictional acceptance catalog with valid Iranian mobile formats, natural Persian names, diverse registered businesses/services, overlapping granted relationships, pending invitations, valid visits and time-slot appointments. Preserve prior private fixture and all existing records; skip occupied identifiers and unknown required field values rather than changing data or bypassing validation.
+- Provider creates an opaque, two-minute, business-scoped, one-time QR invitation; authenticated customer scans or enters it, submits a pending relationship request, and explicitly confirms or rejects membership separately. Additive PostgreSQL table and local SQLite table, digest-only token, atomic redemption, rotation, expiry, scope and replay protections. Existing acceptance/check-in QR remains independent.
+- Validate the Iranian mobile format in the provider invitation form and on the server; verify formatted Persian/Arabic digits, invalid inputs, expired/wrong-purpose codes, tenant isolation and consent.

@@ -1,13 +1,13 @@
 # PerTime release 1.0 go/no-go checklist — 2026-12-21
 
-**Technical package:** 1.0.0-beta.28; branch `feature/phase-zero-integration`.
+**Technical package:** 1.0.0-beta.29; branch `feature/phase-zero-integration`.
 An independently validated candidate is available, not an official published
 production version. Version control is the authoritative implementation; CI
 status and checksums must be verified for the exact candidate commit.
 
 | Area | Current status | Evidence / remaining |
 |---|---|---|
-| Customer/provider/admin, RTL and Jalali | Implemented and exercised | Real PostgreSQL, Chromium role flows, dashboards, onboarding, history, booking, support, consent, QR, catalog and administration. |
+| Customer/provider/admin, RTL and Jalali | Implemented and exercised | Real PostgreSQL, Chromium role flows, dashboards, onboarding, history, booking, support, consent, separate QR membership invitations and check-in, catalog and administration. |
 | Recurring due/reminders/capacity/schedule | Implemented and exercised | Actual PostgreSQL integrity, concurrency, 125-obligation worker paging, one-shot capacity alerts. Booking offers business-configured whole slots via selectable buttons. |
 | Verified-only wallet and payment core | Implemented and exercised | Fake verifier tests exact currency/amount/authority, atomic wallet/paid-subscription settlement and idempotency. Owner-approved isolated test gateway success/failure and verified wallet/subscription settlement implemented; actual merchant gateway selection, credentials and provider-specific callback/verification still required. |
 | Kavenegar SMS | Transport and gated outbox implemented | Exact opt-in, reserve before dispatch, hold ambiguous outcome, acknowledged debit once. Administrator-configured audited tariff implemented; real sender/template, approved single-message tariff, cutover, positive local-ID reconciliation is implemented and fake-tested; verified account-specific billing and authorized live query/delivery test missing. No real SMS or charge. |

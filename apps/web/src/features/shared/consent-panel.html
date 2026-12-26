@@ -15,7 +15,7 @@
       @if(role==='customer'){
         <p>با پذیرش درخواست، کسب‌وکار به فهرست شما افزوده می‌شود. در هر زمان می‌توانید رضایت خود را لغو کنید.</p>
       }@else{
-        <p>شماره مشتری را وارد کنید. عضویت و دسترسی به اطلاعات مجاز تنها پس از تأیید شخص مشتری فعال می‌شود.</p>
+        <p>شماره مشتری را وارد کنید یا کد دعوت بسازید. عضویت و دسترسی به اطلاعات مجاز تنها پس از تأیید شخص مشتری فعال می‌شود.</p>
       }
     </div>
   </div>
@@ -32,10 +32,21 @@
       </label>
       <form (submit)="$event.preventDefault();request()">
         <label class="field">شماره موبایل مشتری
-          <input type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="۰۹xxxxxxxxx" maxlength="24" [value]="mobile()" (input)="mobile.set($any($event.target).value)">
+          <input type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="۰۹xxxxxxxxx" maxlength="64" [attr.aria-invalid]="mobile().trim()&&!mobileValid()?'true':null" [value]="mobile()" (input)="mobile.set($any($event.target).value)">
         </label>
-        <button class="primary" [disabled]="busy()||!business()||!mobile().trim()" type="submit">ثبت درخواست ارتباط</button>
+        @if(mobile().trim()&&!mobileValid()){<p class="field-error" role="status">شماره موبایل معتبر ایران وارد کنید (۰۹، ‎+۹۸ یا ۰۰۹۸).</p>}
+        <button class="primary" [disabled]="busy()||!ready()||!business()||!mobileValid()" type="submit">ثبت درخواست ارتباط</button>
       </form>
+      <div class="invite-qr">
+        <h2>دعوت مشتری با QR</h2>
+        <p>کد یک‌بارمصرف و دو دقیقه‌ای را به مشتری نشان دهید تا در پنل مشتری اسکن کند. پذیرش و رضایت جداگانه لازم است.</p>
+        <button class="secondary" type="button" [disabled]="busy()||!ready()||!business()" (click)="issueInvite()">{{inviteGrant()?'ایجاد کد دعوت جدید':'ایجاد کد دعوت QR'}}</button>
+        @if(inviteGrant();as grant){
+          <img class="invite-qr-image" [src]="inviteImage()" alt="QR دعوت عضویت مشتری">
+          <p>زمان باقی‌مانده: {{inviteSeconds().toLocaleString('fa-IR')}} ثانیه</p>
+          <label class="field">کد دعوت برای ورود دستی<input type="text" dir="ltr" readonly [value]="grant.code"></label>
+        }
+      </div>
     </section>
     <section class="request-list" aria-label="درخواست‌های ثبت‌شده">
       <div class="list-heading"><h2>درخواست‌های ثبت‌شده</h2><span>{{providerRequests().length.toLocaleString('fa-IR')}} درخواست</span></div>
@@ -52,6 +63,23 @@
       }
     </section>
   }@else{
+    <section class="invite-card" aria-label="دعوت با QR">
+      <h2>اسکن QR دعوت کسب‌وکار</h2>
+      <p class="invite-hint">اسکن و ثبت کد فقط یک درخواست عضویت ایجاد می‌کند؛ برای دسترسی کسب‌وکار باید آن را جداگانه تأیید کنید.</p>
+      <video #inviteVideo muted playsinline [hidden]="!scanningInvite()" aria-label="دوربین اسکن دعوت"></video>
+      @if(scanningInvite()){
+        <button class="secondary" type="button" (click)="stopInviteScan()">توقف دوربین</button>
+      }@else{
+        <button class="secondary" type="button" [disabled]="busy()||!ready()" (click)="scanInvite()">اسکن دعوت QR</button>
+      }
+      <form (submit)="$event.preventDefault();redeemInvite()">
+        <label class="field">کد دعوت کسب‌وکار
+          <input type="text" dir="ltr" autocomplete="off" spellcheck="false" maxlength="64" placeholder="pertime:invite:v1:…" [value]="inviteToken()" [attr.aria-invalid]="inviteToken().trim()&&!tokenValid()?'true':null" (input)="inviteToken.set($any($event.target).value)">
+        </label>
+        @if(inviteToken().trim()&&!tokenValid()){<p class="field-error" role="status">کد دعوت کامل را وارد کنید. کد پذیرش مراجعه معتبر نیست.</p>}
+        <button class="primary" type="submit" [disabled]="busy()||!ready()||!tokenValid()">ثبت درخواست با کد دعوت</button>
+      </form>
+    </section>
     <section class="request-list" aria-label="درخواست‌های ارتباطی">
       <div class="list-heading"><h2>درخواست‌های عضویت</h2><span>{{customers().length.toLocaleString('fa-IR')}} درخواست</span></div>
       @for(r of customers();track r.relationshipId){

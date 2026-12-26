@@ -9,6 +9,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<InitialAdminAudit> InitialAdminAudits=>Set<InitialAdminAudit>();
     public DbSet<AccountSession> AccountSessions=>Set<AccountSession>();
     public DbSet<CustomerCheckIn> CustomerCheckIns=>Set<CustomerCheckIn>();
+    public DbSet<MembershipInvitation> MembershipInvitations=>Set<MembershipInvitation>();
     public DbSet<SubscriptionPlan> SubscriptionPlans=>Set<SubscriptionPlan>();
     public DbSet<BusinessSubscription> BusinessSubscriptions=>Set<BusinessSubscription>();
     public DbSet<PaymentIntent> PaymentIntents=>Set<PaymentIntent>();
@@ -73,6 +74,18 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RedeemedByAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+        m.Entity<MembershipInvitation>(b=>{
+            b.ToTable("membership_invitations",t=>{
+                t.HasCheckConstraint("ck_membership_invite_dates","\"ExpiresUtc\" = \"IssuedUtc\" + interval '2 minutes' AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\") AND (\"RedeemedUtc\" IS NULL OR (\"RedeemedUtc\" >= \"IssuedUtc\" AND \"RedeemedUtc\" < \"ExpiresUtc\"))");
+                t.HasCheckConstraint("ck_membership_invite_redeemed","(\"RedeemedUtc\" IS NULL) = (\"RedeemedByAccountId\" IS NULL) AND (\"RedeemedUtc\" IS NULL) = (\"RedeemedRelationshipId\" IS NULL) AND (\"RedeemedUtc\" IS NULL OR \"RevokedUtc\" IS NULL)");
+            });
+            b.HasKey(x=>x.Id);b.Property(x=>x.TokenDigest).HasMaxLength(64).IsRequired();b.HasIndex(x=>x.TokenDigest).IsUnique();
+            b.HasIndex(x=>new{x.BusinessId,x.ExpiresUtc});
+            b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.ProviderAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(x=>x.RedeemedByAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.RedeemedRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<SubscriptionPlan>(b=>{
             b.ToTable("subscription_plans",t=>{

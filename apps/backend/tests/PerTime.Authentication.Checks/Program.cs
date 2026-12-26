@@ -521,6 +521,16 @@ try
     Check(!(await client.GetStringAsync(operationsRoot+"/customer/businesses")).Contains(allowedBusiness.ToString()),"Revoked relationship hides data");
     Check((await client.GetAsync(customerPhotoPath)).StatusCode==HttpStatusCode.NotFound,"Revocation immediately denies photo refetch");
     Check((await client.GetStringAsync(notesPath)).Contains("relationship_customer_revoked"),"Customer revocation receipt reaches regular inbox");
+
+    var qrInvitePath=consentPath+"/qr/issue";
+    var qrRedeemPath=customerConsentPath+"/qr/redeem";
+    Check((await PanelRequest(client,HttpMethod.Post,qrInvitePath,"customer",new{})).StatusCode==HttpStatusCode.Forbidden,"Customer cannot issue business invitation QR");
+    Check((await PanelRequest(client,HttpMethod.Post,operationsRoot+$"/provider/businesses/{otherBusiness}/relationships/qr/issue","provider",new{})).StatusCode==HttpStatusCode.NotFound,"Foreign business invitation QR denied");
+    var qrInviteResponse=await PanelRequest(client,HttpMethod.Post,qrInvitePath,"provider",new{});
+    var inviteCode=await qrInviteResponse.Content.ReadFromJsonAsync<MembershipInviteGrant>()??throw new Exception("Missing invite grant.");
+    Check(qrInviteResponse.IsSuccessStatusCode&&MembershipInviteCode.Valid(inviteCode.Code),"Provider issues opaque membership QR");
+    Check((await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"provider",new{code=inviteCode.Code})).StatusCode==HttpStatusCode.Forbidden,"Provider cannot scan customer invitation");
+    Check((await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"customer",new{code=inviteCode.Code})).StatusCode==HttpStatusCode.Conflict,"QR cannot reopen revoked relationship");
     Check((await client.GetAsync(operationsRoot+$"/customer/support/{ticket.Id}")).StatusCode==HttpStatusCode.NotFound,"Other customer cannot access provider ticket");
     const string providerSignup="09000000008";
     var newProviderChallengeResponse=await client.PostAsJsonAsync(root+"/otp/request",new{mobile=providerSignup});
@@ -536,6 +546,19 @@ try
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic owned service",intervalDays=30})).IsSuccessStatusCode,"Provider adds service");
     Check((await client.PostAsJsonAsync(operationsRoot+$"/provider/businesses/{newStore.Id}/services",new{categoryId=newCategory.Id,name="Synthetic default service"})).IsSuccessStatusCode,"Provider adds service using configured default");
     var offeredRoot=operationsRoot+$"/provider/businesses/{newStore.Id}";
+
+    var newQrResponse=await PanelRequest(client,HttpMethod.Post,offeredRoot+"/relationships/qr/issue","provider",new{});
+    var newInvite=await newQrResponse.Content.ReadFromJsonAsync<MembershipInviteGrant>()??throw new Exception("Missing new invite grant.");
+    var qrClaim=await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"customer",new{code=newInvite.Code});
+    var qrClaimed=await qrClaim.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Missing QR membership.");
+    var qrMembershipList=await (await PanelRequest(client,HttpMethod.Get,customerConsentPath,"customer")).Content.ReadAsStringAsync();
+    var qrCustomerBusinesses=await (await PanelRequest(client,HttpMethod.Get,operationsRoot+"/customer/businesses","customer")).Content.ReadAsStringAsync();
+    Check(qrClaim.IsSuccessStatusCode&&qrMembershipList.Contains(qrClaimed.Id.ToString())&&!qrCustomerBusinesses.Contains(newStore.Id.ToString()),"QR registers pending relationship without granting access");
+    Check((await (await PanelRequest(client,HttpMethod.Get,notesPath,"customer")).Content.ReadAsStringAsync()).Contains("relationship_invite"),"QR membership notification visible to customer");
+    Check((await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"customer",new{code=newInvite.Code})).StatusCode==HttpStatusCode.NotFound,"Membership QR replay denied");
+    Check((await PanelRequest(client,HttpMethod.Post,customerConsentPath+$"/{qrClaimed.Id}/decision","customer",new{state="rejected"})).IsSuccessStatusCode&&
+        !(await (await PanelRequest(client,HttpMethod.Get,operationsRoot+"/customer/businesses","customer")).Content.ReadAsStringAsync()).Contains(newStore.Id.ToString()),"Explicit rejection remains private");
+
     var serviceCatalog=await client.GetFromJsonAsync<ProviderServiceManagementView[]>(offeredRoot+"/service-catalog")??throw new Exception("Service catalog missing");
     var offered=serviceCatalog.Single(s=>s.Name=="Synthetic owned service");
     var statePath=offeredRoot+$"/services/{offered.Id}/active";

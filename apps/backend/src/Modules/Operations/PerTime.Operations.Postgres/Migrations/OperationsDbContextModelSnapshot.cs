@@ -210,15 +210,15 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<int>("BookingSlotMinutes")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(60);
-
                     b.Property<int>("BookingCapacity")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
+
+                    b.Property<int>("BookingSlotMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60);
 
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
@@ -277,11 +277,11 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("businesses", "pertime", t =>
                         {
-                            t.HasCheckConstraint("ck_business_slot_minutes", "\"BookingSlotMinutes\" BETWEEN 5 AND 240");
-
                             t.HasCheckConstraint("ck_business_capacity", "\"BookingCapacity\" BETWEEN 1 AND 100");
 
                             t.HasCheckConstraint("ck_business_coordinates", "(\"Latitude\" IS NULL AND \"Longitude\" IS NULL) OR (\"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180 AND \"Latitude\" IS NOT NULL AND \"Longitude\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_business_slot_minutes", "\"BookingSlotMinutes\" BETWEEN 5 AND 240");
                         });
                 });
 
@@ -713,6 +713,62 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("initial_admin_audit", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_initial_admin_singleton", "\"Id\" = 1");
+                        });
+                });
+
+            modelBuilder.Entity("PerTime.Operations.MembershipInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProviderAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RedeemedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RedeemedRelationshipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RedeemedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("RevokedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProviderAccountId");
+
+                    b.HasIndex("RedeemedByAccountId");
+
+                    b.HasIndex("TokenDigest")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "ExpiresUtc");
+
+                    b.HasIndex("BusinessId", "RedeemedRelationshipId");
+
+                    b.ToTable("membership_invitations", "pertime", t =>
+                        {
+                            t.HasCheckConstraint("ck_membership_invite_dates", "\"ExpiresUtc\" = \"IssuedUtc\" + interval '2 minutes' AND (\"RevokedUtc\" IS NULL OR \"RevokedUtc\" >= \"IssuedUtc\") AND (\"RedeemedUtc\" IS NULL OR (\"RedeemedUtc\" >= \"IssuedUtc\" AND \"RedeemedUtc\" < \"ExpiresUtc\"))");
+
+                            t.HasCheckConstraint("ck_membership_invite_redeemed", "(\"RedeemedUtc\" IS NULL) = (\"RedeemedByAccountId\" IS NULL) AND (\"RedeemedUtc\" IS NULL) = (\"RedeemedRelationshipId\" IS NULL) AND (\"RedeemedUtc\" IS NULL OR \"RevokedUtc\" IS NULL)");
                         });
                 });
 
@@ -1782,6 +1838,32 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PerTime.Operations.MembershipInvitation", b =>
+                {
+                    b.HasOne("PerTime.Operations.Business", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PerTime.Operations.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RedeemedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PerTime.Operations.CustomerRelationship", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "RedeemedRelationshipId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("PerTime.Operations.Notification", b =>

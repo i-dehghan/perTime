@@ -37,6 +37,11 @@ signing out of one panel does not sign out the other two. Production
 PostgreSQL OTP rate limits remain unchanged. After upgrading from beta.15,
 sign in once to establish the new per-panel session cookies.
 
+The enhanced local-only acceptance fixture adds Persian-named customers,
+14 registered businesses, existing synthetic memberships, pending invitations,
+visits and appointments once without resetting existing data. See
+[local synthetic fixture sign-ins and details](docs/testing/LOCAL_EXPANDED_FIXTURES.md).
+
 ### Private local appointment scenario
 
 For the owner-requested barber and oil-maintenance scenario, put the private
@@ -53,7 +58,10 @@ The SQLite-only import runs once per local database, adds the two businesses,
 their distinct services, seven-day schedules (10:00–19:00 and 10:00–20:00),
 illustrative shop JPEGs persisted in SQLite, and pending relationship invitations
 for the configured customer. Accept both invitations in the customer panel,
-then open either business and book a service. Vehicle model and mileage are
+then open either business and book a service. The provider can also open its relationship
+page and issue a two-minute one-use membership QR; the signed-in customer scans
+it or enters the code in their relationship page, submits the request, then
+separately confirms or rejects consent. This is distinct from customer check-in. Vehicle model and mileage are
 required for new oil-maintenance visit records; optional year, oil grade,
 next-service mileage and technical notes are configurable category fields.
 Existing records, visit snapshots, working hours, profile photos and explicit

@@ -318,7 +318,7 @@ internal static class WorkspaceCatalog
     private static Task<bool> IsOffered(WorkspaceDb db,int id,int serviceId,CancellationToken ct)=>db.Database.SqlQuery<int>($"SELECT s.Id AS Value FROM DemoServices s JOIN DemoBusinessProfiles p ON p.BusinessId=s.BusinessId AND p.CategoryId=s.CategoryId WHERE s.Id={serviceId} AND s.BusinessId={id} AND NOT EXISTS(SELECT 1 FROM LocalInactiveServices i WHERE i.ServiceId=s.Id)").AnyAsync(ct);
     private static FieldDefinition ToDefinition(FieldRow row) => new(row.Id,row.CategoryId,row.Label,row.Type,row.Required,JsonSerializer.Deserialize<string[]>(row.OptionsJson) ?? []);
     private static FieldSnapshot[] ReadSnapshots(string json) => JsonSerializer.Deserialize<FieldSnapshot[]>(json) ?? [];
-    private static bool ValidField(FieldDefinition field,string value) => value.Length == 0 ? !field.Required : value.Length <= 200 && (field.Type switch {
+    internal static bool ValidField(FieldDefinition field,string value) => value.Length == 0 ? !field.Required : value.Length <= 200 && (field.Type switch {
         "text" => true,
         "number" => Regex.IsMatch(value,@"\A[+-]?[0-9]+(?:\.[0-9]+)?\z") && double.TryParse(value,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var number) && double.IsFinite(number),
         "select" => field.Options.Contains(value),

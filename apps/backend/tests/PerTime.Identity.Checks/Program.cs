@@ -9,6 +9,13 @@ var key = RandomNumberGenerator.GetBytes(32);
 Check(IranianMobileNumber.TryParse("۰۹۱۲-۰۰۰۰۰۰۰", out var national), "Persian digits parse");
 Check(IranianMobileNumber.TryParse("00989120000000", out var international), "International prefix parses");
 Check(national == international && national?.CanonicalValue == "+989120000000", "Equivalent inputs normalize identically");
+// Test identifiers are synthetic; no message is sent. The same normalizer is
+// used by sign-in, invitation forms and seeded local accounts.
+foreach (var value in new[] {"09000004001", "۰۹۰۰۰۰۰۴۰۰۱", "+٩٨٩٠٠٠٠٠٤٠٠١", "00989000004001", " 0900-000-4001 "})
+    Check(IranianMobileNumber.TryParse(value, out var normalized) && normalized.CanonicalValue=="+989000004001", "Valid Iranian mobile formats normalize to one identity");
+foreach (var invalid in new[] {"", "02112345678", "09400004001", "09600004001", "0900000400", "090000040011", "9000004001", "+449000004001", "09000004A01", "09000004\n001", new string('0',65)})
+    Check(!IranianMobileNumber.TryParse(invalid, out _), "Invalid mobile format rejected");
+
 
 var challenge = OtpChallenge.Issue(now, key, out var code);
 Check(code.Length == 4 && code.All(char.IsAsciiDigit), "OTP has four digits");

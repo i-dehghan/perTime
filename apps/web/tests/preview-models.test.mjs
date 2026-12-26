@@ -250,3 +250,17 @@ test('explore skeleton, accessible fallback, and member-only controls are presen
  const component=source('customer/customer-explore.ts');
  assert.match(component,/IntersectionObserver/);assert.match(component,/generation!==this\.generation/);
 });
+
+import { validInviteCode } from '../src/features/shared/membership-invite-model.ts';
+test('membership QR is opaque, distinct from check-in, and round-trips through the decoder', async () => {
+  const {createRequire}=await import('node:module');const require=createRequire(import.meta.url);
+  const QRCode=require('qrcode'),ZXing=require('@zxing/library'),{PNG}=require('pngjs');
+  const payload='pertime:invite:v1:'+'Q'.repeat(43);
+  assert.equal(validInviteCode(payload),true);
+  for(const invalid of ['pertime:v1:'+'Q'.repeat(43),payload+'A',payload+'\n','https://example.test/',payload.slice(0,-1)+'!',''])assert.equal(validInviteCode(invalid),false);
+  const image=await QRCode.toDataURL(payload,{width:280,margin:2,errorCorrectionLevel:'M'});
+  const png=PNG.sync.read(Buffer.from(image.split(',')[1],'base64'));
+  const gray=new Uint8ClampedArray(png.width*png.height);for(let i=0;i<gray.length;i++)gray[i]=png.data[i*4];
+  const decoded=new ZXing.QRCodeReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,png.width,png.height))));
+  assert.equal(decoded.getText(),payload);
+});

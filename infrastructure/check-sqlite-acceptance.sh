@@ -23,6 +23,9 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -keyout 
 openssl pkcs12 -export -out "$scratch/cert.pfx" -inkey "$scratch/key.pem" -in "$scratch/cert.pem" -passout "pass:$pass"
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 url="https://127.0.0.1:$port"
+# The legacy baseline tests require exact old fixture IDs/counts. Test the actual
+# default expanded data by restarting the same upgraded database at the end.
+export LocalAcceptance__ExpandedFixtures=false
 start(){
   ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development ASPNETCORE_CONTENTROOT="$scratch/content" LocalAcceptance__Enabled=true LocalAcceptance__Provider=SQLite LocalAcceptance__StateDirectory="$scratch/sqlite" Demo__Enabled=false Workspace__Enabled=false Kavenegar__OtpEnabled=false Kavenegar__ReminderEnabled=false Kavenegar__ReconciliationEnabled=false ASPNETCORE_URLS="$url" Preview__WebRoot="$web" ASPNETCORE_Kestrel__Certificates__Default__Path="$scratch/cert.pfx" ASPNETCORE_Kestrel__Certificates__Default__Password="$pass" dotnet "$api" > "$scratch/host.log" 2>&1 & host_pid=$!
   for i in {1..60}; do
@@ -147,5 +150,22 @@ python3 "$(dirname "$0")/../apps/backend/tests/sqlite-provider-catalog-api.py" "
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-admin-business-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-provider-catalog-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+fi
+python3 "$(dirname "$0")/../apps/backend/tests/sqlite-membership-qr-api.py" "$url" "$scratch/sqlite/pertime.db"
+if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-membership-qr-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
+fi
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+expanded_snapshot="$scratch/expanded-fixture-snapshot.json"
+expanded_test="$(dirname "$0")/../apps/backend/tests/sqlite-expanded-fixtures.py"
+python3 "$expanded_test" before "$scratch/sqlite/pertime.db" "$expanded_snapshot"
+unset LocalAcceptance__ExpandedFixtures
+start
+python3 "$expanded_test" after "$scratch/sqlite/pertime.db" "$expanded_snapshot" "$url"
+kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=
+start
+python3 "$expanded_test" restart "$scratch/sqlite/pertime.db" "$expanded_snapshot"
+if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-expanded-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM" --output "${PERTIME_TEST_ARTIFACTS:-$scratch}/figma-mobile/customer-expanded-explore-390.png"
 fi
 echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

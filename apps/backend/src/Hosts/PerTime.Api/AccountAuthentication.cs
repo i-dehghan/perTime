@@ -75,6 +75,7 @@ public static class AccountAuthentication
             options.AddPolicy("otp-verify", context => SourceLimit(context, 30));
             options.AddPolicy("sandbox-admin-login", context => SourceLimit(context, 10));
             options.AddPolicy("check-in", context => SourceLimit(context, 30));
+            options.AddPolicy("membership-invite", context => SourceLimit(context, 30));
         });
         var otpEnabled=configuration.GetValue<bool>("Kavenegar:OtpEnabled");
         var reminderEnabled=configuration.GetValue<bool>("Kavenegar:ReminderEnabled");
@@ -104,6 +105,7 @@ public static class AccountAuthentication
         services.AddScoped<SmsTariffs>();
         services.AddScoped<PaymentSettlement>();
         services.AddScoped<CustomerConsent>();
+        services.AddScoped<MembershipInvitationTokens>();
         services.AddScoped<SupportTickets>();
         services.AddScoped<AdminReports>();
         services.AddScoped<AdminFinancialReports>();

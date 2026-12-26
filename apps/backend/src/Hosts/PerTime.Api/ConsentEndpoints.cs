@@ -21,6 +21,18 @@ public static class ConsentEndpoints
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile))return Results.BadRequest();
             return Result(await consent!.RequestAsync(actor,businessId,mobile.CanonicalValue,ct));
         });
+        provider.MapPost("/qr/issue",async (Guid businessId,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<MembershipInvitationTokens>() is not { } tokens)
+                return Results.StatusCode(503);
+            var grant=await tokens.IssueAsync(actor,businessId,ct);return grant is null?Results.NotFound():Results.Ok(grant);
+        }).RequireRateLimiting("membership-invite");
+        customer.MapPost("/qr/redeem",async (QrInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<MembershipInvitationTokens>() is not { } tokens)
+                return Results.StatusCode(503);
+            return Result(await tokens.RedeemAsync(actor,input.Code,ct));
+        }).RequireRateLimiting("membership-invite");
         customer.MapGet("",async (HttpContext http,CancellationToken ct)=>{
             if(!Resolve(http,out var actor,out var consent))return Results.StatusCode(503);
             return Results.Ok(await consent!.CustomerRequestsAsync(actor,ct));
@@ -45,4 +57,5 @@ public static class ConsentEndpoints
     };
     private sealed record RequestInput(string? Mobile);
     private sealed record DecisionInput(string? State);
+    private sealed record QrInput(string? Code);
 }

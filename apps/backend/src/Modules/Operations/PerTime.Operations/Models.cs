@@ -235,6 +235,21 @@ public sealed class CustomerCheckIn
     public Guid? RedeemedByAccountId { get; set; }
 }
 
+/// <summary>One-time business-issued membership invitation. Redemption only creates or identifies a pending consent request.</summary>
+public sealed class MembershipInvitation
+{
+    public Guid Id { get; set; }
+    public Guid BusinessId { get; set; }
+    public Guid ProviderAccountId { get; set; }
+    public string TokenDigest { get; set; } = "";
+    public DateTimeOffset IssuedUtc { get; set; }
+    public DateTimeOffset ExpiresUtc { get; set; }
+    public DateTimeOffset? RevokedUtc { get; set; }
+    public DateTimeOffset? RedeemedUtc { get; set; }
+    public Guid? RedeemedByAccountId { get; set; }
+    public Guid? RedeemedRelationshipId { get; set; }
+}
+
 public sealed class SubscriptionPlan
 {
     public Guid Id { get; set; }
