@@ -1,0 +1,285 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\Scheduling\CapacityService;
+use Database\Seeders\DevelopmentSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class PerTimeCoreTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['pertime.local_test_auth' => true, 'pertime.otp_resend_seconds' => 0, 'app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        $this->seed(DevelopmentSeeder::class);
+    }
+
+    private function identity(string $mobile, string $role): array
+    {
+        $headers = ['X-PerTime-Identity' => '1'];
+        $challenge = $this->postJson('/api/v1/identity/otp/request', ['mobile' => $mobile, 'role' => $role], $headers)->assertOk()->json();
+        $response = $this->postJson('/api/v1/identity/otp/verify', ['mobile' => $mobile, 'role' => $role, 'challengeId' => $challenge['challengeId'], 'code' => $challenge['testCode']], $headers)->assertOk();
+        $cookie = collect($response->headers->getCookies())->first(fn ($c) => $c->getName() === 'pertime_'.$role);
+        $this->assertNotNull($cookie);
+        $this->assertTrue($cookie->isHttpOnly());
+        $this->assertSame('strict', $cookie->getSameSite());
+
+        return [$response->json('accountId'), $cookie->getValue(), $challenge];
+    }
+
+    private function panel(string $role, string $token): self
+    {
+        return $this->withCredentials()->withUnencryptedCookie('pertime_'.$role, $token)->withHeaders(['X-PerTime-Panel' => $role, 'X-PerTime-Identity' => '1']);
+    }
+
+    public function test_otp_is_digest_only_non_replayable_and_panel_sessions_are_independent(): void
+    {
+        [$customer,$ct,$otp] = $this->identity('۰۹۰۰۰۰۰۴۰۰۱', 'customer');
+        $this->assertDatabaseMissing('otp_challenges', ['digest' => $otp['testCode']]);
+        $this->postJson('/api/v1/identity/otp/verify', ['mobile' => '09000004001', 'role' => 'customer', 'challengeId' => $otp['challengeId'], 'code' => $otp['testCode']], ['X-PerTime-Identity' => '1'])->assertUnauthorized();
+        [$provider,$pt] = $this->identity('09000005001', 'provider');
+        $this->panel('provider', $pt)->getJson('/api/v1/identity/me')->assertOk()->assertJsonPath('accountId', $provider);
+        $this->getJson('/api/v1/operations/customer/businesses')->assertForbidden();
+        $this->panel('customer', $ct)->postJson('/api/v1/identity/logout')->assertNoContent();
+        $this->getJson('/api/v1/identity/me')->assertUnauthorized();
+        $this->panel('provider', $pt)->getJson('/api/v1/identity/me')->assertOk();
+    }
+
+    public function test_local_only_autofill_mobile_validation_and_csrf(): void
+    {
+        $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'])->assertForbidden();
+        $this->postJson('/api/v1/identity/mobile-format', ['mobile' => "09000004\n001"], ['X-PerTime-Identity' => '1'])->assertUnprocessable();
+        $this->postJson('/api/v1/identity/mobile-format', ['mobile' => '+٩٨٩٠٠٠٠٠٤٠٠١'], ['X-PerTime-Identity' => '1'])->assertNoContent();
+        $this->postJson('/api/v1/identity/mobile-format', ['mobile' => '09600004001'], ['X-PerTime-Identity' => '1'])->assertUnprocessable();
+        $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'], ['X-PerTime-Identity' => '1', 'Origin' => 'https://malicious.test'])->assertForbidden();
+        config(['pertime.local_test_auth' => false]);
+        $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'], ['X-PerTime-Identity' => '1'])->assertServiceUnavailable();
+    }
+
+    public function test_explore_member_first_and_private_data_not_disclosed(): void
+    {
+        [$id,$token] = $this->identity('09000004001', 'customer');
+        $this->panel('customer', $token);
+        $page = $this->getJson('/api/v1/operations/customer/explore?size=2')->assertOk()->assertJsonPath('hasMore', true)->json();
+        $this->assertTrue($page['items'][0]['isMember']);
+        $last = $page['items'][1];
+        $seen = array_column($page['items'], 'id');
+        do {
+            $page = $this->getJson('/api/v1/operations/customer/explore?size=2&afterId='.$last['id'].'&afterMember='.($last['isMember'] ? 'true' : 'false'))->assertOk()->json();
+            foreach ($page['items'] as $item) {
+                $this->assertNotContains($item['id'], $seen);
+                $seen[] = $item['id'];
+                if (! $item['isMember']) {
+                    $this->assertArrayNotHasKey('address', $item);
+                    $this->assertFalse($item['hasPhoto']);
+                    $this->getJson('/api/v1/operations/customer/businesses/'.$item['id'].'/booking-options')->assertNotFound();
+                }
+            }
+            $last = end($page['items']);
+        } while ($page['hasMore']);
+        $this->assertCount(14, $seen);
+    }
+
+    public function test_qr_invitation_requires_consent_and_check_in_is_separate_single_use(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $bid = DB::table('businesses')->where('owner_id', $owner)->value('id');
+        $invite = $this->panel('provider', $pt)->postJson("/api/v1/operations/provider/businesses/$bid/relationships/qr/issue")->assertOk()->json('code');
+        [$customer,$ct] = $this->identity('09000004012', 'customer');
+        $this->panel('customer', $ct);
+        $rid = $this->postJson('/api/v1/operations/customer/relationships/qr/redeem', ['code' => $invite])->assertOk()->json('id');
+        $this->assertDatabaseHas('relationships', ['id' => $rid, 'state' => 'pending', 'customer_id' => null]);
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/booking-options")->assertNotFound();
+        $this->postJson('/api/v1/operations/customer/relationships/qr/redeem', ['code' => $invite])->assertNotFound();
+        $this->postJson("/api/v1/operations/customer/relationships/$rid/decision", ['state' => 'granted'])->assertOk();
+        $this->assertDatabaseHas('relationships', ['id' => $rid, 'state' => 'granted', 'customer_id' => $customer]);
+        $this->assertDatabaseHas('notifications', ['account_id' => $owner, 'kind' => 'relationship_granted']);
+        $code = $this->postJson("/api/v1/operations/customer/businesses/$bid/check-in/issue")->assertOk()->json('code');
+        $this->panel('provider', $pt);
+        $this->postJson("/api/v1/operations/provider/businesses/$bid/check-in/redeem", ['code' => $invite])->assertNotFound();
+        $this->postJson("/api/v1/operations/provider/businesses/$bid/check-in/redeem", ['code' => $code])->assertOk()->assertJsonPath('customerRelationshipId', $rid);
+        $this->postJson("/api/v1/operations/provider/businesses/$bid/check-in/redeem", ['code' => $code])->assertNotFound();
+    }
+
+    public function test_exact_slots_capacity_ownership_and_booking_status(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $bid = DB::table('businesses')->where('owner_id', $owner)->value('id');
+        [$customer,$ct] = $this->identity('09000004001', 'customer');
+        $service = DB::table('services')->where('business_id', $bid)->value('id');
+        $date = now('Asia/Tehran')->addDays(90)->next('Monday')->toDateString();
+        $this->panel('customer', $ct);
+        $path = "/api/v1/operations/customer/businesses/$bid";
+        $slots = $this->getJson("$path/booking-availability?date=$date&slots=true")->assertOk()->json();
+        $this->assertNotEmpty($slots);
+        $this->assertSame('09:00', $slots[0]['start']);
+        $this->assertSame('09:30', $slots[0]['end']);
+        $this->postJson("$path/bookings", ['date' => $date, 'serviceId' => $service, 'start' => '09:01', 'end' => '09:31'])->assertConflict();
+        $data = ['date' => $date, 'serviceId' => $service] + $slots[0];
+        $booking = $this->postJson("$path/bookings", $data)->assertOk()->json('id');
+        $this->postJson("$path/bookings", $data)->assertConflict();
+        $this->panel('provider', $pt)->postJson("/api/v1/operations/provider/businesses/$bid/bookings/$booking/status", ['status' => 'accepted'])->assertOk();
+        $this->assertDatabaseHas('bookings', ['id' => $booking, 'status' => 'accepted']);
+        [$foreign,$other] = $this->identity('09000005002', 'provider');
+        $this->panel('provider', $other)->getJson("/api/v1/operations/provider/businesses/$bid/bookings")->assertNotFound();
+    }
+
+    public function test_live_otp_adapter_contract_and_missing_role_no_implicit_registration(): void
+    {
+        config(['pertime.local_test_auth' => false, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 32), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_template' => 'login_four']);
+        Http::preventStrayRequests();
+        $sentCode = null;
+        Http::fake(function ($request) use (&$sentCode) {
+            $this->assertSame('https://api.kavenegar.com/v1/ExampleTestingIdentifier/verify/lookup.json/', $request->url());
+            $this->assertSame('09000004001', $request['receptor']);
+            $this->assertSame('sms', $request['type']);
+            $this->assertSame('login_four', $request['template']);
+            $sentCode = $request['token'];
+            $this->assertMatchesRegularExpression('/^[0-9]{4}$/D', $sentCode);
+
+            return Http::response(['return' => ['status' => 200], 'entries' => [['messageid' => 123]]]);
+        });
+        $header = ['X-PerTime-Identity' => '1'];
+        $challenge = $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'provider'], $header)->assertOk()->json();
+        $this->assertArrayNotHasKey('testCode', $challenge);
+        $this->postJson('/api/v1/identity/otp/verify', ['mobile' => '09000004001', 'role' => 'provider', 'challengeId' => $challenge['challengeId'], 'code' => $sentCode], $header)->assertUnauthorized();
+        $id = DB::table('accounts')->where('mobile', '09000004001')->value('id');
+        $this->assertDatabaseMissing('account_roles', ['account_id' => $id, 'role' => 'provider']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_failed_transport_does_not_expose_provider_or_retry(): void
+    {
+        config(['pertime.local_test_auth' => false, 'pertime.kavenegar_otp_enabled' => true, 'pertime.otp_key' => str_repeat('x', 32), 'pertime.kavenegar_api_key' => 'ExampleTestingIdentifier', 'pertime.kavenegar_template' => 'login_four']);
+        Http::preventStrayRequests();
+        Http::fake(['https://api.kavenegar.com/*' => Http::response(['return' => ['status' => 503]], 503)]);
+        $result = $this->postJson('/api/v1/identity/otp/request', ['mobile' => '09000004001', 'role' => 'customer'], ['X-PerTime-Identity' => '1'])->assertServiceUnavailable();
+        $this->assertStringNotContainsString('ExampleTestingIdentifier', $result->getContent());
+        $this->assertNotNull(DB::table('otp_challenges')->value('consumed_at'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_attempt_ceiling_and_resend_cooldown(): void
+    {
+        config(['pertime.otp_resend_seconds' => 60, 'pertime.local_otp_resend_seconds' => 60]);
+        $header = ['X-PerTime-Identity' => '1'];
+        $body = ['mobile' => '09000004001', 'role' => 'customer'];
+        $otp = $this->postJson('/api/v1/identity/otp/request', $body, $header)->assertOk()->json();
+        $this->postJson('/api/v1/identity/otp/request', $body, $header)->assertTooManyRequests();
+        $wrong = $otp['testCode'] === '1234' ? '1235' : '1234';
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/identity/otp/verify', $body + ['challengeId' => $otp['challengeId'], 'code' => $wrong], $header)->assertUnauthorized();
+        }
+        $this->postJson('/api/v1/identity/otp/verify', $body + ['challengeId' => $otp['challengeId'], 'code' => $otp['testCode']], $header)->assertUnauthorized();
+        $this->assertDatabaseHas('otp_challenges', ['id' => $otp['challengeId'], 'attempts' => 5]);
+    }
+
+    public function test_phone_and_admin_throttle_buckets_are_independent(): void
+    {
+        config(['pertime.local_test_auth' => false]);
+        $headers = ['X-PerTime-Identity' => '1'];
+        for ($i = 0; $i < 30; $i++) {
+            $this->postJson('/api/v1/identity/mobile-format', ['mobile' => '09000004001'], $headers)->assertNoContent();
+        }
+        $this->postJson('/api/v1/identity/mobile-format', ['mobile' => '09000004001'], $headers)->assertTooManyRequests();
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/identity/admin/login', ['username' => 'unknown', 'password' => 'wrong-password'], $headers)->assertUnauthorized();
+        }
+        $this->postJson('/api/v1/identity/admin/login', ['username' => 'unknown', 'password' => 'wrong-password'], $headers)->assertTooManyRequests();
+    }
+
+    public function test_capacity_alert_is_one_shot_after_exact_slot_reopens(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $bid = DB::table('businesses')->where('owner_id', $owner)->value('id');
+        [$first,$ct] = $this->identity('09000004001', 'customer');
+        [$second,$other] = $this->identity('09000004002', 'customer');
+        $service = DB::table('services')->where('business_id', $bid)->value('id');
+        $date = now('Asia/Tehran')->addDays(100)->next('Monday')->toDateString();
+        $base = "/api/v1/operations/customer/businesses/$bid";
+        $data = ['serviceId' => $service, 'date' => $date, 'start' => '09:00', 'end' => '09:30'];
+        $id = $this->panel('customer', $ct)->postJson("$base/bookings", $data)->assertOk()->json('id');
+        $watch = $this->panel('customer', $other)->postJson("$base/capacity-watches", $data)->assertOk()->json('id');
+        $this->postJson("$base/capacity-watches", $data)->assertOk()->assertJsonPath('id', $watch);
+        $service = app(CapacityService::class);
+        $this->assertSame(0, $service->generate());
+        $this->panel('customer', $ct)->postJson("$base/bookings/$id/cancel")->assertOk();
+        $this->assertSame(1, $service->generate());
+        $this->assertSame(0, $service->generate());
+        $this->assertDatabaseHas('capacity_watches', ['id' => $watch, 'active' => false]);
+        $this->assertSame(1, DB::table('notifications')->where('account_id', $second)->where('kind', 'capacity_open')->count());
+        $this->assertDatabaseMissing('bookings', ['business_id' => $bid, 'customer_id' => $second, 'date' => $date]);
+    }
+
+    public function test_business_registration_idempotency_and_protected_profile(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $this->panel('provider', $pt);
+        $category = DB::table('categories')->value('id');
+        $requestId = (string) Str::uuid();
+        $data = ['name' => 'مرکز خدمات تازه', 'categoryId' => (string) $category, 'province' => 'تهران', 'city' => 'تهران', 'address' => 'نشانی ساختگی', 'requestId' => $requestId];
+        $id = $this->postJson('/api/v1/operations/provider/businesses/profile', $data)->assertOk()->json('id');
+        $this->postJson('/api/v1/operations/provider/businesses/profile', $data)->assertOk()->assertJsonPath('id', $id);
+        $data['name'] = 'نام دیگر';
+        $this->postJson('/api/v1/operations/provider/businesses/profile', $data)->assertConflict();
+        $this->assertSame(1, DB::table('businesses')->where('name', 'مرکز خدمات تازه')->count());
+        $this->getJson("/api/v1/operations/provider/businesses/$id/profile")->assertOk()->assertJsonPath('name', 'مرکز خدمات تازه');
+        [$foreign,$other] = $this->identity('09000005002', 'provider');
+        $this->panel('provider', $other)->getJson("/api/v1/operations/provider/businesses/$id/profile")->assertNotFound();
+    }
+
+    public function test_cross_business_customer_overlap_and_schedule_changes(): void
+    {
+        [$customer,$ct] = $this->identity('09000004001', 'customer');
+        $this->panel('customer', $ct);
+        $businesses = DB::table('relationships')->where('customer_id', $customer)->where('state', 'granted')->orderBy('business_id')->pluck('business_id')->all();
+        $this->assertGreaterThan(1, count($businesses));
+        [$a,$b] = $businesses;
+        $date = now('Asia/Tehran')->addDays(100)->next('Monday')->toDateString();
+        $pathA = "/api/v1/operations/customer/businesses/$a";
+        $pathB = "/api/v1/operations/customer/businesses/$b";
+        $slotsA = $this->getJson("$pathA/booking-availability?date=$date&slots=true")->assertOk()->json();
+        $slotsB = $this->getJson("$pathB/booking-availability?date=$date&slots=true")->assertOk()->json();
+        $pair = null;
+        foreach ($slotsA as $x) {
+            foreach ($slotsB as $y) {
+                if ($x['start'] < $y['end'] && $x['end'] > $y['start']) {
+                    $pair = [$x, $y];
+                    break 2;
+                }
+            }
+        }
+        $this->assertNotNull($pair);
+        $sa = DB::table('services')->where('business_id', $a)->value('id');
+        $sb = DB::table('services')->where('business_id', $b)->value('id');
+        $this->postJson("$pathA/bookings", ['date' => $date, 'serviceId' => $sa] + $pair[0])->assertOk();
+        $this->postJson("$pathB/bookings", ['date' => $date, 'serviceId' => $sb] + $pair[1])->assertConflict();
+        $owner = DB::table('businesses')->where('id', $a)->value('owner_id');
+        $mobile = DB::table('accounts')->where('id', $owner)->value('mobile');
+        [$_,$pt] = $this->identity($mobile, 'provider');
+        $this->panel('provider', $pt);
+        $schedulePath = "/api/v1/operations/provider/businesses/$a/work-schedule";
+        $schedule = $this->getJson($schedulePath)->assertOk()->json();
+        $schedule['holidays'][] = $date;
+        $this->postJson($schedulePath, $schedule)->assertConflict();
+        $schedule['holidays'] = [];
+        $schedule['slotMinutes'] = 60;
+        $this->postJson($schedulePath, $schedule)->assertNoContent();
+    }
+
+    public function test_seed_is_idempotent(): void
+    {
+        $this->assertDatabaseCount('businesses', 14);
+        $this->assertDatabaseCount('accounts', 26);
+        $this->seed(DevelopmentSeeder::class);
+        $this->assertDatabaseCount('businesses', 14);
+        $this->assertDatabaseCount('accounts', 26);
+    }
+}
