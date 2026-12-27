@@ -59,3 +59,9 @@ export function bookingCandidates(ranges:TimeRange[],step:number,duration:number
   }
   return output;
 }
+
+/** The owner's own active appointments block overlaps regardless of the business
+ * capacity. A server refresh is still authoritative for every other customer's slots. */
+export function overlapsOwnBooking(date:string,slot:TimeRange,bookings:({id:string|number;date:string;status:string}&TimeRange)[],excluding:string|number|null=null):boolean {
+  return bookings.some(b=>b.id!==excluding&&b.date===date&&(b.status==='pending'||b.status==='accepted')&&b.start<slot.end&&b.end>slot.start);
+}

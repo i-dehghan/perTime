@@ -124,7 +124,12 @@ with sync_playwright() as playwright:
         tile.click()
         expect(tile).to_have_attribute('aria-pressed','true')
         expect(page.get_by_role('button',name='ارسال درخواست')).to_be_enabled()
-        page.get_by_role('button',name='ارسال درخواست').click()
+        with page.expect_response(lambda r:r.url.endswith('/api/v1/workspace/customer/bookings') and r.request.method=='POST') as creation:
+            page.get_by_role('button',name='ارسال درخواست').click()
+        created=creation.value
+        assert created.ok,(created.status,created.text())
+        booking=created.request.post_data_json
+        assert (booking['date'],booking['start'],booking['end'])==(target,start,end),booking
         expect(page.get_by_text('درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.')).to_be_visible(timeout=30000)
         expect(page.locator('.booking-panel article').filter(has_text=service)).to_contain_text('در انتظار تأیید')
         # The same occupied tile remains visible, but cannot be chosen or submitted.
@@ -132,7 +137,17 @@ with sync_playwright() as playwright:
         picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
         day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
         if not day.count(): picker.get_by_role('button',name='ماه بعد').click()
-        day.click()
+        def matches_availability(response):
+            parts=urllib.parse.urlsplit(response.url)
+            query=urllib.parse.parse_qs(parts.query)
+            return (response.request.method=='GET' and parts.path.endswith(f"/customer/businesses/{booking['businessId']}/booking-availability")
+                    and query.get('date')==[target] and query.get('serviceId')==[str(booking['serviceId'])]
+                    and query.get('slots')==['true'] and 'exclude' not in query)
+        with page.expect_response(matches_availability) as checked_availability:
+            day.click()
+        fresh=checked_availability.value
+        assert fresh.ok,(fresh.status,fresh.text())
+        assert {'start':start,'end':end} not in fresh.json(),('Server advertised reserved slot',booking,fresh.json())
         unavailable=page.locator(f'.hour-tiles button[data-start="{start}"][data-end="{end}"]')
         expect(unavailable).to_contain_text('در دسترس نیست')
         expect(unavailable).to_be_disabled()

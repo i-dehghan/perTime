@@ -469,3 +469,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Responsive category tiles and a distinct active-category summary; only the persisted category is selected. A modal confirms activity changes and exposes the prior services' active/inactive states and explicit state controls, retaining the existing backend validation and historical records.
 - Separate public provider introduction at /provider and /provider/onboarding, with round accessible indicators, no inner-panel back link to it, and start/skip leading to login. Profile settings return to profile; registration steps retain the selected business and return to the previous setup step without looping into the introduction.
 - Show the role-specific guide automatically on first presentation only. Persist a versioned per-account/per-role browser preference using a one-way digest of the authenticated opaque ID; manual reopen never clears it. No token, mobile, raw ID, or new server-side preference is stored.
+
+- Booking UI additionally checks own active overlapping appointments; browser regression verifies the exact server availability response following creation.

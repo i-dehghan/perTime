@@ -8,7 +8,7 @@ import { OperationsApi, OperationBusiness, OperationBooking } from '../../live/o
 import { WorkspaceApi,NamedRow,ServiceRow } from '../../live/workspace-api';
 import { BookingRealtime } from '../infrastructure/booking-realtime';
 import { JalaliPicker } from '../../design-preview/jalali-picker';
-import { persianTime,persianDigits,tehranClock,minuteTime,timeMinutes,bookingCandidates,type TimeRange } from '../../shared/domain/persian-time-model';
+import { persianTime,persianDigits,tehranClock,minuteTime,timeMinutes,bookingCandidates,overlapsOwnBooking,type TimeRange } from '../../shared/domain/persian-time-model';
 import { parseDay,jalaliFormat,isoDay } from '../../shared/domain/jalali-date';
 type BookingId=number|string;
 interface Booking {id:BookingId;businessId:BookingId;businessName:string;serviceId:BookingId;service:string;date:string;start:string;end:string;status:string;customerName:string}
@@ -62,7 +62,7 @@ export class BookingPanel implements OnInit {
  hourTiles(){return this.scheduleRanges(false);}
  private selectedDuration(){return this.options()?.services.find(s=>String(s.id)===this.service.value)?.durationMinutes??this.options()?.schedule.slotMinutes??60;}
  durationLabel(){const minutes=this.selectedDuration();return minutes>=60&&minutes%60===0?persianDigits(String(minutes/60))+' ساعت':persianDigits(String(minutes))+' دقیقه';}
- slotEnabled(slot:TimeRange){const now=tehranClock(new Date());return !this.busy()&&(this.day.value>now.date||this.day.value===now.date&&timeMinutes(slot.start)>now.minute)&&(this.watchMode()||this.availabilityState()==='ready'&&this.availability().some(r=>r.start===slot.start&&r.end===slot.end));}
+ slotEnabled(slot:TimeRange){const now=tehranClock(new Date());return !this.busy()&&(this.day.value>now.date||this.day.value===now.date&&timeMinutes(slot.start)>now.minute)&&(this.watchMode()||this.availabilityState()==='ready'&&!overlapsOwnBooking(this.day.value,slot,this.bookings(),this.editing())&&this.availability().some(r=>r.start===slot.start&&r.end===slot.end));}
  chooseSlot(slot:TimeRange){if(!this.slotEnabled(slot))return;this.start.setValue(slot.start,{emitEvent:false});this.end.setValue(slot.end,{emitEvent:false});}
  private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);readonly local=signal(true);readonly capacity=new FormControl(1,{nonNullable:true});
  readonly businesses=signal<{id:BookingId;name:string;bookingCapacity?:number}[]>([]);readonly businessId=signal<BookingId|null>(null);
@@ -167,7 +167,7 @@ export class BookingPanel implements OnInit {
    }
  }
  toggleWatchMode(){this.watchMode.update(v=>!v);this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});this.defaultTimes();}
- canSubmit(){return !this.busy()&&!this.watchMode()&&this.availabilityState()==='ready'&&(this.editing()!==null||!!this.service.value)&&!!this.day.value&&this.selectedSlot(this.availability())&&this.selectedSlot(this.scheduleRanges());}
+ canSubmit(){return !this.busy()&&!this.watchMode()&&this.availabilityState()==='ready'&&(this.editing()!==null||!!this.service.value)&&!!this.day.value&&this.slotEnabled({start:this.start.value,end:this.end.value})&&this.selectedSlot(this.scheduleRanges());}
  canWatch(){return this.watchMode()&&!this.busy()&&!this.options()?.isMuted&&!!this.day.value&&!!this.service.value&&this.selectedSlot(this.scheduleRanges());}
  edit(b:Booking){if(!this.active(b)||this.busy())return;this.watchMode.set(false);this.editing.set(b.id);this.day.setValue(b.date,{emitEvent:false});this.start.setValue(b.start,{emitEvent:false});this.end.setValue(b.end,{emitEvent:false});this.service.setValue(String(b.serviceId),{emitEvent:false});void this.refreshAvailability();}
  reset(){++this.availabilityRequest;this.editing.set(null);this.watchMode.set(false);this.day.setValue('',{emitEvent:false});this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});this.service.setValue('',{emitEvent:false});this.confirming.set(null);this.availability.set([]);this.availabilityState.set('idle');}
