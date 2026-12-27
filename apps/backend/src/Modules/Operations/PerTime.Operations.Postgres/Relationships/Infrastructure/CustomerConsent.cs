@@ -3,11 +3,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum ConsentOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record ConsentResult(ConsentOutcome Outcome,Guid? RelationshipId=null);
-public sealed record CustomerConsentView(Guid RelationshipId,Guid BusinessId,string BusinessName,string State,DateTimeOffset RequestedUtc,DateTimeOffset? ConsentedUtc);
-public sealed record ProviderConsentView(Guid Id,string State,string MobileHint,DateTimeOffset RequestedUtc);
-public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : ICustomerConsent
 {
     public async Task<ConsentResult> RequestAsync(Guid provider,Guid business,string canonicalMobile,CancellationToken ct)
     {

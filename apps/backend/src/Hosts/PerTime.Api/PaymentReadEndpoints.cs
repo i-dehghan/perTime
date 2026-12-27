@@ -1,5 +1,5 @@
+using PerTime.Operations;
 using System.Security.Claims;
-using PerTime.Operations.Postgres;
 
 public static class PaymentReadEndpoints
 {
@@ -11,7 +11,7 @@ public static class PaymentReadEndpoints
                 var number=page??1;var limit=size??50;
                 if(number is <1 or >10000||limit is <1 or >100)return Results.BadRequest();
                 if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var account)||
-                   context.RequestServices.GetService<PaymentSettlement>() is not { } payments)return Results.StatusCode(503);
+                   context.RequestServices.GetService<IPaymentSettlement>() is not { } payments)return Results.StatusCode(503);
                 var rows=await payments.HistoryAsync(account,businessId,role=="admin",number,limit,ct);
                 return rows is null?Results.NotFound():Results.Ok(rows);
             }).WithTags("Verified payment records").RequireAuthorization(p=>p.RequireRole(role));

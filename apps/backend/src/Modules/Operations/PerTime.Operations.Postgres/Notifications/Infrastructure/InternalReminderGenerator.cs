@@ -6,7 +6,7 @@ namespace PerTime.Operations.Postgres;
 
 /// <summary>Durable, in-app-only reminders. A stable unique source key makes concurrent
 /// workers and retries safe. Delivery to an external SMS provider is not part of this service.</summary>
-public sealed class InternalReminderGenerator(OperationsDbContext db, RecurringDueQueries dues, TenantScope tenant, TimeProvider clock)
+public sealed class InternalReminderGenerator(OperationsDbContext db, RecurringDueQueries dues, TenantScope tenant, TimeProvider clock) : IInternalReminderGenerator
 {
     public async Task<int> GenerateAsync(CancellationToken ct)
     {

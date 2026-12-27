@@ -4,16 +4,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum BusinessOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record BusinessResult(BusinessOutcome Outcome,Guid? Id=null,string? Reason=null);
-public sealed record ProfileInput(Guid? Id,Guid? RequestId,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude);
-public sealed record BusinessProfile(Guid Id,string FirstName,string LastName,string Name,string Province,string City,string Address,double? Latitude,double? Longitude,Guid? CategoryId,bool HasPhoto);
-public sealed record ProviderServiceView(Guid Id,Guid CategoryId,string Name,int IntervalDays,int? DurationMinutes=null,string RecurrenceUnit=ServiceRecurrence.Day);
-public sealed record ProviderServiceManagementView(Guid Id,Guid CategoryId,string Name,int IntervalDays,bool IsActive,int? DurationMinutes=null,string RecurrenceUnit=ServiceRecurrence.Day);
-public sealed record ProviderServiceFieldView(Guid Id,Guid ServiceId,Guid CategoryId,string Label,string Type,bool Required,string[] Options,bool IsActive,bool IsShadowed=false);
-public sealed record ProviderServiceFieldInput(string? Label,string? Type,string[]? Options);
-
-public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : IProviderBusinesses
 {
     private Task<bool> IsProvider(Guid account,CancellationToken ct)=>db.AccountRoles.AnyAsync(r=>r.AccountId==account&&r.Role=="provider",ct);
     private static bool Valid(string? value,int max)=>value?.Trim() is {Length:>0} text&&text.Length<=max&&!text.Any(char.IsControl);

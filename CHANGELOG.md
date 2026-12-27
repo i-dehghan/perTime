@@ -479,3 +479,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Verify realtime same-origin and foreign-origin handshakes using the same authenticated synthetic role cookie; no server behavior changed.
 
 - Assert the exact fail-closed Origin rejection at the applicable authentication or endpoint layer.
+
+## Stage 58 — Application boundaries
+
+- Extracted typed application contracts from legacy backend services, moved production read queries behind adapters, and shared booking transition rules across PostgreSQL and local SQLite.
+- Separated Angular routed feature workflows from HTTP infrastructure; preserved the three panel entrypoints and existing UI/API contracts.
+- Added source dependency, scoped DI, domain transition and pure use-case verification. No schema or dependency changes.

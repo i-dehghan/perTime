@@ -1,16 +1,16 @@
 import { Component, ViewEncapsulation, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { PreviewNav } from '../shared/preview-nav';
-import { MobilePageHeader } from '../shared/mobile-page-header';
+import { PreviewNav } from '../shared/ui/preview-nav';
+import { MobilePageHeader } from '../shared/ui/mobile-page-header';
 import { customer, provider } from './preview-screens';
-import { ProviderOperationsPreview } from '../provider/provider-operations';
-import { ProviderClientsPreview } from '../provider/provider-clients';
-import { CustomerBusinessPreview } from '../customer/customer-business';
-import { BusinessDirectory } from '../customer/business-directory';
+import { ProviderOperationsPreview } from '../provider/ui/provider-operations';
+import { ProviderClientsPreview } from '../provider/ui/provider-clients';
+import { CustomerBusinessPreview } from '../customer/ui/customer-business';
+import { BusinessDirectory } from '../customer/ui/business-directory';
 import { customerUnreadContacts } from './preview-state';
-import { PreviewSetup } from '../shared/preview-setup';
+import { PreviewSetup } from '../provider/ui/preview-setup';
 import { PreviewMessaging } from '../shared/preview-messaging';
-import { PreviewProfile } from '../shared/preview-profile';
+import { PreviewProfile } from '../access/ui/preview-profile';
 
 @Component({selector:'pertime-design-preview',imports:[RouterLink,PreviewNav,MobilePageHeader,ProviderOperationsPreview,ProviderClientsPreview,CustomerBusinessPreview,BusinessDirectory,PreviewSetup,PreviewMessaging,PreviewProfile],templateUrl:'./design-preview.html',styleUrl:'./design-preview.scss',encapsulation:ViewEncapsulation.None})
 export class DesignPreview {

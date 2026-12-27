@@ -1,6 +1,6 @@
 import { Injectable,inject } from '@angular/core';
-import { OperationsApi } from '../../../live/operations-api';
-import { WorkspaceApi } from '../../../live/workspace-api';
+import { OperationsApi } from '../../../shared/infrastructure/operations-api';
+import { WorkspaceApi } from '../../../shared/infrastructure/workspace-api';
 import type { RecentBookingReadPort } from '../application/recent-booking-query';
 import type { RecentBookingPage } from '../domain/recent-booking';
 @Injectable({providedIn:'root'})

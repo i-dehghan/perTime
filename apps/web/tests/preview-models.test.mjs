@@ -35,7 +35,7 @@ test('work hours reject overlaps, invalid clock values and missing weekdays',()=
 import { readFileSync } from 'node:fs';
 const source=(p)=>readFileSync(new URL('../src/features/'+p,import.meta.url),'utf8');
 test('all configured preview screen kinds resolve in the feature shell',()=>{const shell=source('design-preview/design-preview.html');const kinds=new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind));for(const kind of kinds)assert.ok(shell.includes("@case ('"+kind+"')"),kind);});
-test('feature templates preserve all branches and avoid Gregorian native date pickers',()=>{const files=['provider/provider-operations.html','provider/provider-clients.html','customer/customer-business.html','shared/preview-setup.html','shared/preview-messaging.html','shared/preview-profile.html'];const body=files.map(source).join('\n');const kinds=[...new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind))].filter(k=>k!=='scanner');for(const kind of kinds)assert.equal(body.split("@case ('"+kind+"')").length-1,1,kind);assert.doesNotMatch(body,/type=["']date["']/);});
+test('feature templates preserve all branches and avoid Gregorian native date pickers',()=>{const files=['provider/ui/provider-operations.html','provider/ui/provider-clients.html','customer/ui/customer-business.html','provider/ui/preview-setup.html','shared/preview-messaging.html','access/ui/preview-profile.html'];const body=files.map(source).join('\n');const kinds=[...new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind))].filter(k=>k!=='scanner');for(const kind of kinds)assert.equal(body.split("@case ('"+kind+"')").length-1,1,kind);assert.doesNotMatch(body,/type=["']date["']/);});
 
 import { demoBusinesses, filterBusinesses, resolveBusiness, forBusiness, businessRating, isBusinessOpen, seedCustomerVisits, isInCurrentWeek, filterVisits, normalizeSearch } from '../src/features/customer/domain/business-directory-model.ts';
 const demoCards=()=>demoBusinesses.map(b=>({...b,categoryName:b.categoryId==='1'?'آرایشی و بهداشتی':'خدمات خودرو',services:[]}));
@@ -79,7 +79,7 @@ test('seeded appointments are isolated by business and dashboard filtering uses 
   const updated=visits.map(v=>v.id===1?{...v,status:'cancelled'}:v);assert.equal(filterVisits(updated,cards,'','today','active',now).length,0);
 });
 test('customer directory and booking templates carry explicit business identities',()=>{
-  const directory=source('customer/business-directory.html');const business=source('customer/customer-business.html');const home=source('customer/customer-home.html');
+  const directory=source('customer/ui/business-directory.html');const business=source('customer/ui/customer-business.html');const home=source('customer/ui/customer-home.html');
   assert.match(directory,/business:b\.id/);assert.match(directory,/savedIds\(\)\.includes\(b\.id\)/);assert.match(business,/business:b\.id,service:service\.id/);assert.match(home,/business:item\.businessId,visit:item\.id/);
 });
 
@@ -132,8 +132,8 @@ test('OpenStreetMap is the sole active provider; saved coordinates are never inv
   for(const [lat,lng] of [[null,null],[35,null],['35.6892',51.389],[0,0],[NaN,51],[91,51]]) assert.equal(storedBusinessPoint(lat,lng),null);
 });
 test('customer and provider use the shared Iran map instead of the old illustration',()=>{
-  const detail=source('customer/customer-business.html'),setup=source('shared/preview-setup.html'),code=source('shared/preview-setup.ts');
-  assert.match(source('customer/customer-connected.html'),/businessLocation\(\);as location\)\{<pertime-iran-map/);
+  const detail=source('customer/ui/customer-business.html'),setup=source('provider/ui/preview-setup.html'),code=source('provider/ui/preview-setup.ts');
+  assert.match(source('customer/ui/customer-connected.html'),/businessLocation\(\);as location\)\{<pertime-iran-map/);
   assert.match(detail,/<pertime-iran-map[^>]*\[location\]="b\.location"/);assert.doesNotMatch(detail,/map-preview\.webp/);
   assert.match(setup,/\[editable\]="true"/);assert.match(setup,/\(locationChange\)="selectedLocation\.set\(\$event\)"/);
   assert.match(code,/businessLocationDraft\.set\(this\.selectedLocation\(\)\)/);
@@ -142,9 +142,9 @@ test('customer and provider use the shared Iran map instead of the old illustrat
 
 test('OTP screen uses approved four digits and one-minute resend', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('../src/features/access/access-preview.ts', import.meta.url), 'utf8');
-  const template = await readFile(new URL('../src/features/access/access-preview.html', import.meta.url), 'utf8');
-  const api = await readFile(new URL('../src/features/access/identity-api.ts', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../src/features/access/ui/access-preview.ts', import.meta.url), 'utf8');
+  const template = await readFile(new URL('../src/features/access/ui/access-preview.html', import.meta.url), 'utf8');
+  const api = await readFile(new URL('../src/features/access/infrastructure/http-identity.ts', import.meta.url), 'utf8');
   assert.match(source, /const codeLength = 4;/);
   assert.match(source, /const resendDelaySeconds = 60;/);
   assert.match(template, /کد ۴ رقمی/);
@@ -176,9 +176,9 @@ test('admin CSV user input cannot start a spreadsheet formula after whitespace o
 test('portal skips the splash and only exposes server-authorized test sign-in', async () => {
   const { readFile } = await import('node:fs/promises');
   const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
-  const page=await readFile(new URL('../src/features/access/access-preview.html',import.meta.url),'utf8');
-  const source=await readFile(new URL('../src/features/access/access-preview.ts',import.meta.url),'utf8');
-  const api=await readFile(new URL('../src/features/access/identity-api.ts',import.meta.url),'utf8');
+  const page=await readFile(new URL('../src/features/access/ui/access-preview.html',import.meta.url),'utf8');
+  const source=await readFile(new URL('../src/features/access/ui/access-preview.ts',import.meta.url),'utf8');
+  const api=await readFile(new URL('../src/features/access/infrastructure/http-identity.ts',import.meta.url),'utf8');
   const styles=await readFile(new URL('../src/styles.scss',import.meta.url),'utf8');
   assert.match(main,/routerLink="\/customer\/login"/);
   assert.match(main,/routerLink="\/provider\/login"/);
@@ -189,8 +189,10 @@ test('portal skips the splash and only exposes server-authorized test sign-in', 
   assert.doesNotMatch(page,/ورود به محیط توسعه/);
   assert.match(source,/this\.mode\(\)\?\.testAuthentication === true/);
   assert.match(source,/this\.identity\.takeTestCode\(this\.role\)/);
-  assert.match(api,/isolatedOtpAutofill\(testAuthentication, result\.testCode\)/);
-  assert.match(api,/this\.pendingTestCode = '';/);
+  const session=await readFile(new URL('../src/features/access/application/identity-session.ts',import.meta.url),'utf8');
+  assert.match(session,/isolatedOtpAutofill\(testAuthentication, result\.testCode\)/);
+  assert.match(session,/this\.pendingTestCode\s*=\s*'';/);
+  assert.doesNotMatch(session,/localStorage\.|sessionStorage\./);
   assert.doesNotMatch(api,/localStorage\.|sessionStorage\./);
   assert.match(api,/\/access-mode/);
   assert.match(api,/\/admin\/login/);
@@ -235,7 +237,8 @@ test('guide steps cover real role-scoped routes in workflow order and role prefe
   assert.equal(guideProgress(-2,5),20);assert.equal(guideProgress(99,5),100);assert.equal(guideProgress(0,0),0);
 });
 
-import { exploreCursor, explorePath, mergeExploreBusinesses } from '../src/features/customer/domain/explore-model.ts';
+import { exploreCursor, mergeExploreBusinesses } from '../src/features/customer/domain/explore-model.ts';
+import { explorePath } from '../src/features/customer/infrastructure/explore-path.ts';
 test('explore accumulates unique member-first pages and uses the actual final row cursor',()=>{
  const first=[{id:'m',isMember:true},{id:'a',isMember:false}];
  const second=[{id:'a',isMember:true},{id:'b',isMember:false}];
@@ -249,11 +252,11 @@ test('explore accumulates unique member-first pages and uses the actual final ro
  assert.equal(url.searchParams.get('savedOnly'),'true');assert.equal(url.searchParams.get('size'),'12');
 });
 test('explore skeleton, accessible fallback, and member-only controls are present in actual template',()=>{
- const template=source('customer/customer-explore.html');
+ const template=source('customer/ui/customer-explore.html');
  assert.match(template,/@if\(loading\(\)\)/);assert.match(template,/explore-skeleton/);
  assert.match(template,/#sentinel/);assert.match(template,/\(click\)="loadMore\(\)"/);
  assert.match(template,/@if\(b\.isMember\)/);assert.match(template,/هنوز عضو نیستید/);
- const component=source('customer/customer-explore.ts');
+ const component=source('customer/ui/customer-explore.ts');
  assert.match(component,/IntersectionObserver/);assert.match(component,/generation!==this\.generation/);
 });
 
@@ -299,12 +302,12 @@ test('guide impressions are isolated per account and role without persisting raw
   assert.notEqual(first,await guideAccountKey('provider','synthetic-account-b'));
   assert.notEqual(first,await guideAccountKey('customer','synthetic-account-a'));
   assert.ok(!first.includes('synthetic-account-a'));
-  const code=source('shared/role-guide.ts');
+  const code=source('shared/ui/role-guide.ts');
   assert.match(code,/this\.markSeen\(\);\s*this\.opened\.set\(true\)/);
   assert.doesNotMatch(code,/removeItem\(key\)/);
 });
 test('provider category selection shows persisted activity and uses a modal for changes',()=>{
-  const form=source('shared/preview-setup.html');
+  const form=source('provider/ui/preview-setup.html');
   assert.match(form,/\[attr\.aria-pressed\]="serverCategory\(\)===c\.id"/);
   assert.match(form,/<pertime-preview-dialog heading="تغییر فعالیت کسب‌وکار"/);
   assert.match(form,/conflictingServices\(\)\.length>0/);

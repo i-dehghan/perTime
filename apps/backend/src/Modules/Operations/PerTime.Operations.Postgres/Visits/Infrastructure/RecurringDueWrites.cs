@@ -3,10 +3,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record DuePreferences(int Weekdays, bool Enabled, int? LeadDays, bool SmsEnabled=false);
-public enum DueWriteResult { Saved, NotFound, Invalid }
-
-public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenant, TimeProvider clock)
+public sealed class RecurringDueWrites(OperationsDbContext db, TenantScope tenant, TimeProvider clock) : IRecurringDueWrites
 {
     public async Task<DuePreferences?> PreferencesAsync(Guid account, Guid business, CancellationToken ct)
     {

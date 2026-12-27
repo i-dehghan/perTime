@@ -41,20 +41,52 @@ role-aware HTTP APIs. Views don't invent domain data or recalculate server
 authorization/capacity. Server-generated Tehran windows and appointments are
 authoritative.
 
-## Migration approach
+## Stage 58: application contracts and orchestration
 
-Keep old public namespaces, EF entity identities and persisted values stable.
-The existing operations entities/rules and PostgreSQL use cases are now physically
-organized into their bounded-context Domain/Infrastructure folders; the Identity
-OTP use case and its value objects have Application/Domain folders. Type names,
-namespace and EF metadata are unchanged. Introduce explicit ports as write slices evolve.
-Legacy application handlers currently in the PostgreSQL module remain
-transactional use cases and must be extracted incrementally, not relabeled as
-fully isolated. Existing UI entrypoints remain compatible. Pure catalog, recurrence, booking/time,
-customer/provider, identity and relationship models were moved to domain folders;
-booking and reminder/inbox UI live in their own bounded contexts, WebSocket transport
-in booking infrastructure, and admin read projections in application. New work
-extracts remaining pure rules and service ports by feature. CI verifies pure
-domain/application dependency rules for the new slice in addition to
-real database/browser tests. No destructive migration is part of this
-architecture restructuring. Migrations for new business features are additive.
+The production host now resolves **feature-specific application ports**, not
+concrete PostgreSQL use-case handlers or EF queries. The pure Operations module
+owns the typed contracts and public read/result DTOs for the existing handlers.
+The host composition registers the adapters. `IOperationsReadQueries`,
+`IBusinessDiscoveryQueries`, `INotificationInbox` and `IAccountDirectory` move
+previous HTTP-layer database projections into scoped persistence adapters.
+`VerifiedAccountAccess` orchestrates verified account/session issuance; booking
+commands publish only the change returned after a successful transactional write.
+`BookingLifecycle` is shared by PostgreSQL and the isolated SQLite booking store
+for valid actions, state transitions and idempotent repeats. Scheduling,
+visit-field validation, support ticket transitions and reminder timing have pure
+policies. No EF migration, persisted entity identity, DB constraint or API route
+is changed by these boundaries.
+
+The local acceptance booking endpoints specifically depend on
+`ILocalBookingOperations` and `LocalBookingCommands`; `WorkspaceBookingStore`
+contains the existing SQLite scoping, SQL, locks and durable audit event.
+A separate local change publisher forwards the post-commit hint. The API obtains
+actor scope from authenticated role claims rather than inputs. This local contract
+uses deliberately distinct integer resource IDs and is not interchangeable with
+production GUIDs. Other legacy acceptance-only routes are isolated from the
+production artifact; they are not asserted to have the same complete extraction.
+
+The Angular customer, provider and admin panels use typed feature ports for
+booking, identity, customer/provider workflows, relationships, catalog, admin,
+commerce, support and notifications. Application and domain code can be tested
+without activating the Angular runtime; infrastructure mediates navigation-independent
+HTTP contract adaptation, while UI manages forms, signals, layout and lifecycle.
+The backend still decides tenant visibility, capacity and state validity.
+
+## Boundaries and verification
+
+- `apps/backend/tests/check-architecture.py` forbids provider/ORM dependencies in
+  pure layers and production endpoint/worker regressions, and checks the local
+  booking transport/store separation. The application architecture suite verifies
+  actual scoped DI registration and pure account/booking orchestration.
+- `PerTime.Operations.Checks --domain-only` executes domain policies with no DB,
+  including 80 booking state/role/action/slot combinations and local post-commit
+  event handling. Full tests additionally use real isolated PostgreSQL/SQLite.
+- Frontend tests guard the dependency graph and execute pure application use cases
+  with fake ports, followed by actual Angular and browser acceptance.
+
+See [ADR 0004](../adr/0004-application-ports-and-bounded-contexts.md) for the
+context map and rationale. Storage adapters retain transactional implementation
+where needed to preserve consistency; this is a modular monolith, not a fully
+split assembly-per-context or microservice architecture. Existing debug-only
+legacy acceptance and design tooling are distinct from production runtime.

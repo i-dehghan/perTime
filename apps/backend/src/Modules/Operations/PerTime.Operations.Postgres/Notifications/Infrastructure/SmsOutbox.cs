@@ -4,15 +4,10 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record SmsClaim(Guid Id,long LocalId,string Mobile,string Message);
-public sealed record SmsStatusClaim(Guid Id,long LocalId,DateTimeOffset CheckedUtc);
-public sealed record SmsStatusObservation(long LocalId,int StatusCode,long? ProviderMessageId);
-public enum SmsReconciliationOutcome { Settled, Unconfirmed, Conflict }
-
 /// <summary>Durable claim and reservation before external I/O. Confirmed provider acceptance
 /// settles exactly once; uncertain/crashed sends hold funds and require reconciliation.
 /// No public API exposes these operations; no automatic retry after claim.</summary>
-public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,RecurringDueQueries dues,SmsWallet wallet,TimeProvider clock)
+public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,RecurringDueQueries dues,SmsWallet wallet,TimeProvider clock) : ISmsOutbox
 {
     public Task<List<Guid>> CandidatesAsync(DateTimeOffset cutover, Guid afterId,int limit,CancellationToken ct) =>
         db.Notifications.AsNoTracking().Where(n=>(n.Kind=="recurring_due"||n.Kind=="appointment_due")&&n.BusinessId!=null&&n.CreatedUtc>=cutover&&

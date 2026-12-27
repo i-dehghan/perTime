@@ -4,7 +4,7 @@ using PerTime.Operations;
 namespace PerTime.Operations.Postgres;
 
 /// <summary>Idempotent customer-only bookmark state, scoped to ongoing granted consent.</summary>
-public sealed class SavedBusinessPreferences(OperationsDbContext db,BookingEngine locks,TimeProvider clock)
+public sealed class SavedBusinessPreferences(OperationsDbContext db,BookingEngine locks,TimeProvider clock) : ISavedBusinessPreferences
 {
     public async Task<bool> SetAsync(Guid account,Guid business,bool saved,CancellationToken ct)
     {

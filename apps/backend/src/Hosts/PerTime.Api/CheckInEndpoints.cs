@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class CheckInEndpoints
 {
@@ -23,9 +23,9 @@ public static class CheckInEndpoints
             return receipt is null?Results.NotFound():Results.Ok(receipt);
         });
     }
-    private static bool Resolve(HttpContext context,out Guid actor,out CheckInTokens? tokens)
+    private static bool Resolve(HttpContext context,out Guid actor,out ICheckInTokens? tokens)
     {
-        tokens=context.RequestServices.GetService<CheckInTokens>();
+        tokens=context.RequestServices.GetService<ICheckInTokens>();
         return Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&tokens is not null;
     }
     private sealed record RedeemRequest(string? Code);

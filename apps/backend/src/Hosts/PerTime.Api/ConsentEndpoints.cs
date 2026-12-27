@@ -1,7 +1,7 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
 using PerTime.Identity;
-using PerTime.Operations.Postgres;
 
 public static class ConsentEndpoints
 {
@@ -23,13 +23,13 @@ public static class ConsentEndpoints
         });
         provider.MapPost("/qr/issue",async (Guid businessId,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
-            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<MembershipInvitationTokens>() is not { } tokens)
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<IMembershipInvitationTokens>() is not { } tokens)
                 return Results.StatusCode(503);
             var grant=await tokens.IssueAsync(actor,businessId,ct);return grant is null?Results.NotFound():Results.Ok(grant);
         }).RequireRateLimiting("membership-invite");
         customer.MapPost("/qr/redeem",async (QrInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
-            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<MembershipInvitationTokens>() is not { } tokens)
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<IMembershipInvitationTokens>() is not { } tokens)
                 return Results.StatusCode(503);
             return Result(await tokens.RedeemAsync(actor,input.Code,ct));
         }).RequireRateLimiting("membership-invite");
@@ -43,9 +43,9 @@ public static class ConsentEndpoints
             return Result(await consent!.DecideAsync(actor,id,input.State??"",ct));
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out CustomerConsent? consent)
+    private static bool Resolve(HttpContext http,out Guid actor,out ICustomerConsent? consent)
     {
-        consent=http.RequestServices.GetService<CustomerConsent>();
+        consent=http.RequestServices.GetService<ICustomerConsent>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&consent is not null;
     }
     private static IResult Result(ConsentResult r)=>r.Outcome switch

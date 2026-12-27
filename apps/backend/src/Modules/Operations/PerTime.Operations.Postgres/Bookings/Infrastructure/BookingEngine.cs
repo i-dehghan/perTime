@@ -3,15 +3,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum BookingOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record BookingChange(Guid Customer, Guid Provider);
-public sealed record BookingResult(BookingOutcome Outcome, Guid? BookingId = null, BookingChange? Change = null);
-public sealed record BookingSlot(DateOnly Date, TimeOnly Start, TimeOnly End);
-public sealed record BookingServiceOption(Guid Id,string Name,int? DurationMinutes=null);
-public sealed record BookingInterval(int Weekday,int Ordinal,TimeOnly Start,TimeOnly End);
-public sealed record BookingOptions(int Capacity,List<BookingServiceOption> Services,List<BookingInterval> WorkIntervals,List<DateOnly> Holidays,bool IsMuted,int SlotMinutes);
-
-public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, TimeProvider clock)
+public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, TimeProvider clock) : IBookingEngine
 {
     public async Task<BookingOptions?> OptionsAsync(Guid account, Guid businessId, CancellationToken ct)
     {
@@ -75,7 +67,6 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         return rows.SingleOrDefault();
     }
 
-    private static bool Active(string status)=>status is "pending" or "accepted";
 
     internal async Task<bool> ValidScheduleSlot(Business business,BookingSlot slot,CancellationToken ct,bool enforceSlot=false,int? durationMinutes=null)
     {
@@ -124,8 +115,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
 
     public async Task<BookingResult> ChangeAsync(Guid actor,bool provider,Guid businessId,Guid bookingId,string action,BookingSlot? slot,CancellationToken ct)
     {
-        if(provider && action is not ("accepted" or "rejected" or "cancelled") ||
-            !provider && action is not ("cancelled" or "rescheduled") || action=="rescheduled"&&slot is null)return new(BookingOutcome.Invalid);
+        if(!BookingLifecycle.ValidAction(provider,action,slot is not null))return new(BookingOutcome.Invalid);
         // An initial scoped lookup identifies the customer account solely to establish lock order.
         var scoped=provider?tenant.ProviderBookings(actor,businessId):tenant.CustomerBookings(actor,businessId);
         var customer=await (from b in scoped.Where(b=>b.Id==bookingId)
@@ -140,9 +130,10 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
            !provider&&customer!=actor)return new(BookingOutcome.NotFound);
         var row=await db.Bookings.SingleOrDefaultAsync(b=>b.Id==bookingId&&b.BusinessId==businessId&&b.CustomerRelationshipId==relation.Id,ct);
         if(row is null)return new(BookingOutcome.NotFound);
-        if(row.Status==action)return new(BookingOutcome.Saved,row.Id);
-        if(!Active(row.Status)||provider&&action!="cancelled"&&row.Status!="pending")return new(BookingOutcome.Conflict);
-        if(action is "rescheduled" or "accepted")
+        var transition=BookingLifecycle.Evaluate(row.Status,provider,action,slot is not null);
+        if(transition.Outcome==BookingTransitionOutcome.Unchanged)return new(BookingOutcome.Saved,row.Id);
+        if(transition.Outcome!=BookingTransitionOutcome.Change)return new(BookingOutcome.Conflict);
+        if(transition.RequiresAvailability)
         {
             // Existing pending bookings may still be honored after the service is deactivated;
             // only rescheduling a future slot requires the service to remain offered.
@@ -155,10 +146,9 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
             }
             var proposed=slot??new BookingSlot(row.Date,row.Start,row.End);
             if(!await Available(business,customer.Value,proposed,row.Id,ct,action=="rescheduled",duration))return new(BookingOutcome.Conflict);
-            if(action=="rescheduled"){row.Date=proposed.Date;row.Start=proposed.Start;row.End=proposed.End;row.Status="pending";}
-            else row.Status="accepted";
+            if(action=="rescheduled"){row.Date=proposed.Date;row.Start=proposed.Start;row.End=proposed.End;}
         }
-        else row.Status=action;
+        row.Status=transition.NextStatus!;
         RecordChange(row,actor,business,customer.Value,action);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return new(BookingOutcome.Saved,row.Id,new(customer.Value,business.OwnerAccountId));
     }

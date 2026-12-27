@@ -1,6 +1,6 @@
 /** Pure presentation projections for the admin dashboard. API records stay authoritative. */
-export interface DailyActivity { date: string; visits: number; bookings: number }
-export interface StatusCount { label: string; total: number }
+import type { DailyActivity,StatusCount } from '../domain/dashboard-records';
+export type { DailyActivity,StatusCount } from '../domain/dashboard-records';
 
 const CHART = { left: 44, right: 620, top: 20, bottom: 184 } as const;
 

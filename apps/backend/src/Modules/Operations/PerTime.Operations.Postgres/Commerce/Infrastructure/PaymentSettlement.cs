@@ -5,21 +5,10 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum PaymentOutcome { Saved, NotFound, Invalid, Conflict, Unverified }
-public sealed record PaymentResult(PaymentOutcome Outcome,Guid? Id=null);
-public sealed record PaymentIntentView(Guid Id,string Purpose,string Gateway,string AmountRial,string State,DateTimeOffset CreatedUtc,DateTimeOffset? SettledUtc,DateTimeOffset? FailedUtc);
-public sealed record PaymentVerification(string Gateway,string Authority,string Reference,long AmountRial,string Currency);
-/// <summary>Implemented by a separately configured trusted payment provider. Only a
-/// server-to-server verification result is accepted; browser redirect data is never proof.</summary>
-public interface IPaymentVerifier
-{
-    Task<PaymentVerification?> VerifyAsync(string authority,CancellationToken ct);
-}
-
 /// <summary>Provider-neutral payment intent and transactional settlement. No external
 /// gateway is registered, no public initiation/verification endpoints until approved
 /// merchant contract and provider adapter exist.</summary>
-public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,BookingEngine locks,SmsWallet wallet,TimeProvider clock)
+public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,BookingEngine locks,SmsWallet wallet,TimeProvider clock) : IPaymentSettlement
 {
     public Task<PaymentResult> CreateWalletIntentAsync(Guid owner,Guid business,Guid request,string gateway,long approvedAmountRial,CancellationToken ct)=>
         CreateAsync(owner,business,request,gateway,approvedAmountRial,null,ct);

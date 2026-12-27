@@ -4,6 +4,9 @@ using PerTime.Operations;
 using PerTime.Operations.Postgres;
 
 ServiceRecurrenceChecks.Run();
+BookingLifecycleChecks.Run();
+await LocalBookingCommandChecks.RunAsync();
+if(args.Contains("--domain-only",StringComparer.Ordinal))return;
 var connection=Environment.GetEnvironmentVariable("PERTIME_OPERATIONS_TEST_CONNECTION")??throw new InvalidOperationException("Set a disposable local PostgreSQL test connection.");
 var parsed=new NpgsqlConnectionStringBuilder(connection);
 if(parsed.Host is not ("127.0.0.1" or "localhost" or "::1") || parsed.Database is null||!parsed.Database.StartsWith("pertime_test_",StringComparison.Ordinal))

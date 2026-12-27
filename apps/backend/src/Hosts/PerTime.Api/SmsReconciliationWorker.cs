@@ -1,4 +1,4 @@
-using PerTime.Operations.Postgres;
+using PerTime.Operations;
 
 namespace PerTime.Api;
 
@@ -25,12 +25,12 @@ public sealed class SmsReconciliationWorker(IServiceScopeFactory scopes,ISmsStat
     {
         var interval=TimeSpan.FromSeconds(settings.PollSeconds);
         await using var scan=scopes.CreateAsyncScope();
-        var candidates=await scan.ServiceProvider.GetRequiredService<SmsOutbox>().StatusCandidatesAsync(settings.CutoverUtc,interval,ct);
+        var candidates=await scan.ServiceProvider.GetRequiredService<ISmsOutbox>().StatusCandidatesAsync(settings.CutoverUtc,interval,ct);
         foreach(var id in candidates)
         {
             ct.ThrowIfCancellationRequested();
             await using var scope=scopes.CreateAsyncScope();
-            var outbox=scope.ServiceProvider.GetRequiredService<SmsOutbox>();
+            var outbox=scope.ServiceProvider.GetRequiredService<ISmsOutbox>();
             var claim=await outbox.ClaimStatusAsync(id,settings.CutoverUtc,interval,ct);
             if(claim is null)continue;
             try

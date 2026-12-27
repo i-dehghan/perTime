@@ -3,11 +3,9 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum InitialAdminOutcome { Created, AlreadyProvisioned, NotVerifiedAccount, Conflict }
-
 /// <summary>One-time operator-only bootstrap of an existing globally registered account.
 /// No public API, account creation, OTP bypass, or later administrator grants.</summary>
-public sealed class InitialAdminProvisioner(OperationsDbContext db,TimeProvider clock)
+public sealed class InitialAdminProvisioner(OperationsDbContext db,TimeProvider clock) : IInitialAdminProvisioner
 {
     public async Task<InitialAdminOutcome> BootstrapAsync(string canonicalMobile,CancellationToken ct)
     {

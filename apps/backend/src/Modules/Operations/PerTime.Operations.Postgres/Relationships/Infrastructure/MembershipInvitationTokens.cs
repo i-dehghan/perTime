@@ -3,9 +3,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record MembershipInviteGrant(string Code, DateTimeOffset ExpiresUtc);
-
-public sealed class MembershipInvitationTokens(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class MembershipInvitationTokens(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : IMembershipInvitationTokens
 {
     public async Task<MembershipInviteGrant?> IssueAsync(Guid provider,Guid business,CancellationToken ct)
     {

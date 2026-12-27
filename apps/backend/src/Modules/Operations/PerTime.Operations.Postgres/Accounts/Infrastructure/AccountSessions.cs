@@ -1,19 +1,13 @@
+using PerTime.Operations;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record SessionIdentity(Guid SessionId,Guid AccountId,string Role,DateTimeOffset ExpiresUtc);
-public sealed class IssuedSession
-{
-    public required SessionIdentity Identity { get; init; }
-    [System.Text.Json.Serialization.JsonIgnore]
-    public required string Token { get; init; }
-}
 /// <summary>Opaque, high-entropy server-side sessions. Only a token digest is persisted.
 /// Callers supply the approved absolute lifetime; session issuance never creates or grants roles.</summary>
-public sealed class AccountSessions(OperationsDbContext db,TimeProvider clock)
+public sealed class AccountSessions(OperationsDbContext db,TimeProvider clock) : IAccountSessions
 {
     public async Task<IssuedSession?> IssueAsync(Guid accountId,string role,TimeSpan lifetime,CancellationToken ct)
     {

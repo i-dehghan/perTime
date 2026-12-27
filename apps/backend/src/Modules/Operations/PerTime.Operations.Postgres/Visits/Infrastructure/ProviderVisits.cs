@@ -1,20 +1,10 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum VisitOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record VisitResult(VisitOutcome Outcome,Guid? Id=null);
-public sealed record VisitValue(Guid Id,string? Value);
-public sealed record ProductionVisitInput(Guid? Id,Guid? RequestId,Guid ClientId,Guid ServiceId,DateOnly Date,DateOnly? NextDate,string? Note,VisitValue[]? Fields, TimeOnly? VisitTime=null);
-public sealed record VisitSnapshot(Guid Id,string Label,string Type,bool Required,string[] Options,string Value);
-public sealed record VisitDetails(Guid Id,Guid ClientId,Guid ServiceId,Guid CategoryId,string Service,DateOnly Date,DateOnly BaseDue,DateOnly NextDate,string Note,List<VisitSnapshot> CustomFields,string? RecurrenceUnit=null,int? RecurrenceCount=null,DateTimeOffset? VisitedAtUtc=null,DateTimeOffset? BaseDueAtUtc=null,DateTimeOffset? ProviderDueAtUtc=null);
-public sealed record CustomerVisitDetail(Guid Id,string ServiceName,DateOnly VisitedOn,DateOnly BaseDue,DateOnly ProviderDue,List<CustomerVisitValue> CustomFields,string? RecurrenceUnit=null,int? RecurrenceCount=null,DateTimeOffset? VisitedAtUtc=null,DateTimeOffset? BaseDueAtUtc=null,DateTimeOffset? ProviderDueAtUtc=null);
-public sealed record CustomerVisitValue(Guid Id,string Label,string Value);
-
-public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : IProviderVisits
 {
     public async Task<List<VisitDetails>?> ProviderHistoryAsync(Guid owner,Guid business,int skip,int take,CancellationToken ct)
     {
@@ -51,19 +41,6 @@ public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,Tim
     private static VisitSnapshot ToSnapshot(VisitFieldValue f)=>new(f.DefinitionId,f.Label,f.Type,f.Required,JsonSerializer.Deserialize<string[]>(f.OptionsJson)??[],f.Value);
     private static VisitSnapshot ToSnapshot(ServiceVisitFieldValue f)=>new(f.DefinitionId,f.Label,f.Type,false,JsonSerializer.Deserialize<string[]>(f.OptionsJson)??[],f.Value);
 
-    private static string Normalize(string value)=>new(value.Select(c=>c is >= '۰' and <= '۹'?(char)('0'+c-'۰'):c is >= '٠' and <= '٩'?(char)('0'+c-'٠'):c=='٫'?'.':c).ToArray());
-    private static bool Valid(VisitSnapshot field,string input,out string value)
-    {
-        value=input.Trim();if(value.Length==0)return !field.Required;
-        if(value.Length>200)return false;
-        if(field.Type=="number")
-        {
-            value=Normalize(value);
-            return decimal.TryParse(value,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out _);
-        }
-        return field.Type=="text"||field.Type=="select"&&field.Options.Contains(value,StringComparer.Ordinal);
-    }
-
     public async Task<VisitResult> SaveAsync(Guid owner,Guid business,ProductionVisitInput input,CancellationToken ct)
     {
         var now=clock.GetUtcNow();var today=ServiceRecurrence.Today(now);
@@ -88,7 +65,7 @@ public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,Tim
             bool same=replay.CustomerRelationshipId==relation.Id&&replay.BusinessServiceId==service.Id&&replay.VisitedOn==input.Date&&
                 replay.ProviderDue==(input.NextDate??replay.BaseDue)&&
                 (replay.VisitedAtUtc is { } storedTime?input.VisitTime==ServiceRecurrence.LocalTime(storedTime):input.VisitTime is null)&&replay.Note==(input.Note??"").Trim()&&
-                previous.All(f=>Valid(f,incoming.SingleOrDefault(x=>x.Id==f.Id)?.Value??"",out var normalized)&&normalized==f.Value);
+                previous.All(f=>VisitFieldValues.TryNormalize(f,incoming.SingleOrDefault(x=>x.Id==f.Id)?.Value??"",out var normalized)&&normalized==f.Value);
             return same?new(VisitOutcome.Saved,replay.Id):new(VisitOutcome.Conflict);
         }
         var existing=input.Id is Guid id?await db.Visits.SingleOrDefaultAsync(v=>v.Id==id&&v.BusinessId==business&&v.CustomerRelationshipId==relation.Id&&v.BusinessServiceId==service.Id,ct):null;
@@ -119,13 +96,8 @@ public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,Tim
         var values=input.Fields??prior.Select(f=>new VisitValue(f.DefinitionId,f.Value))
             .Concat(priorService.Select(f=>new VisitValue(f.DefinitionId,f.Value))).ToArray();
         var snapshots=fields.Select(ToSnapshot).Concat(serviceFields.Select(ToSnapshot)).ToArray();
-        if(values.GroupBy(f=>f.Id).Any(g=>g.Count()!=1)||values.Any(f=>!snapshots.Any(d=>d.Id==f.Id)))return new(VisitOutcome.Invalid);
-        var normalizedValues=new Dictionary<Guid,string>();
-        foreach(var field in snapshots)
-        {
-            if(!Valid(field,values.SingleOrDefault(x=>x.Id==field.Id)?.Value??"",out var value)||!normalizedValues.TryAdd(field.Id,value))
-                return new(VisitOutcome.Invalid);
-        }
+        var normalizedValues=VisitFieldValues.NormalizeAll(snapshots,values);
+        if(normalizedValues is null)return new(VisitOutcome.Invalid);
         foreach(var field in fields)field.Value=normalizedValues[field.DefinitionId];
         foreach(var field in serviceFields)field.Value=normalizedValues[field.DefinitionId];
         var visit=existing??new ServiceVisit{Id=Guid.NewGuid(),CreationRequestId=input.RequestId,BusinessId=business,CustomerRelationshipId=relation.Id,BusinessServiceId=service.Id,ServiceName=service.Name,CreatedUtc=clock.GetUtcNow()};

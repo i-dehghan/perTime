@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class BusinessPhotoEndpoints
 {
@@ -52,9 +52,9 @@ public static class BusinessPhotoEndpoints
         finally{DecoderSlots.Release();}
     }
 
-    private static bool Resolve(HttpContext http,out Guid actor,out BusinessPhotos? photos)
+    private static bool Resolve(HttpContext http,out Guid actor,out IBusinessPhotos? photos)
     {
-        photos=http.RequestServices.GetService<BusinessPhotos>();
+        photos=http.RequestServices.GetService<IBusinessPhotos>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&photos is not null;
     }
 }

@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class CatalogEndpoints
 {
@@ -41,9 +41,9 @@ public static class CatalogEndpoints
         if(!Resolve(http,out var actor,out var catalog))return Results.StatusCode(503);
         return Result(await catalog!.SaveFieldAsync(actor,id,input,ct));
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out AdminCatalog? catalog)
+    private static bool Resolve(HttpContext http,out Guid actor,out IAdminCatalog? catalog)
     {
-        catalog=http.RequestServices.GetService<AdminCatalog>();
+        catalog=http.RequestServices.GetService<IAdminCatalog>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&catalog is not null;
     }
     private static IResult Result(CatalogResult value)=>value.Outcome switch

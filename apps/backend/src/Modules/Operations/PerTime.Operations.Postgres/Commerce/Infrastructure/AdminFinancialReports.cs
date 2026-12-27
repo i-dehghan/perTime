@@ -1,21 +1,14 @@
+using PerTime.Operations;
 using System.Data;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record AdminFundingTotal(string Gateway,string Purpose,long Count,string AmountRial);
-public sealed record AdminSmsState(string State,long Count);
-public sealed record AdminSmsReportRow(Guid Id,string Business,string State,string ChargeRial,DateTimeOffset CreatedUtc,DateTimeOffset? CompletedUtc,int? LastStatusCode);
-public sealed record AdminFinancialReport(string From,string Through,DateTimeOffset AsOfUtc,
-    string WalletBalanceRial,string ReservedRial,string AvailableRial,string SmsSettledRial,string? CurrentTariffRial,
-    List<AdminFundingTotal> VerifiedFunding,List<AdminSmsState> SmsStates,long SmsAttemptCount,
-    List<AdminSmsReportRow> SmsRows,int Page,int Size);
-
 /// <summary>Read-only accounting projections: wallet deposits are liabilities, not income;
 /// SMS charges are ledger debits, not provider cost or proof of handset delivery.
 /// Group verified funding by gateway so isolated sandbox receipts stay explicit.</summary>
-public sealed class AdminFinancialReports(OperationsDbContext db,TimeProvider clock)
+public sealed class AdminFinancialReports(OperationsDbContext db,TimeProvider clock) : IAdminFinancialReports
 {
     private static readonly TimeZoneInfo Zone=TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran");
     private static string Money(decimal amount)=>amount.ToString("0",CultureInfo.InvariantCulture);

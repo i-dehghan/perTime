@@ -1,10 +1,11 @@
+using PerTime.Operations;
 using Microsoft.EntityFrameworkCore;
 
 namespace PerTime.Operations.Postgres;
 
 /// <summary>Registers a self-service account only after the caller has verified possession of the canonical mobile.
 /// Re-registration preserves the existing global account and profile; it cannot grant privileged roles.</summary>
-public sealed class CustomerAccounts(OperationsDbContext db, TimeProvider clock)
+public sealed class CustomerAccounts(OperationsDbContext db, TimeProvider clock) : ICustomerAccounts
 {
     public Task<Guid> RegisterVerifiedAsync(string canonicalMobile,string displayName,CancellationToken ct)=>
         RegisterRoleAsync(canonicalMobile,displayName,"customer",ct);

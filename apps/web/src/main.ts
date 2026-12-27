@@ -1,7 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { REACHABILITY_PORT } from './features/shared/infrastructure/http-reachability';
 import { RouterLink } from '@angular/router';
-import { timeout } from 'rxjs';
 import colors from '../../../design/tokens/colors.json';
 import { bootstrapPanel } from './panels/panel-bootstrap';
 import { customerRoutes } from './panels/customer-routes';
@@ -27,7 +26,7 @@ type ConnectionStatus = 'checking' | 'ready' | 'degraded' | 'unavailable';
   `,
 })
 class AdminShell {
-  private readonly http = inject(HttpClient);
+  private readonly reachability = inject(REACHABILITY_PORT);
 
   protected readonly brandText = colors.navy;
   protected readonly status = signal<ConnectionStatus>('checking');
@@ -44,10 +43,7 @@ class AdminShell {
 
   protected checkConnection(): void {
     this.status.set('checking');
-    this.http.get<{ ready: boolean }>('/api/v1/status').pipe(timeout(8000)).subscribe({
-      next: (result) => this.status.set(result.ready === true ? 'ready' : 'degraded'),
-      error: () => this.status.set('unavailable'),
-    });
+    void this.reachability.status().then(result=>this.status.set(result.ready===true?'ready':'degraded')).catch(()=>this.status.set('unavailable'));
   }
 }
 

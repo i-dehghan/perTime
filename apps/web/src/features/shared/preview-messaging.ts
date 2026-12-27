@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { customer, provider } from '../design-preview/preview-screens';
 import { providerClients, chatThreads, customerUnreadContacts } from '../design-preview/preview-state';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { availableBusinesses } from '../customer/business-directory-state';
+import { availableBusinesses } from '../customer/ui/business-directory-state';
 const demoNames = ['مخاطب نمونه ۱','مخاطب نمونه ۲','مخاطب نمونه ۳','مخاطب نمونه ۴'];
 
 @Component({selector:'pertime-preview-messaging',imports:[RouterLink,ReactiveFormsModule],templateUrl:'./preview-messaging.html'})

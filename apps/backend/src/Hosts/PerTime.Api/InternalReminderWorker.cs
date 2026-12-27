@@ -1,4 +1,4 @@
-using PerTime.Operations.Postgres;
+using PerTime.Operations;
 using System.Diagnostics;
 
 namespace PerTime.Api;
@@ -18,9 +18,9 @@ internal sealed class InternalReminderWorker(
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                var generator = scope.ServiceProvider.GetRequiredService<InternalReminderGenerator>();
+                var generator = scope.ServiceProvider.GetRequiredService<IInternalReminderGenerator>();
                 var created = await generator.GenerateAsync(stoppingToken);
-                created += await scope.ServiceProvider.GetRequiredService<CapacityAlerts>().GenerateAsync(stoppingToken);
+                created += await scope.ServiceProvider.GetRequiredService<ICapacityAlerts>().GenerateAsync(stoppingToken);
                 metrics.RecordSuccess(created,watch.Elapsed.TotalMilliseconds);
                 if (created > 0) logger.LogInformation("Generated {Count} internal reminders.", created);
             }

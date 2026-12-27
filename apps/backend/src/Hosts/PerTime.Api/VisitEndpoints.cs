@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class VisitEndpoints
 {
@@ -25,9 +25,9 @@ public static class VisitEndpoints
             var value=await service!.CustomerHistoryAsync(actor,businessId,skip,take,ct);return value is null?Results.NotFound():Results.Ok(value);
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out ProviderVisits? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out IProviderVisits? service)
     {
-        service=http.RequestServices.GetService<ProviderVisits>();
+        service=http.RequestServices.GetService<IProviderVisits>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static bool Page(int? page,int? size,out int skip,out int take){var number=page??1;take=size??50;skip=0;if(number is <1 or >10000||take is <1 or >100)return false;skip=(number-1)*take;return true;}

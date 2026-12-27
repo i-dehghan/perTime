@@ -1,10 +1,11 @@
+using PerTime.Operations;
 using Microsoft.EntityFrameworkCore;
 
 namespace PerTime.Operations.Postgres;
 
 /// <summary>Photo bytes remain outside business list projections; customer visibility
 /// is re-evaluated in the same SQL statement on every read.</summary>
-public sealed class BusinessPhotos(OperationsDbContext db,TenantScope scope,TimeProvider clock)
+public sealed class BusinessPhotos(OperationsDbContext db,TenantScope scope,TimeProvider clock) : IBusinessPhotos
 {
     public Task<bool> IsOwnerAsync(Guid actor,Guid business,CancellationToken ct)=>
         scope.OwnedBusinesses(actor).AnyAsync(b=>b.Id==business,ct);

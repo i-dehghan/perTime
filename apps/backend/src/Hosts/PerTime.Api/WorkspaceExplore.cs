@@ -1,3 +1,4 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,10 +15,10 @@ internal static class WorkspaceExplore
     {
         var mobile=WorkspaceIdentity.Mobile(user);
         if(string.IsNullOrEmpty(mobile))return Results.Forbid();
-        var take=size??CustomerExploreEndpoints.DefaultSize;
-        if(take is <1 or >CustomerExploreEndpoints.MaxSize||afterId.HasValue!=afterMember.HasValue||afterId is <=0||
+        var take=size??BusinessDiscovery.DefaultSize;
+        if(take is <1 or >BusinessDiscovery.MaxSize||afterId.HasValue!=afterMember.HasValue||afterId is <=0||
            (query?.Length??0)>120||category is <=0)return Results.BadRequest();
-        var phrase=CustomerExploreEndpoints.Search(query);
+        var phrase=BusinessDiscovery.Search(query);
         var owner=WorkspaceIdentity.Owner(user);
         var legacy=WorkspaceIdentity.IsLegacy(user);
         // Membership is computed from exactly the grant predicate of the old member-only API.

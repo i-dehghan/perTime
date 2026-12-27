@@ -4,14 +4,11 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record SandboxCheckout(Guid IntentId,Guid BusinessId,string BusinessName,string Purpose,string AmountRial,string? PlanName,
-    string State,string GatewayState,string? Reference);
-
 /// <summary>Registers a synthetic receipt only by the explicitly enabled sandbox
 /// server. The payment core independently verifies that receipt, never browser
 /// return parameters. Neither this service nor its endpoints are registered in Production.</summary>
 public sealed class SandboxPayments(OperationsDbContext db,TenantScope tenant,BookingEngine locks,
-    PaymentSettlement payments,TimeProvider clock)
+    PaymentSettlement payments,TimeProvider clock) : ISandboxPayments
 {
     public const string Gateway="pertime-sandbox";
 

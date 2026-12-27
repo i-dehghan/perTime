@@ -1,13 +1,13 @@
 import { Component, inject, isDevMode, LOCALE_ID, signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
-import { HttpClient, HttpErrorResponse, HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, provideHttpClient, withInterceptors } from '@angular/common/http';
 import localeFa from '@angular/common/locales/fa';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideServiceWorker } from '@angular/service-worker';
 import { CanActivateFn, NavigationEnd, NavigationError, provideRouter, Router, RouterLink, RouterOutlet, Routes, withHashLocation } from '@angular/router';
-import { firstValueFrom, timeout } from 'rxjs';
-import { AccountRole, IdentityApi } from '../features/access/identity-api';
-import { PwaStatus } from '../features/shared/pwa-status';
+import { REACHABILITY_PORT } from '../features/shared/infrastructure/http-reachability';
+import { AccountRole, IDENTITY_SESSION } from '../features/access/infrastructure/http-identity';
+import { PwaStatus } from '../features/shared/ui/pwa-status';
 
 @Component({
   selector: 'pertime-admin',
@@ -35,9 +35,9 @@ const panelContext = (fixedRole: AccountRole | null):HttpInterceptorFn => (reque
 
 const localPanelGuard:CanActivateFn=async(route)=>{
   const role=route.routeConfig?.path?.split('/')[0] as AccountRole;
-  const http=inject(HttpClient),identity=inject(IdentityApi),router=inject(Router);
+  const reachability=inject(REACHABILITY_PORT),identity=inject(IDENTITY_SESSION),router=inject(Router);
   try{
-    const status=await firstValueFrom(http.get<{localAcceptance?:boolean}>('/api/v1/status').pipe(timeout(8000)));
+    const status=await reachability.status();
     if(!status.localAcceptance)return true;
     const me=await identity.me(role);
     return me.role===role||router.createUrlTree(['/',role,'login']);

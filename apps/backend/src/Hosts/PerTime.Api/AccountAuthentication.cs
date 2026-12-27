@@ -1,3 +1,5 @@
+using PerTime.Operations;
+using PerTime.Operations.Bookings.Application;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Threading.RateLimiting;
@@ -102,15 +104,33 @@ public static class AccountAuthentication
 
         services.AddDbContextFactory<IdentityDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<AccountSessions>();
+        services.AddScoped<IAccountSessions>(sp => sp.GetRequiredService<AccountSessions>());
         services.AddScoped<CustomerAccounts>();
+        services.AddScoped<ICustomerAccounts>(sp => sp.GetRequiredService<CustomerAccounts>());
         services.AddScoped<TenantScope>();
+        services.AddScoped<IAccountDirectory,AccountDirectory>();
+        services.AddScoped<VerifiedAccountAccess>();
+        services.AddScoped<IOperationsReadQueries,OperationsReadQueries>();
+        services.AddScoped<IBusinessDiscoveryQueries,BusinessDiscoveryQueries>();
+        services.AddScoped<INotificationInbox,NotificationInbox>();
+        services.AddScoped<IRecentBookingReadStoreFactory,RecentBookingReadStoreFactory>();
+        services.AddScoped<RecentCustomerBookingQuery>();
+        // The application command publishes only a committed change. Tests/tools may
+        // deliberately omit an observer, without changing durable transaction semantics.
+        services.AddScoped(sp=>new BookingCommands(sp.GetRequiredService<IBookingEngine>(),sp.GetService<IBookingChangePublisher>()??sp.GetService<BookingRealtimeBus>()));
         services.AddScoped<SavedBusinessPreferences>();
+        services.AddScoped<ISavedBusinessPreferences>(sp => sp.GetRequiredService<SavedBusinessPreferences>());
         services.AddScoped<RecurringDueQueries>();
+        services.AddScoped<IRecurringDueQueries>(sp => sp.GetRequiredService<RecurringDueQueries>());
         services.AddScoped<RecurringDueWrites>();
+        services.AddScoped<IRecurringDueWrites>(sp => sp.GetRequiredService<RecurringDueWrites>());
         services.AddScoped<InternalReminderGenerator>();
+        services.AddScoped<IInternalReminderGenerator>(sp => sp.GetRequiredService<InternalReminderGenerator>());
         services.AddScoped<AppointmentReminderStore>();
+        services.AddScoped<IAppointmentReminderStore>(sp => sp.GetRequiredService<AppointmentReminderStore>());
         if(configuration.GetValue("Operations:AppointmentReminderWorkerEnabled",true))services.AddHostedService<AppointmentReminderWorker>();
         services.AddScoped<AppointmentPushStore>();
+        services.AddScoped<IAppointmentPushStore>(sp => sp.GetRequiredService<AppointmentPushStore>());
         if(pushEnabled)
         {
             if(SandboxAuthentication.IsDedicatedDatabase(connection))throw new InvalidOperationException("Real push is not allowed against an isolated sandbox database.");
@@ -124,24 +144,43 @@ public static class AccountAuthentication
             services.AddHostedService<AppointmentPushWorker>();
         }
         services.AddScoped<BookingEngine>();
+        services.AddScoped<IBookingEngine>(sp => sp.GetRequiredService<BookingEngine>());
         services.AddScoped<BusinessSchedule>();
+        services.AddScoped<IBusinessSchedule>(sp => sp.GetRequiredService<BusinessSchedule>());
         services.AddScoped<CheckInTokens>();
+        services.AddScoped<ICheckInTokens>(sp => sp.GetRequiredService<CheckInTokens>());
         services.AddScoped<Subscriptions>();
+        services.AddScoped<ISubscriptions>(sp => sp.GetRequiredService<Subscriptions>());
         services.AddScoped<SmsWallet>();
+        services.AddScoped<ISmsWallet>(sp => sp.GetRequiredService<SmsWallet>());
         services.AddScoped<SmsOutbox>();
+        services.AddScoped<ISmsOutbox>(sp => sp.GetRequiredService<SmsOutbox>());
         services.AddScoped<SmsTariffs>();
+        services.AddScoped<ISmsTariffs>(sp => sp.GetRequiredService<SmsTariffs>());
         services.AddScoped<PaymentSettlement>();
+        services.AddScoped<IPaymentSettlement>(sp => sp.GetRequiredService<PaymentSettlement>());
         services.AddScoped<CustomerConsent>();
+        services.AddScoped<ICustomerConsent>(sp => sp.GetRequiredService<CustomerConsent>());
         services.AddScoped<MembershipInvitationTokens>();
+        services.AddScoped<IMembershipInvitationTokens>(sp => sp.GetRequiredService<MembershipInvitationTokens>());
         services.AddScoped<SupportTickets>();
+        services.AddScoped<ISupportTickets>(sp => sp.GetRequiredService<SupportTickets>());
         services.AddScoped<AdminReports>();
+        services.AddScoped<IAdminReports>(sp => sp.GetRequiredService<AdminReports>());
         services.AddScoped<AdminFinancialReports>();
+        services.AddScoped<IAdminFinancialReports>(sp => sp.GetRequiredService<AdminFinancialReports>());
         services.AddScoped<AdminBusinesses>();
+        services.AddScoped<IAdminBusinesses>(sp => sp.GetRequiredService<AdminBusinesses>());
         services.AddScoped<AdminCatalog>();
+        services.AddScoped<IAdminCatalog>(sp => sp.GetRequiredService<AdminCatalog>());
         services.AddScoped<ProviderBusinesses>();
+        services.AddScoped<IProviderBusinesses>(sp => sp.GetRequiredService<ProviderBusinesses>());
         services.AddScoped<BusinessPhotos>();
+        services.AddScoped<IBusinessPhotos>(sp => sp.GetRequiredService<BusinessPhotos>());
         services.AddScoped<ProviderVisits>();
+        services.AddScoped<IProviderVisits>(sp => sp.GetRequiredService<ProviderVisits>());
         services.AddScoped<CapacityAlerts>();
+        services.AddScoped<ICapacityAlerts>(sp => sp.GetRequiredService<CapacityAlerts>());
         if (configuration.GetValue<bool>("Operations:InternalReminderWorkerEnabled"))
         {
             services.AddSingleton<ReminderWorkerMetrics>();
@@ -231,7 +270,7 @@ internal sealed class SessionAuthenticationHandler(
         if (!Request.IsHttps || AccountAuthentication.SelectCookie(Request) is not { } cookie ||
             (Context.RequestServices.GetService<SandboxAuthentication>() is not null && !SandboxAuthentication.IsLocalRequest(Context)))
             return AuthenticateResult.NoResult();
-        var sessions = Context.RequestServices.GetService<AccountSessions>();
+        var sessions = Context.RequestServices.GetService<IAccountSessions>();
         if (sessions is null) return AuthenticateResult.NoResult();
         var session = await sessions.ValidateAsync(cookie.Value, Context.RequestAborted);
         if (session is null || (cookie.Role is not null && session.Role != cookie.Role))

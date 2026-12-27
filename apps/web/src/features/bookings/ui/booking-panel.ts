@@ -4,17 +4,13 @@ import { FormControl,ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { BookingReminderPanel } from '../../notifications/ui/booking-reminder-panel';
-import { OperationsApi, OperationBusiness, OperationBooking } from '../../live/operations-api';
-import { WorkspaceApi,NamedRow,ServiceRow } from '../../live/workspace-api';
+import { BookingUseCases,type BookingCommand } from '../application/booking-use-cases';
+import { BOOKING_PORT } from '../infrastructure/http-booking-port';
+import { serviceDuration,scheduledSlots,selectableSlot,type Booking,type BookingId,type BookingOptions,type CapacityWatch } from '../domain/booking';
 import { BookingRealtime } from '../infrastructure/booking-realtime';
 import { JalaliPicker } from '../../design-preview/jalali-picker';
-import { persianTime,persianDigits,tehranClock,minuteTime,timeMinutes,bookingCandidates,overlapsOwnBooking,type TimeRange } from '../../shared/domain/persian-time-model';
+import { persianTime,persianDigits,tehranClock,type TimeRange } from '../../shared/domain/persian-time-model';
 import { parseDay,jalaliFormat,isoDay } from '../../shared/domain/jalali-date';
-type BookingId=number|string;
-interface Booking {id:BookingId;businessId:BookingId;businessName:string;serviceId:BookingId;service:string;date:string;start:string;end:string;status:string;customerName:string}
-interface CapacityWatch {id:string;businessServiceId:string;serviceName:string;date:string;start:string;end:string;isActive:boolean;fulfilledUtc:string|null}
-interface WorkDay {enabled:boolean;start:string;end:string;second:boolean;start2:string;end2:string}
-interface Options {isMuted?:boolean;services:{id:BookingId;name:string;durationMinutes?:number|null}[];schedule:{days:WorkDay[];holidays:string[];slotMinutes:number}}
 @Component({selector:'pertime-booking-panel',imports:[ReactiveFormsModule,JalaliPicker,RouterLink,BookingReminderPanel],templateUrl:'./booking-panel.html',styles:[`:host{display:block}.booking-panel{display:grid;gap:1rem;padding:4px 0}.booking-panel h2,.booking-panel h3{margin:0}.booking-panel article,.booking-panel form{display:grid;gap:.85rem;border:1px solid #d5e0e0;border-radius:16px;padding:1rem;background:#fff}.booking-panel article{gap:.65rem}.booking-panel button,.booking-panel input,.booking-panel select{font:inherit;border:1px solid #b6cecc;border-radius:10px;padding:.65rem;color:inherit;background:#fff;min-height:44px;min-width:0;box-sizing:border-box}.booking-panel button:disabled{opacity:.5}.booking-panel button[type=submit]{background:#1bc5bd;color:#16263b;border-color:#1bc5bd;font-weight:700}.booking-panel label{display:grid;gap:.4rem;font-weight:500;min-width:0}.booking-panel select{width:100%}.time-row{display:flex;flex-wrap:wrap;gap:.65rem}.time-row>*{flex:1;min-width:0}.filters{display:flex;flex-wrap:wrap;gap:6px}.filters button[aria-pressed=true]{background:#1c263e;color:#fff}.booking-panel p{margin:0;line-height:1.75}.booking-panel p[role=alert]{color:#b43e30}.booking-panel .hint{font-size:.875rem;background:#f0f8f7;border-radius:10px;padding:.6rem .8rem;color:#3d5d63}.booking-panel .status-caption{font-size:.9rem;color:#556879}.booking-panel .watch-switch{justify-self:start}.booking-panel .schedule-caption{font-size:.9rem;color:#556879}
 .booking-panel{color:#27262c;gap:12px}
 .booking-panel h2{font-size:16px}.booking-panel h3{font-size:15px}
@@ -60,13 +56,13 @@ export class BookingPanel implements OnInit {
  quickDate(offset:number){const d=parseDay(this.today)!;d.setDate(d.getDate()+offset);return isoDay(d);}
  selectQuickDate(offset:number){this.day.setValue(this.quickDate(offset));this.day.markAsDirty();}
  hourTiles(){return this.scheduleRanges(false);}
- private selectedDuration(){return this.options()?.services.find(s=>String(s.id)===this.service.value)?.durationMinutes??this.options()?.schedule.slotMinutes??60;}
+ private selectedDuration(){return serviceDuration(this.options(),this.service.value);}
  durationLabel(){const minutes=this.selectedDuration();return minutes>=60&&minutes%60===0?persianDigits(String(minutes/60))+' ساعت':persianDigits(String(minutes))+' دقیقه';}
- slotEnabled(slot:TimeRange){const now=tehranClock(new Date());return !this.busy()&&(this.day.value>now.date||this.day.value===now.date&&timeMinutes(slot.start)>now.minute)&&(this.watchMode()||this.availabilityState()==='ready'&&!overlapsOwnBooking(this.day.value,slot,this.bookings(),this.editing())&&this.availability().some(r=>r.start===slot.start&&r.end===slot.end));}
+ slotEnabled(slot:TimeRange){return selectableSlot(this.day.value,slot,tehranClock(new Date()),this.busy(),this.watchMode(),this.availabilityState()==='ready',this.availability(),this.bookings(),this.editing());}
  chooseSlot(slot:TimeRange){if(!this.slotEnabled(slot))return;this.start.setValue(slot.start,{emitEvent:false});this.end.setValue(slot.end,{emitEvent:false});}
- private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);readonly local=signal(true);readonly capacity=new FormControl(1,{nonNullable:true});
+ private readonly useCases=new BookingUseCases(inject(BOOKING_PORT));readonly local=signal(true);readonly capacity=new FormControl(1,{nonNullable:true});
  readonly businesses=signal<{id:BookingId;name:string;bookingCapacity?:number}[]>([]);readonly businessId=signal<BookingId|null>(null);
- readonly bookings=signal<Booking[]>([]);readonly watches=signal<CapacityWatch[]>([]);readonly options=signal<Options|null>(null);
+ readonly bookings=signal<Booking[]>([]);readonly watches=signal<CapacityWatch[]>([]);readonly options=signal<BookingOptions|null>(null);
  readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');
  readonly editing=signal<BookingId|null>(null);readonly filter=signal('all');readonly confirming=signal<BookingId|null>(null);
  readonly day=new FormControl('',{nonNullable:true});readonly start=new FormControl('',{nonNullable:true});readonly end=new FormControl('',{nonNullable:true});
@@ -106,40 +102,21 @@ export class BookingPanel implements OnInit {
  active(b:Booking){return b.status==='pending'||b.status==='accepted';}
  private errorText(e:unknown){return e instanceof HttpErrorResponse&&e.status===409?'زمان انتخابی در دسترس نیست یا وضعیت درخواست تغییر کرده است.':'ارتباط یا ذخیره ناموفق بود. دوباره تلاش کنید.';}
  async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{
-   const status=await this.api.status();this.local.set(status.workspace===true);
-   const businesses=this.local()?(this.role()==='customer'?(await this.api.get<{businesses:NamedRow[]}>('/customer/businesses')).businesses:await this.api.get<NamedRow[]>('/businesses')):await this.operations.list<OperationBusiness>('/'+this.role()+'/businesses');
-   this.businesses.set(businesses);const selected=this.businessId()??(this.local()?(Number(this.initialBusinessId())||null):this.initialBusinessId());const preferred=selected??(this.local()&&this.role()==='provider'?this.api.selectedBusinessId:null);
-   this.businessId.set(businesses.some(b=>b.id===preferred)?preferred:businesses.length===1?businesses[0].id:null);
+   const view=await this.useCases.open(this.role(),this.businessId(),this.initialBusinessId());
+   this.local.set(view.local);this.businesses.set(view.businesses);this.businessId.set(view.businessId);
    await this.refresh();
  }catch(e){this.error.set(this.errorText(e));}finally{this.busy.set(false);}}
  private async refresh(){
-   const id=this.businessId();
-   if(this.local()){
-     if(this.role()==='provider')this.bookings.set(id===null?[]:await this.api.get<Booking[]>(`/businesses/${id}/bookings`));
-     else{this.bookings.set(await this.api.get<Booking[]>('/customer/bookings'));this.options.set(id===null?null:await this.api.get<Options>(`/customer/businesses/${id}/booking-options`));await this.refreshAvailability();}
-     return;
-   }
-   const selected=this.businesses().filter(b=>this.role()==='customer'?(id===null||b.id===id):b.id===id);
-   this.bookings.set((await Promise.all(selected.map(async b=>
-     (await this.operations.list<OperationBooking>('/'+this.role()+'/businesses/'+encodeURIComponent(String(b.id))+'/bookings')).map(v=>({id:v.id,businessId:b.id,businessName:b.name,serviceId:v.businessServiceId,service:v.serviceName,date:v.date,start:v.start.slice(0,5),end:v.end.slice(0,5),status:v.status,customerName:v.customerName??''}))))).flat());
-   if(this.role()==='provider'){this.capacity.setValue(this.businesses().find(b=>b.id===id)?.bookingCapacity??1);return;}
-   if(id===null){this.options.set(null);this.watches.set([]);return;}
-   const opt=await this.operations.get<{services:{id:string;name:string;durationMinutes?:number|null}[];workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[];isMuted:boolean;slotMinutes:number}>('/customer/businesses/'+encodeURIComponent(String(id))+'/booking-options');
-   const days=Array.from({length:7},(_,i)=>{const a=opt.workIntervals.filter(w=>w.weekday===i).sort((a,b)=>a.ordinal-b.ordinal);return {enabled:a.length>0,start:a[0]?.start.slice(0,5)??'',end:a[0]?.end.slice(0,5)??'',second:a.length>1,start2:a[1]?.start.slice(0,5)??'',end2:a[1]?.end.slice(0,5)??''};});
-   this.options.set({isMuted:opt.isMuted,services:opt.services,schedule:{days,holidays:opt.holidays,slotMinutes:opt.slotMinutes}});
-   await this.refreshAvailability();
-   this.watches.set(await this.operations.get<CapacityWatch[]>('/customer/businesses/'+encodeURIComponent(String(id))+'/capacity-watches'));
+   const id=this.businessId(),local=this.local(),role=this.role();
+   const view=await this.useCases.refresh(local,role,this.businesses(),id);
+   this.bookings.set(view.bookings);
+   if(role==='provider'){if(!local)this.capacity.setValue(view.capacity);return;}
+   this.options.set(view.options);
+   if(local||id!==null)await this.refreshAvailability();
+   if(!local)this.watches.set(id===null?[]:await this.useCases.getWatches(id));
  }
  async select(value:string){if(this.busy())return;this.businessId.set(value?(this.local()?Number(value):value):null);this.reset();this.options.set(null);this.error.set('');this.notice.set('');this.busy.set(true);try{await this.refresh();}catch(e){this.error.set(this.errorText(e));}finally{this.busy.set(false);}}
- private scheduleRanges(futureOnly=true):TimeRange[]{
-   const date=parseDay(this.day.value),opts=this.options();if(!date||!opts||opts.schedule.holidays.includes(this.day.value))return [];
-   const d=opts.schedule.days[(date.getDay()+1)%7];if(!d?.enabled)return [];
-   if(!this.service.value)return [];
-   const now=tehranClock(new Date());if(this.day.value<now.date)return [];
-   const min=this.day.value===now.date?now.minute+1:0;
-   const slots=bookingCandidates([{start:d.start,end:d.end},...(d.second?[{start:d.start2,end:d.end2}]:[])],opts.schedule.slotMinutes??60,this.selectedDuration());
-   return futureOnly?slots.filter(slot=>timeMinutes(slot.start)>=min):slots;
- }
+ private scheduleRanges(futureOnly=true):TimeRange[]{return scheduledSlots(this.day.value,this.service.value,this.options(),tehranClock(new Date()),futureOnly);}
  hoursLabel(){const date=parseDay(this.day.value),opts=this.options();if(!date||!opts)return 'ابتدا تاریخ انتخاب کنید.';if(opts.schedule.holidays.includes(this.day.value))return 'روز تعطیل است.';const d=opts.schedule.days[(date.getDay()+1)%7];return !d?.enabled?'روز غیرکاری':'ساعات کاری: '+persianTime(d.start)+' تا '+persianTime(d.end)+(d.second?'، '+persianTime(d.start2)+' تا '+persianTime(d.end2):'');}
  selectableRanges(){return this.watchMode()?this.scheduleRanges():this.availability();}
  private selectedSlot(ranges:TimeRange[]){return ranges.some(r=>r.start===this.start.value&&r.end===this.end.value);}
@@ -154,10 +131,8 @@ export class BookingPanel implements OnInit {
    this.availability.set([]);this.availabilityState.set('idle');
    if(this.role()!=='customer'||id===null||!parseDay(date)||!this.options()||!this.service.value)return;
    this.availabilityState.set('loading');
-   const query=new URLSearchParams({date,slots:"true",serviceId:this.service.value});if(edit!==null)query.set('exclude',String(edit));
-   const path='/customer/businesses/'+encodeURIComponent(String(id))+'/booking-availability?'+query.toString();
    try{
-     const rows=await (this.local()?this.api:this.operations).get<TimeRange[]>(path);
+     const rows=await this.useCases.getAvailability(this.local(),id,date,this.service.value,edit);
      if(request!==this.availabilityRequest)return;
      this.availability.set(rows);this.availabilityState.set('ready');this.defaultTimes();
    }catch{
@@ -172,19 +147,18 @@ export class BookingPanel implements OnInit {
  edit(b:Booking){if(!this.active(b)||this.busy())return;this.watchMode.set(false);this.editing.set(b.id);this.day.setValue(b.date,{emitEvent:false});this.start.setValue(b.start,{emitEvent:false});this.end.setValue(b.end,{emitEvent:false});this.service.setValue(String(b.serviceId),{emitEvent:false});void this.refreshAvailability();}
  reset(){++this.availabilityRequest;this.editing.set(null);this.watchMode.set(false);this.day.setValue('',{emitEvent:false});this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});this.service.setValue('',{emitEvent:false});this.confirming.set(null);this.availability.set([]);this.availabilityState.set('idle');}
  async submit(){const id=this.businessId(),edit=this.editing(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.local()?Number(this.service.value):this.service.value;if(id===null||!this.canSubmit())return;
-   const base=this.local()?'/customer/bookings':'/customer/businesses/'+encodeURIComponent(String(id))+'/bookings';
-   await this.mutate(edit===null?base:base+'/'+edit+'/reschedule',edit===null?{businessId:id,serviceId,date,start,end}:{date,start,end},'درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.',edit===null);}
- async status(b:Booking,status:string){if(this.role()==='customer'){if(status==='cancelled')await this.mutate(this.local()?`/customer/bookings/${b.id}/cancel`:`/customer/businesses/${b.businessId}/bookings/${b.id}/cancel`,{},'نوبت لغو شد.');}else await this.mutate(this.local()?`/businesses/${b.businessId}/bookings/${b.id}/status`:`/provider/businesses/${b.businessId}/bookings/${b.id}/status`,{status},'وضعیت نوبت ذخیره شد.');}
+   await this.mutate(edit===null?{kind:'create',businessId:id,slot:{serviceId,date,start,end}}:{kind:'reschedule',businessId:id,bookingId:edit,slot:{date,start,end}},'درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.',edit===null);}
+ async status(b:Booking,status:string){if(this.role()==='customer'){if(status==='cancelled')await this.mutate({kind:'cancel',businessId:b.businessId,bookingId:b.id},'نوبت لغو شد.');}else await this.mutate({kind:'status',businessId:b.businessId,bookingId:b.id,status},'وضعیت نوبت ذخیره شد.');}
  async watch(){
     const id=this.businessId(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.service.value;
     if(this.local()||this.role()!=='customer'||id===null||!this.canWatch())return;
-    await this.mutate('/customer/businesses/'+id+'/capacity-watches',{serviceId,date,start,end},'در صورت باز شدن این ظرفیت یک اعلان داخلی دریافت می‌کنید. نوبتی رزرو نشده است.');
+    await this.mutate({kind:'watch',businessId:id,slot:{serviceId,date,start,end}},'در صورت باز شدن این ظرفیت یک اعلان داخلی دریافت می‌کنید. نوبتی رزرو نشده است.');
   }
-  async stopWatch(w:CapacityWatch){if(this.local()||!this.businessId()||!w.isActive)return;await this.mutate('/customer/businesses/'+this.businessId()+'/capacity-watches/'+w.id+'/stop',{},'اطلاع‌رسانی متوقف شد.');}
+  async stopWatch(w:CapacityWatch){if(this.local()||!this.businessId()||!w.isActive)return;await this.mutate({kind:'stop-watch',businessId:this.businessId()!,watchId:w.id},'اطلاع‌رسانی متوقف شد.');}
  async saveCapacity(){const id=this.businessId(),capacity=this.capacity.value;if(this.local()||id===null||!Number.isInteger(capacity)||capacity<1||capacity>100)return;
-   if(await this.mutate('/provider/businesses/'+id+'/booking-capacity',{capacity},'ظرفیت نوبت ذخیره شد.'))await this.load();
+   if(await this.mutate({kind:'capacity',businessId:id,capacity},'ظرفیت نوبت ذخیره شد.'))await this.load();
  }
- private async mutate(path:string,body:object,notice:string,keepBookingFilters=false){if(this.busy())return false;this.busy.set(true);this.error.set('');this.notice.set('');try{if(this.local())await this.api.post(path,body);else await this.operations.post(path,body);// After a new booking, keep the same service/date in the form. Reload
+ private async mutate(command:BookingCommand,notice:string,keepBookingFilters=false){if(this.busy())return false;this.busy.set(true);this.error.set('');this.notice.set('');try{await this.useCases.commit(this.local(),command);// After a new booking, keep the same service/date in the form. Reload
    // availability after the committed write so the occupied tile remains visible.
    if(keepBookingFilters){this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});}
    await this.refresh();if(!keepBookingFilters)this.reset();this.notice.set(notice);return true;}catch(e){this.error.set(this.errorText(e));if(e instanceof HttpErrorResponse&&e.status===409&&this.role()==='customer')await this.refreshAvailability();return false;}finally{this.busy.set(false);}}

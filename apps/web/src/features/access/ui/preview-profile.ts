@@ -1,0 +1,40 @@
+import { Component,inject,signal } from '@angular/core';
+import { ActivatedRoute,Router,RouterLink } from '@angular/router';
+import { PORTAL_PROFILE } from '../infrastructure/http-portal-profile';
+import { PortalProfileQuery } from '../application/portal-profile';
+import { customer,provider } from '../../design-preview/preview-screens';
+@Component({selector:'pertime-preview-profile',imports:[RouterLink],templateUrl:'./preview-profile.html'})
+export class PreviewProfile {
+  private readonly route=inject(ActivatedRoute);private readonly port=inject(PORTAL_PROFILE);private readonly query=new PortalProfileQuery(this.port);private readonly router=inject(Router);
+  private workspace=false;
+  readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
+  readonly key=this.route.snapshot.data['screen'] as string;
+  readonly screen=(this.role==='customer'?customer:provider)[this.key];
+  readonly displayName=signal('');readonly maskedMobile=signal('');
+  readonly path='/'+this.role;readonly notice=signal('');
+  readonly session=signal<'loading'|'ready'|'error'>('loading');
+  readonly primaryLinks=this.role==='customer'?[
+    {path:'/customer/appointments',label:'درخواست‌ها و نوبت‌های من',icon:'dashboard-square-03.svg'},
+    {path:'/customer/businesses',label:'کسب‌وکارهای من',icon:'dashboard-square-03.svg'},
+    {path:'/customer/relationships',label:'درخواست‌های ارتباط و رضایت',icon:'add-square.svg'},
+  ]:[
+    {path:'/provider/edit',label:'اطلاعات کسب‌وکار',icon:'edit-01.svg'},
+    {path:'/provider/category',label:'تنظیمات دسته‌بندی',icon:'dashboard-square-03.svg'},
+    {path:'/provider/services',label:'تنظیمات خدمات',icon:'dashboard-square-03.svg'},
+    {path:'/provider/schedule',label:'ساعات کاری',icon:'edit-01.svg'},
+    {path:'/provider/wallet',label:'کیف پول پیامکی',icon:'wallet-02.svg'},
+  ];
+  readonly secondaryLinks=this.role==='customer'?[
+    {path:'/customer/check-in',label:'کد پذیرش من',icon:'add-square.svg'},
+    {path:'/customer/notifications',label:'اعلان‌ها و تنظیمات یادآوری',icon:'information-circle.svg'},
+  ]:[
+    {path:'/provider/check-in',label:'پذیرش مشتری با QR',icon:'add-square.svg'},
+    {path:'/provider/relationships',label:'درخواست ارتباط با مشتری',icon:'add-square.svg'},
+    {path:'/provider/subscriptions',label:'اشتراک و پلن‌ها',icon:'wallet-02.svg'},
+    {path:'/provider/clients',label:'مشتریان',icon:'dashboard-square-03.svg'},
+    {path:'/provider/requests',label:'درخواست‌ها',icon:'dashboard-square-03.svg'},
+    {path:'/provider/notifications',label:'اعلان‌ها',icon:'information-circle.svg'},
+  ];
+  constructor(){void this.query.read().then(view=>{this.workspace=view.workspace;const u=view.account;const valid=u.role===this.role;this.session.set(valid?'ready':'error');if(valid){this.displayName.set(u.displayName??'');this.maskedMobile.set(u.maskedMobile??'');}}).catch(()=>this.session.set('error'));}
+  async logout(){try{await this.port.logout(this.workspace);this.displayName.set('');this.maskedMobile.set('');this.session.set('error');await this.router.navigate(['/',this.role,'login']);}catch{this.notice.set('خروج ناموفق بود.');}}
+}

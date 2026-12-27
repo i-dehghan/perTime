@@ -5,10 +5,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record CheckInGrant(string Code, DateTimeOffset ExpiresUtc);
-public sealed record CheckInReceipt(Guid Id, Guid CustomerRelationshipId, string DisplayName, DateTimeOffset RedeemedUtc);
-
-public sealed class CheckInTokens(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class CheckInTokens(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : ICheckInTokens
 {
     private const string Prefix="pertime:v1:";
 

@@ -1,3 +1,4 @@
+using PerTime.Operations;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.FileProviders;
@@ -80,10 +81,15 @@ builder.Services.AddProblemDetails();
 if(builder.Configuration.GetConnectionString("PerTime") is {Length:>0} operationsConnection)
     builder.Services.AddDbContext<OperationsDbContext>(options=>options.UseNpgsql(operationsConnection,npgsql=>npgsql.MigrationsHistoryTable("__PerTimeOperationsMigrationsHistory")));
 var sandboxPayments=SandboxPaymentConfiguration.Enabled(builder.Configuration,builder.Environment);
-if(sandboxPayments)builder.Services.AddScoped<SandboxPayments>();
+if(sandboxPayments)
+{
+    builder.Services.AddScoped<SandboxPayments>();
+    builder.Services.AddScoped<ISandboxPayments>(sp => sp.GetRequiredService<SandboxPayments>());
+}
 if(sandboxAuthentication is not null)builder.Services.AddSingleton(sandboxAuthentication);
 builder.Services.AddAccountAuthentication(builder.Configuration);
 builder.Services.AddSingleton<BookingRealtimeBus>();
+builder.Services.AddSingleton<IBookingChangePublisher>(sp=>sp.GetRequiredService<BookingRealtimeBus>());
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<PostgresReadinessCheck>("postgres", timeout: TimeSpan.FromSeconds(5));
 

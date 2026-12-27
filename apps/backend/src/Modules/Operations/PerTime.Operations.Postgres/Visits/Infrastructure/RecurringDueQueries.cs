@@ -3,14 +3,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record RecurringObligation(Guid VisitId, Guid BusinessId, Guid RelationshipId,
-    Guid ServiceId, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue,
-    DateOnly SuggestedDue, DateOnly EffectiveDue, bool RemindersEnabled, int? LeadDays, int Weekdays,
-    DateOnly? CustomerOverride,string? RecurrenceUnit=null,int? RecurrenceCount=null,
-    DateTimeOffset? VisitedAtUtc=null,DateTimeOffset? BaseDueAtUtc=null,DateTimeOffset? ProviderDueAtUtc=null,
-    DateTimeOffset? SuggestedDueAtUtc=null,DateTimeOffset? EffectiveDueAtUtc=null);
-
-public sealed class RecurringDueQueries(OperationsDbContext db, TenantScope tenant)
+public sealed class RecurringDueQueries(OperationsDbContext db, TenantScope tenant) : IRecurringDueQueries
 {
     public Task<List<RecurringObligation>> ForCustomer(Guid accountId, int skip, int take, CancellationToken ct) =>
         Read(tenant.CustomerVisits(accountId), skip, take, ct);

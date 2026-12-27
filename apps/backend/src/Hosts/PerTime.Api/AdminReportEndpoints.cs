@@ -1,5 +1,5 @@
+using PerTime.Operations;
 using System.Security.Claims;
-using PerTime.Operations.Postgres;
 using PerTime.Identity;
 using PerTime.Api;
 
@@ -9,7 +9,7 @@ public static class AdminReportEndpoints
     {
         var group=app.MapGroup("/api/v1/operations/admin").WithTags("Administration reports").RequireAuthorization(p=>p.RequireRole("admin"));
         group.MapGet("/businesses",async(int? page,int? size,HttpContext http,CancellationToken ct)=>{
-            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<AdminBusinesses>() is not { } businesses)
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<IAdminBusinesses>() is not { } businesses)
                 return Results.StatusCode(503);
             var number=page??1;var limit=size??50;
             if(number is <1 or >10000||limit is <1 or >100)return Results.BadRequest();
@@ -19,7 +19,7 @@ public static class AdminReportEndpoints
         group.MapPost("/businesses",(AdminBusinessInput input,HttpContext http,CancellationToken ct)=>SaveBusiness(http,null,input,ct));
         group.MapPost("/businesses/{id:guid}",(Guid id,AdminBusinessInput input,HttpContext http,CancellationToken ct)=>SaveBusiness(http,id,input,ct));
         group.MapGet("/financial-report",async(int? days,int? page,int? size,HttpContext http,CancellationToken ct)=>{
-            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<AdminFinancialReports>() is not { } reports)
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<IAdminFinancialReports>() is not { } reports)
                 return Results.StatusCode(503);
             var range=days??30;var number=page??1;var limit=size??25;
             if(range is not (7 or 30 or 90)||number is <1 or >10000||limit is <1 or >100)return Results.BadRequest();
@@ -41,7 +41,7 @@ public static class AdminReportEndpoints
     private static async Task<IResult> SaveBusiness(HttpContext http,Guid? id,AdminBusinessInput input,CancellationToken ct)
     {
         if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
-        if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<AdminBusinesses>() is not { } businesses)
+        if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<IAdminBusinesses>() is not { } businesses)
             return Results.StatusCode(503);
         if(id is null)
         {
@@ -57,9 +57,9 @@ public static class AdminReportEndpoints
         };
     }
 
-    private static bool Resolve(HttpContext http,out Guid actor,out AdminReports? reports)
+    private static bool Resolve(HttpContext http,out Guid actor,out IAdminReports? reports)
     {
-        reports=http.RequestServices.GetService<AdminReports>();
+        reports=http.RequestServices.GetService<IAdminReports>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&reports is not null;
     }
 }

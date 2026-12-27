@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class ProviderBusinessEndpoints
 {
@@ -65,9 +65,9 @@ public static class ProviderBusinessEndpoints
             return Result(await service!.AddServiceAsync(owner,id,input.CategoryId,input.Name,input.IntervalDays,ct,input.DurationMinutes,input.RecurrenceUnit));
         });
     }
-    private static bool Resolve(HttpContext http,out Guid owner,out ProviderBusinesses? service)
+    private static bool Resolve(HttpContext http,out Guid owner,out IProviderBusinesses? service)
     {
-        service=http.RequestServices.GetService<ProviderBusinesses>();
+        service=http.RequestServices.GetService<IProviderBusinesses>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out owner)&&service is not null;
     }
     private static IResult Result(BusinessResult result)=>result.Outcome switch

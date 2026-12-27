@@ -1,17 +1,12 @@
+using PerTime.Operations;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record AdminReportRow(Guid Id,string Name,string Detail,string Status,string Date,string? RecurrenceUnit=null);
-public sealed record AdminSeriesDay(string Date,int Visits,int Bookings);
-public sealed record AdminCount(string Label,int Total);
-public sealed record AdminSummary(int Customers,int Businesses,int Visits,int Bookings,List<AdminSeriesDay> Series,
-    List<AdminCount> Statuses,List<AdminCount> Cities,List<AdminReportRow> Recent);
-
 /// <summary>Actual central operational reporting with no synthetic metrics and no provider
 /// private notes or message bodies in administrative list projections.</summary>
-public sealed class AdminReports(OperationsDbContext db,TimeProvider clock)
+public sealed class AdminReports(OperationsDbContext db,TimeProvider clock) : IAdminReports
 {
     private static readonly TimeZoneInfo Zone=TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran");
     private static string Iso(DateOnly day)=>day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);

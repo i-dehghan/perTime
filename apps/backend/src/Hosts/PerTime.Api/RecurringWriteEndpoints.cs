@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class RecurringWriteEndpoints
 {
@@ -37,9 +37,9 @@ public static class RecurringWriteEndpoints
         });
     }
 
-    private static bool TryResolve(HttpContext context, out Guid account, out RecurringDueWrites? writes)
+    private static bool TryResolve(HttpContext context, out Guid account, out IRecurringDueWrites? writes)
     {
-        writes = context.RequestServices.GetService<RecurringDueWrites>();
+        writes = context.RequestServices.GetService<IRecurringDueWrites>();
         return Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out account) && writes is not null;
     }
 

@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class SubscriptionEndpoints
 {
@@ -38,9 +38,9 @@ public static class SubscriptionEndpoints
         var rows=await service!.HistoryAsync(actor,business,admin,ct);
         return rows is null?Results.NotFound():Results.Ok(rows);
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out Subscriptions? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out ISubscriptions? service)
     {
-        service=http.RequestServices.GetService<Subscriptions>();
+        service=http.RequestServices.GetService<ISubscriptions>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static IResult Result(SubscriptionResult r)=>r.Outcome switch

@@ -1,7 +1,7 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using Npgsql;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 namespace PerTime.Api
 {
@@ -52,9 +52,9 @@ public static class SandboxPaymentEndpoints
             var view=await service.CheckoutAsync(actor,id,ct);return view is null?Results.NotFound():Results.Ok(view);
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out SandboxPayments? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out ISandboxPayments? service)
     {
-        service=http.RequestServices.GetService<SandboxPayments>();
+        service=http.RequestServices.GetService<ISandboxPayments>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static IResult Error(PaymentOutcome outcome)=>outcome switch

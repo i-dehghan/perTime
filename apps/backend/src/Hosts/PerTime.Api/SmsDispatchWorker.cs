@@ -1,5 +1,5 @@
+using PerTime.Operations;
 using PerTime.Identity;
-using PerTime.Operations.Postgres;
 
 namespace PerTime.Api;
 
@@ -28,13 +28,13 @@ public sealed class SmsDispatchWorker(IServiceScopeFactory scopes,IReminderSmsDe
         while(true)
         {
             await using var scan=scopes.CreateAsyncScope();
-            var candidates=await scan.ServiceProvider.GetRequiredService<SmsOutbox>().CandidatesAsync(settings.CutoverUtc,cursor,100,ct);
+            var candidates=await scan.ServiceProvider.GetRequiredService<ISmsOutbox>().CandidatesAsync(settings.CutoverUtc,cursor,100,ct);
             if(candidates.Count==0)return;
             foreach(var notification in candidates)
             {
                 ct.ThrowIfCancellationRequested();
                 await using var scope=scopes.CreateAsyncScope();
-                var outbox=scope.ServiceProvider.GetRequiredService<SmsOutbox>();
+                var outbox=scope.ServiceProvider.GetRequiredService<ISmsOutbox>();
                 var claim=await outbox.ClaimAsync(notification,settings.CutoverUtc,ct);
                 if(claim is null)continue;
                 try

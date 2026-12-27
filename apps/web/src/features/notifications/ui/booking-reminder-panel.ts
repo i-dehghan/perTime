@@ -1,13 +1,11 @@
 import { Component,computed,inject,input,signal } from '@angular/core';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
 import { SwPush } from '@angular/service-worker';
-import { OperationsApi } from '../../live/operations-api';
-import { WorkspaceApi } from '../../live/workspace-api';
+import { NOTIFICATION_PORT } from '../infrastructure/http-notification-port';
+import { reminderPreference,validReminderAmount,type PushConfiguration } from '../domain/notices';
 import { PreviewDialog } from '../../shared/preview-dialog';
 import { ScrollNumberPicker } from '../../shared/scroll-number-picker';
 
-interface ReminderPreference {enabled:boolean;amount:number;unit:'hours'|'days';smsEnabled:boolean;pushEnabled:boolean}
-interface PushConfiguration {enabled:boolean;publicKey:string|null}
 
 @Component({
   selector:'pertime-booking-reminder',
@@ -58,22 +56,22 @@ export class BookingReminderPanel {
   readonly bookingId=input.required<number|string>();
   readonly businessId=input.required<number|string>();
   readonly local=input.required<boolean>();
-  private readonly workspace=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);private readonly swPush=inject(SwPush);
+  private readonly port=inject(NOTIFICATION_PORT);private readonly swPush=inject(SwPush);
   readonly opened=signal(false);readonly loading=signal(false);readonly loaded=signal(false);readonly busy=signal(false);
   readonly enabled=signal(false);readonly smsEnabled=signal(false);readonly pushEnabled=signal(false);readonly unit=signal<'hours'|'days'>('days');
   readonly amount=new FormControl(3,{nonNullable:true});readonly error=signal('');readonly saved=signal('');readonly deviceNotice=signal('');
   readonly pushConfiguration=signal<PushConfiguration|null>(null);
   readonly swSupported=computed(()=>this.swPush.isEnabled&&typeof Notification!=='undefined'&&typeof PushManager!=='undefined');
-  private path(){return this.local()?'/customer/bookings/'+encodeURIComponent(String(this.bookingId()))+'/reminder':'/customer/businesses/'+encodeURIComponent(String(this.businessId()))+'/bookings/'+encodeURIComponent(String(this.bookingId()))+'/reminder';}
+  private booking(){return {local:this.local(),businessId:this.businessId(),bookingId:this.bookingId()};}
   async open(){
     this.opened.set(true);this.error.set('');this.saved.set('');this.deviceNotice.set('');this.loading.set(true);this.loaded.set(false);this.pushConfiguration.set(null);
-    const path=this.path();
+    const booking=this.booking();
     try{
-      const data=await (this.local()?this.workspace:this.operations).get<ReminderPreference>(path);
+      const data=await this.port.bookingReminder(booking);
       if(!this.opened())return;
       this.enabled.set(data.enabled);this.amount.setValue(data.amount);this.unit.set(data.unit);
       this.smsEnabled.set(data.smsEnabled);this.pushEnabled.set(data.pushEnabled);this.loaded.set(true);
-      if(!this.local())try{this.pushConfiguration.set(await this.operations.get<PushConfiguration>('/customer/push/configuration'));}catch{/* preference remains usable */}
+      if(!this.local())try{this.pushConfiguration.set(await this.port.pushConfiguration());}catch{/* preference remains usable */}
     }catch{this.error.set('دریافت تنظیمات یادآوری ناموفق بود.');}
     finally{this.loading.set(false);}
   }
@@ -82,11 +80,11 @@ export class BookingReminderPanel {
   async save(){
     if(!this.loaded()||this.busy())return;
     const enabled=this.enabled(),amount=this.amount.value,unit=this.unit();
-    if(!Number.isInteger(amount)||amount<1||amount>(unit==='days'?30:720)){this.error.set('زمان یادآوری معتبر نیست.');return;}
+    if(!validReminderAmount(amount,unit)){this.error.set('زمان یادآوری معتبر نیست.');return;}
     this.busy.set(true);this.error.set('');
-    const body:ReminderPreference={enabled,amount,unit,smsEnabled:enabled&&this.smsEnabled(),pushEnabled:enabled&&this.pushEnabled()};
+    const body=reminderPreference(enabled,amount,unit,this.smsEnabled(),this.pushEnabled());
     try{
-      await (this.local()?this.workspace:this.operations).post(this.path(),body);
+      await this.port.saveBookingReminder(this.booking(),body);
       this.opened.set(false);this.saved.set(enabled?'تنظیم یادآوری ذخیره شد؛ ارسال پس از تأیید نوبت و با رعایت مجوز هر کانال انجام می‌شود.':'یادآوری این نوبت متوقف شد.');
     }catch{this.error.set('ذخیره یادآوری ناموفق بود؛ ممکن است وضعیت نوبت تغییر کرده باشد.');}
     finally{this.busy.set(false);}
@@ -99,7 +97,7 @@ export class BookingReminderPanel {
       const sub=await this.swPush.requestSubscription({serverPublicKey:key});
       const json=sub.toJSON();
       if(!json.endpoint||!json.keys?.['p256dh']||!json.keys?.['auth'])throw new Error('Invalid subscription.');
-      await this.operations.post('/customer/push/subscribe',{endpoint:json.endpoint,publicKey:json.keys['p256dh'],authSecret:json.keys['auth']});
+      await this.port.registerDevice({endpoint:json.endpoint,publicKey:json.keys['p256dh'],authSecret:json.keys['auth']});
       this.deviceNotice.set('این دستگاه برای اعلان گوشی ثبت شد. تنظیم یادآوری را هم ذخیره کنید.');
     }catch{this.error.set('ثبت دستگاه ناموفق بود. اجازه اعلان، نصب برنامه یا ثبت قبلی دستگاه را بررسی کنید.');}
     finally{this.busy.set(false);}
@@ -110,7 +108,7 @@ export class BookingReminderPanel {
     try{
       const registration=await navigator.serviceWorker.getRegistration();
       const sub=await registration?.pushManager.getSubscription();
-      if(sub){await this.operations.post('/customer/push/unsubscribe',{endpoint:sub.endpoint});await this.swPush.unsubscribe();}
+      if(sub){await this.port.removeDevice(sub.endpoint);await this.swPush.unsubscribe();}
       this.deviceNotice.set('ثبت اعلان این دستگاه قطع شد.');
     }catch{this.error.set('قطع ثبت دستگاه ناموفق بود.');}
     finally{this.busy.set(false);}

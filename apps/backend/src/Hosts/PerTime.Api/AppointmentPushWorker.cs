@@ -1,4 +1,5 @@
-using PerTime.Operations.Postgres;
+using PerTime.Operations;
+using WebPushEncoding = PerTime.Operations.Postgres.WebPushEncoding;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -25,13 +26,13 @@ internal sealed class AppointmentPushWorker(IServiceScopeFactory scopes,Appointm
         for(;;)
         {
             await using var scan=scopes.CreateAsyncScope();
-            var candidates=await scan.ServiceProvider.GetRequiredService<AppointmentPushStore>().CandidatesAsync(settings.CutoverUtc,afterNotice,afterSubscription,ct);
+            var candidates=await scan.ServiceProvider.GetRequiredService<IAppointmentPushStore>().CandidatesAsync(settings.CutoverUtc,afterNotice,afterSubscription,ct);
             if(candidates.Count==0)return;
             foreach(var candidate in candidates)
             {
                 ct.ThrowIfCancellationRequested();
                 await using var scope=scopes.CreateAsyncScope();
-                var store=scope.ServiceProvider.GetRequiredService<AppointmentPushStore>();
+                var store=scope.ServiceProvider.GetRequiredService<IAppointmentPushStore>();
                 var claim=await store.ClaimAsync(candidate,settings.CutoverUtc,ct);
                 if(claim is null)continue;
                 string outcome;

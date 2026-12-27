@@ -3,13 +3,9 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record AdminBusinessRecord(Guid Id,string Name,Guid? CategoryId,string CategoryName,string OwnerName,
-    string OwnerHint,string Province,string City,string Address,string Status,int ActiveServices);
-public sealed record AdminBusinessInput(string? Name,Guid CategoryId,string? OwnerMobile,string? Province,string? City,string? Address);
-
 /// <summary>Central business management. It never grants roles, moves customer data
 /// to another owner or changes historical service/visit records.</summary>
-public sealed class AdminBusinesses(OperationsDbContext db,TimeProvider clock)
+public sealed class AdminBusinesses(OperationsDbContext db,TimeProvider clock) : IAdminBusinesses
 {
     private Task<bool> IsAdmin(Guid actor,CancellationToken ct)=>db.AccountRoles.AnyAsync(r=>r.AccountId==actor&&r.Role=="admin",ct);
 

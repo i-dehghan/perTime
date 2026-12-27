@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class CapacityEndpoints
 {
@@ -22,9 +22,9 @@ public static class CapacityEndpoints
             return Result(new(await alerts!.StopAsync(actor,businessId,id,ct)));
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out CapacityAlerts? alerts)
+    private static bool Resolve(HttpContext http,out Guid actor,out ICapacityAlerts? alerts)
     {
-        alerts=http.RequestServices.GetService<CapacityAlerts>();
+        alerts=http.RequestServices.GetService<ICapacityAlerts>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&alerts is not null;
     }
     private static IResult Result(BookingResult r)=>r.Outcome switch

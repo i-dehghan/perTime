@@ -1,4 +1,4 @@
-using PerTime.Operations.Postgres;
+using PerTime.Operations;
 namespace PerTime.Api;
 
 /// <summary>Internal appointment reminder generation is non-billable. External
@@ -15,7 +15,7 @@ internal sealed class AppointmentReminderWorker(IServiceScopeFactory scopes,ICon
             try
             {
                 await using var scope=scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<AppointmentReminderStore>().GenerateAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<IAppointmentReminderStore>().GenerateAsync(stoppingToken);
             }
             catch(OperationCanceledException) when(stoppingToken.IsCancellationRequested){break;}
             catch(Exception e){logger.LogWarning("Appointment reminder pass failed ({ErrorType}). Will retry.",e.GetType().Name);}

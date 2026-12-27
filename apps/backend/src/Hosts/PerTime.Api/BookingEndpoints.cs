@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class BookingEndpoints
 {
@@ -21,31 +21,31 @@ public static class BookingEndpoints
         });
         customer.MapPost("/bookings",async (Guid businessId,NewBooking input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
-            if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Committed(context,await engine!.CreateAsync(actor,businessId,input.ServiceId,new(input.Date,input.Start,input.End),ct));
+            if(!ResolveCommands(context,out var actor,out var commands))return Results.StatusCode(503);
+            return Result(await commands!.CreateAsync(actor,businessId,input.ServiceId,new(input.Date,input.Start,input.End),ct));
         });
         customer.MapPost("/bookings/{id:guid}/reschedule",async (Guid businessId,Guid id,BookingSlot input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
-            if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Committed(context,await engine!.ChangeAsync(actor,false,businessId,id,"rescheduled",input,ct));
+            if(!ResolveCommands(context,out var actor,out var commands))return Results.StatusCode(503);
+            return Result(await commands!.ChangeAsync(actor,false,businessId,id,"rescheduled",input,ct));
         });
         customer.MapPost("/bookings/{id:guid}/cancel",async (Guid businessId,Guid id,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
-            if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Committed(context,await engine!.ChangeAsync(actor,false,businessId,id,"cancelled",null,ct));
+            if(!ResolveCommands(context,out var actor,out var commands))return Results.StatusCode(503);
+            return Result(await commands!.ChangeAsync(actor,false,businessId,id,"cancelled",null,ct));
         });
         provider.MapPost("/bookings/{id:guid}/status",async (Guid businessId,Guid id,StatusInput input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
-            if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Committed(context,await engine!.ChangeAsync(actor,true,businessId,id,input.Status??"",null,ct));
+            if(!ResolveCommands(context,out var actor,out var commands))return Results.StatusCode(503);
+            return Result(await commands!.ChangeAsync(actor,true,businessId,id,input.Status??"",null,ct));
         });
         provider.MapGet("/work-schedule",async (Guid businessId,HttpContext context,CancellationToken ct)=>{
-            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<BusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
+            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<IBusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
             var value=await schedule.ReadAsync(owner,businessId,ct);return value is null?Results.NotFound():Results.Ok(value);
         });
         provider.MapPost("/work-schedule",async (Guid businessId,WorkSchedule input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
-            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<BusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
+            if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<IBusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
             return Result(new(await schedule.SaveAsync(owner,businessId,input,ct)));
         });
         provider.MapPost("/booking-capacity",async (Guid businessId,CapacityInput input,HttpContext context,CancellationToken ct)=>{
@@ -55,16 +55,15 @@ public static class BookingEndpoints
         });
     }
 
-    private static bool Resolve(HttpContext http,out Guid actor,out BookingEngine? engine)
+    private static bool Resolve(HttpContext http,out Guid actor,out IBookingEngine? engine)
     {
-        engine=http.RequestServices.GetService<BookingEngine>();
+        engine=http.RequestServices.GetService<IBookingEngine>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&engine is not null;
     }
-    private static IResult Committed(HttpContext context, BookingResult result)
+    private static bool ResolveCommands(HttpContext http,out Guid actor,out BookingCommands? commands)
     {
-        if(result.Change is { } change)
-            context.RequestServices.GetService<BookingRealtimeBus>()?.Publish(change.Customer.ToString(),change.Provider.ToString());
-        return Result(result);
+        commands=http.RequestServices.GetService<BookingCommands>();
+        return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&commands is not null;
     }
     private static IResult Result(BookingResult result)=>result.Outcome switch
     {

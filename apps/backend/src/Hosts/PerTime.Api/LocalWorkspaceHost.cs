@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
 using PerTime.Api;
+using PerTime.Operations.LocalAcceptance;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
@@ -21,6 +22,9 @@ internal static class LocalWorkspaceHost
         Directory.CreateDirectory(folder);
         var databasePath = !acceptanceMode && File.Exists(existing) ? existing : Path.Combine(folder,"pertime.db");
         builder.Services.AddDbContext<WorkspaceDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = databasePath }.ToString()));
+        builder.Services.AddScoped<ILocalBookingOperations,WorkspaceBookingStore>();
+        builder.Services.AddScoped<ILocalBookingChangePublisher,WorkspaceBookingChangePublisher>();
+        builder.Services.AddScoped<LocalBookingCommands>();
         builder.Services.AddProblemDetails();
         builder.Services.AddHostedService<WorkspaceAppointmentReminderWorker>();
         void ConfigureCookie(CookieAuthenticationOptions o, string name, bool local)
@@ -87,7 +91,7 @@ internal static class LocalWorkspaceHost
             await WorkspaceCatalog.Initialize(db);
             await WorkspacePhotos.Initialize(db);
             await WorkspaceSchedules.Initialize(db);
-            await WorkspaceBookings.Initialize(db);
+            await WorkspaceBookingStore.Initialize(db);
             await WorkspaceNotifications.Initialize(db);
             await WorkspaceAppointmentReminders.Initialize(db);
             await WorkspaceAdministration.Initialize(db);

@@ -1,16 +1,16 @@
+using PerTime.Operations;
 using System.Net.WebSockets;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Authentication;
-using PerTime.Operations.Postgres;
 
 namespace PerTime.Api;
 
 /// <summary>Ephemeral, bounded invalidation fanout. Durable booking rows and notices are
 /// the source of truth; clients fetch them over their ordinary authorized endpoints.</summary>
-public sealed class BookingRealtimeBus
+public sealed class BookingRealtimeBus : IBookingChangePublisher
 {
     private readonly object gate=new();
     private readonly Dictionary<Guid,Subscription> subscriptions=[];
@@ -50,6 +50,8 @@ public sealed class BookingRealtimeBus
 
     // Only the authoritative booking mutation may call this, after its database commit.
     // The channel carries no booking, tenant, account, phone, name or other data.
+    public void Publish(BookingChange change) => Publish(change.Customer.ToString(),change.Provider.ToString());
+
     public void Publish(string customer,string? provider)
     {
         lock(gate)
@@ -127,7 +129,7 @@ public static class BookingRealtimeEndpoints
             {
                 if(local)return !sub.Closed&&localExpiry>DateTimeOffset.UtcNow;
                 await using var scope=http.RequestServices.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
-                var sessions=scope.ServiceProvider.GetRequiredService<AccountSessions>();
+                var sessions=scope.ServiceProvider.GetRequiredService<IAccountSessions>();
                 var current=await sessions.ValidateAsync(token,stop.Token);
                 return current is not null&&current.AccountId.ToString()==account&&current.Role==role;
             }

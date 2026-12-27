@@ -21,3 +21,8 @@ public sealed class RecentBookingReadStore(OperationsDbContext db, TenantScope t
             r.ServiceName, r.Date, r.Start, r.End, r.Status)).ToList();
     }
 }
+
+public sealed class RecentBookingReadStoreFactory(OperationsDbContext db,TenantScope scope) : IRecentBookingReadStoreFactory
+{
+    public IRecentBookingReadStore ForCustomer(Guid account) => new RecentBookingReadStore(db,scope,account);
+}

@@ -4,16 +4,9 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record PlanInput(string Name,int DurationDays,long PriceRial,bool IsActive);
-public sealed record PlanView(Guid Id,string Name,int DurationDays,long PriceRial,bool IsActive);
-public sealed record SubscriptionView(Guid Id,Guid PlanId,string PlanName,int DurationDays,long PriceRial,DateTimeOffset StartsUtc,DateTimeOffset EndsUtc,string State,string Source);
-public sealed record SubscriptionBusiness(Guid Id,string Name);
-public enum SubscriptionOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record SubscriptionResult(SubscriptionOutcome Outcome,Guid? Id=null);
-
 /// <summary>Plan catalog and administrator-recorded entitlements. Prices are metadata only;
 /// no charging, payment settlement, wallet credit or business access suspension is performed.</summary>
-public sealed class Subscriptions(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class Subscriptions(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : ISubscriptions
 {
     public Task<List<PlanView>> PlansAsync(bool activeOnly,CancellationToken ct)=>db.SubscriptionPlans.AsNoTracking()
         .Where(p=>!activeOnly||p.IsActive).OrderBy(p=>p.Name)

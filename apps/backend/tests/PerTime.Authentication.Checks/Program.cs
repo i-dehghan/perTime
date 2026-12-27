@@ -13,6 +13,9 @@ using PerTime.Identity.Postgres;
 using PerTime.Operations;
 using PerTime.Operations.Postgres;
 
+await ApplicationBoundaryChecks.RunAsync();
+if(args is ["--application-architecture"])return;
+
 // Published Kavenegar wire protocol, tested with a fake HTTP handler and a synthetic key.
 // No actual network request, provider credentials or real SMS.
 var fakeTransport = new KavenegarFakeHandler();

@@ -4,10 +4,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record ScheduleDay(bool Enabled,string Start,string End,bool Second,string Start2,string End2);
-public sealed record WorkSchedule(ScheduleDay[] Days,DateOnly[] Holidays,int? SlotMinutes=null);
-
-public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,TimeProvider clock)
+public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,TimeProvider clock) : IBusinessSchedule
 {
     public async Task<WorkSchedule?> ReadAsync(Guid owner,Guid business,CancellationToken ct)
     {
@@ -24,29 +21,9 @@ public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,T
     }
 
     private static string Format(TimeOnly? time,string fallback)=>time?.ToString("HH:mm",CultureInfo.InvariantCulture)??fallback;
-    private static bool Parse(string? value,out TimeOnly time)=>TimeOnly.TryParseExact(value,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out time);
-    private static bool Normalize(WorkSchedule schedule,out List<(int Day,int Ordinal,TimeOnly Start,TimeOnly End)> intervals)
-    {
-        intervals=[];
-        if(schedule.Days is not {Length:7}||schedule.Holidays is not {Length:<=366}||
-          schedule.Holidays.Distinct().Count()!=schedule.Holidays.Length||schedule.Holidays.Any(h=>h.Year is <2000 or >2100))return false;
-        for(var i=0;i<7;i++)
-        {
-            var day=schedule.Days[i];
-            if(day is null)return false;
-            if(!day.Enabled)continue;
-            if(!Parse(day.Start,out var first)||!Parse(day.End,out var end)||first>=end)return false;
-            intervals.Add((i,1,first,end));
-            if(!day.Second)continue;
-            if(!Parse(day.Start2,out var second)||!Parse(day.End2,out var secondEnd)||second>=secondEnd||end>second)return false;
-            intervals.Add((i,2,second,secondEnd));
-        }
-        return intervals.Count>0;
-    }
-
     public async Task<BookingOutcome> SaveAsync(Guid owner,Guid business,WorkSchedule schedule,CancellationToken ct)
     {
-        if(!Normalize(schedule,out var proposed)||schedule.SlotMinutes is int minutes&&!BookingAvailability.ValidDuration(minutes))return BookingOutcome.Invalid;
+        if(!WorkScheduleRules.Normalize(schedule,out var proposed)||schedule.SlotMinutes is int minutes&&!BookingAvailability.ValidDuration(minutes))return BookingOutcome.Invalid;
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         // Same lock as booking creation and capacity changes: never change availability
         // underneath a concurrent reservation or strand an existing future active booking.
@@ -55,7 +32,7 @@ public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,T
         var today=DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran")).DateTime);
         var future=await db.Bookings.AsNoTracking().Where(b=>b.BusinessId==business&&b.Date>=today&&(b.Status=="pending"||b.Status=="accepted"))
             .Select(b=>new{b.Date,b.Start,b.End}).ToListAsync(ct);
-        if(future.Any(b=>schedule.Holidays.Contains(b.Date)||!proposed.Any(i=>i.Day==((int)b.Date.DayOfWeek+1)%7&&i.Start<=b.Start&&i.End>=b.End)))
+        if(future.Any(b=>!WorkScheduleRules.Covers(b.Date,b.Start,b.End,schedule.Holidays,proposed)))
             return BookingOutcome.Conflict;
 
         var existing=await db.WorkIntervals.Where(i=>i.BusinessId==business).ToListAsync(ct);

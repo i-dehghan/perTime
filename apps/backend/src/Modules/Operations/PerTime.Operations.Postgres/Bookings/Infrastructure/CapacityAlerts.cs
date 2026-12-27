@@ -4,8 +4,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record CapacityWatchView(Guid Id,Guid BusinessServiceId,string ServiceName,DateOnly Date,TimeOnly Start,TimeOnly End,bool IsActive,DateTimeOffset? FulfilledUtc);
-public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,BookingEngine engine,TimeProvider clock)
+public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,BookingEngine engine,TimeProvider clock) : ICapacityAlerts
 {
     public async Task<BookingResult> WatchAsync(Guid customer,Guid businessId,Guid service,BookingSlot slot,CancellationToken ct)
     {

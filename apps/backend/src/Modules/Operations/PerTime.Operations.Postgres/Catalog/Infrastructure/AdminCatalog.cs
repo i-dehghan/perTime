@@ -4,13 +4,7 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public enum CatalogOutcome { Saved, NotFound, Invalid, Conflict }
-public sealed record CatalogResult(CatalogOutcome Outcome,Guid? Id=null);
-public sealed record CatalogCategory(Guid Id,string Name,Guid? ParentId,int? DefaultIntervalDays);
-public sealed record CatalogField(Guid Id,Guid CategoryId,string Label,string Type,bool Required,string[] Options,int Version);
-public sealed record FieldInput(Guid CategoryId,string Label,string Type,bool Required,string[] Options);
-
-public sealed class AdminCatalog(OperationsDbContext db,TimeProvider clock)
+public sealed class AdminCatalog(OperationsDbContext db,TimeProvider clock) : IAdminCatalog
 {
     private Task<bool> IsAdmin(Guid actor,CancellationToken ct)=>db.AccountRoles.AnyAsync(r=>r.AccountId==actor&&r.Role=="admin",ct);
     public Task<List<CatalogCategory>> CategoriesAsync(CancellationToken ct)=>db.Categories.AsNoTracking().Where(c=>c.IsActive)

@@ -1,6 +1,6 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using PerTime.Api;
-using PerTime.Operations.Postgres;
 
 public static class SupportEndpoints
 {
@@ -36,9 +36,9 @@ public static class SupportEndpoints
             });
         }
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out SupportTickets? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out ISupportTickets? service)
     {
-        service=http.RequestServices.GetService<SupportTickets>();
+        service=http.RequestServices.GetService<ISupportTickets>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static bool Page(int? page,int? size,out int skip,out int take)

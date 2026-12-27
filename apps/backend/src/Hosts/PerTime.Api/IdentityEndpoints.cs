@@ -1,9 +1,8 @@
+using PerTime.Operations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.EntityFrameworkCore;
 using PerTime.Api;
 using PerTime.Identity;
-using PerTime.Operations.Postgres;
 
 public static class IdentityEndpoints
 {
@@ -31,13 +30,12 @@ public static class IdentityEndpoints
         group.MapPost("/provider/register", (RegisterCustomerRequest request,HttpContext context,CancellationToken ct)=>RegisterAccount(request,context,true,ct)).RequireRateLimiting("otp-verify");
         group.MapGet("/me",async(HttpContext context,CancellationToken ct)=>{
             if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var accountId))return Results.Unauthorized();
-            var db=context.RequestServices.GetService<OperationsDbContext>();
-            if(db is null)return Results.StatusCode(503);
-            var account=await db.Accounts.AsNoTracking().Where(a=>a.Id==accountId)
-                .Select(a=>new{a.DisplayName,a.Mobile}).SingleOrDefaultAsync(ct);
+            var directory=context.RequestServices.GetService<IAccountDirectory>();
+            if(directory is null)return Results.StatusCode(503);
+            var account=await directory.ProfileAsync(accountId,ct);
             if(account is null)return Results.Unauthorized();
             return Results.Ok(new{accountId,role=context.User.FindFirstValue(ClaimTypes.Role),displayName=account.DisplayName,
-                maskedMobile="••••"+account.Mobile[^4..]});
+                maskedMobile=account.MaskedMobile});
         }).RequireAuthorization();
         group.MapPost("/logout", Logout).RequireAuthorization();
     }
@@ -91,34 +89,16 @@ public static class IdentityEndpoints
         var challenges = context.RequestServices.GetService<IOtpChallenges>();
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
         var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
-        var sessions = context.RequestServices.GetService<AccountSessions>();
-        var db = context.RequestServices.GetService<OperationsDbContext>();
-        var accounts = context.RequestServices.GetService<CustomerAccounts>();
+        var sessions = context.RequestServices.GetService<IAccountSessions>();
+        var access = context.RequestServices.GetService<VerifiedAccountAccess>();
         if (sandbox is not null && (!SandboxAuthentication.IsLocalRequest(context) || request.Role == "admin"))
             return Results.StatusCode(403);
-        if (challenges is null || sessions is null || db is null ||
-            (sandbox is null ? delivery is null : accounts is null)) return Results.StatusCode(503);
+        if (challenges is null || sessions is null || access is null ||
+            (sandbox is null && delivery is null)) return Results.StatusCode(503);
 
         if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
             return Results.Unauthorized();
-        Guid? accountId;
-        if (sandbox is not null)
-        {
-            // Local acceptance tests create a unique global account for each verified
-            // mobile. Existing profiles are preserved, and only self-service roles may be granted.
-            const string testName = "کاربر پرتایم";
-            accountId = request.Role == "provider"
-                ? await accounts!.RegisterProviderVerifiedAsync(mobile.CanonicalValue, testName, ct)
-                : await accounts!.RegisterVerifiedAsync(mobile.CanonicalValue, testName, ct);
-        }
-        else
-        {
-            // Live OTP confirms possession only. Never register or grant a requested role during sign-in.
-            accountId = await db.Accounts.AsNoTracking().Where(a => a.Mobile == mobile.CanonicalValue)
-                .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
-        }
-        if (accountId is null) return Results.Unauthorized();
-        var issued = await sessions.IssueAsync(accountId.Value, request.Role, TimeSpan.FromHours(24), ct);
+        var issued=await access.SignInAsync(mobile.CanonicalValue,request.Role,sandbox is not null,ct);
         if (issued is null) return Results.Unauthorized();
         return await SignIn(context, sessions, issued, ct);
     }
@@ -133,19 +113,15 @@ public static class IdentityEndpoints
 
         var challenges = context.RequestServices.GetService<IOtpChallenges>();
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
-        var sessions = context.RequestServices.GetService<AccountSessions>();
-        var accounts = context.RequestServices.GetService<CustomerAccounts>();
+        var sessions = context.RequestServices.GetService<IAccountSessions>();
+        var access = context.RequestServices.GetService<VerifiedAccountAccess>();
         var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
         if (sandbox is not null && !SandboxAuthentication.IsLocalRequest(context)) return Results.StatusCode(403);
-        if (challenges is null || sessions is null || accounts is null || (sandbox is null && delivery is null))
+        if (challenges is null || sessions is null || access is null || (sandbox is null && delivery is null))
             return Results.StatusCode(503);
         if (!await challenges.TryConsumeAsync(mobile, request.ChallengeId, request.Code, ct))
             return Results.Unauthorized();
-        // Registration is explicit, role-specific and requires verified mobile possession.
-        // Provider can create only their own new business; no self-registration grants admin.
-        var id = provider ? await accounts.RegisterProviderVerifiedAsync(mobile.CanonicalValue,name,ct)
-            : await accounts.RegisterVerifiedAsync(mobile.CanonicalValue,name,ct);
-        var issued = await sessions.IssueAsync(id,provider?"provider":"customer",TimeSpan.FromHours(24),ct);
+        var issued=await access.RegisterAsync(mobile.CanonicalValue,name,provider,ct);
         return issued is null ? Results.Unauthorized() : await SignIn(context, sessions, issued, ct);
     }
 
@@ -157,17 +133,14 @@ public static class IdentityEndpoints
         var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
         if (sandbox?.AdminPasswordEnabled != true || !sandbox.ValidateCredentials(request.Username, request.Password))
             return Results.Unauthorized();
-        var db = context.RequestServices.GetService<OperationsDbContext>();
-        var sessions = context.RequestServices.GetService<AccountSessions>();
-        if (db is null || sessions is null) return Results.StatusCode(503);
-        var id = await db.Accounts.AsNoTracking().Where(a => a.Mobile == sandbox.AdminMobile)
-            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync(ct);
-        if (id is null) return Results.Unauthorized();
-        var issued = await sessions.IssueAsync(id.Value, "admin", TimeSpan.FromHours(24), ct);
+        var access = context.RequestServices.GetService<VerifiedAccountAccess>();
+        var sessions = context.RequestServices.GetService<IAccountSessions>();
+        if (access is null || sessions is null) return Results.StatusCode(503);
+        var issued = await access.SignInAsync(sandbox.AdminMobile!,"admin",false,ct);
         return issued is null ? Results.Unauthorized() : await SignIn(context, sessions, issued, ct);
     }
 
-    private static async Task<IResult> SignIn(HttpContext context, AccountSessions sessions, IssuedSession issued, CancellationToken ct)
+    private static async Task<IResult> SignIn(HttpContext context, IAccountSessions sessions, IssuedSession issued, CancellationToken ct)
     {
         var role = issued.Identity.Role;
         var name = AccountAuthentication.RoleCookie(role);
@@ -180,7 +153,7 @@ public static class IdentityEndpoints
     private static async Task<IResult> Logout(HttpContext context, CancellationToken ct)
     {
         if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
-        var sessions = context.RequestServices.GetRequiredService<AccountSessions>();
+        var sessions = context.RequestServices.GetRequiredService<IAccountSessions>();
         var role = context.User.FindFirstValue(ClaimTypes.Role);
         var cookie = context.Features.Get<AccountAuthentication.SessionCookie>();
         if (role is null || cookie is null) return Results.Unauthorized();
@@ -191,7 +164,7 @@ public static class IdentityEndpoints
         return Results.NoContent();
     }
 
-    private static async Task RevokeLegacyForRole(HttpContext context, AccountSessions sessions, string role, CancellationToken ct)
+    private static async Task RevokeLegacyForRole(HttpContext context, IAccountSessions sessions, string role, CancellationToken ct)
     {
         if (await sessions.RevokeForRoleAsync(context.Request.Cookies[AccountAuthentication.LegacyCookie], role, ct))
             context.Response.Cookies.Delete(AccountAuthentication.LegacyCookie, AccountAuthentication.CookieOptions(DateTimeOffset.UnixEpoch));

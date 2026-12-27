@@ -25,3 +25,15 @@ public sealed class RecentCustomerBookings(IRecentBookingReadStore store, TimePr
         return new(window.From, window.Through, rows.Take(PageSize).ToArray(), rows.Count > PageSize);
     }
 }
+
+/// <summary>Bind the read adapter to the authenticated actor, never to an account field from the request.</summary>
+public interface IRecentBookingReadStoreFactory
+{
+    IRecentBookingReadStore ForCustomer(Guid account);
+}
+
+public sealed class RecentCustomerBookingQuery(IRecentBookingReadStoreFactory stores,TimeProvider clock)
+{
+    public Task<RecentBookingPage> ReadAsync(Guid authenticatedAccount,int page,CancellationToken ct) =>
+        new RecentCustomerBookings(stores.ForCustomer(authenticatedAccount),clock).ReadAsync(page,ct);
+}

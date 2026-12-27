@@ -4,11 +4,9 @@ using PerTime.Operations;
 
 namespace PerTime.Operations.Postgres;
 
-public sealed record SmsTariffView(string AmountRial, DateTimeOffset CreatedUtc);
-
 /// <summary>Prices are administrator-managed, append-only and never seeded. Claims
 /// snapshot a revision; revisions must not alter existing holds or ledger entries.</summary>
-public sealed class SmsTariffs(OperationsDbContext db,TimeProvider clock)
+public sealed class SmsTariffs(OperationsDbContext db,TimeProvider clock) : ISmsTariffs
 {
     public async Task<SmsTariffView?> CurrentAsync(CancellationToken ct)
     {
