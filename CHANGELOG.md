@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Unified operational action and status design across the Angular panels, redesigned provider service management, and added Persian scroll-based recurrence, slot duration and work-hour selection.
+
 - Added a customer dashboard preview with sample appointments, search and a today filter.
 
 - Added local Swagger UI and a PostgreSQL management preview.

@@ -7,7 +7,7 @@
       @for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===business()">{{b.name}}</option>}
     </select>
   </label>
-  @if(error()){<p role="alert">{{error()}}</p><button [disabled]="busy()" type="button" (click)="load()">تلاش مجدد</button>}
+  @if(error()){<p role="alert">{{error()}}</p><button [disabled]="busy()" type="button" (click)="load()" data-pt-action="neutral">تلاش مجدد</button>}
   @if(role==='customer'){
     <section class="qr-card">
       <button [disabled]="busy()||!business()" type="button" (click)="issue()">{{grant()?'دریافت کد جدید':'ایجاد کد پذیرش'}}</button>
@@ -26,7 +26,7 @@
         @else{<p>کد پذیرش را در کادر قرار دهید.</p><button [disabled]="busy()||!business()" type="button" (click)="scan()">اسکن با دوربین</button>}
       </div>
       <label>ورود دستی کد<input type="text" dir="ltr" autocomplete="off" maxlength="64" [value]="token()" (input)="token.set($any($event.target).value)" [disabled]="busy()"></label>
-      <button type="button" [disabled]="busy()||!business()||!token()" (click)="redeem()">تأیید پذیرش</button>
+      <button type="button" [disabled]="busy()||!business()||!token()" (click)="redeem()" data-pt-action="positive">تأیید پذیرش</button>
     </section>
     @if(receipt();as r){<section role="status"><h2>پذیرش تأیید شد</h2><strong>{{r.displayName}}</strong><p>این کد دیگر قابل استفاده نیست. ثبت مراجعه خدمت، عملیات جداگانه است.</p></section>}
   }

@@ -1,9 +1,10 @@
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { WorkspaceApi, NamedRow, ServiceRow, FieldDefinition } from '../live/workspace-api';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { PersianTimePicker } from './persian-time-picker';
+import { ScrollNumberPicker } from './scroll-number-picker';
 import { persianTime } from './persian-time-model';
 import { jalaliFormat,parseDay } from '../design-preview/jalali-date';
 import { NgTemplateOutlet } from '@angular/common';
@@ -20,7 +21,7 @@ import type { GeoPoint } from './iran-map-model';
 type CatalogService={id:number|string;categoryId:number|string;name:string;intervalDays:number;isActive?:boolean};
 type ServiceField={id:number|string;serviceId:number|string;label:string;type:'text'|'number'|'select';required:false;options:string[];isActive:boolean;isShadowed?:boolean};
 type InheritedField=Omit<FieldDefinition,'id'|'categoryId'>&{id:number|string;categoryId:number|string};
-@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,NgTemplateOutlet,PreviewDialog],templateUrl:'./preview-setup.html'})
+@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,ScrollNumberPicker,NgTemplateOutlet,PreviewDialog],templateUrl:'./preview-setup.html'})
 export class PreviewSetup {
   private readonly api=inject(WorkspaceApi);
   private readonly route=inject(ActivatedRoute);
@@ -87,6 +88,7 @@ export class PreviewSetup {
   readonly categoryTransitionServices=computed(()=>this.serverServices().filter(s=>String(s.categoryId)!==String(this.draftCategory())));
   readonly conflictingServices=computed(()=>this.draftCategory()===null?[]:this.serverServices().filter(s=>s.isActive!==false&&String(s.categoryId)!==String(this.draftCategory())));
   readonly currentCategoryName=computed(()=>this.categoryName(this.serverCategory()));
+  readonly activeServicesCount=computed(()=>this.serverServices().filter(s=>s.isActive!==false).length);
   readonly hasActiveService=computed(()=>this.serverServices().some(s=>s.isActive!==false&&String(s.categoryId)===String(this.serverCategory())));
   readonly editingServiceId=signal<number|string|null>(null);
   readonly fieldsServiceId=signal<number|string|null>(null);
@@ -196,6 +198,8 @@ export class PreviewSetup {
       this.error.set(reason==='profile_required'?'ابتدا مشخصات کسب‌وکار را ذخیره کنید.':status===409?'خدمات فعال این کسب‌وکار با دسته جدید سازگار نیستند. ابتدا آن‌ها را غیرفعال کنید.':'ذخیره دسته‌بندی ناموفق بود. اتصال سرور و کسب‌وکار انتخاب‌شده را بررسی کنید.');
     }finally{this.busy.set(false);}
   }
+  private readonly element:ElementRef<HTMLElement>=inject(ElementRef);
+  focusServiceForm(){this.element.nativeElement.querySelector<HTMLInputElement>('.service-form input')?.focus();}
   editService(service:CatalogService){
     if(service.isActive===false||String(service.categoryId)!==String(this.serverCategory()))return;
     this.editingServiceId.set(service.id);this.serviceName.setValue(service.name);this.interval.setValue(service.intervalDays);this.error.set('');this.notice.set('');

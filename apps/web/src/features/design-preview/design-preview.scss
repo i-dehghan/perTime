@@ -350,3 +350,62 @@ pertime-design-preview main.landing-page .dots button{display:grid;place-items:c
 pertime-design-preview main.landing-page .dots button span{display:block;inline-size:9px;block-size:9px;border-radius:50%;background:#697387}
 pertime-design-preview main.landing-page .dots button[aria-pressed=true] span{background:#1bc5bd;box-shadow:0 0 0 3px #1bc5bd29}
 pertime-design-preview main.landing-page .dots button[aria-pressed=true]{background:transparent}
+
+/* Stage 48Q: quiet visual hierarchy, dashboard-like service summary and reusable actions. */
+pertime-design-preview:has(main.provider[data-screen=services]){background:var(--pt-canvas)}
+pertime-design-preview main.provider[data-screen=services]{background:var(--pt-canvas);padding-block-end:32px}
+pertime-design-preview main.provider[data-screen=services]>pertime-preview-setup{display:grid;gap:10px}
+pertime-design-preview main.provider[data-screen=services]>pertime-preview-setup>label{padding:12px;background:white;border:1px solid var(--pt-line);border-radius:16px;font-size:12px;font-weight:650}
+pertime-design-preview main.provider[data-screen=services]>pertime-preview-setup>label select{min-height:44px;width:100%;background:#fff;border:1px solid #bdcdd8;padding:8px 12px;color:var(--pt-ink);font:inherit}
+pertime-design-preview .provider-service-editor{margin-block:0;gap:14px}
+pertime-design-preview .service-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:17px;border-radius:19px;background:linear-gradient(125deg,#20304c,#234a59);color:white;box-shadow:0 6px 16px #1c263e16}
+pertime-design-preview .service-hero p{margin:0 0 3px;color:#bce4e4;font-size:12px}
+pertime-design-preview .service-hero h2{color:white;overflow-wrap:anywhere;font-size:17px}
+pertime-design-preview .service-hero-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#ffffff1a;color:#a7f3e8}
+pertime-design-preview .service-hero-icon svg,.provider-service-editor .services-search svg,.provider-service-editor .service-check svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+pertime-design-preview .service-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:3px}
+pertime-design-preview .service-metrics span{display:grid;gap:3px;background:#ffffff14;border:1px solid #ffffff1b;border-radius:11px;padding:8px 4px;color:#dce7ec;font-size:11px;text-align:center}
+pertime-design-preview .service-metrics strong{color:#fff;font-size:19px;font-weight:700}
+pertime-design-preview .service-form-card{background:white;border:1px solid var(--pt-line);padding:14px;border-radius:18px;display:grid;gap:9px}
+pertime-design-preview .service-form-card.editing{border-color:var(--pt-edit-line);box-shadow:0 0 0 2px var(--pt-edit-bg)}
+pertime-design-preview .service-form-card h3{margin:0;font-size:15px}
+pertime-design-preview .service-form-card>p{margin:0;font-size:12px;color:var(--pt-muted);line-height:1.75}
+pertime-design-preview .provider-service-editor .service-form{border:0;padding:0;gap:11px;box-shadow:none;background:transparent}
+pertime-design-preview .service-form label,.provider-service-editor .service-field-form label{font-size:13px;font-weight:550}
+pertime-design-preview .service-form .category-actions{display:flex;align-items:center;gap:8px}
+pertime-design-preview .service-form .category-actions button{flex:1;width:auto}
+pertime-design-preview .provider-service-editor .service-list{display:grid;gap:10px;padding:12px;border-radius:18px;background:white}
+pertime-design-preview .service-list-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+pertime-design-preview .service-list-heading span{font-size:11px;color:var(--pt-muted)}
+pertime-design-preview .provider-service-editor .services-search{position:relative;display:block}
+pertime-design-preview .provider-service-editor .services-search input{padding-inline-start:37px;border-color:var(--pt-line);background:#f8fafc;font-size:13px}
+pertime-design-preview .provider-service-editor .services-search svg{position:absolute;inset-inline-start:10px;top:11px;pointer-events:none;color:#687b90}
+pertime-design-preview .provider-service-editor .service-management{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px;margin:0;padding:12px 10px;border:1px solid var(--pt-line);border-radius:14px;background:#f9fbfc}
+pertime-design-preview .provider-service-editor .service-management.inactive-service{background:#f5f7fa;border-style:dashed}
+pertime-design-preview .provider-service-editor .service-name-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
+pertime-design-preview .provider-service-editor .service-name-row>div{display:grid;gap:3px;min-width:0}
+pertime-design-preview .provider-service-editor .service-name-row small{grid-column:auto;font-size:11px;line-height:1.65}
+pertime-design-preview .provider-service-editor .service-check{width:34px;height:34px;background:#e2f5f1;color:#08736f;border:0;border-radius:10px}
+pertime-design-preview .provider-service-editor .inactive-service .service-check{background:#e5ebf0;color:#627187;border:0}
+pertime-design-preview .provider-service-editor .service-check svg{width:19px;height:19px}
+pertime-design-preview .provider-service-editor .service-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border-top:1px solid #e6edf2;padding-block-start:10px}
+pertime-design-preview .provider-service-editor .service-actions button{width:100%;padding-inline:7px;font-size:12px}
+pertime-design-preview .provider-service-editor .service-actions button:last-child{grid-column:1/-1}
+pertime-design-preview .provider-service-editor .service-footnote{font-size:11px;line-height:1.8;color:var(--pt-muted);margin:2px 0}
+pertime-design-preview .provider-service-editor .service-empty{background:#f3f7fa;color:var(--pt-muted);font-size:13px;text-align:center;padding:16px;border-radius:12px}
+pertime-design-preview .provider-service-editor .service-fields{display:grid;gap:10px}
+pertime-design-preview .provider-service-editor .service-fields .category-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+pertime-design-preview .provider-service-editor .service-fields .category-actions button{width:auto}
+pertime-design-preview .provider-service-editor .service-fields p{font-size:12px;color:var(--pt-muted);line-height:1.8;margin:0}
+pertime-design-preview .provider-service-editor .service-fields .service-management{margin-block:5px}
+pertime-design-preview .provider-service-editor .service-fields .service-management button{width:100%}
+pertime-design-preview .provider-service-editor .service-fields form{margin:0}
+@media(max-width:350px){pertime-design-preview .service-name-row{grid-template-columns:30px minmax(0,1fr) auto}.provider-service-editor .service-actions button{gap:4px}}
+pertime-design-preview main.provider[data-screen=schedule]{background:var(--pt-canvas)}
+pertime-design-preview main.provider[data-screen=schedule]>pertime-preview-setup{display:grid;gap:10px}
+pertime-design-preview main.provider[data-screen=schedule]>pertime-preview-setup>label{padding:12px;background:white;border:1px solid var(--pt-line);border-radius:16px;font-size:12px;font-weight:650}
+pertime-design-preview main.provider[data-screen=schedule]>pertime-preview-setup>label select{min-height:44px;width:100%;background:#fff;border:1px solid #bdcdd8;padding:8px 12px;color:var(--pt-ink);font:inherit}
+pertime-design-preview main.provider[data-screen=schedule] .schedule-form{margin:0;padding:14px;border:1px solid var(--pt-line);border-radius:18px;background:white}
+pertime-design-preview main.provider[data-screen=schedule] .schedule-form>p{font-size:12px;color:var(--pt-muted);line-height:1.8;margin:0}
+pertime-design-preview main.provider[data-screen=schedule] .hours-card{border-color:var(--pt-line)}
+pertime-design-preview .provider-service-editor>p[role=status]{background:var(--pt-positive-bg);color:var(--pt-positive-ink);border:1px solid var(--pt-positive-line);border-radius:12px;padding:10px;margin:0;font-size:12px;line-height:1.8}

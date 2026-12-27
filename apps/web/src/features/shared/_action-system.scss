@@ -1,0 +1,101 @@
+// PerTime semantic actions, shared by the three panels. Layout stays local.
+// A command is not a tab, calendar tile, navigation link or menu item.
+:root {
+  --pt-ink: #1c263e;
+  --pt-muted: #526379;
+  --pt-canvas: #f0f5f8;
+  --pt-surface: #fff;
+  --pt-line: #dce5eb;
+  --pt-radius: 12px;
+  --pt-primary-bg: #08736f;
+  --pt-primary-ink: #fff;
+  --pt-edit-bg: #eaf3ff;
+  --pt-edit-ink: #25528d;
+  --pt-edit-line: #bfd4ef;
+  --pt-positive-bg: #e5f7ed;
+  --pt-positive-ink: #176444;
+  --pt-positive-line: #a9dec1;
+  --pt-danger-bg: #fff0ed;
+  --pt-danger-ink: #9c3934;
+  --pt-danger-line: #efc2bc;
+  --pt-neutral-bg: #f5f7fa;
+  --pt-neutral-ink: #43536b;
+  --pt-neutral-line: #d1dce5;
+  --pt-pending-bg: #fff5dc;
+  --pt-pending-ink: #805509;
+}
+pertime-admin-panel .admin-shell {
+  --pt-neutral-bg: #142343;
+  --pt-neutral-ink: #dce8f9;
+  --pt-neutral-line: #425377;
+  --pt-edit-bg: #17365b;
+  --pt-edit-ink: #c5dfff;
+  --pt-edit-line: #496d9e;
+  --pt-positive-bg: #133b34;
+  --pt-positive-ink: #abf4ce;
+  --pt-positive-line: #396e59;
+  --pt-danger-bg: #481f2c;
+  --pt-danger-ink: #ffc1ba;
+  --pt-danger-line: #89515a;
+  --pt-pending-bg: #44351e;
+  --pt-pending-ink: #ffe0a0;
+}
+// Explicit opt-in; specificity wins against older local command styles.
+body :is(button,a)[data-pt-action][data-pt-action][data-pt-action] {
+  --pt-action-bg: var(--pt-neutral-bg);
+  --pt-action-ink: var(--pt-neutral-ink);
+  --pt-action-line: var(--pt-neutral-line);
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 7px; box-sizing: border-box; min-block-size: 44px;
+  min-inline-size: 0; max-inline-size: 100%; padding: 8px 12px;
+  border: 1px solid var(--pt-action-line) !important; border-radius: var(--pt-radius) !important;
+  background: var(--pt-action-bg) !important; color: var(--pt-action-ink) !important;
+  font-size: 13px; font-weight: 650; line-height: 1.55;
+  text-align: center; text-decoration: none; white-space: normal;
+  overflow-wrap: anywhere; cursor: pointer;
+  transition: box-shadow .15s, filter .15s;
+}
+body :is(button,a)[data-pt-action="primary"][data-pt-action][data-pt-action] {
+  --pt-action-bg: var(--pt-primary-bg); --pt-action-ink: var(--pt-primary-ink); --pt-action-line: var(--pt-primary-bg);
+}
+body :is(button,a)[data-pt-action="edit"][data-pt-action][data-pt-action] {
+  --pt-action-bg: var(--pt-edit-bg); --pt-action-ink: var(--pt-edit-ink); --pt-action-line: var(--pt-edit-line);
+}
+body :is(button,a)[data-pt-action="positive"][data-pt-action][data-pt-action] {
+  --pt-action-bg: var(--pt-positive-bg); --pt-action-ink: var(--pt-positive-ink); --pt-action-line: var(--pt-positive-line);
+}
+body :is(button,a)[data-pt-action="danger"][data-pt-action][data-pt-action] {
+  --pt-action-bg: var(--pt-danger-bg); --pt-action-ink: var(--pt-danger-ink); --pt-action-line: var(--pt-danger-line);
+}
+body :is(button,a)[data-pt-action][data-pt-action][data-pt-action]:hover:not(:disabled) { filter: brightness(.97); box-shadow: 0 2px 6px #1c263e18; }
+body button[data-pt-action][data-pt-action][data-pt-action]:disabled { opacity:.48; cursor:not-allowed; box-shadow:none; }
+body :is(button,a)[data-pt-action][data-pt-action][data-pt-action]:focus-visible { outline: 2px solid #148c90; outline-offset: 3px; }
+body :is(button,a)[data-pt-action]:is([data-pt-action="edit"],[data-pt-action="positive"],[data-pt-action="danger"])::before {
+  content: ""; inline-size: 16px; block-size: 16px; flex: none; background: currentColor;
+  mask: var(--pt-action-icon) center / contain no-repeat;
+}
+[data-pt-action="edit"] { --pt-action-icon: url('/assets/ui/edit.svg'); }
+[data-pt-action="positive"] { --pt-action-icon: url('/assets/ui/check.svg'); }
+[data-pt-action="danger"] { --pt-action-icon: url('/assets/ui/minus-circle.svg'); }
+body [data-pt-status][data-pt-status][data-pt-status] {
+  --pt-badge-bg: var(--pt-neutral-bg); --pt-badge-ink: var(--pt-neutral-ink);
+  display: inline-flex; align-items: center; gap: 5px;
+  width: fit-content; max-width: 100%; box-sizing: border-box; border-radius: 999px;
+  font-size: 11px; font-weight: 650; padding: 4px 9px;
+  background: var(--pt-badge-bg) !important; color: var(--pt-badge-ink) !important; white-space: normal;
+}
+body [data-pt-status][data-pt-status][data-pt-status]::before { content:""; inline-size:7px; block-size:7px; border-radius:50%; flex:none; background:currentColor; }
+body [data-pt-status][data-pt-status]:is([data-pt-status="active"],[data-pt-status="accepted"],[data-pt-status="granted"],[data-pt-status="completed"],[data-pt-status="resolved"]) { --pt-badge-bg:var(--pt-positive-bg); --pt-badge-ink:var(--pt-positive-ink); }
+body [data-pt-status][data-pt-status]:is([data-pt-status="pending"],[data-pt-status="open"],[data-pt-status="in_progress"]) { --pt-badge-bg:var(--pt-pending-bg); --pt-badge-ink:var(--pt-pending-ink); }
+body [data-pt-status][data-pt-status]:is([data-pt-status="rejected"],[data-pt-status="cancelled"],[data-pt-status="revoked"],[data-pt-status="failed"]) { --pt-badge-bg:var(--pt-danger-bg); --pt-badge-ink:var(--pt-danger-ink); }
+@media(prefers-reduced-motion:reduce){body :is(button,a)[data-pt-action]{transition:none}}
+
+/* The same native scrollable control and sheet footer are used for numbers and time. */
+.pt-wheel-content{display:grid;gap:12px}
+.pt-wheel-content p{margin:0;color:var(--pt-muted);font-size:13px;line-height:1.75}
+body select.pt-wheel.pt-wheel{display:block;width:100%;height:230px;min-width:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;color:var(--pt-ink);background:#f6fafb;border:1px solid #cbdce2;border-radius:14px;font:inherit;padding:5px;text-align:center;appearance:auto}
+body select.pt-wheel option{padding:10px;min-height:34px;text-align:center;border-radius:8px}
+body select.pt-wheel option:checked{background:#d3f0ed;color:#12534e;font-weight:700}
+body select.pt-wheel:focus-visible{outline:2px solid #148c90;outline-offset:2px}
+.pt-wheel-summary{text-align:center;background:#e8f7f5;border-radius:12px;padding:10px;color:#17645f;font-size:13px}
+.pt-wheel-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

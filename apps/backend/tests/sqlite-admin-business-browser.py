@@ -68,7 +68,10 @@ with sync_playwright() as pw:
     expect(row).to_contain_text(category)
     expect(row.locator('.badge')).to_have_text('ثبت شده')
     expect(row).to_contain_text('••••1946')
-    row.get_by_role('button',name='ویرایش',exact=True).click()
+    edit=row.get_by_role('button',name='ویرایش',exact=True)
+    expect(edit).to_have_attribute('data-pt-action','edit')
+    assert edit.evaluate('el=>getComputedStyle(el).backgroundColor')=='rgb(23, 54, 91)'
+    edit.click()
     revised=business+' ویرایش'
     page.get_by_label('نام کسب‌وکار',exact=True).fill(revised)
     page.get_by_role('button',name='ذخیره',exact=True).click()

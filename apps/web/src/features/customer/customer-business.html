@@ -37,8 +37,8 @@
         @for(visit of visitDays();track visit.id){
           <button class="visit-row" type="button" (click)="selectedVisit.set(selectedVisit()===visit.id?null:visit.id)" [attr.aria-expanded]="selectedVisit()===visit.id"><span><strong>{{formatDate(visit.date)}} — <bdi>{{visit.time}}</bdi></strong><small>{{visit.serviceName}} · <span [class.cancelled]="visit.status==='cancelled'">{{visit.status==='cancelled'?'لغو شده':'در انتظار مراجعه'}}</span></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
           @if(selectedVisit()===visit.id){<section class="visit-extra"><p>جزئیات وقت آزمایشی</p><p>{{b.name}} · {{visit.serviceName}}</p><p>ساعت: <bdi>{{visit.time}}</bdi></p>@if(visit.status==='active'){
-            <div class="actions"><button type="button" (click)="editVisit(visit.id)">تغییر وقت</button><button type="button" class="danger-outline" (click)="cancelId.set(visit.id)">لغو وقت</button></div>
-            @if(cancelId()===visit.id){<pertime-preview-dialog heading="تأیید لغو وقت" [sheet]="true" (dismissed)="cancelId.set(null)"><p>این وقت آزمایشی لغو شود؟</p><div class="actions"><button type="button" (click)="cancelVisit(visit.id)">تأیید لغو</button><button type="button" class="danger-outline" (click)="cancelId.set(null)">انصراف</button></div></pertime-preview-dialog>}
+            <div class="actions"><button type="button" (click)="editVisit(visit.id)" data-pt-action="edit">تغییر وقت</button><button type="button" class="danger-outline" (click)="cancelId.set(visit.id)" data-pt-action="danger">لغو وقت</button></div>
+            @if(cancelId()===visit.id){<pertime-preview-dialog heading="تأیید لغو وقت" [sheet]="true" (dismissed)="cancelId.set(null)"><p>این وقت آزمایشی لغو شود؟</p><div class="actions"><button type="button" (click)="cancelVisit(visit.id)" data-pt-action="danger">تأیید لغو</button><button type="button" class="danger-outline" (click)="cancelId.set(null)" data-pt-action="neutral">انصراف</button></div></pertime-preview-dialog>}
           }</section>}
         }@empty{<p class="empty-visits" role="status">برای این کسب‌وکار هنوز وقتی ثبت نشده است.</p>}
       </div>
@@ -46,14 +46,14 @@
         <section class="info"><h2>ویرایش وقت آزمایشی</h2>
           <section class="calendar" aria-label="تقویم شمسی"><pertime-jalali-picker label="انتخاب تاریخ شمسی" [control]="bookingDate" [inline]="true" [min]="todayIso" (dateSelected)="chooseDayKey($event)"/></section>
           @if(pickedDate();as date){<h2>ساعت مراجعه — {{formatDate(date)}}</h2><p class="preview">ساعت‌های نمونه؛ آزاد بودن واقعی بررسی نشده است.</p><div class="service-chips">@for(slot of slots;track slot){<button type="button" dir="ltr" [disabled]="slotTaken(slot)" [attr.aria-pressed]="pickedTime()===slot" (click)="chooseTime(slot)">{{slot}}</button>}</div>}
-          <button class="action" type="button" [disabled]="!canConfirm()" (click)="confirmBooking()">ذخیره تغییر وقت</button><button type="button" class="danger-outline" (click)="resetBooking()">انصراف</button>
+          <button class="action" type="button" [disabled]="!canConfirm()" (click)="confirmBooking()" data-pt-action="primary">ذخیره تغییر وقت</button><button type="button" class="danger-outline" (click)="resetBooking()" data-pt-action="neutral">انصراف</button>
         </section>
       }
     }
     @case('reviews'){
       <section class="ratings"><div class="rating-score"><strong>{{decimal.format(ratingSummary().score)}}</strong><small>{{number.format(ratingSummary().count)}} نظر نمونه</small></div><div class="rating-bars">@for(item of ratings();track item.stars){<div><span>{{number.format(item.stars)}} ★</span><meter min="0" [max]="ratingSummary().count||1" [value]="item.count">{{item.count}}</meter></div>}</div></section>
       <h2>نمونه نظرات</h2>@for(review of [...sampleReviews(),...addedReviews()];track review.id){<article class="review"><strong>{{review.name}}</strong><span class="stars">{{number.format(review.stars)}} ★</span><p>{{review.comment}}</p></article>}
-      <form (submit)="$event.preventDefault();addReview()"><label>امتیاز شما</label><div class="star-picker">@for(star of [1,2,3,4,5];track star){<button type="button" [attr.aria-label]="'امتیاز '+star" [attr.aria-pressed]="rating()===star" (click)="rating.set(star)">{{rating()>=star?'★':'☆'}}</button>}</div><textarea [formControl]="reviewText" aria-label="متن نظر" placeholder="نظر شما" maxlength="1000"></textarea><button type="submit" [disabled]="!rating()">ثبت نظر آزمایشی</button></form>
+      <form (submit)="$event.preventDefault();addReview()"><label>امتیاز شما</label><div class="star-picker">@for(star of [1,2,3,4,5];track star){<button type="button" [attr.aria-label]="'امتیاز '+star" [attr.aria-pressed]="rating()===star" (click)="rating.set(star)">{{rating()>=star?'★':'☆'}}</button>}</div><textarea [formControl]="reviewText" aria-label="متن نظر" placeholder="نظر شما" maxlength="1000"></textarea><button type="submit" [disabled]="!rating()" data-pt-action="primary">ثبت نظر آزمایشی</button></form>
     }
   }
 }
@@ -61,7 +61,7 @@
   <section class="booking-context"><h2>{{b.name}}</h2><p>{{b.categoryName}}</p><div class="service-chips" aria-label="انتخاب خدمت">@for(service of b.services;track service.id){<button type="button" [attr.aria-pressed]="bookingService()?.id===service.id" (click)="selectedService.set(service.id)">{{service.name}}</button>}@empty{<p role="status">خدمت فعالی برای رزرو وجود ندارد.</p>}</div></section>
   <section class="calendar" aria-label="تقویم شمسی"><pertime-jalali-picker label="انتخاب تاریخ شمسی" [control]="bookingDate" [inline]="true" [min]="todayIso" (dateSelected)="chooseDayKey($event)"/></section>
   @if(pickedDate();as date){<h2>ساعت مراجعه — {{formatDate(date)}}</h2><p class="preview">ساعت‌های نمونه؛ آزاد بودن واقعی بررسی نشده است.</p><div class="service-chips">@for(slot of slots;track slot){<button type="button" dir="ltr" [disabled]="slotTaken(slot)" [attr.aria-pressed]="pickedTime()===slot" (click)="chooseTime(slot)">{{slot}}</button>}</div>}
-  <button class="action" type="button" [disabled]="!canConfirm()" (click)="confirmBooking()">ثبت وقت آزمایشی</button>
+  <button class="action" type="button" [disabled]="!canConfirm()" (click)="confirmBooking()" data-pt-action="primary">ثبت وقت آزمایشی</button>
   @if(bookingPreview();as result){<section class="info"><strong>{{formatDate(result.date)}} — <bdi>{{result.time}}</bdi></strong><p>انتخاب محلی؛ با بارگذاری مجدد پاک می‌شود.</p></section>}
   <a class="menu" routerLink="/customer/appointments" [queryParams]="{business:b.id}">بازگشت به وقت‌های من</a>
 }
@@ -69,4 +69,4 @@
 }@else{<p role="status">کسب‌وکار نمونه پیدا نشد یا غیرفعال است.</p><a class="action" routerLink="/customer/businesses">بازگشت به کسب‌وکارها</a>}
 @if(notice()){<p role="status">{{notice()}}</p>}
 
-}@else if(connection.mode()==='error'){<p role="alert">ارتباط با سرور برقرار نشد.</p><button type="button" (click)="connection.detect()">تلاش مجدد</button>}@else{<p role="status">در حال بارگذاری…</p>}
+}@else if(connection.mode()==='error'){<p role="alert">ارتباط با سرور برقرار نشد.</p><button type="button" (click)="connection.detect()" data-pt-action="neutral">تلاش مجدد</button>}@else{<p role="status">در حال بارگذاری…</p>}
