@@ -108,7 +108,7 @@ if [[ -n "${PERTIME_CHROMIUM:-}" && "${PERTIME_TEST_SCENARIO_BROWSER_ONLY:-0}" !
   # Exercise the actual separate Angular HTTPS development-server entry point too.
   front_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
   repo=$(cd "$(dirname "$0")/.." && pwd)
-  (cd "$repo/apps/web"; exec env PERTIME_API_TARGET="$url" node node_modules/@angular/cli/bin/ng.js serve --port "$front_port") >"$scratch/front.log" 2>&1 & front_pid=$!
+  (cd "$repo/apps/web"; exec env PERTIME_API_TARGET="$url" node node_modules/@angular/cli/bin/ng.js serve admin --port "$front_port") >"$scratch/front.log" 2>&1 & front_pid=$!
   front_url="https://localhost:$front_port"
   for attempt in {1..180}; do
     if curl -ksf "$front_url/api/v1/identity/access-mode" >/dev/null; then break; fi

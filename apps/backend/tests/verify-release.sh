@@ -36,8 +36,8 @@ PERTIME_AUTH_TEST_CONNECTION="$base;Database=$auth" PERTIME_AUTH_SANDBOX_TEST_CO
   cd apps/web
   npm ci --no-audit --no-fund
   npm run build
-  node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
-  TZ=Asia/Tehran node --test tests/preview-models.test.mjs tests/licensed-font.test.mjs tests/dev-proxy.test.mjs
+  node --test tests/*.test.mjs
+  TZ=Asia/Tehran node --test tests/*.test.mjs
 )
 # Retain the actual mobile browser captures alongside the other synthetic evidence.
 out="$(realpath -m "${PERTIME_TEST_ARTIFACTS:-/tmp/pertime-release-$tag}")"
@@ -175,7 +175,7 @@ curl -ksf "$url/health/ready" >/dev/null
 python3 apps/backend/tests/sandbox-auth-browser.py --chromium "$PERTIME_CHROMIUM" --base "$url"
 # Test the real Angular dev-server proxy against this alternate HTTPS API port.
 front_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
-(cd apps/web; exec env PERTIME_API_TARGET="$url" node node_modules/@angular/cli/bin/ng.js serve --port "$front_port") > "$scratch/front.log" 2>&1 & front_pid=$!
+(cd apps/web; exec env PERTIME_API_TARGET="$url" node node_modules/@angular/cli/bin/ng.js serve admin --port "$front_port") > "$scratch/front.log" 2>&1 & front_pid=$!
 for attempt in {1..180}; do
   if curl -ksf "https://localhost:$front_port/api/v1/identity/access-mode" >/dev/null; then break; fi
   kill -0 "$front_pid" 2>/dev/null || { tail -25 "$scratch/front.log"; exit 1; }
