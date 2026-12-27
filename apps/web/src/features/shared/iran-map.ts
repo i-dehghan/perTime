@@ -1,8 +1,7 @@
 import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, OnDestroy, Output, signal, ViewChild } from '@angular/core';
-import { cityPresets, configuredNeshanKey, iranExtent, iranOverview, mapZoom, maxZoom, minZoom, osmLocationUrl, panPoint, pixelAtPoint, pointAtPixel, readPoint, regionalCenter, regionalPoint, tehran, visibleTiles, type GeoPoint, type Pixel } from './iran-map-model';
-import { loadNeshanSdk, type NeshanMap, type NeshanMarker, type NeshanSdk } from './neshan-map-loader';
+import { cityPresets, iranOverview, mapZoom, maxZoom, minZoom, osmLocationUrl, panPoint, pixelAtPoint, pointAtPixel, readPoint, regionalCenter, regionalPoint, tehran, visibleTiles, type GeoPoint, type Pixel } from './iran-map-model';
 
-type Mode = 'idle' | 'loading' | 'osm' | 'neshan' | 'offline';
+type Mode = 'idle' | 'osm' | 'offline';
 @Component({ selector: 'pertime-iran-map', templateUrl: './iran-map.html', styleUrl: './iran-map.scss' })
 export class IranMap implements AfterViewInit, OnDestroy {
   @Input() editable = false;
@@ -11,12 +10,11 @@ export class IranMap implements AfterViewInit, OnDestroy {
     if (this.selection()?.lat === next?.lat && this.selection()?.lng === next?.lng) return;
     this.selection.set(next);
     this.syncFields(next);
-    if (next) this.moveTo(next, 13);
-    this.syncMarker();
+    this.closeMap();
+    this.moveTo(next ?? tehran, 13);
   }
   @Output() readonly locationChange = new EventEmitter<GeoPoint | null>();
   @ViewChild('viewport', { static: true }) private viewport!: ElementRef<HTMLElement>;
-  @ViewChild('neshanHost', { static: true }) private neshanHost!: ElementRef<HTMLElement>;
   readonly mode = signal<Mode>('idle');
   readonly message = signal('');
   readonly center = signal<GeoPoint>(tehran);
@@ -41,13 +39,6 @@ export class IranMap implements AfterViewInit, OnDestroy {
   readonly minZoom = minZoom;
   readonly maxZoom = maxZoom;
   private resizeObserver?: ResizeObserver;
-  private sdk?: NeshanSdk;
-  private map?: NeshanMap;
-  private marker?: NeshanMarker;
-  private mapLoadTimer?: number;
-  private configRequest?: AbortController;
-  private attempt = 0;
-  private destroyed = false;
   private gesture?: { pointer: number; x: number; y: number };
   private readonly onlineListener = () => { if (this.mode() === 'offline') this.message.set('اتصال برقرار شد؛ برای باز کردن نقشه دوباره تلاش کنید.'); };
   private readonly offlineListener = () => {
@@ -61,7 +52,6 @@ export class IranMap implements AfterViewInit, OnDestroy {
     const measure = () => {
       const { clientWidth: x, clientHeight: y } = this.viewport.nativeElement;
       if (x > 0 && y > 0) this.size.set({ x, y });
-      this.map?.resize();
     };
     this.resizeObserver = new ResizeObserver(measure);
     this.resizeObserver.observe(this.viewport.nativeElement);
@@ -70,100 +60,21 @@ export class IranMap implements AfterViewInit, OnDestroy {
     window.addEventListener('offline', this.offlineListener);
   }
   ngOnDestroy() {
-    this.destroyed = true;
     this.stopRuntime();
     this.resizeObserver?.disconnect();
     window.removeEventListener('online', this.onlineListener);
     window.removeEventListener('offline', this.offlineListener);
   }
-  private removeNeshan() {
-    if (this.mapLoadTimer !== undefined) window.clearTimeout(this.mapLoadTimer);
-    this.mapLoadTimer = undefined;
-    const map = this.map;
-    this.map = undefined;
-    this.marker?.remove(); this.marker = undefined;
-    map?.remove();
-  }
-  private stopRuntime() {
-    ++this.attempt;
-    this.configRequest?.abort(); this.configRequest = undefined;
-    this.removeNeshan();
-    this.gesture = undefined;
-  }
+  private stopRuntime() { this.gesture = undefined; }
   closeMap() { this.stopRuntime(); this.mode.set('idle'); this.message.set(''); this.failedTiles.set(new Set()); }
-  async openMap() {
+  openMap() {
     this.stopRuntime();
     if (!navigator.onLine) { this.mode.set('offline'); this.message.set('برای مشاهده نقشه، اتصال اینترنت لازم است.'); return; }
-    const attempt = this.attempt;
-    this.mode.set('loading'); this.message.set(''); this.failedTiles.set(new Set());
-    const request = new AbortController(); this.configRequest = request;
-    const timeout = window.setTimeout(() => request.abort(), 2500);
-    let key: string | null = null;
-    try {
-      const response = await fetch('maps/local-config.json', { cache: 'no-store', signal: request.signal });
-      if (response.ok) key = configuredNeshanKey(await response.json());
-    } catch { /* Missing optional local configuration is expected. */ }
-    finally { window.clearTimeout(timeout); if (this.configRequest === request) this.configRequest = undefined; }
-    if (this.destroyed || attempt !== this.attempt) return;
-    if (key) {
-      try {
-        this.sdk = await loadNeshanSdk();
-        if (this.destroyed || attempt !== this.attempt) return;
-        this.startNeshan(key, attempt);
-        return;
-      } catch {
-        if (this.destroyed || attempt !== this.attempt) return;
-        this.showOsm('نقشه نشان در دسترس نیست؛ نقشه پایه جایگزین شد.');
-        return;
-      }
-    }
-    this.showOsm('نقشه پایه ایران؛ رابط فارسی است، زبان برچسب‌ها از داده نقشه می‌آید.');
-  }
-  private showOsm(message: string) {
-    this.removeNeshan();
+    // Only the visible OpenStreetMap raster tiles are fetched, after an explicit
+    // user action. No API key, SDK request, map-provider fallback or prefetch.
     this.failedTiles.set(new Set());
-    this.message.set(message);
     this.mode.set('osm');
-  }
-  private startNeshan(key: string, attempt: number) {
-    if (!this.sdk) throw new Error('Map SDK unavailable');
-    const c = this.center();
-    const map = new this.sdk.Map({
-      container: this.neshanHost.nativeElement, style: 'https://static.neshan.org/sdk/maplibre/styles/light.json',
-      center: [c.lng, c.lat], zoom: this.zoom(), apiKey: key, minZoom, maxZoom,
-      maxBounds: [[iranExtent.west, iranExtent.south], [iranExtent.east, iranExtent.north]],
-      logoPosition: 'bottom-left', copyRightPosition: 'bottom-right', cooperativeGestures: true,
-    });
-    this.map = map;
-    let loaded = false;
-    const current = () => !this.destroyed && attempt === this.attempt && this.map === map;
-    this.mapLoadTimer = window.setTimeout(() => { if (current() && !loaded) this.showOsm('نقشه نشان بارگیری نشد؛ نقشه پایه جایگزین شد.'); }, 15000);
-    map.on('load', () => {
-      if (!current()) return;
-      loaded = true;
-      if (this.mapLoadTimer !== undefined) window.clearTimeout(this.mapLoadTimer);
-      this.mapLoadTimer = undefined;
-      this.mode.set('neshan'); this.message.set('نقشه نشان');
-      this.syncMarker(); map.resize();
-    });
-    map.on('error', () => {
-      if (!current()) return;
-      if (!loaded) this.showOsm('ارتباط با نقشه نشان برقرار نشد؛ نقشه پایه جایگزین شد.');
-      else this.message.set('بخشی از داده‌های نقشه نشان در دسترس نیست.');
-    });
-    map.on('moveend', () => {
-      if (!current()) return;
-      const p = map.getCenter();
-      this.center.set(regionalCenter(p)); this.zoom.set(mapZoom(map.getZoom()));
-    });
-    map.on('click', event => { if (current() && loaded && this.editable && event.lngLat) this.choosePoint(event.lngLat, false); });
-  }
-  private syncMarker() {
-    if (!this.map || !this.sdk) return;
-    const p = this.selection();
-    if (!p) { this.marker?.remove(); this.marker = undefined; return; }
-    if (!this.marker) this.marker = new this.sdk.Marker({ color: '#1C263E' }).setLngLat([p.lng, p.lat]).addTo(this.map);
-    else this.marker.setLngLat([p.lng, p.lat]);
+    this.message.set('نقشه OpenStreetMap؛ زبان نام مکان‌ها از داده نقشه می‌آید.');
   }
   private syncFields(point: GeoPoint | null) {
     this.latitudeText.set(point ? point.lat.toFixed(6) : '');
@@ -172,7 +83,6 @@ export class IranMap implements AfterViewInit, OnDestroy {
   private moveTo(point: GeoPoint, zoom = this.zoom()) {
     const c = regionalCenter(point), z = mapZoom(zoom);
     this.center.set(c); this.zoom.set(z);
-    this.map?.jumpTo({ center: [c.lng, c.lat], zoom: z });
   }
   overview() { this.moveTo(iranOverview, minZoom); }
   focusCity(index: string) { const city = cityPresets[Number(index)]; if (index !== '' && city) this.moveTo(city.point, 13); }
@@ -186,7 +96,7 @@ export class IranMap implements AfterViewInit, OnDestroy {
     if (!p) { this.fieldError.set('مختصات باید در محدوده تقریبی ایران باشد.'); return; }
     this.fieldError.set(''); this.selection.set(p); this.syncFields(p);
     if (center) this.moveTo(p, 13);
-    this.syncMarker(); this.locationChange.emit(p);
+    this.locationChange.emit(p);
   }
   applyCoordinates() {
     const p = readPoint(this.latitudeText(), this.longitudeText());
@@ -195,7 +105,7 @@ export class IranMap implements AfterViewInit, OnDestroy {
   }
   clearPoint() {
     if (!this.editable) return;
-    this.selection.set(null); this.syncFields(null); this.fieldError.set(''); this.syncMarker(); this.locationChange.emit(null);
+    this.selection.set(null); this.syncFields(null); this.fieldError.set(''); this.locationChange.emit(null);
   }
   beginGesture(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0) return;

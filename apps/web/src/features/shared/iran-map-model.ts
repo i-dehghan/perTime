@@ -88,3 +88,11 @@ export function configuredNeshanKey(value: unknown): string | null {
   // Only the browser-facing, domain-restricted key belongs in this file.
   return config['provider'] === 'neshan' && key.length >= 8 && key.length <= 256 && /^[A-Za-z0-9._-]+$/.test(key) && !/YOUR|EXAMPLE|PLACEHOLDER/i.test(key) ? key : null;
 }
+
+// Accept an actual saved business position only; missing/invalid coordinates
+// must not silently put the customer-facing business marker in Tehran.
+export function storedBusinessPoint(latitude: unknown, longitude: unknown): GeoPoint | null {
+  if (typeof latitude !== 'number' || typeof longitude !== 'number') return null;
+  const point = { lat: latitude, lng: longitude };
+  return regionalPoint(point) ? point : null;
+}

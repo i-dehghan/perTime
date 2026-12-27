@@ -83,7 +83,7 @@ test('customer directory and booking templates carry explicit business identitie
   assert.match(directory,/business:b\.id/);assert.match(directory,/savedIds\(\)\.includes\(b\.id\)/);assert.match(business,/business:b\.id,service:service\.id/);assert.match(home,/business:item\.businessId,visit:item\.id/);
 });
 
-import { parseCoordinate, readPoint, regionalPoint, regionalCenter, tehran, iranOverview, iranExtent, mapZoom, minZoom, maxZoom, project, unproject, panPoint, pointAtPixel, pixelAtPoint, visibleTiles, osmLocationUrl, configuredNeshanKey } from '../src/features/shared/iran-map-model.ts';
+import { parseCoordinate, readPoint, regionalPoint, regionalCenter, tehran, iranOverview, iranExtent, mapZoom, minZoom, maxZoom, project, unproject, panPoint, pointAtPixel, pixelAtPoint, visibleTiles, osmLocationUrl, storedBusinessPoint } from '../src/features/shared/iran-map-model.ts';
 const near=(a,b)=>Math.abs(a-b)<0.000001;
 test('map coordinates accept Persian and Arabic digits and validate the approximate Iran extent',()=>{
   assert.equal(parseCoordinate(' ۳۵٫۶۸۹۲ '),35.6892);assert.equal(parseCoordinate('٥١.٣٨٩'),51.389);
@@ -124,14 +124,16 @@ test('each sample business has an independent regional marker and a safe map lin
   const url=new URL(osmLocationUrl(tehran));assert.equal(url.origin,'https://www.openstreetmap.org');
   assert.equal(url.searchParams.get('mlat'),'35.689200');assert.equal(url.searchParams.get('mlon'),'51.389000');
 });
-test('Neshan is enabled only with an explicit browser map configuration',()=>{
-  assert.equal(configuredNeshanKey(null),null);assert.equal(configuredNeshanKey({provider:'osm',webKey:'web.abcdefgh'}),null);
-  assert.equal(configuredNeshanKey({provider:'neshan',webKey:''}),null);assert.equal(configuredNeshanKey({provider:'neshan',webKey:'YOUR_API_KEY'}),null);
-  assert.equal(configuredNeshanKey({provider:'neshan',webKey:'<script>alert(1)</script>'}),null);
-  assert.equal(configuredNeshanKey({provider:'neshan',webKey:' web.synthetic123 '}),'web.synthetic123');
+test('OpenStreetMap is the sole active provider; saved coordinates are never invented',()=>{
+  const component=source('shared/iran-map.ts');
+  assert.match(component,/this\.mode\.set\('osm'\)/);
+  assert.doesNotMatch(component,/neshan|local-config\.json|fetch\(/i);
+  assert.deepEqual(storedBusinessPoint(35.6892,51.389),{lat:35.6892,lng:51.389});
+  for(const [lat,lng] of [[null,null],[35,null],['35.6892',51.389],[0,0],[NaN,51],[91,51]]) assert.equal(storedBusinessPoint(lat,lng),null);
 });
 test('customer and provider use the shared Iran map instead of the old illustration',()=>{
   const detail=source('customer/customer-business.html'),setup=source('shared/preview-setup.html'),code=source('shared/preview-setup.ts');
+  assert.match(source('customer/customer-connected.html'),/businessLocation\(\);as location\)\{<pertime-iran-map/);
   assert.match(detail,/<pertime-iran-map[^>]*\[location\]="b\.location"/);assert.doesNotMatch(detail,/map-preview\.webp/);
   assert.match(setup,/\[editable\]="true"/);assert.match(setup,/\(locationChange\)="selectedLocation\.set\(\$event\)"/);
   assert.match(code,/businessLocationDraft\.set\(this\.selectedLocation\(\)\)/);

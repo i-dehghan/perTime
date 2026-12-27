@@ -25,3 +25,8 @@ a manual continuation button alongside automatic infinite scroll.
 
 Nonmember cards are discovery summaries, not invitations or new consent.
 The existing business-request/customer-approval process is unchanged.
+
+The consent-scoped member business list in both SQLite and PostgreSQL includes
+nullable `latitude` and `longitude` from the saved profile. The public Explore
+projection deliberately does not include them. Pending, rejected and revoked
+relationships cannot retrieve the member record or its point.

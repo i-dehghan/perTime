@@ -450,3 +450,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Stage 33K — Isolated OTP restored for local development
 
 - Default .NET Debug Development profiles use backend-generated four-digit OTP without external SMS or private API keys; customer/provider verification fields autofill only when the server explicitly advertises isolated authentication. Resending uses the new challenge, and confirmation remains mandatory. Real SMS and production verification remain manual with no returned code. No schema change.
+
+## Stage 48O — OpenStreetMap business location
+
+- Use the existing lightweight interactive OpenStreetMap renderer exclusively, with no paid SDK or key, no background tile download and visible attribution. Providers save optional business coordinates; consenting customers see the persisted position in connected business details. Missing coordinates do not create a false venue marker. Existing public discovery does not disclose coordinates or private addresses.

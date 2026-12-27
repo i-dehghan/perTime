@@ -138,8 +138,8 @@ await using (var operations = new OperationsDbContext(OperationsDbContext.Config
     var service = new BusinessService { Id = allowedService, BusinessId = allowedBusiness, CategoryId = category.Id, Name = "Synthetic service", IntervalDays = 30 };
     var date = DateOnly.FromDateTime(DateTime.UtcNow);
     operations.AddRange(rootCategory,category,
-        new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CategoryId=category.Id, CreatedUtc = DateTimeOffset.UtcNow },
-        new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CategoryId=category.Id, City="كراج", Address="Private business address", ContactFirstName="Private owner name", CreatedUtc = DateTimeOffset.UtcNow },
+        new Business { Id = allowedBusiness, OwnerAccountId = owner.Id, Name = "Allowed business", CategoryId=category.Id, Latitude=35.6892, Longitude=51.3890, CreatedUtc = DateTimeOffset.UtcNow },
+        new Business { Id = pendingBusiness, OwnerAccountId = provider.Id, Name = "Pending business", CategoryId=category.Id, City="كراج", Address="Private business address", ContactFirstName="Private owner name", Latitude=35.8400, Longitude=50.9400, CreatedUtc = DateTimeOffset.UtcNow },
         new Business { Id = otherBusiness, OwnerAccountId = provider.Id, Name = "Other business", CreatedUtc = DateTimeOffset.UtcNow },
         new BusinessPhoto{BusinessId=pendingBusiness,Jpeg=Raster(12,12,SKEncodedImageFormat.Jpeg),UpdatedUtc=DateTimeOffset.UtcNow},
         new BusinessPhoto{BusinessId=otherBusiness,Jpeg=Raster(12,12,SKEncodedImageFormat.Jpeg),UpdatedUtc=DateTimeOffset.UtcNow},
@@ -213,6 +213,7 @@ try
     const string operationsRoot = "/api/v1/operations";
     var customerBusinesses = await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot + "/customer/businesses");
     Check(customerBusinesses?.Length == 1 && customerBusinesses[0].Id == allowedBusiness && customerBusinesses[0].CategoryName=="Synthetic category"&&customerBusinesses[0].MainCategoryName=="Synthetic main category", "Only granted customer businesses visible with actual category and main category");
+    Check(customerBusinesses?.Single() is {Latitude:35.6892,Longitude:51.3890},"Consented customer sees exact saved business coordinates");
     var explore=operationsRoot+"/customer/explore";
     var firstExplore=await client.GetFromJsonAsync<ExploreResult>(explore+"?size=1");
     Check(firstExplore is {HasMore:true}&&firstExplore.Items.Single() is {IsMember:true} member&&member.Id==allowedBusiness,
@@ -222,7 +223,7 @@ try
         "Discovery loads next registered nonmember page and excludes incomplete business; private flags are withheld");
     var publicJson=await client.GetStringAsync(explore+"?query="+Uri.EscapeDataString("کراج"));
     Check(publicJson.Contains(pendingBusiness.ToString())&&!publicJson.Contains(allowedBusiness.ToString())&&
-          !publicJson.Contains("Private business address")&&!publicJson.Contains("Private owner name")&&!publicJson.Contains("ownerAccountId")&&!publicJson.Contains("mobile"),
+          !publicJson.Contains("Private business address")&&!publicJson.Contains("Private owner name")&&!publicJson.Contains("ownerAccountId")&&!publicJson.Contains("mobile")&&!publicJson.Contains("latitude")&&!publicJson.Contains("longitude"),
         "Normalized Persian discovery search and minimal public projection");
     Check((await client.GetFromJsonAsync<ExploreResult>(explore+"?category="+firstExplore!.Categories.Single().Id))?.Items.Length==2,
         "Root category filter covers both member and public rows");
@@ -864,7 +865,7 @@ internal sealed record Profile(string Role, Guid AccountId);
 internal sealed record ExploreCategoryResult(Guid Id,string Name);
 internal sealed record ExploreResult(ExploreItemResult[] Items,bool HasMore,ExploreCategoryResult[] Categories);
 internal sealed record ExploreItemResult(Guid Id,bool IsMember,bool HasPhoto,bool IsSaved,bool IsMuted);
-internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false,string? MainCategoryName=null,bool IsMuted=false);
+internal sealed record BusinessResult(Guid Id,string? CategoryName,bool IsSaved=false,bool HasPhoto=false,string? MainCategoryName=null,bool IsMuted=false,double? Latitude=null,double? Longitude=null);
 internal sealed record NoticeResult(Guid Id,DateTimeOffset? ReadUtc);
 internal sealed class TestDelivery : IOtpDelivery
 {

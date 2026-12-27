@@ -34,7 +34,7 @@ internal static class WorkspaceCatalog
             if (string.IsNullOrEmpty(WorkspaceIdentity.Mobile(user))) return Results.Forbid();
             var businesses = await db.Database.SqlQuery<CustomerBusinessRow>($"""
                 SELECT b.Id,b.Name,COALESCE(p.CategoryId,0) AS CategoryId,COALESCE(cat.Name,'') AS CategoryName,
-                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled, COALESCE(w.Weekdays,0) AS Weekdays,EXISTS(SELECT 1 FROM LocalBusinessPhotos img WHERE img.BusinessId=b.Id) AS HasPhoto
+                       COALESCE(p.City,'') AS City,COALESCE(p.Address,'') AS Address,COALESCE(s.Enabled,1) AS Enabled, COALESCE(w.Weekdays,0) AS Weekdays,EXISTS(SELECT 1 FROM LocalBusinessPhotos img WHERE img.BusinessId=b.Id) AS HasPhoto,p.Latitude,p.Longitude
                 FROM DemoBusinesses b JOIN DemoClientMobiles m ON m.BusinessId=b.Id
                 JOIN DemoClients c ON c.Id=m.ClientId AND c.BusinessId=b.Id
                 LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id
@@ -324,7 +324,7 @@ internal static class WorkspaceCatalog
         "select" => field.Options.Contains(value),
         _ => false
     });
-    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled,int Weekdays,bool HasPhoto);
+    internal sealed record CustomerBusinessRow(int Id,string Name,int CategoryId,string CategoryName,string City,string Address,bool Enabled,int Weekdays,bool HasPhoto,double? Latitude,double? Longitude);
     internal sealed record CustomerHistoryRow(int Id,int BusinessId,int ServiceId,string Service,string Date,string BaseDue,string NextDate,string SnapshotJson,string? OverrideDate);
     internal sealed record CustomerWeekdaysInput(int? Weekdays);
     internal sealed record CustomerDueInput(DateOnly? OverrideDate);

@@ -10,11 +10,10 @@
 .map-placeholder{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;background:#edf5f4;color:#1c263e;font-size:12px}
 .map-placeholder svg{width:44px;height:44px;fill:none;stroke:#008b89;stroke-width:2.5}
 .map-placeholder span{max-inline-size:28ch;color:#53656b;line-height:1.75}
-.osm-surface,.neshan-host{position:absolute;inset:0;overflow:hidden;direction:ltr;touch-action:none}
+.osm-surface{position:absolute;inset:0;overflow:hidden;direction:ltr;touch-action:none}
 .osm-surface{cursor:grab;background:#e5ecec;user-select:none;-webkit-user-select:none}
 .osm-surface:active{cursor:grabbing}
 .osm-surface:focus-visible{outline:2px solid #008b89;outline-offset:-3px}
-.neshan-host{visibility:hidden;pointer-events:none}.neshan-host.active{visibility:visible;pointer-events:auto}
 .map-tile{position:absolute;display:block;width:256px;height:256px;max-width:none;object-fit:fill;pointer-events:none;user-select:none;filter:none;border:0}
 .map-pin{position:absolute;width:30px;height:38px;transform:translate(-50%,-100%);pointer-events:none;filter:drop-shadow(0 1px 2px #0005)}.map-pin path{fill:#1c263e;stroke:#fff;stroke-width:1.5}.map-pin circle{fill:#fff}
 .map-crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;font-weight:bold;line-height:1;color:#1c263e;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}

@@ -341,3 +341,25 @@ Kavenegar__ApiKey, Kavenegar__OtpMode, Kavenegar__OtpTemplate for verify mode,
 optional Kavenegar__Sender, Identity__OtpKey as Base64). No repository file is
 read in Production. The legacy automatic Docker/PostgreSQL acceptance launcher
 is fixture-only; its Development launch profile explicitly sets LocalAcceptance__TestOtpEnabled=true.
+
+### Business location map (OpenStreetMap)
+
+OpenStreetMap standard raster tiles are the active provider; neither a Neshan
+key nor Leaflet is required. The existing lightweight renderer keeps Persian
+controls, pan/zoom, city presets, click-to-pick, saved coordinates and manual
+coordinate entry. Providers save an optional location in their existing
+business profile; a customer with granted membership sees the saved pin in
+business details. A missing or invalid location never becomes a fabricated
+business marker. Public Explore still omits address and coordinates.
+
+Maps load only after the visitor chooses to open them. The browser requests
+visible HTTPS tiles, respects normal HTTP cache headers and sends the origin
+referer. Attribution and the map-error link stay visible; no geolocation,
+prefetching, offline tile packs, proxy or external geocoding are used. Previously
+optional Neshan SDK/configuration is inactive and excluded from the Angular
+assets. It must not be used without a separate approved provider decision.
+
+OSM data is open; the community tile servers are capacity-limited, best-effort,
+and not a guaranteed free production hosting service. Before high-volume or
+commercial rollout, review the [OSMF Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/)
+and choose a compliant hosted OSM-derived service or self-hosted tiles if needed.

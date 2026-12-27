@@ -174,13 +174,12 @@ def main():
                 expect(page.locator('.mail .unread-dot')).to_have_count(0)
             run('customer unread badge clears when preview conversation opens',unread_badge)
             # Map checks deliberately block real third-party traffic and use controlled
-            # synthetic tiles and SDK events. Live map availability/labels are manual checks.
+            # synthetic tiles. Live map availability/labels are manual checks.
             map_ctx=browser.new_context(viewport={'width':400,'height':874},locale='fa-IR',timezone_id='Asia/Tehran',service_workers='block')
             mp=map_ctx.new_page();mp.set_default_timeout(10000)
             tile_requests=[]
             mock_tile=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGO48/oxEDFAKABKigqpPAut8AAAAABJRU5ErkJggg==')
             map_ctx.route(re.compile(r'^https://'),lambda route:route.abort())
-            map_ctx.route('**/maps/local-config.json',lambda route:route.fulfill(json={'provider':'osm'}))
             def serve_tile(route):
                 tile_requests.append(route.request.url)
                 route.fulfill(status=200,content_type='image/png',body=mock_tile)
@@ -228,47 +227,20 @@ def main():
                 expect(mp.locator('pertime-iran-map').get_by_label('عرض جغرافیایی',exact=True)).to_have_value(picked_lat)
                 expect(mp.locator('pertime-iran-map').get_by_label('طول جغرافیایی',exact=True)).to_have_value(picked_lng)
             run('Iran map: provider selection, Persian coordinates, validation and draft continuity',map_provider)
-            def map_neshan_adapter():
-                # This is an SDK test double, not a live Neshan map or real key.
-                mp.route('**/maps/local-config.json',lambda route:route.fulfill(json={'provider':'neshan','webKey':'web.synthetic-test-1234'}))
-                mp.route('**/maps/vendor/neshan-maplibre-sdk.css',lambda route:route.fulfill(status=200,content_type='text/css',body=''))
-                sdk_mock="""
-                (() => {
-                  class MockMap {
-                    constructor(options) {
-                      if (window.__pertimeMockMapError) throw new Error('test map unavailable');
-                      this.container=options.container;this.center={lng:options.center[0],lat:options.center[1]};this.zoom=options.zoom;this.events={};
-                      this.container.dataset.mockSdk='neshan';
-                      this.click=()=>this.events.click?.({lngLat:{lat:35.7001,lng:51.4102}});
-                      this.container.addEventListener('click',this.click);
-                      setTimeout(()=>this.events.load?.({}),20);
-                    }
-                    on(name,callback){this.events[name]=callback;return this;}
-                    getCenter(){return this.center;} getZoom(){return this.zoom;}
-                    jumpTo(options){if(options.center)this.center={lng:options.center[0],lat:options.center[1]};if(options.zoom!==undefined)this.zoom=options.zoom;this.events.moveend?.({});return this;}
-                    resize(){return this;} remove(){delete this.container.dataset.mockSdk;this.container.removeEventListener('click',this.click);}
-                  }
-                  class MockMarker { setLngLat(point){this.point=point;return this;}addTo(){return this;}remove(){} }
-                  window.maplibregl={Map:MockMap,Marker:MockMarker};
-                })();
-                """
-                mp.route('**/maps/vendor/neshan-maplibre-sdk.umd.js',lambda route:route.fulfill(status=200,content_type='text/javascript',body=sdk_mock))
+            def map_ignores_old_provider_config():
+                legacy_requests=[]
+                def deny_legacy(route):
+                    legacy_requests.append(route.request.url)
+                    route.abort()
+                mp.route('**/maps/local-config.json',deny_legacy)
+                mp.route('**/maps/vendor/**',deny_legacy)
                 mp.goto(url+'provider/edit')
                 widget=mp.locator('pertime-iran-map')
                 widget.get_by_role('button',name='نمایش نقشه ایران',exact=True).click()
-                host=widget.locator('.neshan-host.active');expect(host).to_have_attribute('data-mock-sdk','neshan')
-                host.click()
-                expect(widget.get_by_label('عرض جغرافیایی',exact=True)).to_have_value('35.700100')
-                expect(widget.get_by_label('طول جغرافیایی',exact=True)).to_have_value('51.410200')
-                widget.get_by_role('button',name='بستن نقشه',exact=True).click()
-                mp.evaluate('window.__pertimeMockMapError=true')
-                widget.get_by_role('button',name='نمایش نقشه ایران',exact=True).click()
                 expect(widget.locator('.osm-surface')).to_be_visible()
-                expect(widget.get_by_role('status').filter(has_text='نقشه پایه جایگزین شد')).to_be_visible()
-                mp.unroute('**/maps/local-config.json')
-                mp.unroute('**/maps/vendor/neshan-maplibre-sdk.css')
-                mp.unroute('**/maps/vendor/neshan-maplibre-sdk.umd.js')
-            run('Neshan SDK adapter mock: map selection and fallback on initialization failure',map_neshan_adapter)
+                expect(widget.locator('.map-attribution a')).to_have_text('© OpenStreetMap contributors')
+                assert not legacy_requests
+            run('Only OpenStreetMap: no stale external SDK or configuration requests',map_ignores_old_provider_config)
             def map_offline():
                 mp.goto(url+'customer/details?business=car-1')
                 widget=mp.locator('pertime-iran-map');expect(widget).to_be_visible()

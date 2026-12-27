@@ -1,5 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { WeeklyDueRing } from '../shared/weekly-due-ring';
+import { IranMap } from '../shared/iran-map';
+import {storedBusinessPoint} from '../shared/iran-map-model';
 import { RoleGuide } from '../shared/role-guide';
 import { BookingPanel } from '../shared/booking-panel';
 import { FormControl } from '@angular/forms';
@@ -12,7 +14,7 @@ import { isInCurrentWeek } from './business-directory-model';
 import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
 
 type RowId=number|string;
-interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; enabled:boolean; weekdays:number;isSaved?:boolean;hasPhoto?:boolean;mainCategoryId?:string|null;mainCategoryName?:string|null }
+interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; latitude?:number|null; longitude?:number|null; enabled:boolean; weekdays:number;isSaved?:boolean;hasPhoto?:boolean;mainCategoryId?:string|null;mainCategoryName?:string|null }
 interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:RowId;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
 interface BusinessSchedule {workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[]}
 interface CustomerData { businesses:Business[]; visits:History[] }
@@ -25,7 +27,7 @@ export class CustomerConnection {
   async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.workspace||status.ready?'connected':'error');}catch(error){this.mode.set('error');}}
 }
 
-@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel,WeeklyDueRing,RoleGuide],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
+@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel,WeeklyDueRing,RoleGuide,IranMap],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
 export class CustomerConnected {
   readonly page=input.required<string>();
   readonly businessId=input<string|null>(null);
@@ -42,6 +44,7 @@ export class CustomerConnected {
   readonly query=signal('');
   readonly number=new Intl.NumberFormat('fa-IR');
   readonly business=computed(()=>this.data().businesses.find(b=>String(b.id)===this.businessId()));
+  readonly businessLocation=computed(()=>storedBusinessPoint(this.business()?.latitude,this.business()?.longitude));
   readonly workSchedule=signal<BusinessSchedule|null>(null);
   readonly detailServices=signal<{id:RowId;name:string}[]>([]);
   readonly weekDays=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
@@ -110,7 +113,7 @@ export class CustomerConnected {
     if((await this.identity.me()).role!=='customer')throw new Error('Wrong role');
     const businesses=await this.operations.list<OperationBusiness>('/customer/businesses');
     const obligations=await this.operations.list<CustomerRecurring>('/customer/recurring');
-    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',isSaved:b.isSaved===true,hasPhoto:b.hasPhoto===true,mainCategoryId:b.mainCategoryId,mainCategoryName:b.mainCategoryName,city:b.city,address:b.address,enabled:!b.isMuted,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
+    const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',isSaved:b.isSaved===true,hasPhoto:b.hasPhoto===true,mainCategoryId:b.mainCategoryId,mainCategoryName:b.mainCategoryName,city:b.city,address:b.address,latitude:b.latitude,longitude:b.longitude,enabled:!b.isMuted,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
     const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled,recurringActive:true}));
     if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
       const businessId=this.businessId()!;
