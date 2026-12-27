@@ -471,3 +471,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Show the role-specific guide automatically on first presentation only. Persist a versioned per-account/per-role browser preference using a one-way digest of the authenticated opaque ID; manual reopen never clears it. No token, mobile, raw ID, or new server-side preference is stored.
 
 - Booking UI additionally checks own active overlapping appointments; browser regression verifies the exact server availability response following creation.
+
+- Retain the selected service/date after creating a reservation; clear the selection and refresh occupied and free slots.

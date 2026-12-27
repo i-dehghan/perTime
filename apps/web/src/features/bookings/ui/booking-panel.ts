@@ -173,7 +173,7 @@ export class BookingPanel implements OnInit {
  reset(){++this.availabilityRequest;this.editing.set(null);this.watchMode.set(false);this.day.setValue('',{emitEvent:false});this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});this.service.setValue('',{emitEvent:false});this.confirming.set(null);this.availability.set([]);this.availabilityState.set('idle');}
  async submit(){const id=this.businessId(),edit=this.editing(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.local()?Number(this.service.value):this.service.value;if(id===null||!this.canSubmit())return;
    const base=this.local()?'/customer/bookings':'/customer/businesses/'+encodeURIComponent(String(id))+'/bookings';
-   await this.mutate(edit===null?base:base+'/'+edit+'/reschedule',edit===null?{businessId:id,serviceId,date,start,end}:{date,start,end},'درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.');}
+   await this.mutate(edit===null?base:base+'/'+edit+'/reschedule',edit===null?{businessId:id,serviceId,date,start,end}:{date,start,end},'درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.',edit===null);}
  async status(b:Booking,status:string){if(this.role()==='customer'){if(status==='cancelled')await this.mutate(this.local()?`/customer/bookings/${b.id}/cancel`:`/customer/businesses/${b.businessId}/bookings/${b.id}/cancel`,{},'نوبت لغو شد.');}else await this.mutate(this.local()?`/businesses/${b.businessId}/bookings/${b.id}/status`:`/provider/businesses/${b.businessId}/bookings/${b.id}/status`,{status},'وضعیت نوبت ذخیره شد.');}
  async watch(){
     const id=this.businessId(),date=this.day.value,start=this.start.value,end=this.end.value,serviceId=this.service.value;
@@ -184,5 +184,8 @@ export class BookingPanel implements OnInit {
  async saveCapacity(){const id=this.businessId(),capacity=this.capacity.value;if(this.local()||id===null||!Number.isInteger(capacity)||capacity<1||capacity>100)return;
    if(await this.mutate('/provider/businesses/'+id+'/booking-capacity',{capacity},'ظرفیت نوبت ذخیره شد.'))await this.load();
  }
- private async mutate(path:string,body:object,notice:string){if(this.busy())return false;this.busy.set(true);this.error.set('');this.notice.set('');try{if(this.local())await this.api.post(path,body);else await this.operations.post(path,body);await this.refresh();this.reset();this.notice.set(notice);return true;}catch(e){this.error.set(this.errorText(e));if(e instanceof HttpErrorResponse&&e.status===409&&this.role()==='customer')await this.refreshAvailability();return false;}finally{this.busy.set(false);}}
+ private async mutate(path:string,body:object,notice:string,keepBookingFilters=false){if(this.busy())return false;this.busy.set(true);this.error.set('');this.notice.set('');try{if(this.local())await this.api.post(path,body);else await this.operations.post(path,body);// After a new booking, keep the same service/date in the form. Reload
+   // availability after the committed write so the occupied tile remains visible.
+   if(keepBookingFilters){this.start.setValue('',{emitEvent:false});this.end.setValue('',{emitEvent:false});}
+   await this.refresh();if(!keepBookingFilters)this.reset();this.notice.set(notice);return true;}catch(e){this.error.set(this.errorText(e));if(e instanceof HttpErrorResponse&&e.status===409&&this.role()==='customer')await this.refreshAvailability();return false;}finally{this.busy.set(false);}}
 }

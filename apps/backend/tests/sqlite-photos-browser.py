@@ -88,6 +88,17 @@ with sync_playwright() as playwright:
     page.wait_for_function('(img)=>img.complete && img.naturalWidth>0',arg=editor.element_handle())
     assert len({c['name'] for c in context.cookies()} & {'__Host-pertime-local-customer','__Host-pertime-local-provider'})==2
     print('SQLite mobile browser: both customer photo cards, detail and owner editor loaded actual private database images with parallel panel sessions.')
+    # Log only the synthetic booking availability path and allowlisted query keys.
+    # This helps diagnose browser / service-worker request timing without logging cookies.
+    observed_availability=[]
+    def record_availability(request):
+        parts=urllib.parse.urlsplit(request.url)
+        if request.method=='GET' and parts.path.endswith('/booking-availability'):
+            query=urllib.parse.parse_qs(parts.query)
+            entry=(parts.path,{k:v for k,v in query.items() if k in ('date','serviceId','slots','exclude')})
+            observed_availability.append(entry)
+            print('Observed synthetic booking availability:',entry,flush=True)
+    context.on('request',record_availability)
     # Use the product's actual Jalali selector and customer booking form for both services.
     for business,service,closing,start,end in [('آرایشگاه مردانه سرو','اصلاح ساده','۱۹:۰۰','15:00','15:30'),('مرکز تعویض روغن راه روشن','تعویض فیلتر هوا','۲۰:۰۰','16:00','16:30')]:
         page.goto(base+'/#/customer/businesses')
@@ -132,26 +143,42 @@ with sync_playwright() as playwright:
         assert (booking['date'],booking['start'],booking['end'])==(target,start,end),booking
         expect(page.get_by_text('درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.')).to_be_visible(timeout=30000)
         expect(page.locator('.booking-panel article').filter(has_text=service)).to_contain_text('در انتظار تأیید')
-        # The same occupied tile remains visible, but cannot be chosen or submitted.
-        page.get_by_label('خدمت',exact=True).select_option(label=service)
-        picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
-        day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
-        if not day.count(): picker.get_by_role('button',name='ماه بعد').click()
-        def matches_availability(response):
-            parts=urllib.parse.urlsplit(response.url)
-            query=urllib.parse.parse_qs(parts.query)
-            return (response.request.method=='GET' and parts.path.endswith(f"/customer/businesses/{booking['businessId']}/booking-availability")
-                    and query.get('date')==[target] and query.get('serviceId')==[str(booking['serviceId'])]
-                    and query.get('slots')==['true'] and 'exclude' not in query)
-        with page.expect_response(matches_availability) as checked_availability:
-            day.click()
-        fresh=checked_availability.value
+        # A committed create retains the selected date and service and refreshes the form.
+        expect(page.get_by_label('خدمت',exact=True)).to_have_value(str(booking['serviceId']))
+        url=base+f"/api/v1/workspace/customer/businesses/{booking['businessId']}/booking-availability?"+urllib.parse.urlencode({
+            'date':target,'serviceId':booking['serviceId'],'slots':'true'})
+        # Independently query the same authenticated server to prove it excludes
+        # the reserved slot; browser service-worker timing cannot hide a backend defect.
+        fresh=context.request.get(url,headers={'X-PerTime-Panel':'customer'})
         assert fresh.ok,(fresh.status,fresh.text())
-        assert {'start':start,'end':end} not in fresh.json(),('Server advertised reserved slot',booking,fresh.json())
+        available=fresh.json()
+        assert {'start':start,'end':end} not in available,('Server advertised reserved slot',booking,available)
+        assert available,'Fixture should have other free slots'
+        free=available[0]
         unavailable=page.locator(f'.hour-tiles button[data-start="{start}"][data-end="{end}"]')
-        expect(unavailable).to_contain_text('در دسترس نیست')
-        expect(unavailable).to_be_disabled()
-        expect(page.get_by_role('button',name='ارسال درخواست')).to_be_disabled()
+        free_tile=page.locator(f'.hour-tiles button[data-start="{free["start"]}"][data-end="{free["end"]}"]')
+        def check_reserved_and_free():
+            expect(free_tile).to_be_enabled() # prove ready; not a blanket loading/busy disable
+            expect(unavailable).to_contain_text('در دسترس نیست')
+            expect(unavailable).to_be_disabled()
+            expect(page.get_by_role('button',name='ارسال درخواست')).to_be_disabled()
+        check_reserved_and_free()
+        # Check another date then return through the actual calendar: no stale
+        # result may re-enable the reserved slot when selecting the original date.
+        other=page.get_by_role('button',name='۱ هفته بعد',exact=True)
+        other.click()
+        expect(other).to_have_attribute('aria-pressed','true')
+        picker.locator('button.value').click()
+        day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
+        if not day.count(): picker.get_by_role('button',name='ماه قبل').click()
+        expect(day).to_be_visible()
+        day.click()
+        expect(other).to_have_attribute('aria-pressed','false')
+        check_reserved_and_free()
+        print('Browser booking availability requests:',observed_availability,flush=True)
+        assert any(path.endswith(f"/customer/businesses/{booking['businessId']}/booking-availability") and query.get('date')==[target]
+                   and query.get('serviceId')==[str(booking['serviceId'])] and query.get('slots')==['true'] and 'exclude' not in query
+                   for path,query in observed_availability), observed_availability
     page.goto(base+'/#/provider/requests')
     pending=page.locator('.booking-panel article').filter(has_text='اصلاح ساده')
     expect(pending).to_be_visible(timeout=30000)
