@@ -221,7 +221,7 @@ test('booking date and minute use Tehran even across a UTC day boundary',()=>{
   assert.deepEqual(tehranClock(new Date('2026-12-21T21:15:00Z')),{date:'2026-12-22',minute:45});
 });
 
-import {guideSteps,guideDismissKey,guideProgress} from '../src/features/shared/role-guide-model.ts';
+import {guideSteps,guideDismissKey,guideProgress,guideAccountKey} from '../src/features/shared/role-guide-model.ts';
 test('guide steps cover real role-scoped routes in workflow order and role preferences never contain account data',()=>{
   assert.deepEqual(guideSteps('customer').map(s=>s.route),['/customer/relationships','/customer/businesses','/customer/booking','/customer/check-in','/customer/notifications']);
   assert.deepEqual(guideSteps('provider').map(s=>s.route),['/provider/setup','/provider/category','/provider/services','/provider/schedule','/provider/relationships','/provider/requests']);
@@ -290,4 +290,25 @@ test('default Debug launch profiles explicitly opt into local OTP without Kavene
     assert.equal(profile.applicationUrl, 'https://localhost:8443');
   }
   assert.equal(launch.profiles['PerTime.Api'].environmentVariables.LocalAcceptance__Provider, 'SQLite');
+});
+
+test('guide impressions are isolated per account and role without persisting raw identity',async()=>{
+  const first=await guideAccountKey('provider','synthetic-account-a');
+  assert.match(first,/^pertime\.guide\.v2\.provider\.[0-9a-f]{64}$/);
+  assert.equal(first,await guideAccountKey('provider','synthetic-account-a'));
+  assert.notEqual(first,await guideAccountKey('provider','synthetic-account-b'));
+  assert.notEqual(first,await guideAccountKey('customer','synthetic-account-a'));
+  assert.ok(!first.includes('synthetic-account-a'));
+  const code=source('shared/role-guide.ts');
+  assert.match(code,/this\.markSeen\(\);\s*this\.opened\.set\(true\)/);
+  assert.doesNotMatch(code,/removeItem\(key\)/);
+});
+test('provider category selection shows persisted activity and uses a modal for changes',()=>{
+  const form=source('shared/preview-setup.html');
+  assert.match(form,/\[attr\.aria-pressed\]="serverCategory\(\)===c\.id"/);
+  assert.match(form,/<pertime-preview-dialog heading="تغییر فعالیت کسب‌وکار"/);
+  assert.match(form,/conflictingServices\(\)\.length>0/);
+  const routes=source('design-preview/design-preview.ts');
+  assert.doesNotMatch(routes,/setup:'\/provider\/onboarding'/);
+  assert.match(routes,/category:'\/provider\/profile'/);
 });

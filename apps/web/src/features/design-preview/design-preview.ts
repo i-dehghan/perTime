@@ -23,13 +23,28 @@ export class DesignPreview {
   readonly unread=customerUnreadContacts;
   readonly topLevel=['home','businesses','profile','requests','clients'].includes(this.key);
   readonly branded=['home','businesses','profile','requests'].includes(this.key);
-  readonly setupStep=this.role==='provider'?['setup','category','services','schedule'].indexOf(this.key):-1;
-  readonly businessQuery=():Record<string,string>=>{const id=this.route.snapshot.queryParamMap.get('business');return this.role==='customer'&&['appointments','reviews','booking'].includes(this.key)&&id?{business:id}:{};};
+  readonly setupStep=this.role==='provider'&&(this.key==='setup'||this.route.snapshot.queryParamMap.get('from')==='setup')?['setup','category','services','schedule'].indexOf(this.key):-1;
+  readonly landing=this.role==='provider'&&this.key==='onboarding';
+  readonly businessQuery=():Record<string,string>=>{
+    const params=this.route.snapshot.queryParamMap;
+    const id=params.get('business');
+    if(this.role==='customer')return ['appointments','reviews','booking'].includes(this.key)&&id?{business:id}:{};
+    const businessId=params.get('businessId');
+    const from=params.get('from');
+    if(this.backPath==='/provider/profile'||this.backPath==='/provider/home')return {};
+    return {...(businessId?{businessId}:{}),...(from==='setup'?{from}: {})};
+  };
   readonly backPath=(()=>{
     const parents:Record<string,string> = this.role==='customer'
       ? {home:'/customer',details:'/customer/businesses',appointments:'/customer/details',reviews:'/customer/details',booking:'/customer/appointments',contacts:'/customer/messages',chat:'/customer/messages',edit:'/customer/profile',requests:'/customer/profile',saved:'/customer/profile'}
-      : {home:'/provider',onboarding:'/provider',setup:'/provider/onboarding',category:'/provider/setup',services:'/provider/category',schedule:'/provider/profile',visit:'/provider/clients',history:'/provider/clients',recharge:'/provider/wallet',wallet:'/provider/profile',edit:'/provider/profile',contacts:'/provider/messages',chat:'/provider/messages'};
+      : {home:'/provider/home',onboarding:'/',setup:'/provider/home',category:'/provider/profile',services:'/provider/profile',schedule:'/provider/profile',visit:'/provider/clients',history:'/provider/clients',recharge:'/provider/wallet',wallet:'/provider/profile',edit:'/provider/profile',contacts:'/provider/messages',chat:'/provider/messages'};
     const from=this.route.snapshot.queryParamMap.get('from');
+    if(this.role==='provider'&&this.key==='services'&&from==='category')return '/provider/category';
+    if(this.role==='provider'&&from==='setup'){
+      if(this.key==='category')return '/provider/setup';
+      if(this.key==='services')return '/provider/category';
+      if(this.key==='schedule')return '/provider/services';
+    }
     if(this.role==='customer'&&this.key==='appointments'&&!this.route.snapshot.queryParamMap.get('business'))return '/customer/profile';
     if(this.role==='customer'&&this.key==='details'&&(from==='saved'||from==='home'))return '/customer/'+from;
     return parents[this.key]??this.path+'/home';

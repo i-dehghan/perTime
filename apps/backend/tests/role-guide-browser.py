@@ -37,6 +37,21 @@ with sync_playwright() as pw:
 
     # Synthetic verified accounts are created by local authentication. No real data,
     # account identifiers or private user details appear in this test.
+    page.goto(base+'/#/provider')
+    expect(page).to_have_url(base+'/#/provider/onboarding')
+    expect(page.locator('.intro-v2')).to_be_visible()
+    expect(page.locator('.dots button[aria-pressed=true]')).to_have_count(1)
+    dots=page.locator('.dots button span')
+    expect(dots).to_have_count(3)
+    for dot in dots.all():
+        box=dot.bounding_box()
+        assert box and abs(box['width']-box['height'])<0.5 and box['width']<=12
+    page.get_by_role('button',name='مرحله 2',exact=True).click()
+    expect(page.get_by_role('button',name='مرحله 2',exact=True)).to_have_attribute('aria-pressed','true')
+    page.get_by_role('button',name='مرحله بعد').click()
+    expect(page.get_by_role('button',name='مرحله 3',exact=True)).to_have_attribute('aria-pressed','true')
+    page.get_by_role('link',name='شروع',exact=True).click()
+    expect(page).to_have_url(base+'/#/provider/login')
     enter('provider','09000007981')
     guide=page.locator('pertime-role-guide')
     expect(page.get_by_text('کسب‌وکاری ثبت نشده است.',exact=True)).to_be_visible()
@@ -48,6 +63,8 @@ with sync_playwright() as pw:
     expect(page).to_have_url(base+'/#/provider/setup')
     expect(page.get_by_label('نام کسب‌وکار')).to_be_visible()
     page.goto(base+'/#/provider/home')
+    expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
+    guide.get_by_role('button',name='راهنمای شروع',exact=True).click()
     expect(guide.get_by_role('heading',name='اطلاعات کسب‌وکار را ثبت کنید')).to_be_visible()
     for _ in range(5):guide.get_by_role('button',name='بعدی',exact=True).click()
     expect(guide.get_by_role('heading',name='نوبت‌ها و پذیرش مشتری را مدیریت کنید')).to_be_visible()
@@ -55,7 +72,7 @@ with sync_playwright() as pw:
     guide.get_by_role('button',name='پایان راهنما').click()
     page.reload()
     expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
-    assert page.evaluate("localStorage.getItem('pertime.guide.v1.provider')")=='dismissed'
+    assert page.evaluate("Object.keys(localStorage).some(k => k.startsWith('pertime.guide.v2.provider.') && localStorage.getItem(k)==='seen')")
 
     enter('customer','09000007982')
     expect(guide.get_by_role('heading',name='درخواست عضویت را بررسی کنید')).to_be_visible(timeout=30000)
@@ -65,7 +82,7 @@ with sync_playwright() as pw:
     expect(page).to_have_url(base+'/#/customer/relationships')
     expect(page.get_by_text('درخواست ارتباطی ثبت نشده است.',exact=True)).to_be_visible()
     page.goto(base+'/#/customer/home')
-    guide.get_by_role('button',name='فعلاً ادامه نمی‌دهم').click()
+    expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
     page.reload()
     expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
     guide.get_by_role('button',name='راهنمای شروع',exact=True).click()
@@ -73,11 +90,26 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':320,'height':700})
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
     guide.get_by_role('button',name='بستن راهنما').click()
-    assert page.evaluate("localStorage.getItem('pertime.guide.v1.customer')")=='dismissed'
+    assert page.evaluate("Object.keys(localStorage).some(k => k.startsWith('pertime.guide.v2.customer.') && localStorage.getItem(k)==='seen')")
     # Guide interaction creates no businesses, customer relationships or bookings.
     assert page.evaluate("""async()=>await (await fetch('/api/v1/workspace/customer/relationships',{headers:{'X-PerTime-Panel':'customer'}})).json()""")==[]
     page.goto(base+'/#/provider/home')
     expect(page.get_by_text('کسب‌وکاری ثبت نشده است.',exact=True)).to_be_visible()
+    expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
+    # A full sign-out and sign-in of the same provider retains the first impression.
+    page.goto(base+'/#/provider/profile')
+    page.get_by_role('button',name='خروج از حساب').click()
+    expect(page).to_have_url(base+'/#/provider/login')
+    enter('provider','09000007981')
+    expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
+    page.goto(base+'/#/provider/profile')
+    page.get_by_role('button',name='خروج از حساب').click()
+    expect(page).to_have_url(base+'/#/provider/login')
+    # A different verified account in the same browser gets its own first impression.
+    enter('provider','09000007983')
+    expect(guide.get_by_role('heading',name='اطلاعات کسب‌وکار را ثبت کنید')).to_be_visible()
+    # Leaving/reloading before pressing Finish must not automatically reopen.
+    page.reload()
     expect(guide.get_by_role('button',name='راهنمای شروع',exact=True)).to_be_visible()
     assert not errors,errors
     browser.close()

@@ -93,3 +93,12 @@ const providerSteps: readonly GuideStep[] = [
 export const guideSteps = (role: GuideRole): readonly GuideStep[] => role==='provider'?providerSteps:customerSteps;
 export const guideDismissKey = (role: GuideRole) => 'pertime.guide.v1.'+role;
 export const guideProgress = (index: number,count: number) => count>0?Math.round((Math.min(Math.max(index,0),count-1)+1)*100/count):0;
+
+// Versioned, per-account and per-role local preference. Only an opaque SHA-256
+// digest of the authenticated opaque ID is stored, not a mobile, name or token.
+export async function guideAccountKey(role:GuideRole,accountId:string):Promise<string>{
+  if(!accountId||!globalThis.crypto?.subtle)throw new Error('Guide identity unavailable');
+  const bytes=new TextEncoder().encode('pertime.guide.v2:'+role+':'+accountId);
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
+  return 'pertime.guide.v2.'+role+'.'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}

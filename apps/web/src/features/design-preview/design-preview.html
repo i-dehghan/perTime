@@ -1,5 +1,5 @@
-<main dir="rtl" [class.provider]="role==='provider'" [class.customer-cards]="role==='customer'" [class.top-level]="topLevel" [class.profile-page]="key==='profile'" [class.dashboard-page]="key==='home'" [class.directory-page]="key==='businesses'" [attr.data-screen]="key">
-  @if(branded){<pertime-mobile-page-header [role]="role"/>}
+<main dir="rtl" [class.provider]="role==='provider'" [class.customer-cards]="role==='customer'" [class.top-level]="topLevel" [class.profile-page]="key==='profile'" [class.dashboard-page]="key==='home'" [class.directory-page]="key==='businesses'" [class.landing-page]="landing" [attr.data-screen]="key">
+  @if(landing){}@else if(branded){<pertime-mobile-page-header [role]="role"/>}
   @else{<pertime-mobile-page-header [role]="role" [title]="screen.title" [back]="backPath" [backParams]="businessQuery()"/>}
 
   @if(setupStep>=0){<div class="setup-steps" aria-label="مراحل تنظیمات کسب‌وکار">@for(step of [0,1,2,3];track step){<span [class.done]="step<setupStep" [class.current]="step===setupStep" [attr.aria-current]="step===setupStep?'step':null"></span>}</div>}

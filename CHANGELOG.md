@@ -454,3 +454,9 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Stage 48O — OpenStreetMap business location
 
 - Use the existing lightweight interactive OpenStreetMap renderer exclusively, with no paid SDK or key, no background tile download and visible attribution. Providers save optional business coordinates; consenting customers see the persisted position in connected business details. Missing coordinates do not create a false venue marker. Existing public discovery does not disclose coordinates or private addresses.
+
+## Stage 48P — Provider category, landing and one-time guide
+
+- Responsive category tiles and a distinct active-category summary; only the persisted category is selected. A modal confirms activity changes and exposes the prior services' active/inactive states and explicit state controls, retaining the existing backend validation and historical records.
+- Separate public provider introduction at /provider and /provider/onboarding, with round accessible indicators, no inner-panel back link to it, and start/skip leading to login. Profile settings return to profile; registration steps retain the selected business and return to the previous setup step without looping into the introduction.
+- Show the role-specific guide automatically on first presentation only. Persist a versioned per-account/per-role browser preference using a one-way digest of the authenticated opaque ID; manual reopen never clears it. No token, mobile, raw ID, or new server-side preference is stored.

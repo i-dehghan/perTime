@@ -1,11 +1,11 @@
-import { Component, Input, OnInit, computed, signal } from '@angular/core';
+import { Component, Input, OnInit, computed, signal, inject, DestroyRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { guideDismissKey, guideProgress, guideSteps, type GuideRole } from './role-guide-model';
+import { IdentityApi } from '../access/identity-api';
+import { guideAccountKey, guideDismissKey, guideProgress, guideSteps, type GuideRole } from './role-guide-model';
 
-// Role-only UI settings are harmless to retain across route navigation even
-// when browser storage is blocked. They contain no account identifier.
-const dismissed = new Set<GuideRole>();
-const currentStep = new Map<GuideRole,number>();
+// Memory fallback when browser storage is disabled. Neither state path stores
+// session tokens, phone numbers, names or raw account IDs.
+const seenInMemory = new Set<string>();
 
 @Component({
   selector:'pertime-role-guide',
@@ -22,29 +22,53 @@ export class RoleGuide implements OnInit {
   readonly step=computed(()=>this.steps()[this.stepIndex()]);
   readonly progress=computed(()=>guideProgress(this.stepIndex(),this.steps().length));
 
-  ngOnInit(){
-    let seen=dismissed.has(this.role);
-    try{seen=seen||localStorage.getItem(guideDismissKey(this.role))==='dismissed';}catch{/* storage can be disabled */}
-    this.stepIndex.set(Math.min(currentStep.get(this.role)??0,this.steps().length-1));
-    this.opened.set(!seen);
+  private readonly identity=inject(IdentityApi);
+  private readonly destroyRef=inject(DestroyRef);
+  private preferenceKey:string|null=null;
+  readonly loaded=signal(false);
+
+  async ngOnInit(){
+    try{
+      const account=await this.identity.me(this.role);
+      if(this.destroyRef.destroyed||account.role!==this.role||!account.accountId)return;
+      const key=await guideAccountKey(this.role,account.accountId);
+      if(this.destroyRef.destroyed)return;
+      this.preferenceKey=key;
+      let seen=seenInMemory.has(key);
+      try{
+        seen=seen||localStorage.getItem(key)==='seen';
+        // Migrate the old role-only dismissal once, rather than automatically
+        // re-showing the guide to someone who previously dismissed it.
+        const legacy=guideDismissKey(this.role);
+        if(localStorage.getItem(legacy)==='dismissed'){
+          seen=true;
+          localStorage.setItem(key,'seen');
+          localStorage.removeItem(legacy);
+        }
+      }catch{/* browser preference storage can be blocked */}
+      this.stepIndex.set(0);
+      if(!seen){
+        // Record the first automatic presentation, not just dismissal.
+        // Navigation, reload and repeat sign-in no longer reopen it.
+        this.markSeen();
+        this.opened.set(true);
+      }
+    }catch{/* Authentication/storage lookup failure leaves manual help available. */}
+    finally{if(!this.destroyRef.destroyed)this.loaded.set(true);}
+  }
+  private markSeen(){
+    const key=this.preferenceKey;
+    if(!key)return;
+    seenInMemory.add(key);
+    try{localStorage.setItem(key,'seen');}catch{/* memory fallback */}
   }
   open(){
-    // Re-opening starts the walkthrough again; it remains open on return
-    // from linked screens until the visitor closes it explicitly.
-    dismissed.delete(this.role);
-    try{localStorage.removeItem(guideDismissKey(this.role));}catch{/* storage can be disabled */}
-    this.move(0);
-    this.opened.set(true);
+    this.markSeen();this.move(0);this.opened.set(true);
   }
   move(index:number){
-    const clamped=Math.min(Math.max(index,0),this.steps().length-1);
-    this.stepIndex.set(clamped);
-    currentStep.set(this.role,clamped);
+    this.stepIndex.set(Math.min(Math.max(index,0),this.steps().length-1));
   }
   dismiss(){
-    dismissed.add(this.role);
-    currentStep.delete(this.role);
-    try{localStorage.setItem(guideDismissKey(this.role),'dismissed');}catch{/* no storage required */}
-    this.opened.set(false);
+    this.markSeen();this.opened.set(false);
   }
 }

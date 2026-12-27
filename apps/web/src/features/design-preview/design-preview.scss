@@ -246,3 +246,107 @@ pertime-design-preview .provider-service-editor .service-name-row small{grid-col
 pertime-design-preview .provider-service-editor .service-check{width:16px;height:16px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;display:grid;place-items:center;line-height:1;font-size:12px;background:#1c263e;color:#fff;border-color:#1c263e}
 pertime-design-preview .provider-service-editor .inactive-service .service-check{background:#fff;border-color:#ccc}
 pertime-design-preview .profile-menu .menu img{filter:grayscale(1);opacity:.7}
+
+/* Provider category management — light application surface, persistent selection
+   and a deliberate change-activity dialog (Figma 14/15/30 and owner feedback). */
+pertime-design-preview main.provider[data-screen="category"] {
+  background:#f2f5f8; padding-block-end:24px;
+}
+pertime-design-preview main.provider[data-screen="category"] > pertime-preview-setup {
+  display:grid; gap:14px; padding-block-start:0;
+}
+pertime-design-preview main.provider[data-screen="category"] > pertime-preview-setup > label:first-child {
+  background:#fff; border:1px solid #e3e8f0; border-radius:17px; padding:12px;
+  color:#526078; font-size:12px; font-weight:650;
+}
+pertime-design-preview main.provider[data-screen="category"] > pertime-preview-setup > label:first-child select{
+  border:1px solid #dfe5ec; border-radius:11px; min-height:44px; padding:9px 10px;
+}
+pertime-design-preview .provider-category-picker { margin:0; gap:14px; }
+pertime-design-preview .category-hero {
+  background:linear-gradient(130deg,#25344d,#192237 80%); color:#fff; display:flex;
+  align-items:center; gap:12px; padding:18px 14px; border-radius:20px; box-shadow:0 6px 18px #19223719; min-width:0;
+}
+pertime-design-preview .category-hero > div { flex:1; min-inline-size:0; display:grid; gap:5px; }
+pertime-design-preview .category-hero :is(h2,p){margin:0;overflow-wrap:anywhere}
+pertime-design-preview .category-hero h2 {font-size:19px;line-height:1.55}
+pertime-design-preview .category-hero p {color:#b4c3d6;font-size:12px}
+pertime-design-preview .provider-category-picker .category-hero .category-current{margin:0;padding:0;background:transparent;border:0;color:#d4dfeb;font-size:11px}
+pertime-design-preview .category-hero-icon,.category-card-icon{
+ display:grid;place-items:center;inline-size:42px;block-size:42px;flex:none;border-radius:12px;background:#ffffff16;color:#72e4de;
+}
+pertime-design-preview :is(.category-hero-icon,.category-card-icon,.category-search,.category-radio) svg {
+  inline-size:21px;block-size:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+}
+pertime-design-preview .category-status{display:inline-flex;align-items:center;gap:4px;width:max-content;padding:4px 8px;border-radius:999px;background:#edf0f4;color:#536078;font-size:11px;font-weight:650;flex:none}
+pertime-design-preview .category-status.active{background:#e2f6ed;color:#136b45}
+pertime-design-preview .category-hero .category-status.active{background:#124d45;color:#9af7df}
+pertime-design-preview .category-surface{padding:14px;border:1px solid #e3e8f0;border-radius:20px;background:#fff;display:grid;gap:14px;box-shadow:0 3px 12px #19223708;min-width:0}
+pertime-design-preview .category-surface > header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+pertime-design-preview .category-surface :is(h2,p){margin:0}
+pertime-design-preview .category-surface header p{font-size:12px;line-height:1.8;color:#6b7485;margin-top:3px}
+pertime-design-preview .category-count{font-size:12px;border-radius:999px;background:#edf2f6;color:#41516a;padding:5px 9px;white-space:nowrap;flex:none}
+pertime-design-preview .category-search{display:flex;align-items:center;gap:8px;border:1px solid #e0e6ee;border-radius:13px;padding:0 10px;background:#f7f9fb;color:#65748a;min-width:0}
+pertime-design-preview .provider-category-picker .category-search input{border:0;background:transparent;min-width:0;padding:8px 0;font-size:13px}
+pertime-design-preview .provider-category-picker .categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+pertime-design-preview .provider-category-picker .category-card{
+  min-inline-size:0;min-block-size:108px;padding:11px 10px;border:1px solid #e1e6ee;border-radius:15px;
+  background:#f8fafc;color:#38465a;display:grid;gap:5px;text-align:start;align-content:start;outline:0;box-shadow:none;
+}
+pertime-design-preview .category-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+pertime-design-preview .category-card .category-card-icon{inline-size:32px;block-size:32px;background:#e8edf3;color:#52647c;border-radius:10px}
+pertime-design-preview .category-card strong{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+pertime-design-preview .category-card small,.category-parent{font-size:10px;color:#68778a;line-height:1.6;overflow-wrap:anywhere}
+pertime-design-preview .category-radio{inline-size:21px;block-size:21px;border-radius:50%;border:1.5px solid #b5c1ce;display:grid;place-items:center;flex:none;box-sizing:border-box}
+pertime-design-preview .category-radio svg{width:15px;height:15px;stroke-width:2.5}
+pertime-design-preview .provider-category-picker .category-card[aria-pressed=true]{border:2px solid #008b89;padding:10px 9px;background:#e9f8f6;color:#124c49}
+pertime-design-preview .category-card[aria-pressed=true] .category-card-icon{background:#d0eeea;color:#007a77}
+pertime-design-preview .category-card[aria-pressed=true] .category-radio{background:#008b89;color:white;border-color:#008b89}
+pertime-design-preview .category-card[aria-pressed=true] small{color:#006d68;font-weight:650}
+pertime-design-preview .provider-category-picker .category-card:focus-visible{outline:2px solid #008b89;outline-offset:3px}
+pertime-design-preview .category-empty{grid-column:1/-1;color:#6b7485;text-align:center;padding:16px;line-height:1.7}
+pertime-design-preview .provider-category-picker .category-manage{display:flex;align-items:center;justify-content:center;gap:12px;margin:0}
+pertime-design-preview .category-success{background:#e3f7ef;border:1px solid #b8e4d1;color:#136b45;border-radius:12px;padding:12px;margin:0}
+pertime-design-preview .category-change-dialog{display:grid;gap:14px}
+pertime-design-preview .category-change-summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;background:#f3f6fa;padding:12px;border-radius:13px;color:#1c263e}
+pertime-design-preview .category-change-summary > div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+pertime-design-preview .category-change-summary small{color:#637389;font-size:11px}
+pertime-design-preview .category-change-summary strong{font-size:14px}
+pertime-design-preview .category-change-dialog .category-conflict{margin:0;padding:12px;border:1px solid #e3e8ef;background:#fff;color:#263448;box-shadow:none;border-radius:14px;display:grid;gap:8px}
+pertime-design-preview .category-change-dialog :is(h3,p){margin:0;line-height:1.85}
+pertime-design-preview .category-change-dialog p{font-size:12px;color:#566578}
+pertime-design-preview .category-change-dialog .service-management{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:10px 0;min-width:0;border-bottom:1px solid #e3e9ee}
+pertime-design-preview .category-change-dialog .service-management > div{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+pertime-design-preview .category-change-dialog .category-toggle{padding:8px 10px;border:1px solid #cbd6e3;background:#f4f7fa;color:#263448;border-radius:10px;font-size:12px;flex:none}
+pertime-design-preview .category-dialog-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px}
+pertime-design-preview .category-dialog-actions .action{margin:0}
+pertime-design-preview .category-cancel{border:1px solid #d3dce7;background:#fff;color:#263448;font-size:13px;border-radius:14px}
+@media(max-width:350px){pertime-design-preview .category-surface{padding:11px}pertime-design-preview .category-hero{gap:8px;padding:15px 10px}pertime-design-preview .category-card strong{font-size:12px}}
+
+/* Provider landing: clean full-height canvas with unambiguous three-dot
+   slide indicator. 44px hit areas contain 9px visual circles. */
+pertime-design-preview:has(main.landing-page){background:#171e2e}
+pertime-design-preview main.landing-page {
+  padding:0;background:#171e2e;max-width:480px;min-height:100svh;min-block-size:100dvh;color:#fff;
+}
+pertime-design-preview main.landing-page > pertime-preview-setup{padding:0}
+pertime-design-preview main.landing-page .intro-v2{
+  position:relative;display:grid;grid-template-rows:minmax(240px,1fr) auto;align-content:stretch;justify-items:center;
+  gap:14px;box-sizing:border-box;margin:0;border-radius:0;padding:56px 18px max(21px,env(safe-area-inset-bottom));
+  min-block-size:100svh;min-block-size:100dvh;background:#171e2e;min-width:0;
+}
+pertime-design-preview main.landing-page .intro-art{
+  align-self:center;display:block;width:100%;max-inline-size:390px;max-block-size:58dvh;object-fit:contain;aspect-ratio:auto;
+}
+pertime-design-preview main.landing-page .intro-skip{
+  inset-inline-start:10px;inset-block-start:9px;display:grid;place-items:center;color:#e3e8f1;background:transparent;line-height:1;text-decoration:none;
+}
+pertime-design-preview main.landing-page .intro-bottom{display:grid;justify-items:center;gap:12px;width:100%;padding-block:7px;box-sizing:border-box}
+pertime-design-preview main.landing-page .intro-bottom h1{font-size:17px;text-align:center;line-height:1.9;margin:0;min-block-size:3.8em;display:grid;place-items:center;color:#fff}
+pertime-design-preview main.landing-page .intro-next{width:60px;height:60px;display:grid;place-items:center;padding:0;border:4px solid #244c56;background:#009e9e;border-radius:50%;color:#fff;box-sizing:border-box}
+pertime-design-preview main.landing-page .intro-next svg{width:24px;height:24px;stroke-linecap:round;stroke-linejoin:round}
+pertime-design-preview main.landing-page .dots{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;direction:rtl}
+pertime-design-preview main.landing-page .dots button{display:grid;place-items:center;box-sizing:border-box;inline-size:32px;block-size:44px;min-block-size:44px;padding:0;border:0;background:transparent;border-radius:50%}
+pertime-design-preview main.landing-page .dots button span{display:block;inline-size:9px;block-size:9px;border-radius:50%;background:#697387}
+pertime-design-preview main.landing-page .dots button[aria-pressed=true] span{background:#1bc5bd;box-shadow:0 0 0 3px #1bc5bd29}
+pertime-design-preview main.landing-page .dots button[aria-pressed=true]{background:transparent}

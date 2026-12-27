@@ -95,7 +95,7 @@ const localPanelGuard:CanActivateFn=async(route)=>{
 
 const routes: Routes = [
   { path: '', component: AdminShell, pathMatch: 'full', title: 'پرتایم | انتخاب پنل' },
-  ...(['customer', 'provider'] as const).map(role => ({path: role, redirectTo: role + '/login', pathMatch: 'full' as const})),
+  ...(['customer', 'provider'] as const).map(role => ({path: role, redirectTo: role === 'provider' ? '/provider/onboarding' : '/customer/login', pathMatch: 'full' as const})),
   ...(['customer', 'provider'] as const).flatMap((role) =>
     (['login', 'code'] as const).map((screen) => ({
       path: `${role}/${screen}`,
@@ -170,7 +170,7 @@ registerLocaleData(localeFa);
 bootstrapApplication(AppShell, {
   providers: [
     provideHttpClient(withInterceptors([panelContext])),
-    provideRouter(routes.map(route=>route.loadComponent&&/^(customer|provider|admin)(?:\/|$)/.test(route.path??'')&&!/\/(login|code)$/.test(route.path??'')
+    provideRouter(routes.map(route=>route.loadComponent&&/^(customer|provider|admin)(?:\/|$)/.test(route.path??'')&&!/\/(login|code|onboarding)$/.test(route.path??'')
       ? {...route,canActivate:[localPanelGuard]} : route), withHashLocation()),
     { provide: LOCALE_ID, useValue: 'fa' },
     provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:5000' }),

@@ -2,7 +2,7 @@
 @else if(mode()==='error'){<p role="alert">{{error()}}</p><button type="button" (click)="load()">تلاش مجدد</button>}
 @else if(mode()==='demo'){
   <label>کسب‌وکار<select aria-label="کسب‌وکار" [disabled]="busy()" [value]="businessId()??''" (change)="selectBusiness($any($event.target).value || null)"><option value="" [selected]="businessId()===null">{{hasLocationFields?'کسب‌وکار جدید':'انتخاب کسب‌وکار'}}</option>@for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===businessId()">{{b.name}}</option>}</select></label>
-  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(error()&&!categoryDialog()){<p role="alert">{{error()}}</p>}
   @if(hasLocationFields){
     <form (submit)="$event.preventDefault();saveProfile()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}
     <section aria-label="موقعیت کسب‌وکار"><h2>موقعیت محل کار</h2><pertime-iran-map [editable]="true" [location]="selectedLocation()" (locationChange)="selectedLocation.set($event)"/></section>
@@ -16,30 +16,60 @@
         @if(photoNotice()){<p role="status">{{photoNotice()}}</p>}
       }
       </section>
-    @if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/category">ادامه</a>}
+    @if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/category" [queryParams]="categoryQuery()">ادامه</a>}
   }@else if(businessId()===null){<a class="menu" routerLink="/provider/setup">ثبت یا انتخاب کسب‌وکار</a>}
   @else if(key==='category'){
     <section class="provider-category-picker">
-      <h2>دسته‌بندی کسب‌وکار</h2>
-      <p class="category-current">دسته فعلی: <strong>{{currentCategoryName()}}</strong></p>
-      <p>نوع فعالیت را انتخاب کنید و سپس ذخیره را بزنید.</p>
-      <div class="categories" aria-label="انتخاب دسته‌بندی">@for(c of serverCategories();track c.id){
-        <button class="category-card" type="button" [disabled]="busy()" [attr.aria-pressed]="draftCategory()===c.id" (click)="chooseServerCategory(c.id)">{{categoryLabel(c)}}</button>
-      }@empty{<p>ابتدا مدیر دسته‌بندی ثبت کند.</p>}</div>
-      @if(conflictingServices().length){
-        <div class="category-conflict" role="status"><h3>خدمات دسته قبلی</h3>
-          <p>برای تغییر دسته، خدمات فعال زیر را خودتان غیرفعال کنید. مراجعات و نوبت‌های ثبت‌شده حذف نمی‌شوند.</p>
-          @for(service of conflictingServices();track service.id){<article class="service-management"><strong>{{service.name}}</strong><button class="panel-link" type="button" [disabled]="busy()" (click)="setServiceActive(service)">غیرفعال‌سازی</button></article>}
+      <div class="category-hero">
+        <span class="category-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span>
+        <div><p>نوع فعالیت</p><h2>{{currentCategoryName()}}</h2><span class="category-current">{{serverCategory()===null?'هنوز انتخاب نشده':'دسته‌بندی فعال کسب‌وکار'}}</span></div>
+        @if(serverCategory()!==null){<span class="category-status active">فعال</span>}
+      </div>
+      <div class="category-surface">
+        <header><div><h2>دسته‌بندی‌ها</h2><p>برای تغییر فعالیت، دسته موردنظر را انتخاب کنید.</p></div><span class="category-count">{{categoryCountFormat.format(serverCategories().length)}}</span></header>
+        <label class="category-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="جستجوی دسته‌بندی" placeholder="جستجوی دسته‌بندی" [value]="categoryFilter()" (input)="categoryFilter.set($any($event.target).value)"></label>
+        <div class="categories" aria-label="انتخاب دسته‌بندی">
+          @for(c of visibleCategories();track c.id){
+            <button class="category-card" type="button" [disabled]="busy()" [attr.aria-pressed]="serverCategory()===c.id" [attr.aria-label]="categoryLabel(c)" (click)="chooseServerCategory(c.id)">
+              <span class="category-card-top"><span class="category-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10V5a1 1 0 0 1 1-1h5l10 10-6 6z"/><circle cx="8" cy="8" r="1.4"/></svg></span><span class="category-radio" aria-hidden="true">@if(serverCategory()===c.id){<svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>}</span></span>
+              <strong>{{c.name}}</strong><small>{{serverCategory()===c.id?'انتخاب فعلی':'انتخاب فعالیت'}}</small>
+              @if(c.parentId){<span class="category-parent">{{categoryName(c.parentId)}}</span>}
+            </button>
+          }@empty{<p class="category-empty">{{serverCategories().length?'دسته‌بندی مطابق جستجو یافت نشد.':'ابتدا مدیر دسته‌بندی ثبت کند.'}}</p>}
         </div>
+      </div>
+      @if(serverCategory()!==null){<a class="action category-manage" routerLink="/provider/services" [queryParams]="{businessId:businessId(),from:setupFlow?'setup':'category'}">مدیریت خدمات <span aria-hidden="true">←</span></a>}
+      @if(notice()&&!categoryDialog()){<p class="category-success" role="status">{{notice()}}</p>}
+      @if(categoryDialog()){
+        <pertime-preview-dialog heading="تغییر فعالیت کسب‌وکار" [sheet]="true" (dismissed)="cancelCategoryChange()">
+          <div class="category-change-dialog">
+            <div class="category-change-summary"><div><small>فعالیت فعلی</small><strong>{{currentCategoryName()}}</strong></div><span aria-hidden="true">←</span><div><small>فعالیت جدید</small><strong>{{categoryName(draftCategory())}}</strong></div></div>
+            @if(categoryTransitionServices().length){
+              <section class="category-conflict" aria-label="وضعیت خدمات دسته قبلی">
+                <h3>وضعیت خدمات دسته قبلی</h3>
+                <p>خدمات فعال دسته قبلی را غیرفعال کنید تا تغییر دسته ممکن شود. تغییر وضعیت هر خدمت همان لحظه ذخیره می‌شود؛ سابقه مراجعات و نوبت‌ها حذف نمی‌شود.</p>
+                @for(service of categoryTransitionServices();track service.id){
+                  <article class="service-management">
+                    <div><strong>{{service.name}}</strong><span class="category-status" [class.active]="service.isActive!==false">{{service.isActive===false?'غیرفعال':'فعال'}}</span></div>
+                    <button class="category-toggle" type="button" [disabled]="busy()||(service.isActive===false&&service.categoryId!==serverCategory())" (click)="setServiceActive(service)">{{service.isActive===false?'فعال‌سازی':'غیرفعال‌سازی'}}</button>
+                  </article>
+                }
+              </section>
+            }@else{<p class="category-dialog-hint">با تأیید شما دسته‌بندی جدید ثبت می‌شود. سوابق قبلی بدون تغییر می‌مانند.</p>}
+            @if(error()){<p role="alert">{{error()}}</p>}
+            @if(notice()){<p role="status">{{notice()}}</p>}
+            <div class="category-dialog-actions">
+              <button type="button" class="category-cancel" [disabled]="busy()" (click)="cancelCategoryChange()">انصراف</button>
+              <button type="button" class="action" [disabled]="busy()||draftCategory()===null||conflictingServices().length>0" (click)="saveCategory()">ذخیره دسته‌بندی</button>
+            </div>
+          </div>
+        </pertime-preview-dialog>
       }
-      <div class="category-actions"><button class="action" type="button" [disabled]="busy()||draftCategory()===null||conflictingServices().length>0" (click)="saveCategory()">ذخیره دسته‌بندی</button>
-       @if(serverCategory()!==null){<a class="panel-link" routerLink="/provider/services" [queryParams]="{businessId:businessId()}">مدیریت خدمات</a>}</div>
-      @if(notice()){<p role="status">{{notice()}}</p>}
     </section>
   }@else if(key==='schedule'){
     @if(scheduleReady()){<ng-container *ngTemplateOutlet="hoursForm"/>}@if(notice()){<p role="status">{{notice()}}</p><a class="action" routerLink="/provider/home">ادامه</a>}
   }@else if(key==='services'){
-    @if(serverCategory()===null){<a class="menu" routerLink="/provider/category" [queryParams]="{businessId:businessId()}">انتخاب دسته‌بندی</a>}@else{
+    @if(serverCategory()===null){<a class="menu" routerLink="/provider/category" [queryParams]="categoryQuery()">انتخاب دسته‌بندی</a>}@else{
     <section class="provider-service-editor">
       <h2>خدمات قابل ارائه</h2>
       <p class="service-hint">دسته‌بندی فعلی: <strong>{{currentCategoryName()}}</strong> · {{serverServices().length.toLocaleString('fa-IR')}} خدمت ثبت‌شده</p>
@@ -86,14 +116,23 @@
         </section>
       }
       @if(notice()){<p role="status">{{notice()}}</p>}
-      @if(hasActiveService()){<a class="action" routerLink="/provider/schedule" [queryParams]="{businessId:businessId()}">ادامه</a>}
+      @if(hasActiveService()){<a class="action" routerLink="/provider/schedule" [queryParams]="categoryQuery()">ادامه</a>}
     </section>
     }
   }
 }@else{
 @switch (screen.kind) {
 @case ('intro') {
-      <section class="intro intro-v2"><a class="intro-skip" routerLink="/provider/setup" aria-label="رد کردن معرفی">×</a><img class="intro-art" [src]="'figma/onboarding/intro-'+introStep()+'.webp'" alt=""><h2>{{introTitles[introStep()]}}</h2>@if(introStep()<2){<button class="intro-next" type="button" (click)="nextIntro()" aria-label="مرحله بعد"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>}@else{<a class="action" routerLink="/provider/setup">شروع</a>}<div class="dots">@for(i of [0,1,2];track i){<button type="button" [attr.aria-pressed]="introStep()===i" [attr.aria-label]="'مرحله '+(i+1)" (click)="introStep.set(i)"></button>}</div></section>
+      <section class="intro intro-v2" aria-label="معرفی پرتایم کسب‌وکار">
+        <a class="intro-skip" routerLink="/provider/login" [replaceUrl]="true" aria-label="رد کردن معرفی">×</a>
+        <img class="intro-art" [src]="'figma/onboarding/intro-'+introStep()+'.webp'" alt="">
+        <div class="intro-bottom">
+          <h1>{{introTitles[introStep()]}}</h1>
+          @if(introStep()<2){<button class="intro-next" type="button" (click)="nextIntro()" aria-label="مرحله بعد"><svg viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button>}
+          @else{<a class="intro-next intro-start" routerLink="/provider/login" [replaceUrl]="true" aria-label="شروع"><svg viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a>}
+          <div class="dots" aria-label="صفحات معرفی">@for(i of [0,1,2];track i){<button type="button" [attr.aria-pressed]="introStep()===i" [attr.aria-label]="'مرحله '+(i+1)" (click)="introStep.set(i)"><span></span></button>}</div>
+        </div>
+      </section>
     }
 @case ('services') {
       <input type="search" placeholder="جستجو" aria-label="جستجوی خدمات" (input)="query.set($any($event.target).value)">@for(service of availableServices();track service.id){@if(service.values['name'].includes(query())){<label class="service"><input type="checkbox" [checked]="selectedServices().includes(''+service.id)" (change)="toggleService(''+service.id)">{{service.values['name']}}</label>}}@empty{<p>ابتدا دسته‌بندی دارای خدمات فعال انتخاب کنید.</p><a class="menu" routerLink="/provider/category">انتخاب دسته‌بندی</a>}@if(validSelectedServices().length){<a class="action" routerLink="/provider/schedule">ادامه</a>}@else{<p role="status">حداقل یک خدمت انتخاب کنید.</p>}

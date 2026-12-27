@@ -116,15 +116,14 @@ with sync_playwright() as pw:
         guide.get_by_role("link",name="باز کردن فهرست کسب‌وکار").click()
         expect(page).to_have_url(args.base+"/#/customer/businesses")
         page.goto(args.base+"/#/customer/home")
-        expect(guide.get_by_role("heading",name="کسب‌وکارهای خود را پیدا کنید")).to_be_visible()
-        guide.get_by_role("button",name="بستن راهنما").click()
+        expect(guide.get_by_role("button",name="راهنمای شروع",exact=True)).to_be_visible()
         page.reload()
         expect(guide.get_by_role("button",name="راهنمای شروع",exact=True)).to_be_visible()
         guide.get_by_role("button",name="راهنمای شروع",exact=True).click()
         expect(guide.get_by_role("heading",name="درخواست عضویت را بررسی کنید")).to_be_visible()
         guide.get_by_role("button",name="فعلاً ادامه نمی‌دهم").click()
-        assert page.evaluate("localStorage.getItem('pertime.guide.v1.customer')")== "dismissed"
-        assert page.evaluate("localStorage.getItem('pertime.guide.v1.provider')") is None
+        assert page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('pertime.guide.v2.customer.')&&localStorage.getItem(k)==='seen')")
+        assert not page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('pertime.guide.v2.provider.'))")
     response=read(args.base+("/api/v1/workspace/customer/businesses" if args.sqlite else "/api/v1/operations/customer/businesses"))
     businesses=response.json()["businesses"] if args.sqlite else response.json()
     assert response.ok and len(businesses)==6, "Seeded customer should have real consent-scoped businesses"
@@ -142,7 +141,7 @@ with sync_playwright() as pw:
         guide.get_by_role("button",name="پایان راهنما",exact=True).click()
         page.reload()
         expect(guide.get_by_role("button",name="راهنمای شروع",exact=True)).to_be_visible()
-        assert page.evaluate("localStorage.getItem('pertime.guide.v1.provider')")=="dismissed"
+        assert page.evaluate("Object.keys(localStorage).some(k=>k.startsWith('pertime.guide.v2.provider.')&&localStorage.getItem(k)==='seen')")
         response=read(args.base+"/api/v1/workspace/businesses",headers={"X-PerTime-Panel":"provider"})
         assert response.ok and len(response.json())==1, "Provider must own only their seeded business"
         business_id=str(response.json()[0]["id"])

@@ -14,12 +14,13 @@ import { customer, provider } from '../design-preview/preview-screens';
 import { workHours, businessDraft, businessCategory, businessServices, customerDraft, businessLocationDraft } from '../design-preview/preview-state';
 import { validWorkHours } from '../design-preview/preview-interactions';
 import { IranMap } from './iran-map';
+import { PreviewDialog } from './preview-dialog';
 import type { GeoPoint } from './iran-map-model';
 
 type CatalogService={id:number|string;categoryId:number|string;name:string;intervalDays:number;isActive?:boolean};
 type ServiceField={id:number|string;serviceId:number|string;label:string;type:'text'|'number'|'select';required:false;options:string[];isActive:boolean;isShadowed?:boolean};
 type InheritedField=Omit<FieldDefinition,'id'|'categoryId'>&{id:number|string;categoryId:number|string};
-@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,NgTemplateOutlet],templateUrl:'./preview-setup.html'})
+@Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,NgTemplateOutlet,PreviewDialog],templateUrl:'./preview-setup.html'})
 export class PreviewSetup {
   private readonly api=inject(WorkspaceApi);
   private readonly route=inject(ActivatedRoute);
@@ -31,7 +32,13 @@ export class PreviewSetup {
   readonly backPath=(()=>{
     const parents:Record<string,string> = this.role==='customer'
       ? {home:'/customer',details:'/customer/businesses',appointments:'/customer/details',reviews:'/customer/details',booking:'/customer/appointments',contacts:'/customer/messages',chat:'/customer/messages',edit:'/customer/profile',requests:'/customer/profile',saved:'/customer/profile'}
-      : {home:'/provider',onboarding:'/provider',setup:'/provider/onboarding',category:'/provider/setup',services:'/provider/category',schedule:'/provider/profile',visit:'/provider/clients',history:'/provider/clients',recharge:'/provider/wallet',wallet:'/provider/profile',edit:'/provider/profile',contacts:'/provider/messages',chat:'/provider/messages'};
+      : {home:'/provider/home',onboarding:'/',setup:'/provider/home',category:'/provider/profile',services:'/provider/profile',schedule:'/provider/profile',visit:'/provider/clients',history:'/provider/clients',recharge:'/provider/wallet',wallet:'/provider/profile',edit:'/provider/profile',contacts:'/provider/messages',chat:'/provider/messages'};
+    if(this.role==='provider'&&this.key==='services'&&this.route.snapshot.queryParamMap.get('from')==='category')return '/provider/category';
+    if(this.role==='provider'&&this.route.snapshot.queryParamMap.get('from')==='setup'){
+      if(this.key==='category')return '/provider/setup';
+      if(this.key==='services')return '/provider/category';
+      if(this.key==='schedule')return '/provider/services';
+    }
     return parents[this.key]??this.path+'/home';
   })();
   readonly query=signal('');
@@ -71,6 +78,13 @@ export class PreviewSetup {
   readonly serverServices=signal<CatalogService[]>([]);
   readonly filteredServerServices=computed(()=>this.serverServices().filter(s=>s.name.includes(this.query().trim())));
   readonly draftCategory=signal<number|string|null>(null);
+  readonly categoryDialog=signal(false);
+  readonly categoryFilter=signal('');
+  readonly categoryCountFormat=new Intl.NumberFormat('fa-IR');
+  readonly setupFlow=this.route.snapshot.queryParamMap.get('from')==='setup'||this.key==='setup';
+  readonly categoryQuery=()=>({businessId:this.businessId(),...(this.setupFlow?{from:'setup'}:{})});
+  readonly visibleCategories=computed(()=>this.serverCategories().filter(c=>this.categoryLabel(c).includes(this.categoryFilter().trim())));
+  readonly categoryTransitionServices=computed(()=>this.serverServices().filter(s=>String(s.categoryId)!==String(this.draftCategory())));
   readonly conflictingServices=computed(()=>this.draftCategory()===null?[]:this.serverServices().filter(s=>s.isActive!==false&&String(s.categoryId)!==String(this.draftCategory())));
   readonly currentCategoryName=computed(()=>this.categoryName(this.serverCategory()));
   readonly hasActiveService=computed(()=>this.serverServices().some(s=>s.isActive!==false&&String(s.categoryId)===String(this.serverCategory())));
@@ -89,7 +103,15 @@ export class PreviewSetup {
   readonly interval=new FormControl<number|null>(30);
   categoryLabel(c:{id:number|string;name:string;parentId?:number|string|null}){const parent=this.serverCategories().find(p=>p.id===c.parentId);return parent?parent.name+' / '+c.name:c.name;}
   categoryName(id:number|string|null){const row=this.serverCategories().find(c=>String(c.id)===String(id));return row?this.categoryLabel(row):'انتخاب نشده';}
-  chooseServerCategory(id:number|string){if(this.busy())return;this.draftCategory.set(id);this.error.set('');this.notice.set('');}
+  chooseServerCategory(id:number|string){
+    if(this.busy()||this.businessId()===null||this.serverCategory()===id||!this.serverCategories().some(c=>c.id===id))return;
+    this.draftCategory.set(id);this.error.set('');this.notice.set('');this.categoryDialog.set(true);
+  }
+  cancelCategoryChange(){
+    if(this.busy())return;
+    this.draftCategory.set(this.serverCategory());this.categoryDialog.set(false);
+    this.error.set('');this.notice.set('');
+  }
   private resetInterval(){this.interval.setValue(this.productionSchedule()?this.serverCategories().find(c=>c.id===this.serverCategory())?.defaultIntervalDays??null:30);}
   constructor(){void this.load();}
   async load(){
@@ -118,7 +140,7 @@ export class PreviewSetup {
   async selectBusiness(value:number|string|null){
     const id=value===null?null:this.productionSchedule()?String(value):Number(value);
     if(this.busy())return;
-    this.businessId.set(id);this.hasPhoto.set(false);this.photoNotice.set('');this.serverCategory.set(null);this.draftCategory.set(null);this.serverServices.set([]);this.cancelServiceEdit();this.closeServiceFields();this.notice.set('');this.error.set('');
+    this.businessId.set(id);this.hasPhoto.set(false);this.photoNotice.set('');this.serverCategory.set(null);this.draftCategory.set(null);this.categoryDialog.set(false);this.categoryFilter.set('');this.serverServices.set([]);this.cancelServiceEdit();this.closeServiceFields();this.notice.set('');this.error.set('');
     for(const field of this.fields)field.control.setValue('');this.selectedLocation.set(null);
     this.holidays.set([]);this.scheduleReady.set(false);this.editingDay.set(null);
     if(this.key==='schedule')this.setDays(workHours().map(d=>({...d,enabled:false,second:false})));
@@ -162,12 +184,13 @@ export class PreviewSetup {
   }
   async saveCategory(){
     const id=this.draftCategory(),business=this.businessId();
-    if(this.busy()||business===null||id===null)return;
+    if(this.busy()||!this.categoryDialog()||business===null||id===null||id===this.serverCategory()||!this.serverCategories().some(c=>c.id===id))return;
     if(this.conflictingServices().length){this.error.set('ابتدا خدمات فعال دسته قبلی را غیرفعال کنید. سوابق قبلی حذف نمی‌شوند.');return;}
     this.busy.set(true);this.error.set('');this.notice.set('');
     try{
       if(this.productionSchedule())await this.operations.post(`/provider/businesses/${business}/category`,{categoryId:id});else await this.api.post(`/businesses/${business}/category`,{categoryId:id});
-      this.serverCategory.set(id);this.resetInterval();await this.refreshServices(business);this.notice.set('دسته‌بندی کسب‌وکار ذخیره شد.');
+      this.serverCategory.set(id);this.resetInterval();this.categoryDialog.set(false);this.notice.set('دسته‌بندی کسب‌وکار ذخیره شد.');
+      try{await this.refreshServices(business);}catch{this.error.set('دسته‌بندی ذخیره شد، اما دریافت خدمات ناموفق بود. صفحه را تازه کنید.');}
     }catch(error){const status=(error as {status?:number,error?:{reason?:string}})?.status;
       const reason=(error as {error?:{reason?:string}})?.error?.reason;
       this.error.set(reason==='profile_required'?'ابتدا مشخصات کسب‌وکار را ذخیره کنید.':status===409?'خدمات فعال این کسب‌وکار با دسته جدید سازگار نیستند. ابتدا آن‌ها را غیرفعال کنید.':'ذخیره دسته‌بندی ناموفق بود. اتصال سرور و کسب‌وکار انتخاب‌شده را بررسی کنید.');
