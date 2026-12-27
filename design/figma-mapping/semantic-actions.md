@@ -28,6 +28,7 @@ Provider service cards show server-derived counts, active/inactive badge,
 category and interval, plus a two-column command grid. Search is local display
 filter only. ScrollNumberPicker and PersianTimePicker use the same native
 scrollable list and accessible modal, with draft confirmation/cancellation and
-Persian display. Number fields keep a direct keyboard entry alternative; valid
+Persian display. The entire numeric field opens the list; there is no separate direct input.
+The list remains keyboard accessible; valid
 ranges are 1–3650 days, 5–240 minutes, and exact 24×60 local wall-clock choices.
 The backend validates the same ranges and canonical HH:mm.

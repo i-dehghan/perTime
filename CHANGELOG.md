@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed provider recurrence and slot duration to one full-width clickable Persian scroll field, removing the separate numeric input and chooser.
+
 - Unified operational action and status design across the Angular panels, redesigned provider service management, and added Persian scroll-based recurrence, slot duration and work-hour selection.
 
 - Added a customer dashboard preview with sample appointments, search and a today filter.
