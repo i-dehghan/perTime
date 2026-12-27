@@ -26,11 +26,11 @@ internal static class WorkspaceIdentity
             return header.Count==1 && header[0] is { } role && Roles.Contains(role) ? Scheme(role) : Scheme("invalid");
         // A same-origin image element has no custom panel header. Select only the
         // role encoded by a photo read route; the endpoint still enforces consent or ownership.
+        if(context.Request.Path.Value is "/api/v1/realtime/customer" or "/api/v1/realtime/provider")
+            return Scheme(context.Request.Path.Value.EndsWith("/customer",StringComparison.Ordinal)?"customer":"provider");
         if(HttpMethods.IsGet(context.Request.Method))
         {
             var parts=context.Request.Path.Value?.Split('/',StringSplitOptions.RemoveEmptyEntries);
-            if(parts is ["api","v1","realtime","customer" or "provider"])
-                return Scheme(parts[3]);
             if(parts is ["api","v1","workspace","customer" or "provider","businesses",var id,"photo"] && int.TryParse(id,out _))
                 return Scheme(parts[3]);
         }

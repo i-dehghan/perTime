@@ -5,3 +5,9 @@
 # Public file identifiers from the owner's Figma resource link (not API credentials).
 9a597d29e7d5ac9fc6cfaaef6ad95b37a9b9635b:design/figma-mapping/README.md:generic-api-key:3
 9a597d29e7d5ac9fc6cfaaef6ad95b37a9b9635b:AGENTS.md:generic-api-key:65
+# The public RFC 6455 section 1.3 example WebSocket handshake nonce
+# ("the sample nonce", not a credential) in two historical synthetic tests.
+# Current tests generate fresh 16-byte nonces at runtime; only these exact
+# historical false-positive fingerprints are ignored, never a rule/path.
+f468affca9f0df1e9ac8010e22915b0a62d93fb8:apps/backend/tests/booking-realtime-browser.py:generic-api-key:116
+f468affca9f0df1e9ac8010e22915b0a62d93fb8:infrastructure/panels/check-three-edges.py:generic-api-key:62

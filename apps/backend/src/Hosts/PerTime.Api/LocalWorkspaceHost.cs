@@ -68,11 +68,16 @@ internal static class LocalWorkspaceHost
         builder.Services.AddSingleton<BookingRealtimeBus>();
         var app = builder.Build();
         app.UseExceptionHandler();
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval=TimeSpan.FromSeconds(20) });
         app.Use(async (ctx, next) => {
             if ((acceptanceMode && !PerTime.Api.SandboxAuthentication.IsLocalRequest(ctx)) || ctx.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip.IsIPv4MappedToIPv6?ip.MapToIPv4():ip) || ctx.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1")) { ctx.Response.StatusCode = 403; return; }
             if (ctx.Request.Path.StartsWithSegments("/api")) {
                 ctx.Response.Headers.CacheControl = "no-store";
-                if (!HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers[ctx.Request.Path.StartsWithSegments("/api/v1/identity")?"X-PerTime-Identity":"X-PerTime-Workspace"] != "1") { ctx.Response.StatusCode = 403; return; }
+                // HTTP/2 WebSocket handshakes use extended CONNECT, not GET.
+                // Exempt only a recognized read-only realtime handshake; all writes retain their header guard.
+                var realtimeHandshake=ctx.Request.Method=="CONNECT" && ctx.WebSockets.IsWebSocketRequest &&
+                    ctx.Request.Path.Value is "/api/v1/realtime/customer" or "/api/v1/realtime/provider";
+                if (!HttpMethods.IsGet(ctx.Request.Method) && !realtimeHandshake && ctx.Request.Headers[ctx.Request.Path.StartsWithSegments("/api/v1/identity")?"X-PerTime-Identity":"X-PerTime-Workspace"] != "1") { ctx.Response.StatusCode = 403; return; }
             }
             await next();
         });
@@ -104,7 +109,6 @@ internal static class LocalWorkspaceHost
             }
 #endif
         }
-        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval=TimeSpan.FromSeconds(20) });
         app.UseAuthentication(); app.UseAuthorization();
         if(acceptanceMode)app.MapBookingRealtime(localAcceptance:true);
         if(acceptanceMode&&builder.Configuration.GetValue<bool>("Kavenegar:OtpEnabled"))app.UseRateLimiter();

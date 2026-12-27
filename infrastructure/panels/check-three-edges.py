@@ -1,5 +1,6 @@
 """Isolated role-edge integration -- only synthetic local TLS fixtures."""
 import json
+import base64
 import os
 import socket
 import ssl
@@ -59,7 +60,7 @@ for role, host in hosts.items():
                 f"GET /api/v1/realtime/{role} HTTP/1.1\r\n"
                 f"Host: {host}:18443\r\nOrigin: {base}\r\n"
                 "X-PerTime-Panel: other\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+                f"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n\r\n"
             ).encode())
             assert stream.recv(4096).startswith(b"HTTP/1.1 101")
 

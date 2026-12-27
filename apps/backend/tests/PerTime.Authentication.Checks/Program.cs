@@ -169,6 +169,7 @@ builder.Configuration["Identity:OtpKey"] = Convert.ToBase64String(RandomNumberGe
 builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
 builder.Services.AddDbContext<OperationsDbContext>(o => o.UseNpgsql(connection));
 builder.Services.AddAccountAuthentication(builder.Configuration);
+builder.Services.AddSingleton<PerTime.Api.BookingRealtimeBus>();
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
 await using var app = builder.Build();

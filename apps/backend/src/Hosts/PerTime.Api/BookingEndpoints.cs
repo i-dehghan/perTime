@@ -63,7 +63,7 @@ public static class BookingEndpoints
     private static IResult Committed(HttpContext context, BookingResult result)
     {
         if(result.Change is { } change)
-            context.RequestServices.GetRequiredService<BookingRealtimeBus>().Publish(change.Customer.ToString(),change.Provider.ToString());
+            context.RequestServices.GetService<BookingRealtimeBus>()?.Publish(change.Customer.ToString(),change.Provider.ToString());
         return Result(result);
     }
     private static IResult Result(BookingResult result)=>result.Outcome switch

@@ -1,5 +1,7 @@
 """Actual HTTPS websocket booking fanout and scoped read model, SQLite or PostgreSQL acceptance only."""
 import argparse
+import base64
+import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -64,11 +66,13 @@ def socket_rejected(page,role):
     assert code=='closed',code
 
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process'])
-    customer=browser.new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran',viewport={'width':390,'height':844})
-    provider=browser.new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran',viewport={'width':390,'height':844})
-    outsider=browser.new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran')
-    anonymous=browser.new_context(ignore_https_errors=True)
+    # Chromium single-process mode may reuse network/cookie state across contexts.
+    # Model independent devices as separate browser processes, not same-process contexts.
+    browsers=[pw.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--single-process']) for _ in range(4)]
+    customer=browsers[0].new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran',viewport={'width':390,'height':844})
+    provider=browsers[1].new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran',viewport={'width':390,'height':844})
+    outsider=browsers[2].new_context(ignore_https_errors=True,locale='fa-IR',timezone_id='Asia/Tehran')
+    anonymous=browsers[3].new_context(ignore_https_errors=True)
     mode=call(customer,'customer','/identity/access-mode')
     assert mode['testAuthentication'] is True
     # Independent existing fixture identities avoid the preceding OTP
@@ -113,7 +117,7 @@ with sync_playwright() as pw:
     anon.goto(args.base+'/health/live');socket_rejected(anon,'customer')
     socket_rejected(foreign,'customer')
     # A logged-in cookie is insufficient for a cross-origin handshake.
-    cross=customer.request.get(base+'/realtime/customer',headers={'Origin':'https://foreign.invalid','Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ=='})
+    cross=customer.request.get(base+'/realtime/customer',headers={'Origin':'https://foreign.invalid','Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':base64.b64encode(secrets.token_bytes(16)).decode('ascii')})
     assert cross.status==403,cross.status
     # UI lists and both socket streams must react without navigation or clicking refresh.
     customer_pending=cp.locator('.booking-status[data-state="pending"]')
@@ -181,4 +185,4 @@ with sync_playwright() as pw:
     cp.wait_for_function('bookingSocket.readyState===WebSocket.CLOSED',timeout=15000)
     assert event_count(cp)==4 and event_count(foreign)==0
     print('Actual role-scoped WSS: both booking panels refreshed on create, confirm, cancel and reconnect; duplicate, foreign, anonymous, cross-origin and logged-out socket blocked; durable notices verified.')
-    browser.close()
+    for browser in browsers:browser.close()

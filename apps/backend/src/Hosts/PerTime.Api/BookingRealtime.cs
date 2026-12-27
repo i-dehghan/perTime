@@ -79,7 +79,7 @@ public static class BookingRealtimeEndpoints
     public static void MapBookingRealtime(this WebApplication app, bool localAcceptance=false)
     {
         foreach(var role in new[]{"customer","provider"})
-            app.MapGet($"/api/v1/realtime/{role}", (HttpContext http) => Run(http,role,localAcceptance))
+            app.MapMethods($"/api/v1/realtime/{role}", ["GET","CONNECT"], (HttpContext http) => Run(http,role,localAcceptance))
                 .RequireAuthorization(policy=>policy.RequireRole(role)).ExcludeFromDescription();
     }
 
