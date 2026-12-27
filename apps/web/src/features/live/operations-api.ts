@@ -9,9 +9,11 @@ export interface CustomerRecurring {
   businessId: string; visitId: string; serviceId: string; serviceName: string; visitedOn: string;
   baseDue: string; providerDue: string; suggestedDue: string; effectiveDue: string;
   remindersEnabled: boolean; leadDays: number | null; weekdays: number; customerOverride: string | null;
+  recurrenceUnit?: import('../recurrence/domain/service-recurrence').RecurrenceUnit|null; recurrenceCount?:number|null;
+  visitedAtUtc?:string|null; baseDueAtUtc?:string|null; providerDueAtUtc?:string|null; suggestedDueAtUtc?:string|null; effectiveDueAtUtc?:string|null;
 }
 export interface OperationVisit {
-  id: string; serviceName: string; visitedOn: string; baseDue: string; providerDue: string; customFields?:{id:string;label:string;value:string}[];
+  id: string; serviceName: string; visitedOn: string; baseDue: string; providerDue: string; visitedAtUtc?:string|null; baseDueAtUtc?:string|null; providerDueAtUtc?:string|null; customFields?:{id:string;label:string;value:string}[];
 }
 export interface OperationBooking {
   id: string; businessServiceId: string; serviceName: string; customerName?: string; date: string; start: string; end: string; status: string;

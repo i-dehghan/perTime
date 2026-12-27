@@ -92,3 +92,5 @@ jobs:
         run: docker build --file infrastructure/Dockerfile --tag pertime:release-candidate .
       - name: Validate compose configuration and HTTPS production shell
         run: bash infrastructure/check-release-container.sh
+      - name: Verify independent customer, provider and admin HTTPS edge images
+        run: bash infrastructure/check-panel-containers.sh

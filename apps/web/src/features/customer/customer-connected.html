@@ -15,7 +15,7 @@
       @if(showDueFilters()){<div class="filters due-filters"><button type="button" [attr.aria-pressed]="!todayOnly()" (click)="todayOnly.set(false)">همه موعدها</button><button type="button" [attr.aria-pressed]="todayOnly()" (click)="todayOnly.set(true)">امروز</button></div>}
       @for(v of shownDue();track v.id){<article class="visit due-card">
         <span class="avatar" aria-hidden="true">@if(businessFor(v.businessId);as b){@if(b.hasPhoto&&!failedPhotos().has(b.id)){<img [src]="photoUrl(b.id)" alt="" (error)="photoFailed(b.id)">}@else{<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><ellipse cx="12" cy="18" rx="7" ry="4"/></svg>}}</span>
-        <div class="visit-copy"><a routerLink="/customer/details" [queryParams]="{business:v.businessId,from:'home'}"><strong>{{name(v.businessId)}}</strong></a> <small>{{businessFor(v.businessId)?.categoryName||''}}</small><p>موعد مراجعه: {{date(v.effectiveDue)}}</p><div class="tags"><span>{{v.service}}</span></div></div>
+        <div class="visit-copy"><a routerLink="/customer/details" [queryParams]="{business:v.businessId,from:'home'}"><strong>{{name(v.businessId)}}</strong></a> <small>{{businessFor(v.businessId)?.categoryName||''}}</small><p>موعد مراجعه: {{date(v.effectiveDue)}} {{recurrenceClock(v.effectiveDueAtUtc)}}</p><div class="tags"><span>{{v.service}}</span></div></div>
         <a class="detail-link" routerLink="/customer/details" [queryParams]="{business:v.businessId,from:'home'}" aria-label="مشاهده جزئیات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></a>
       </article>}@empty{<p class="empty" role="status">موعد فعالی وجود ندارد.</p>}
       <p class="hint due-caption">موعدهای مراجعه آینده از تاریخچه خدمات محاسبه می‌شوند؛ این‌ها نوبت رزروشده نیستند.</p>
@@ -45,8 +45,8 @@
         <button type="button" [disabled]="busy() || preferenceDraft().leadDays===null" (click)="savePreferences()" data-pt-action="primary">ذخیره تنظیمات</button>
       }
         <h3>تاریخچه خدمات</h3>
-        @if(history()[0];as latest){<p>آخرین مراجعه: {{date(latest.date)}}</p><p>موعد بعدی همان مراجعه: {{date(latest.effectiveDue)}}</p>}
-        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} — موعد پیشنهادی: {{date(v.suggestedDue)}} — موعد انتخابی: {{date(v.effectiveDue)}}</p>@if(local()||v.recurringActive){<button type="button" [disabled]="busy()" (click)="edit(v)" data-pt-action="edit">تغییر موعد مراجعه</button>
+        @if(history()[0];as latest){<p>آخرین مراجعه: {{date(latest.date)}} {{recurrenceClock(latest.visitedAtUtc)}}</p><p>موعد بعدی همان مراجعه: {{date(latest.effectiveDue)}} {{recurrenceClock(latest.effectiveDueAtUtc)}}</p>}
+        @for(v of history();track v.id){<article><strong>{{v.service}}</strong><p>مراجعه: {{date(v.date)}} {{recurrenceClock(v.visitedAtUtc)}} — موعد پیشنهادی: {{date(v.suggestedDue)}} {{recurrenceClock(v.suggestedDueAtUtc)}} — موعد انتخابی: {{date(v.effectiveDue)}} {{recurrenceClock(v.effectiveDueAtUtc)}}</p>@if(local()||v.recurringActive){<button type="button" [disabled]="busy()" (click)="edit(v)" data-pt-action="edit">تغییر موعد مراجعه</button>
           @if(editing()===v.id){<pertime-jalali-picker label="تاریخ جدید مراجعه" [control]="overrideDate" [min]="minDate(v)" max="2100-12-31"/><button type="button" [disabled]="busy() || !overrideDate.value || overrideDate.value<minDate(v)" (click)="saveDue(v)" data-pt-action="primary">ذخیره موعد</button><button type="button" (click)="editing.set(null)" data-pt-action="neutral">انصراف</button>}
           @if(v.customerOverride){<button type="button" [disabled]="busy()" (click)="saveDue(v,true)" data-pt-action="neutral">بازگشت به موعد پیشنهادی</button>}}
           @for(f of v.customFields;track f.id){<p>{{f.label}}: {{f.value||'—'}}</p>}</article>}@empty{<p>هنوز مراجعه‌ای ثبت نشده است.</p>}

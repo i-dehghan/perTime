@@ -45,7 +45,7 @@ public static class OperationsReadEndpoints
         customer.MapGet("/businesses/{businessId:guid}/visits", (Guid businessId, HttpContext http, int? page, int? size, CancellationToken ct) =>
             BusinessScoped(http, businessId, true, page, size, ct, async (scope, account, skip, take) =>
                 await scope.CustomerVisits(account, businessId).OrderByDescending(v => v.VisitedOn).ThenBy(v => v.Id).Skip(skip).Take(take)
-                    .Select(v => new CustomerVisitView(v.Id, v.ServiceName, v.VisitedOn, v.BaseDue, v.ProviderDue)).ToListAsync(ct)));
+                    .Select(v => new CustomerVisitView(v.Id, v.ServiceName, v.VisitedOn, v.BaseDue, v.ProviderDue,v.VisitedAtUtc,v.BaseDueAtUtc,v.ProviderDueAtUtc)).ToListAsync(ct)));
 
         customer.MapGet("/recurring", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (_, account, skip, take) =>
@@ -103,11 +103,11 @@ public static class OperationsReadEndpoints
     private sealed record BusinessView(Guid Id, string Name, Guid? CategoryId, string Province, string City, string Address, int BookingCapacity, string? CategoryName,bool IsSaved,bool HasPhoto,Guid? MainCategoryId,string? MainCategoryName,bool IsMuted,double? Latitude,double? Longitude);
     private sealed record CustomerView(Guid Id, string DisplayName, string Mobile);
     private sealed record ProviderVisitView(Guid Id, Guid CustomerRelationshipId, string ServiceName, DateOnly VisitedOn, DateOnly ProviderDue, string Note);
-    private sealed record CustomerVisitView(Guid Id, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue);
+    private sealed record CustomerVisitView(Guid Id, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue,DateTimeOffset? VisitedAtUtc,DateTimeOffset? BaseDueAtUtc,DateTimeOffset? ProviderDueAtUtc);
     private sealed record ProviderBookingView(Guid Id, Guid CustomerRelationshipId, Guid BusinessServiceId, string ServiceName, string CustomerName, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
     private static CustomerRecurringView ToCustomerRecurring(RecurringObligation r) =>
         new(r.BusinessId, r.VisitId, r.ServiceId, r.ServiceName, r.VisitedOn, r.BaseDue, r.ProviderDue, r.SuggestedDue,
-            r.EffectiveDue, r.RemindersEnabled, r.LeadDays, r.Weekdays, r.CustomerOverride);
-    private sealed record CustomerRecurringView(Guid BusinessId, Guid VisitId, Guid ServiceId, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue, DateOnly SuggestedDue, DateOnly EffectiveDue, bool RemindersEnabled, int? LeadDays, int Weekdays, DateOnly? CustomerOverride);
+            r.EffectiveDue, r.RemindersEnabled, r.LeadDays, r.Weekdays, r.CustomerOverride,r.RecurrenceUnit,r.RecurrenceCount,r.VisitedAtUtc,r.BaseDueAtUtc,r.ProviderDueAtUtc,r.SuggestedDueAtUtc,r.EffectiveDueAtUtc);
+    private sealed record CustomerRecurringView(Guid BusinessId, Guid VisitId, Guid ServiceId, string ServiceName, DateOnly VisitedOn, DateOnly BaseDue, DateOnly ProviderDue, DateOnly SuggestedDue, DateOnly EffectiveDue, bool RemindersEnabled, int? LeadDays, int Weekdays, DateOnly? CustomerOverride,string? RecurrenceUnit,int? RecurrenceCount,DateTimeOffset? VisitedAtUtc,DateTimeOffset? BaseDueAtUtc,DateTimeOffset? ProviderDueAtUtc,DateTimeOffset? SuggestedDueAtUtc,DateTimeOffset? EffectiveDueAtUtc);
     private sealed record CustomerBookingView(Guid Id, Guid BusinessServiceId, string ServiceName, DateOnly Date, TimeOnly Start, TimeOnly End, string Status);
 }

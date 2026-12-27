@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added independent deployable customer, provider and admin Angular PWA projects and HTTPS panel gateways; fixed future calendar and occupied-slot UX with service-specific duration and exact hourly/day/Persian month/year recurrence.
+- Added authenticated booking WebSocket invalidation and durable bilateral status notifications; configurable appointment reminder lead with internal inbox, consented SMS outbox and optional device Web Push. Reorganized domain entities and feature adapters by bounded context while retaining schema and API compatibility.
+
 - Added customer seven-day recent booking history and modernized the responsive dark administration dashboard; introduced a domain/application read port and feature-based frontend layers.
 
 - Changed provider recurrence and slot duration to one full-width clickable Persian scroll field, removing the separate numeric input and chooser.

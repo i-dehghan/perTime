@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
-import type { Client, ServiceVisit } from './provider-client-model';
-import type { GeoPoint } from '../shared/iran-map-model';
-import { seedCustomerVisits, type CustomerVisit, type CustomerReview } from '../customer/business-directory-model';
+import type { Client, ServiceVisit } from '../provider/domain/provider-client-model';
+import type { GeoPoint } from '../shared/domain/iran-map-model';
+import { seedCustomerVisits, type CustomerVisit, type CustomerReview } from '../customer/domain/business-directory-model';
 
 interface PreviewTicket { id:number; subject:string; messages:string[]; }
 // In-memory preview only. No account data or network requests.

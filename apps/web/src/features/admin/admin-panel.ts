@@ -1,6 +1,7 @@
+import {recurrenceUnit,recurrenceUnits,recurrenceLabel,recurrenceMaximum,validRecurrence,type RecurrenceUnit} from '../recurrence/domain/service-recurrence';
 import { safeCsvCell } from './csv-export';
-import { activityPlot, statusPlot, type DailyActivity, type StatusCount } from './admin-dashboard-model';
-import { adminPages, filterAdminNavigation } from './admin-navigation-model';
+import { activityPlot, statusPlot, type DailyActivity, type StatusCount } from './application/admin-dashboard-model';
+import { adminPages, filterAdminNavigation } from './application/admin-navigation-model';
 import { Component,computed,inject,signal } from '@angular/core';
 import { ActivatedRoute,RouterLink } from '@angular/router';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
@@ -10,12 +11,12 @@ import { WalletPanel } from '../shared/wallet-panel';
 import { SubscriptionPanel } from '../shared/subscription-panel';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi,NamedRow,FieldDefinition } from '../live/workspace-api';
-import { splitOptions } from '../shared/preview-catalog-model';
-import { parseDay,jalaliFormat } from '../design-preview/jalali-date';
+import { splitOptions } from '../catalog/domain/preview-catalog-model';
+import { parseDay,jalaliFormat } from '../shared/domain/jalali-date';
 type AdminId=number|string;
 interface AdminCategory{id:AdminId;name:string;parentId?:AdminId|null;defaultIntervalDays?:number|null;}
 interface AdminField{id:AdminId;categoryId:AdminId;label:string;type:string;required:boolean;options:string[];}
-interface Row{id:number|string;name:string;detail:string;status:string;date:string}
+interface Row{id:number|string;name:string;detail:string;status:string;date:string;recurrenceUnit?:RecurrenceUnit|null}
 interface AdminBusiness extends Row {categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;activeServices:number}
 interface BusinessData {id:AdminId;name:string;categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;status:string;activeServices:number}
 interface FinancialReport{from:string;through:string;asOfUtc:string;walletBalanceRial:string;reservedRial:string;availableRial:string;smsSettledRial:string;currentTariffRial:string|null;verifiedFunding:{gateway:string;purpose:string;count:number;amountRial:string}[];smsStates:{state:string;count:number}[];smsAttemptCount:number;smsRows:{id:string;business:string;state:string;chargeRial:string;createdUtc:string;completedUtc:string|null;lastStatusCode:number|null}[];page:number;size:number;}
@@ -34,7 +35,7 @@ export class AdminPanel {
  readonly query=signal('');readonly navQuery=signal('');readonly navOpen=signal(false);readonly navGroups=computed(()=>filterAdminNavigation(this.navQuery()));
  readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
  readonly shownCategories=computed(()=>this.categories().filter(r=>this.search(r.name)));readonly shownFields=computed(()=>this.fields().filter(r=>this.search(r.label)));
- readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly parent=new FormControl('',{nonNullable:true});readonly defaultInterval=new FormControl<number|null>(null);readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl<number|null>(3);
+ readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly parent=new FormControl('',{nonNullable:true});readonly defaultInterval=new FormControl<number|null>(null);readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly intervalUnit=new FormControl<RecurrenceUnit>('day',{nonNullable:true});readonly recurrenceUnits=recurrenceUnits;readonly recurrenceLabel=recurrenceLabel;readonly recurrenceMaximum=recurrenceMaximum;readonly days=new FormControl<number|null>(3);
  readonly number=new Intl.NumberFormat('fa-IR');readonly status:Record<string,string>={pending:'در انتظار',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده',registered:'ثبت شده',incomplete:'ناقص',customer:'مشتری',created:'درخواست جدید',rescheduled:'تغییر نوبت',due:'موعد مراجعه',recurring_due:'یادآوری دوره‌ای',unread:'خوانده نشده',read:'خوانده شده'};
  constructor(){if(this.key==='fields'){this.category.setValue(this.route.snapshot.queryParamMap.get('categoryId')??'');}void this.load();}
  link(key:string){return key==='dashboard'?'/admin':'/admin/'+key;}
@@ -84,13 +85,13 @@ export class AdminPanel {
  saveBusiness(){const name=this.businessName.value.trim(),categoryId=this.production()?this.category.value:Number(this.category.value),ownerMobile=this.ownerMobile.value.trim(),id=this.editing();
    if(!name||!categoryId||(id===null&&!ownerMobile)){this.error.set('نام، دسته‌بندی و شماره خدمات‌دهنده را مشخص کنید.');return;}
    void this.mutate(id===null?'/admin/businesses':'/admin/businesses/'+id,{name,categoryId,ownerMobile:id===null?ownerMobile:null,province:this.province.value.trim(),city:this.city.value.trim(),address:this.address.value.trim()});}
- editService(r:Row){this.editing.set(r.id);this.name.setValue(r.name);this.interval.setValue(Number(r.status));}
+ editService(r:Row){this.editing.set(r.id);this.name.setValue(r.name);this.interval.setValue(Number(r.status));this.intervalUnit.setValue(recurrenceUnit(r.recurrenceUnit));}
  saveCategory(){const name=this.name.value.trim(),days=this.defaultInterval.value;if(!name)return;
     if(this.production()&&days!==null&&(!Number.isInteger(days)||days<1||days>3650)){this.error.set('تناوب پیش‌فرض معتبر نیست.');return;}
     const body=this.production()?{name,parentId:this.parent.value||null,defaultIntervalDays:days,updateDetails:true}:{name};
     void this.mutate(this.editing()===null?'/categories':'/admin/categories/'+this.editing(),body);}
  saveField(){const label=this.name.value.trim(),options=this.type.value==='select'?splitOptions(this.options.value):[],categoryId=this.production()?this.category.value:Number(this.category.value);if(!label||!categoryId)return;void this.mutate(this.editing()===null?'/fields':'/admin/fields/'+this.editing(),{label,categoryId,type:this.type.value,required:this.required.value,options});}
- saveService(){if(this.editing()!==null&&this.name.value.trim()&&this.interval.value>=1&&this.interval.value<=3650)void this.mutate('/admin/services/'+this.editing(),{name:this.name.value.trim(),intervalDays:this.interval.value});}
+ saveService(){if(this.editing()!==null&&this.name.value.trim()&&validRecurrence(this.interval.value,this.intervalUnit.value))void this.mutate('/admin/services/'+this.editing(),{name:this.name.value.trim(),intervalDays:this.interval.value,recurrenceUnit:this.intervalUnit.value});}
  saveSettings(){const days=this.days.value;if(days!==null&&Number.isInteger(days)&&days>=1&&days<=30)void this.mutate('/admin/reminder-default',{days});}
  readonly metrics=computed(()=>{const s=this.summary();return s?[{label:'مشتریان ثبت‌شده',value:s.customers,icon:'metric-users',key:'users'},{label:'کسب‌وکارها',value:s.businesses,icon:'metric-features',key:'businesses'},{label:'مراجعات',value:s.visits,icon:'views',key:'visits'},{label:'درخواست‌های نوبت',value:s.bookings,icon:'signups',key:'bookings'}]:[];});
  readonly plot=computed(()=>activityPlot(this.summary()?.series??[]));

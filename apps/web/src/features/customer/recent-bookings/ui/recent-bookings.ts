@@ -1,7 +1,8 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { jalaliFormat,parseDay } from '../../../design-preview/jalali-date';
-import { persianTime } from '../../../shared/persian-time-model';
+import { BookingRealtime } from '../../../bookings/infrastructure/booking-realtime';
+import { jalaliFormat,parseDay } from '../../../shared/domain/jalali-date';
+import { persianTime } from '../../../shared/domain/persian-time-model';
 import { RecentBookingQuery } from '../application/recent-booking-query';
 import { HttpRecentBookingStore } from '../infrastructure/http-recent-booking-store';
 import { recentBookingStatus, type RecentBooking, type RecentBookingPage } from '../domain/recent-booking';
@@ -15,6 +16,8 @@ import { recentBookingStatus, type RecentBooking, type RecentBookingPage } from 
 export class RecentBookings implements OnInit {
   readonly local=input.required<boolean>();
   private readonly query=new RecentBookingQuery(inject(HttpRecentBookingStore));
+  private readonly realtime=inject(BookingRealtime);
+  private readonly destroy=inject(DestroyRef);
   readonly rows=signal<RecentBooking[]>([]);
   readonly period=signal<Pick<RecentBookingPage,'from'|'through'>|null>(null);
   readonly loading=signal(false);
@@ -23,10 +26,22 @@ export class RecentBookings implements OnInit {
   readonly statusLabel=recentBookingStatus;
   readonly time=persianTime;
   private nextPage=1;
-  ngOnInit(){void this.reload();}
+  private refreshPending=false;
+  private destroyed=false;
+  ngOnInit(){
+    void this.reload();
+    const unsubscribe=this.realtime.subscribe('customer',()=>void this.refreshRecent());
+    this.destroy.onDestroy(()=>{this.destroyed=true;unsubscribe();});
+  }
+  private async refreshRecent(){
+    if(this.destroyed)return;
+    if(this.loading()){this.refreshPending=true;return;}
+    this.nextPage=1;
+    await this.load(true);
+  }
   date(value:string){const day=parseDay(value);return day?jalaliFormat.format(day):'—';}
   async reload(){if(this.loading())return;this.rows.set([]);this.period.set(null);this.hasMore.set(false);this.nextPage=1;await this.load();}
-  async load(){
+  async load(replace=false){
     if(this.loading())return;
     this.loading.set(true);this.error.set(false);
     try{
@@ -38,9 +53,9 @@ export class RecentBookings implements OnInit {
         this.rows.set([]);this.period.set(null);this.nextPage=1;
         const fresh=await this.query.execute(this.local());
         this.append(fresh);
-      }else this.append(data);
-    }catch{this.error.set(true);}
-    finally{this.loading.set(false);}
+      }else{if(replace)this.rows.set([]);this.append(data);}
+    }catch{if(replace){this.rows.set([]);this.period.set(null);this.hasMore.set(false);}this.error.set(true);}
+    finally{this.loading.set(false);if(this.refreshPending){this.refreshPending=false;queueMicrotask(()=>void this.refreshRecent());}}
   }
   private append(data:RecentBookingPage){
     this.period.set({from:data.from,through:data.through});

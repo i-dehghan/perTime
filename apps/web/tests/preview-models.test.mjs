@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPreviewData, activeCategory, categoriesOf, servicesOf, fieldsOf, validateCatalog, validateField, splitOptions } from '../src/features/shared/preview-catalog-model.ts';
-import { parseDay, isoDay, monthCells, shiftMonth } from '../src/features/design-preview/jalali-date.ts';
-import { validVisitDates, canonicalMobile } from '../src/features/design-preview/provider-client-model.ts';
+import { createPreviewData, activeCategory, categoriesOf, servicesOf, fieldsOf, validateCatalog, validateField, splitOptions } from '../src/features/catalog/domain/preview-catalog-model.ts';
+import { parseDay, isoDay, monthCells, shiftMonth } from '../src/features/shared/domain/jalali-date.ts';
+import { validVisitDates, canonicalMobile } from '../src/features/provider/domain/provider-client-model.ts';
 const entry=(id,values,active=true)=>({id,values,active,created:new Date(2026,0,1)});
 const field=(type,required=true,options=[])=>({id:42,label:'test',type,required,options});
 
@@ -37,7 +37,7 @@ const source=(p)=>readFileSync(new URL('../src/features/'+p,import.meta.url),'ut
 test('all configured preview screen kinds resolve in the feature shell',()=>{const shell=source('design-preview/design-preview.html');const kinds=new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind));for(const kind of kinds)assert.ok(shell.includes("@case ('"+kind+"')"),kind);});
 test('feature templates preserve all branches and avoid Gregorian native date pickers',()=>{const files=['provider/provider-operations.html','provider/provider-clients.html','customer/customer-business.html','shared/preview-setup.html','shared/preview-messaging.html','shared/preview-profile.html'];const body=files.map(source).join('\n');const kinds=[...new Set([...Object.values(customer),...Object.values(provider)].map(s=>s.kind))].filter(k=>k!=='scanner');for(const kind of kinds)assert.equal(body.split("@case ('"+kind+"')").length-1,1,kind);assert.doesNotMatch(body,/type=["']date["']/);});
 
-import { demoBusinesses, filterBusinesses, resolveBusiness, forBusiness, businessRating, isBusinessOpen, seedCustomerVisits, isInCurrentWeek, filterVisits, normalizeSearch } from '../src/features/customer/business-directory-model.ts';
+import { demoBusinesses, filterBusinesses, resolveBusiness, forBusiness, businessRating, isBusinessOpen, seedCustomerVisits, isInCurrentWeek, filterVisits, normalizeSearch } from '../src/features/customer/domain/business-directory-model.ts';
 const demoCards=()=>demoBusinesses.map(b=>({...b,categoryName:b.categoryId==='1'?'آرایشی و بهداشتی':'خدمات خودرو',services:[]}));
 test('business IDs are independent of category IDs and stable within the fixture',()=>{
   const cards=demoCards();assert.equal(cards.length,6);assert.equal(new Set(cards.map(b=>b.id)).size,6);
@@ -83,7 +83,7 @@ test('customer directory and booking templates carry explicit business identitie
   assert.match(directory,/business:b\.id/);assert.match(directory,/savedIds\(\)\.includes\(b\.id\)/);assert.match(business,/business:b\.id,service:service\.id/);assert.match(home,/business:item\.businessId,visit:item\.id/);
 });
 
-import { parseCoordinate, readPoint, regionalPoint, regionalCenter, tehran, iranOverview, iranExtent, mapZoom, minZoom, maxZoom, project, unproject, panPoint, pointAtPixel, pixelAtPoint, visibleTiles, osmLocationUrl, storedBusinessPoint } from '../src/features/shared/iran-map-model.ts';
+import { parseCoordinate, readPoint, regionalPoint, regionalCenter, tehran, iranOverview, iranExtent, mapZoom, minZoom, maxZoom, project, unproject, panPoint, pointAtPixel, pixelAtPoint, visibleTiles, osmLocationUrl, storedBusinessPoint } from '../src/features/shared/domain/iran-map-model.ts';
 const near=(a,b)=>Math.abs(a-b)<0.000001;
 test('map coordinates accept Persian and Arabic digits and validate the approximate Iran extent',()=>{
   assert.equal(parseCoordinate(' ۳۵٫۶۸۹۲ '),35.6892);assert.equal(parseCoordinate('٥١.٣٨٩'),51.389);
@@ -198,7 +198,7 @@ test('portal skips the splash and only exposes server-authorized test sign-in', 
   assert.match(styles,/--pertime-font-family: 'Vazirmatn', Tahoma, sans-serif;/);
 });
 
-import {persianTime,tehranClock,startTimes,endTimes,suggestedEnd,validTimeRange} from '../src/features/shared/persian-time-model.ts';
+import {persianTime,tehranClock,startTimes,endTimes,suggestedEnd,validTimeRange} from '../src/features/shared/domain/persian-time-model.ts';
 test('Persian hours distinguish morning, noon, afternoon and night without AM PM',()=>{
   assert.equal(persianTime('10:00'),'۱۰:۰۰ صبح');
   assert.equal(persianTime('12:15'),'۱۲:۱۵ ظهر');
@@ -235,7 +235,7 @@ test('guide steps cover real role-scoped routes in workflow order and role prefe
   assert.equal(guideProgress(-2,5),20);assert.equal(guideProgress(99,5),100);assert.equal(guideProgress(0,0),0);
 });
 
-import { exploreCursor, explorePath, mergeExploreBusinesses } from '../src/features/customer/explore-model.ts';
+import { exploreCursor, explorePath, mergeExploreBusinesses } from '../src/features/customer/domain/explore-model.ts';
 test('explore accumulates unique member-first pages and uses the actual final row cursor',()=>{
  const first=[{id:'m',isMember:true},{id:'a',isMember:false}];
  const second=[{id:'a',isMember:true},{id:'b',isMember:false}];
@@ -257,7 +257,7 @@ test('explore skeleton, accessible fallback, and member-only controls are presen
  assert.match(component,/IntersectionObserver/);assert.match(component,/generation!==this\.generation/);
 });
 
-import { validInviteCode } from '../src/features/shared/membership-invite-model.ts';
+import { validInviteCode } from '../src/features/relationships/domain/membership-invite-model.ts';
 test('membership QR is opaque, distinct from check-in, and round-trips through the decoder', async () => {
   const {createRequire}=await import('node:module');const require=createRequire(import.meta.url);
   const QRCode=require('qrcode'),ZXing=require('@zxing/library'),{PNG}=require('pngjs');
@@ -271,7 +271,7 @@ test('membership QR is opaque, distinct from check-in, and round-trips through t
   assert.equal(decoded.getText(),payload);
 });
 
-import { isolatedOtpAutofill } from '../src/features/access/otp-autofill.ts';
+import { isolatedOtpAutofill } from '../src/features/access/domain/otp-autofill.ts';
 test('only an isolated sign-in can autofill an exact four-digit server code', () => {
   assert.equal(isolatedOtpAutofill(true, '0042'), '0042');
   assert.equal(isolatedOtpAutofill(false, '0042'), '');

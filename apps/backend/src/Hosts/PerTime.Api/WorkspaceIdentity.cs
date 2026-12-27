@@ -29,6 +29,8 @@ internal static class WorkspaceIdentity
         if(HttpMethods.IsGet(context.Request.Method))
         {
             var parts=context.Request.Path.Value?.Split('/',StringSplitOptions.RemoveEmptyEntries);
+            if(parts is ["api","v1","realtime","customer" or "provider"])
+                return Scheme(parts[3]);
             if(parts is ["api","v1","workspace","customer" or "provider","businesses",var id,"photo"] && int.TryParse(id,out _))
                 return Scheme(parts[3]);
         }
@@ -106,6 +108,7 @@ internal static class WorkspaceIdentity
         group.MapGet("/access-mode",()=>Results.Ok(new{testAuthentication=fixture,adminPasswordEnabled=true,independentSessions=true}));
         var requestRoute=group.MapPost("/otp/request",async Task<IResult> (MobileInput input,Challenges challenges,HttpContext context,CancellationToken ct)=>{
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile)||input.Role is not ("customer" or "provider"))return Results.BadRequest();
+            if(!PerTime.Api.AccountAuthentication.MatchesPanel(context,input.Role))return Results.StatusCode(403);
             if(!live&&!fixture)return Results.StatusCode(503);
             var issued=challenges.Issue(mobile.CanonicalValue,input.Role);
             if(issued is null)return Results.StatusCode(live?429:503);
@@ -119,6 +122,7 @@ internal static class WorkspaceIdentity
         async Task<IResult> Verify(VerifyInput input,Challenges challenges,WorkspaceDb db,HttpContext context,CancellationToken ct)
         {
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile)||input.Role is not ("customer" or "provider"))return Results.BadRequest();
+            if(!PerTime.Api.AccountAuthentication.MatchesPanel(context,input.Role))return Results.StatusCode(403);
             if(!live&&!fixture)return Results.StatusCode(503);
             var name=input.DisplayName?.Trim();
             if(name is {Length:>120} || name?.Any(char.IsControl)==true)return Results.BadRequest();
@@ -139,12 +143,18 @@ internal static class WorkspaceIdentity
         }
         var verifier=PerTime.Api.SandboxAuthentication.CreateLocalAcceptanceAdministrator();
         group.MapPost("/admin/login",async Task<IResult> (AdminInput input,WorkspaceDb db,HttpContext context,CancellationToken ct)=>{
+            if(!PerTime.Api.AccountAuthentication.MatchesPanel(context,"admin"))return Results.StatusCode(403);
             if(!verifier.ValidateCredentials(input.Username,input.Password))return Results.Unauthorized();
             var account=await db.Database.SqlQuery<AccountRow>($"SELECT Id,Mobile,DisplayName FROM LocalAcceptanceAccounts WHERE Mobile={"+989000009999"}").SingleOrDefaultAsync(ct);
             return account is null?Results.Unauthorized():await SignIn(context,account,"admin");
         });
         group.MapGet("/me",(ClaimsPrincipal user)=>Results.Ok(new {accountId=Owner(user),role=user.FindFirstValue(ClaimTypes.Role),displayName=user.FindFirstValue(ClaimTypes.Name),maskedMobile=MaskedMobile(user)})).RequireAuthorization();
-        group.MapPost("/logout",async(HttpContext ctx)=>{await ctx.SignOutAsync(SessionSelector);return Results.NoContent();}).RequireAuthorization();
+        group.MapPost("/logout",async(HttpContext ctx)=>{
+            var role=ctx.User.FindFirstValue(ClaimTypes.Role);
+            if(role is "customer" or "provider")
+                ctx.RequestServices.GetRequiredService<PerTime.Api.BookingRealtimeBus>().CloseLocal(ctx.Request.Cookies[CookieName(role)]);
+            await ctx.SignOutAsync(SessionSelector);return Results.NoContent();
+        }).RequireAuthorization();
     }
     public static async Task InitializeAsync(WorkspaceDb db)
     {

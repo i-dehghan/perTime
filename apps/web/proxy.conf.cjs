@@ -14,6 +14,6 @@ const proxy = {
   secure: !loopback,
 };
 module.exports = {
-  '/api/**': { ...proxy },
+  '/api/**': { ...proxy, ws: true },
   '/health/**': { ...proxy },
 };

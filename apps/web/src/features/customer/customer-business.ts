@@ -4,14 +4,15 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { JalaliPicker } from '../design-preview/jalali-picker';
-import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
+import { isoDay, parseDay, jalaliFormat } from '../shared/domain/jalali-date';
 import { customer } from '../design-preview/preview-screens';
 import { PreviewDialog } from '../shared/preview-dialog';
 import { IranMap } from '../shared/iran-map';
+import { tehranClock } from '../shared/domain/persian-time-model';
 import { previewVisits, customerReviews, allocateDemoId } from '../design-preview/preview-state';
 import { toggleSaved } from '../design-preview/preview-interactions';
 import { availableBusinesses, savedBusinessIds } from './business-directory-state';
-import { businessRating, forBusiness, isBusinessOpen, resolveBusiness, weekdays } from './business-directory-model';
+import { businessRating, forBusiness, isBusinessOpen, resolveBusiness, weekdays } from './domain/business-directory-model';
 
 @Component({selector:'pertime-customer-business',imports:[CustomerConnected,RouterLink,ReactiveFormsModule,JalaliPicker,PreviewDialog,IranMap],templateUrl:'./customer-business.html',styleUrl:'./customer-business.scss'})
 export class CustomerBusinessPreview {
@@ -56,7 +57,7 @@ export class CustomerBusinessPreview {
   readonly pickedDate=signal<Date|null>(null);
   readonly pickedTime=signal('');
   readonly slots=['09:00','10:00','11:30','14:00','16:00'];
-  readonly todayKey=this.dayKey(new Date());
+  get todayKey(){return Number(this.todayIso.replace(/-/g,""));}
   dayKey(date:Date){return Number(isoDay(date).replace(/-/g,''));}
   chooseDayKey(value:string){const date=parseDay(value);if(date)this.chooseDay(date);}
   chooseDay(date:Date){if(this.dayKey(date)<this.todayKey)return;this.pickedDate.set(date);this.pickedTime.set('');this.notice.set('');}
@@ -76,7 +77,7 @@ export class CustomerBusinessPreview {
   readonly weekdays=weekdays;
   readonly clock=signal(new Date());
   readonly openNow=computed(()=>{const b=this.business();return !!b&&isBusinessOpen(b,this.clock());});
-  readonly todayIso=isoDay(new Date());
+  get todayIso(){return tehranClock(new Date()).date;}
   readonly canConfirm=computed(()=>{
     const date=this.pickedDate();const time=this.pickedTime();const b=this.business();
     return !!b&&!!date&&this.dayKey(date)>=this.todayKey&&this.slots.includes(time)&&!this.slotTaken(time)&&(this.editing()||!!this.bookingService());

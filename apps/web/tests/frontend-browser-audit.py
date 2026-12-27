@@ -28,7 +28,8 @@ def main():
     for name in ('index.html','ngsw.json','ngsw-worker.js','manifest.webmanifest'):
         if not (root/name).is_file(): raise SystemExit(f'Production build missing {name}; run npm run build first')
     args.output.mkdir(parents=True, exist_ok=True)
-    routes = routes_from((WEB/'src/main.ts').read_text())
+    routes = routes_from('\n'.join(path.read_text() for path in [WEB/'src/main.ts', *(WEB/'src/panels').glob('*-routes.ts')]))
+    routes = sorted(set(routes) | {f'{role}/{page}' for role in ('customer', 'provider') for page in ('support', 'relationships', 'check-in')} | {'admin/login','admin/code'})
     server = http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}/#/'

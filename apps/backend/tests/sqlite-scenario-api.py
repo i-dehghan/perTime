@@ -74,7 +74,16 @@ for i,(provider,bid,end,service_name) in enumerate(zip(providers,ids,['19:00','2
     customer.call('/workspace/customer/bookings',{**booking,'start':'09:00','end':'09:30'},409)
     customer.call('/workspace/customer/bookings',{**booking,'start':end,'end':'21:00'},409)
     created=customer.call('/workspace/customer/bookings',booking)
-    if i==0: barber_booking_id=created['id']
+    if i==0:
+        barber_booking_id=created['id']
+        reminder_path=f'/workspace/customer/bookings/{barber_booking_id}/reminder'
+        assert customer.call(reminder_path)['enabled'] is False
+        provider.call(reminder_path,status=403)
+        preference={'enabled':True,'amount':30,'unit':'days','smsEnabled':True,'pushEnabled':True}
+        customer.call(reminder_path,{**preference,'amount':31},400)
+        customer.call(reminder_path,preference,204)
+        assert all(customer.call(reminder_path)[k]==v for k,v in preference.items())
+        assert not any(n['kind']=='appointment_reminder' for n in customer.call('/workspace/notifications'))
     # The newly reserved range is removed; an owned reschedule can exclude only itself.
     remaining=customer.call(availability)
     assert remaining!=expected and all(set(r)=={'start','end'} for r in remaining)
@@ -83,6 +92,11 @@ for i,(provider,bid,end,service_name) in enumerate(zip(providers,ids,['19:00','2
 
     provider.call(path+'/work-schedule',{**schedule,'slotMinutes':45},204)
     provider.call(path+'/bookings/'+str(created['id'])+'/status',{'status':'accepted'},204)
+    if i==0:
+        notice=lambda: [n for n in customer.call('/workspace/notifications') if n['kind']=='appointment_reminder']
+        assert len(notice())==1 and notice()[0]['date']==booking['date']
+        assert len(notice())==1  # repeat read is idempotent
+        assert not any(n['kind']=='appointment_reminder' for n in provider.call('/workspace/notifications'))
     provider.call(path+'/work-schedule',{**schedule,'slotMinutes':30},204)
     providers[1-i].call(path+'/bookings',status=404)
     if i==1:

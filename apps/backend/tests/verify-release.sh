@@ -186,6 +186,7 @@ proxy_mode=$(curl -ksf "https://localhost:$front_port/api/v1/identity/access-mod
 test "$direct_mode" = "$proxy_mode"
 curl -ksf "https://localhost:$front_port/health/ready" >/dev/null
 echo 'Separate Angular HTTPS dev server forwards identity and readiness to the selected backend port.'
+python3 apps/backend/tests/booking-realtime-browser.py --chromium "$PERTIME_CHROMIUM" --base "https://localhost:$front_port"
 kill "$front_pid"; wait "$front_pid" 2>/dev/null || true; front_pid=
 unset PERTIME_TEST_ADMIN_USERNAME PERTIME_TEST_ADMIN_PASSWORD
 kill "$host_pid"; wait "$host_pid" 2>/dev/null || true; host_pid=

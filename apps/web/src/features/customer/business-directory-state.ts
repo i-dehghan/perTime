@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { previewData } from '../shared/preview-catalog';
-import { categoriesOf, servicesOf } from '../shared/preview-catalog-model';
-import { demoBusinesses, type BusinessCard } from './business-directory-model';
+import { categoriesOf, servicesOf } from '../catalog/domain/preview-catalog-model';
+import { demoBusinesses, type BusinessCard } from './domain/business-directory-model';
 
 // Keep bookmarks in memory only, independent of the catalog category identity.
 export const savedBusinessIds = signal<string[]>([]);

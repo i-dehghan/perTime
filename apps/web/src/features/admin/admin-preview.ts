@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { PreviewDialog } from '../shared/preview-dialog';
 import { previewData as data, nextPreviewId } from '../shared/preview-catalog';
-import { type PreviewEntry as Entry, categoriesOf, normalizeDigits, validateCatalog, splitOptions } from '../shared/preview-catalog-model';
+import { type PreviewEntry as Entry, categoriesOf, normalizeDigits, validateCatalog, splitOptions } from '../catalog/domain/preview-catalog-model';
 
 type Field = { key: string; label: string; type?: 'number' | 'select' | 'category'; options?: string[]; optional?:boolean };
 const pages: Record<string,{title:string; fields:Field[]}> = {

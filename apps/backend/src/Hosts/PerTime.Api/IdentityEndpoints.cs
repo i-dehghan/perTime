@@ -59,6 +59,8 @@ public static class IdentityEndpoints
     {
         if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
         if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile)) return Results.BadRequest();
+        if (request.Role is not null && (request.Role is not ("customer" or "provider" or "admin") ||
+            !AccountAuthentication.MatchesPanel(context, request.Role))) return Results.StatusCode(403);
         var challenges = context.RequestServices.GetService<IOtpChallenges>();
         var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
         if (sandbox is not null)
@@ -85,6 +87,7 @@ public static class IdentityEndpoints
         if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
         if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile) || request.ChallengeId == Guid.Empty ||
             request.Role is not ("customer" or "provider" or "admin")) return Results.BadRequest();
+        if (!AccountAuthentication.MatchesPanel(context, request.Role)) return Results.StatusCode(403);
         var challenges = context.RequestServices.GetService<IOtpChallenges>();
         var delivery = context.RequestServices.GetService<IOtpDelivery>();
         var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
@@ -122,7 +125,8 @@ public static class IdentityEndpoints
 
     private static async Task<IResult> RegisterAccount(RegisterCustomerRequest request, HttpContext context,bool provider, CancellationToken ct)
     {
-        if (!AccountAuthentication.IsWriteRequest(context)) return Results.StatusCode(403);
+        if (!AccountAuthentication.IsWriteRequest(context) ||
+            !AccountAuthentication.MatchesPanel(context, provider ? "provider" : "customer")) return Results.StatusCode(403);
         if (!IranianMobileNumber.TryParse(request.Mobile, out var mobile) || request.ChallengeId == Guid.Empty ||
             request.DisplayName?.Trim() is not { Length: > 0 and <= 120 } name || name.Any(char.IsControl))
             return Results.BadRequest();
@@ -147,7 +151,8 @@ public static class IdentityEndpoints
 
     private static async Task<IResult> LoginSandboxAdmin(SandboxAdminRequest request, HttpContext context, CancellationToken ct)
     {
-        if (!AccountAuthentication.IsWriteRequest(context) || !SandboxAuthentication.IsLocalRequest(context))
+        if (!AccountAuthentication.IsWriteRequest(context) || !SandboxAuthentication.IsLocalRequest(context) ||
+            !AccountAuthentication.MatchesPanel(context, "admin"))
             return Results.StatusCode(403);
         var sandbox = context.RequestServices.GetService<SandboxAuthentication>();
         if (sandbox?.AdminPasswordEnabled != true || !sandbox.ValidateCredentials(request.Username, request.Password))
@@ -193,7 +198,7 @@ public static class IdentityEndpoints
     }
 
     private sealed record SandboxAdminRequest(string? Username, string? Password);
-    private sealed record MobileFormatRequest(string? Mobile);
+    private sealed record MobileFormatRequest(string? Mobile, string? Role = null);
     private sealed record VerifyOtpRequest(string? Mobile, Guid ChallengeId, string? Code, string? Role);
     private sealed record RegisterCustomerRequest(string? Mobile, Guid ChallengeId, string? Code, string? DisplayName);
 }

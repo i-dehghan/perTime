@@ -32,7 +32,7 @@ public static class ProviderBusinessEndpoints
         group.MapPost("/{id:guid}/services/{serviceId:guid}",async(Guid id,Guid serviceId,EditServiceInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
-            return Result(await service!.EditServiceAsync(owner,id,serviceId,input.Name,input.IntervalDays,ct));
+            return Result(await service!.EditServiceAsync(owner,id,serviceId,input.Name,input.IntervalDays,ct,input.DurationMinutes,input.RecurrenceUnit));
         });
         group.MapGet("/{id:guid}/service-visit-fields",async(Guid id,HttpContext http,CancellationToken ct)=>{
             if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
@@ -62,7 +62,7 @@ public static class ProviderBusinessEndpoints
         group.MapPost("/{id:guid}/services",async(Guid id,ServiceInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
-            return Result(await service!.AddServiceAsync(owner,id,input.CategoryId,input.Name,input.IntervalDays,ct));
+            return Result(await service!.AddServiceAsync(owner,id,input.CategoryId,input.Name,input.IntervalDays,ct,input.DurationMinutes,input.RecurrenceUnit));
         });
     }
     private static bool Resolve(HttpContext http,out Guid owner,out ProviderBusinesses? service)
@@ -74,8 +74,8 @@ public static class ProviderBusinessEndpoints
     {
         BusinessOutcome.Saved=>Results.Ok(new{id=result.Id}),BusinessOutcome.NotFound=>Results.NotFound(),BusinessOutcome.Conflict=>result.Reason is null?Results.Conflict():Results.Conflict(new{reason=result.Reason}),_=>Results.BadRequest()
     };
-    private sealed record EditServiceInput(string? Name,int IntervalDays);
+    private sealed record EditServiceInput(string? Name,int IntervalDays,int? DurationMinutes=null,string? RecurrenceUnit=null);
     private sealed record CategoryInput(Guid CategoryId);
     private sealed record ActiveInput(bool? IsActive);
-    private sealed record ServiceInput(Guid CategoryId,string Name,int? IntervalDays);
+    private sealed record ServiceInput(Guid CategoryId,string Name,int? IntervalDays,int? DurationMinutes=null,string? RecurrenceUnit=null);
 }

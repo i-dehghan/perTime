@@ -1,13 +1,16 @@
+import {recurrenceUnit,recurrenceClock,type RecurrenceUnit} from '../recurrence/domain/service-recurrence';
+import {PersianTimePicker} from '../shared/persian-time-picker';
+import {minuteTime,tehranClock,timeMinutes} from '../shared/domain/persian-time-model';
 import { WorkspaceApi, type NamedRow, type ServiceRow, type FieldDefinition, type VisitRow, toServiceVisit } from '../live/workspace-api';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
-import type { Client } from '../design-preview/provider-client-model';
+import type { Client } from './domain/provider-client-model';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { canonicalMobile, validVisitDates, type ServiceVisit } from '../design-preview/provider-client-model';
+import { canonicalMobile, validVisitDates, type ServiceVisit } from './domain/provider-client-model';
 import { JalaliPicker } from '../design-preview/jalali-picker';
-import { validateField, type DynamicField, type FieldSnapshot } from '../shared/preview-catalog-model';
-import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
+import { validateField, type DynamicField, type FieldSnapshot } from '../catalog/domain/preview-catalog-model';
+import { isoDay, parseDay, jalaliFormat } from '../shared/domain/jalali-date';
 import { customer, provider } from '../design-preview/preview-screens';
 
 type ProductionId=number|string;
@@ -16,10 +19,10 @@ type ProviderField=Omit<DynamicField,'id'>&{id:ProductionId};
 type ProviderSnapshot=ProviderField&{value:string};
 type ProviderVisit=Omit<ServiceVisit,'id'|'clientId'|'customFields'>&{id:ProductionId;clientId:ProductionId;customFields:ProviderSnapshot[]};
 type Named={id:ProductionId;name:string};
-type CatalogService=Named&{categoryId:ProductionId;intervalDays:number};
+type CatalogService=Named&{categoryId:ProductionId;intervalDays:number;recurrenceUnit?:RecurrenceUnit};
 type CatalogField=ProviderField&{categoryId:ProductionId;serviceId?:ProductionId};
-interface ActualVisit {id:string;clientId:string;serviceId:string;categoryId:string;service:string;date:string;nextDate:string;note:string;customFields:ProviderSnapshot[]}
-@Component({selector:'pertime-provider-clients',imports:[ReactiveFormsModule,JalaliPicker],templateUrl:'./provider-clients.html'})
+interface ActualVisit {id:string;clientId:string;serviceId:string;categoryId:string;service:string;date:string;nextDate:string;note:string;customFields:ProviderSnapshot[];recurrenceUnit?:RecurrenceUnit|null;recurrenceCount?:number|null;visitedAtUtc?:string|null;baseDueAtUtc?:string|null;providerDueAtUtc?:string|null}
+@Component({selector:'pertime-provider-clients',imports:[ReactiveFormsModule,JalaliPicker,PersianTimePicker],templateUrl:'./provider-clients.html'})
 export class ProviderClientsPreview {
   private readonly route=inject(ActivatedRoute);
   readonly role=this.route.snapshot.data['role'] as 'customer'|'provider';
@@ -88,7 +91,10 @@ export class ProviderClientsPreview {
   readonly visitServiceOptions=computed(()=>this.catalogServices().map(row=>({id:row.id,values:{name:row.name}})));
   readonly dynamicFields=signal<(ProviderField & {control:FormControl<string>})[]>([]);
   private makeFields(definitions:ProviderField[],snapshots:ProviderSnapshot[]=[]){return definitions.map(f=>({...f,control:new FormControl(snapshots.find(x=>x.id===f.id)?.value??'',{nonNullable:true})}));}
-  chooseVisitService(id:string){const service=this.catalogServices().find(s=>String(s.id)===id);this.visitService.setValue(service?String(service.id):'');const category=service?String(service.categoryId):'';this.visitCategory.set(category);this.dynamicFields.set(this.makeFields(this.catalogFields().filter(f=>String(f.categoryId)===category&&(f.serviceId===undefined||String(f.serviceId)===id))));}
+  readonly visitIntervalUnit=signal<RecurrenceUnit>('day');
+  readonly visitTime=new FormControl('',{nonNullable:true});
+  readonly recurrenceClock=recurrenceClock;
+  chooseVisitService(id:string){const service=this.catalogServices().find(s=>String(s.id)===id);this.visitService.setValue(service?String(service.id):'');this.visitIntervalUnit.set(recurrenceUnit(service?.recurrenceUnit));this.visitTime.reset();const category=service?String(service.categoryId):'';this.visitCategory.set(category);this.dynamicFields.set(this.makeFields(this.catalogFields().filter(f=>String(f.categoryId)===category&&(f.serviceId===undefined||String(f.serviceId)===id))));}
   readonly visitCategoryName=computed(()=> this.catalogCategories().find(row=>String(row.id)===this.visitCategory())?.name??'دسته‌بندی');
   readonly serviceDate=new FormControl(this.localDate(new Date()),{nonNullable:true});
   readonly nextDate=new FormControl('',{nonNullable:true});
@@ -96,7 +102,7 @@ export class ProviderClientsPreview {
   readonly providerEditId=signal<ProductionId|null>(null);
   readonly providerError=signal('');
   followingDay(value:string){const d=parseDay(value);if(!d)return '';d.setDate(d.getDate()+1);return isoDay(d);}
-  localDate(d:Date){return isoDay(d);}
+  localDate(d:Date){return tehranClock(d).date;}
   persianDate(value:string){if(!value)return 'تعیین نشده';const d=parseDay(value);return d?this.formatDate(d):'تاریخ نامعتبر';}
   openProviderPanel(panel:'list'|'add'|'confirm'|'detail'|'visit'|'history'){this.providerError.set('');this.notice.set('');this.providerPanel.set(panel);}
   startAddClient(){if(!this.local()||this.localAcceptance()){void this.router.navigate(['/provider/relationships'],{queryParams:{businessId:this.businessId()}});return;}this.clientName.reset();this.clientMobile.reset();this.consent.reset();this.openProviderPanel('add');}
@@ -107,7 +113,7 @@ export class ProviderClientsPreview {
   clientLabel(id:ProductionId){return this.clients().find(c=>c.id===id)?.name??'مشتری نامشخص';}
   openHistory(){this.clientId.set(null);this.openProviderPanel('history');}
   startProviderVisit(id:ProductionId|null=null){this.visitRequestId=null;this.providerEditId.set(null);this.visitClient.setValue(id);this.chooseVisitService('');this.visitServiceName.set('');this.serviceDate.setValue(this.localDate(new Date()));this.nextDate.reset();this.serviceNote.reset();this.openProviderPanel('visit');}
-  editProviderVisit(v:ProviderVisit){this.providerEditId.set(v.id);this.visitClient.setValue(v.clientId);this.visitCategory.set(v.categoryId);this.visitService.setValue(v.serviceId);this.visitServiceName.set(v.service);this.dynamicFields.set(this.makeFields(v.customFields,v.customFields));this.serviceDate.setValue(v.date);this.nextDate.setValue(v.nextDate);this.serviceNote.setValue(v.note);this.openProviderPanel('visit');}
+  editProviderVisit(v:ProviderVisit){this.providerEditId.set(v.id);this.visitClient.setValue(v.clientId);this.visitCategory.set(v.categoryId);this.visitService.setValue(v.serviceId);this.visitServiceName.set(v.service);this.dynamicFields.set(this.makeFields(v.customFields,v.customFields));this.serviceDate.setValue(v.date);this.visitIntervalUnit.set(recurrenceUnit(v.recurrenceUnit));this.visitTime.setValue(v.visitedAtUtc?minuteTime(tehranClock(new Date(v.visitedAtUtc)).minute):'');this.nextDate.setValue(v.nextDate===v.date||v.baseDueAtUtc&&v.baseDueAtUtc===v.providerDueAtUtc?'':v.nextDate);this.serviceNote.setValue(v.note);this.openProviderPanel('visit');}
   async saveProviderVisit(){
     if(!this.ready()||this.busy())return;
     const clientId=this.visitClient.value;
@@ -117,11 +123,12 @@ export class ProviderClientsPreview {
     const date=this.serviceDate.value,nextDate=this.nextDate.value;
     if(clientId===null||!this.clients().some(c=>c.id===clientId)||!service){this.providerError.set('مشتری و نوع خدمت را مشخص کنید.');return;}
     if(!validVisitDates(date,nextDate,this.localDate(new Date()))){this.providerError.set('تاریخ مراجعه یا تاریخ مراجعه بعدی معتبر نیست.');return;}
+    if(this.visitIntervalUnit()==='hour'&&timeMinutes(this.visitTime.value)<0){this.providerError.set('ساعت واقعی مراجعه را برای تناوب ساعتی مشخص کنید.');return;}
     const fields:{id:ProductionId;value:string}[]=[];
     for(const field of this.dynamicFields()) {const checked=validateField(field,field.control.value);if(!checked.valid||checked.value.length>200){this.providerError.set('مقدار فیلد «'+field.label+'» معتبر نیست.');return;}fields.push({id:field.id,value:checked.value});}
     this.busy.set(true);
     try{
-      const payload={id:previous?.id??null,clientId,serviceId:this.local()?Number(serviceId):serviceId,date,nextDate:nextDate||null,note:this.serviceNote.value.trim(),fields};
+      const payload={id:previous?.id??null,clientId,serviceId:this.local()?Number(serviceId):serviceId,date,visitTime:this.visitIntervalUnit()==='hour'?this.visitTime.value+':00':null,nextDate:nextDate||null,note:this.serviceNote.value.trim(),fields};
       if(this.local())await this.api.post(this.base()+'/customer-visits',payload);
       else{if(!previous&&!this.visitRequestId)this.visitRequestId=crypto.randomUUID();await this.operations.post('/provider'+this.base()+'/customer-visits',{...payload,requestId:this.visitRequestId});this.visitRequestId=null;}
     }catch{this.providerError.set('ذخیره مراجعه ناموفق بود.');return;}finally{this.busy.set(false);}

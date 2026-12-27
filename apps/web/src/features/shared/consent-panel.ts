@@ -3,9 +3,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IdentityApi } from '../access/identity-api';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { WorkspaceApi, NamedRow } from '../live/workspace-api';
-import { canonicalMobile } from '../design-preview/provider-client-model';
+import { canonicalMobile } from '../provider/domain/provider-client-model';
 import type { IScannerControls } from '@zxing/browser';
-import { validInviteCode } from './membership-invite-model';
+import { validInviteCode } from '../relationships/domain/membership-invite-model';
 
 interface InviteGrant {code:string;expiresUtc:string}
 

@@ -115,7 +115,7 @@ with sync_playwright() as pw:
                 page.get_by_role('button',name='۳۰ روز بعد' if datetime.now(ZoneInfo('Asia/Tehran')).weekday()==4 else '۱ هفته بعد',exact=True).click()
                 # All seeded businesses have at least one weekday interval. The
                 # displayed tiles must come from the authoritative availability.
-                tiles=page.locator('.hour-tiles button')
+                tiles=page.locator('.hour-tiles button:not([disabled])')
                 expect(tiles.first).to_be_visible()
                 expect(page.get_by_role('button',name='ارسال درخواست')).to_be_disabled()
                 tiles.first.click()

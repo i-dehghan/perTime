@@ -2,9 +2,16 @@
   "name": "pertime-admin",
   "private": true,
   "scripts": {
-    "start": "ng serve",
-    "build": "ng build",
-    "build:licensed-font": "node scripts/prepare-licensed-font.mjs && ng build --configuration production,licensed-font --output-path dist/licensed-admin"
+    "start": "ng serve admin",
+    "build": "ng build admin",
+    "build:licensed-font": "node scripts/prepare-licensed-font.mjs && ng build admin --configuration production,licensed-font --output-path dist/licensed-admin",
+    "start:customer": "ng serve customer-panel",
+    "build:customer": "ng build customer-panel",
+    "start:provider": "ng serve provider-panel",
+    "build:provider": "ng build provider-panel",
+    "start:admin": "ng serve admin-panel",
+    "build:admin": "ng build admin-panel",
+    "build:panels": "npm run build:customer && npm run build:provider && npm run build:admin"
   },
   "dependencies": {
     "@angular/common": "21.2.26",

@@ -11,6 +11,9 @@
 !apps/web/package-lock.json
 !apps/web/angular.json
 !apps/web/tsconfig.json
+!apps/web/tsconfig.customer.json
+!apps/web/tsconfig.provider.json
+!apps/web/tsconfig.admin.json
 !apps/web/ngsw-config.json
 !apps/web/src/
 !apps/web/src/**
@@ -19,6 +22,11 @@
 !design/
 !design/tokens/
 !design/tokens/**
+!infrastructure/
+!infrastructure/panels/
+!infrastructure/panels/nginx.conf
+!infrastructure/panels/panel.conf.template
+!infrastructure/panels/entrypoint.sh
 **/bin/
 **/obj/
 **/node_modules/

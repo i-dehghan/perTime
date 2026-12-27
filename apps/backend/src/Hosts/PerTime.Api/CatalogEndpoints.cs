@@ -17,7 +17,7 @@ public static class CatalogEndpoints
         group.MapPost("/services/{id:guid}",async(Guid id,ServiceInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Resolve(http,out var actor,out var catalog))return Results.StatusCode(503);
-            return Result(await catalog!.UpdateServiceAsync(actor,id,input.Name,input.IntervalDays,ct));
+            return Result(await catalog!.UpdateServiceAsync(actor,id,input.Name,input.IntervalDays,ct,input.RecurrenceUnit));
         });
         group.MapPost("/reminder-default",async(DaysInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
@@ -51,6 +51,6 @@ public static class CatalogEndpoints
         CatalogOutcome.Saved=>Results.Ok(new{id=value.Id}),CatalogOutcome.Conflict=>Results.Conflict(),CatalogOutcome.NotFound=>Results.NotFound(),_=>Results.BadRequest()
     };
     private sealed record NameInput(string? Name,Guid? ParentId=null,int? DefaultIntervalDays=null,bool UpdateDetails=false);
-    private sealed record ServiceInput(string? Name,int IntervalDays);
+    private sealed record ServiceInput(string? Name,int IntervalDays,string? RecurrenceUnit=null);
     private sealed record DaysInput(int Days);
 }

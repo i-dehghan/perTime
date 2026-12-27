@@ -1,9 +1,10 @@
+import {recurrenceClock,isRecurrenceUpcoming} from '../recurrence/domain/service-recurrence';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { WeeklyDueRing } from '../shared/weekly-due-ring';
 import { IranMap } from '../shared/iran-map';
-import {storedBusinessPoint} from '../shared/iran-map-model';
+import {storedBusinessPoint} from '../shared/domain/iran-map-model';
 import { RoleGuide } from '../shared/role-guide';
-import { BookingPanel } from '../shared/booking-panel';
+import { BookingPanel } from '../bookings/ui/booking-panel';
 import { RecentBookings } from './recent-bookings/ui/recent-bookings';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
@@ -11,12 +12,12 @@ import { RouterLink } from '@angular/router';
 import { OperationsApi, OperationBusiness, CustomerRecurring, OperationVisit } from '../live/operations-api';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi } from '../live/workspace-api';
-import { isInCurrentWeek } from './business-directory-model';
-import { jalaliFormat, parseDay, isoDay } from '../design-preview/jalali-date';
+import { isInCurrentWeek } from './domain/business-directory-model';
+import { jalaliFormat, parseDay, isoDay } from '../shared/domain/jalali-date';
 
 type RowId=number|string;
 interface Business { id:RowId; name:string; categoryId:RowId; categoryName:string; city:string; address:string; latitude?:number|null; longitude?:number|null; enabled:boolean; weekdays:number;isSaved?:boolean;hasPhoto?:boolean;mainCategoryId?:string|null;mainCategoryName?:string|null }
-interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:RowId;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean }
+interface History { id:RowId; businessId:RowId; serviceId:RowId; service:string; date:string; baseDue:string; nextDate:string; suggestedDue:string; customerOverride:string|null; effectiveDue:string; customFields:{id:RowId;label:string;value:string}[]; remindersEnabled?:boolean; recurringActive?:boolean; visitedAtUtc?:string|null; baseDueAtUtc?:string|null; providerDueAtUtc?:string|null; suggestedDueAtUtc?:string|null; effectiveDueAtUtc?:string|null }
 interface BusinessSchedule {workIntervals:{weekday:number;ordinal:number;start:string;end:string}[];holidays:string[]}
 interface CustomerData { businesses:Business[]; visits:History[] }
 
@@ -59,7 +60,8 @@ export class CustomerConnected {
   photoUrl(id:RowId){return (this.local()?this.api:this.operations).businessPhotoUrl('customer',String(id));}
   photoFailed(id:RowId){this.failedPhotos.update(old=>new Set([...old,id]));}
   readonly history=computed(()=>this.data().visits.filter(v=>v.businessId===this.business()?.id));
-  readonly upcoming=computed(()=>this.data().visits.filter(v=>v.effectiveDue>=isoDay(new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>a.effectiveDue.localeCompare(b.effectiveDue)));
+  readonly recurrenceClock=recurrenceClock;
+  readonly upcoming=computed(()=>this.data().visits.filter(v=>isRecurrenceUpcoming(v.effectiveDue,v.effectiveDueAtUtc,new Date())&&v.remindersEnabled!==false&&this.data().businesses.some(b=>b.id===v.businessId&&b.enabled)).slice().sort((a,b)=>(a.effectiveDueAtUtc??a.effectiveDue).localeCompare(b.effectiveDueAtUtc??b.effectiveDue)));
   readonly todayOnly=signal(false);
   readonly showDueFilters=signal(false);
   businessFor(id:RowId){return this.data().businesses.find(b=>b.id===id);}
@@ -115,7 +117,7 @@ export class CustomerConnected {
     const businesses=await this.operations.list<OperationBusiness>('/customer/businesses');
     const obligations=await this.operations.list<CustomerRecurring>('/customer/recurring');
     const rows:Business[]=businesses.map(b=>({id:b.id,name:b.name,categoryId:b.categoryId??'',categoryName:b.categoryName??'',isSaved:b.isSaved===true,hasPhoto:b.hasPhoto===true,mainCategoryId:b.mainCategoryId,mainCategoryName:b.mainCategoryName,city:b.city,address:b.address,latitude:b.latitude,longitude:b.longitude,enabled:!b.isMuted,weekdays:obligations.find(r=>r.businessId===b.id)?.weekdays??0}));
-    const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled,recurringActive:true}));
+    const due:History[]=obligations.map(r=>({id:r.visitId,businessId:r.businessId,serviceId:r.serviceId,service:r.serviceName,date:r.visitedOn,baseDue:r.baseDue,nextDate:r.providerDue,suggestedDue:r.suggestedDue,effectiveDue:r.effectiveDue,customerOverride:r.customerOverride,customFields:[],remindersEnabled:r.remindersEnabled,recurringActive:true,visitedAtUtc:r.visitedAtUtc,baseDueAtUtc:r.baseDueAtUtc,providerDueAtUtc:r.providerDueAtUtc,suggestedDueAtUtc:r.suggestedDueAtUtc,effectiveDueAtUtc:r.effectiveDueAtUtc}));
     if(this.page()==='details'&&rows.some(b=>String(b.id)===this.businessId())){
       const businessId=this.businessId()!;
       const [history,preferences,schedule]=await Promise.all([
@@ -124,7 +126,7 @@ export class CustomerConnected {
         this.operations.get<BusinessSchedule&{services:{id:RowId;name:string}[]}>('/customer/businesses/'+encodeURIComponent(businessId)+'/booking-options')
       ]);
       this.preferences.set(preferences);this.preferenceDraft.set(preferences);this.workSchedule.set(schedule);this.detailServices.set(schedule.services);
-      this.data.set({businesses:rows,visits:history.map(v=>{const current=due.find(r=>r.id===v.id);return current?{...current,customFields:v.customFields??[]}:{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:v.customFields??[]};})});
+      this.data.set({businesses:rows,visits:history.map(v=>{const current=due.find(r=>r.id===v.id);return current?{...current,customFields:v.customFields??[]}:{id:v.id,businessId,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:v.customFields??[],visitedAtUtc:v.visitedAtUtc,baseDueAtUtc:v.baseDueAtUtc,providerDueAtUtc:v.providerDueAtUtc,suggestedDueAtUtc:v.providerDueAtUtc,effectiveDueAtUtc:v.providerDueAtUtc};})});
     }else{
       this.data.set({businesses:rows,visits:due});
     }

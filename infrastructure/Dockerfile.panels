@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+FROM node:24.22.3-bookworm-slim AS web-build
+ARG PERTIME_PANEL
+WORKDIR /src
+COPY apps/web/package.json apps/web/package-lock.json apps/web/
+RUN cd apps/web && npm ci --no-audit --no-fund
+COPY apps/web/ apps/web/
+COPY design/tokens/ design/tokens/
+RUN case "$PERTIME_PANEL" in customer|provider|admin) ;; *) echo 'Build requires PERTIME_PANEL=customer,provider,admin' >&2; exit 1 ;; esac && \
+    cd apps/web && npm run "build:$PERTIME_PANEL"
+
+FROM nginx:1.28.3-trixie AS panel
+ARG PERTIME_PANEL
+COPY --from=web-build /src/apps/web/dist/${PERTIME_PANEL}-panel/browser/ /opt/pertime/web/
+COPY infrastructure/panels/nginx.conf /etc/pertime/nginx.conf
+COPY infrastructure/panels/panel.conf.template /etc/pertime/panel.conf.template
+COPY infrastructure/panels/entrypoint.sh /opt/pertime/entrypoint.sh
+# The panel role cannot accidentally be swapped by an environment variable
+# at runtime: the same build argument defines its routes, artifacts and edge.
+RUN printf '%s\n' "$PERTIME_PANEL" >/etc/pertime/panel-role && chmod 755 /opt/pertime/entrypoint.sh
+EXPOSE 8443
+# Keep the edge non-root, like the existing API release image.
+USER nginx
+ENTRYPOINT ["/opt/pertime/entrypoint.sh"]

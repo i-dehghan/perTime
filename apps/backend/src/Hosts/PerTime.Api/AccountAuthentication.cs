@@ -46,6 +46,16 @@ public static class AccountAuthentication
             }
         }
 
+        // A browser WebSocket does not expose custom headers. Its fixed route
+        // selects only the corresponding role cookie; session validation and
+        // endpoint authorization still have to prove that role.
+        if (request.Path.Value is "/api/v1/realtime/customer" or "/api/v1/realtime/provider")
+        {
+            var role=request.Path.Value!.EndsWith("/customer",StringComparison.Ordinal)?"customer":"provider";
+            var name=RoleCookie(role);
+            return request.Cookies.TryGetValue(name,out var token)?new(name,token,role):null;
+        }
+
         // Preserve unambiguous single-cookie clients, never guess which panel
         // to use for identity operations when a browser holds multiple cookies.
         SessionCookie? selected = request.Cookies.TryGetValue(LegacyCookie, out var legacyToken)
@@ -76,7 +86,9 @@ public static class AccountAuthentication
             options.AddPolicy("sandbox-admin-login", context => SourceLimit(context, 10));
             options.AddPolicy("check-in", context => SourceLimit(context, 30));
             options.AddPolicy("membership-invite", context => SourceLimit(context, 30));
+            options.AddPolicy("push-subscription", context => SourceLimit(context, 20));
         });
+        var pushEnabled=configuration.GetValue<bool>("WebPush:Enabled");
         var otpEnabled=configuration.GetValue<bool>("Kavenegar:OtpEnabled");
         var reminderEnabled=configuration.GetValue<bool>("Kavenegar:ReminderEnabled");
         var reconciliationEnabled=configuration.GetValue<bool>("Kavenegar:ReconciliationEnabled");
@@ -84,7 +96,7 @@ public static class AccountAuthentication
             throw new InvalidOperationException("Enabled OTP delivery requires the Identity OTP key.");
         if (configuration.GetConnectionString("PerTime") is not { Length: > 0 } connection)
         {
-            if(otpEnabled||reminderEnabled||reconciliationEnabled)throw new InvalidOperationException("Enabled SMS delivery requires PostgreSQL.");
+            if(otpEnabled||reminderEnabled||reconciliationEnabled||pushEnabled)throw new InvalidOperationException("Enabled external delivery requires PostgreSQL.");
             return;
         }
 
@@ -96,6 +108,21 @@ public static class AccountAuthentication
         services.AddScoped<RecurringDueQueries>();
         services.AddScoped<RecurringDueWrites>();
         services.AddScoped<InternalReminderGenerator>();
+        services.AddScoped<AppointmentReminderStore>();
+        if(configuration.GetValue("Operations:AppointmentReminderWorkerEnabled",true))services.AddHostedService<AppointmentReminderWorker>();
+        services.AddScoped<AppointmentPushStore>();
+        if(pushEnabled)
+        {
+            if(SandboxAuthentication.IsDedicatedDatabase(connection))throw new InvalidOperationException("Real push is not allowed against an isolated sandbox database.");
+            var publicKey=configuration["WebPush:PublicKey"]??"";var privateKey=configuration["WebPush:PrivateKey"]??"";var subject=configuration["WebPush:Subject"]??"";
+            var interval=configuration.GetValue<int?>("WebPush:PollSeconds");
+            if(interval is null or <30 or >86400||!DateTimeOffset.TryParse(configuration["WebPush:CutoverUtc"],System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var cutover)||cutover.Offset!=TimeSpan.Zero)
+                throw new InvalidOperationException("Enabled push requires approved VAPID configuration, UTC cutover and polling interval.");
+            try{_ = WebPushEncoding.Vapid("https://fcm.googleapis.com/configuration-check",publicKey,privateKey,subject,DateTimeOffset.UtcNow);}
+            catch(Exception e) when(e is ArgumentException or FormatException or System.Security.Cryptography.CryptographicException){throw new InvalidOperationException("Invalid web push VAPID configuration.");}
+            services.AddSingleton(new AppointmentPushSettings(publicKey,privateKey,subject,cutover,interval.Value));
+            services.AddHostedService<AppointmentPushWorker>();
+        }
         services.AddScoped<BookingEngine>();
         services.AddScoped<BusinessSchedule>();
         services.AddScoped<CheckInTokens>();
@@ -181,6 +208,12 @@ public static class AccountAuthentication
     internal static bool IsWriteRequest(HttpContext context) =>
         context.Request.IsHttps && context.Request.Headers.TryGetValue(RequestHeader, out var value)
         && value.Count == 1 && value[0] == "1";
+
+    // A role selector is optional for existing API clients; when a panel supplies
+    // one (or its edge pins one), do not issue a session for a different role.
+    internal static bool MatchesPanel(HttpContext context, string role) =>
+        !context.Request.Headers.TryGetValue(PanelHeader, out var panel) ||
+        (panel.Count == 1 && string.Equals(panel[0], role, StringComparison.Ordinal));
 
     internal static CookieOptions CookieOptions(DateTimeOffset expires) => new()
     {

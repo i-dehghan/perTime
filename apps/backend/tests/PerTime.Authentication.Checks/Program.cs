@@ -74,6 +74,9 @@ Check(localFixture.Consume("+989000009091","customer",fixtureIssue.Id,fixtureIss
 #endif
 Console.WriteLine("Kavenegar request/acknowledgement and local-ID status fake transport checks passed; no real messages or live lookup.");
 if(args is ["--otp-only"])return;
+#if LOCAL_ACCEPTANCE_TEST
+await PanelProxyChecks.RunAsync();
+#endif
 using(var workerMetrics=new ReminderWorkerMetrics())
 using(var listener=new System.Diagnostics.Metrics.MeterListener())
 {

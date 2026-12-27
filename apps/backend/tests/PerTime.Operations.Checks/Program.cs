@@ -3,6 +3,7 @@ using Npgsql;
 using PerTime.Operations;
 using PerTime.Operations.Postgres;
 
+ServiceRecurrenceChecks.Run();
 var connection=Environment.GetEnvironmentVariable("PERTIME_OPERATIONS_TEST_CONNECTION")??throw new InvalidOperationException("Set a disposable local PostgreSQL test connection.");
 var parsed=new NpgsqlConnectionStringBuilder(connection);
 if(parsed.Host is not ("127.0.0.1" or "localhost" or "::1") || parsed.Database is null||!parsed.Database.StartsWith("pertime_test_",StringComparison.Ordinal))
@@ -225,6 +226,33 @@ if(await db.BookingEvents.CountAsync(e=>e.BookingId==second.BookingId)!=4)throw 
 if(BookingCapacity.Peak(new[]{(new TimeOnly(9,0),new TimeOnly(10,0)),(new TimeOnly(10,0),new TimeOnly(11,0)),(new TimeOnly(9,30),new TimeOnly(10,30))})!=2)
     throw new Exception("Capacity sweep violated interval boundaries.");
 Console.WriteLine("Booking concurrency, configurable capacity, cross-business customer conflicts, working hours, adjacency, transitions and audit checks passed.");
+// Dedicated service-duration fixture retains a 30-minute start grid while a service occupies 45 minutes.
+var durationBusiness=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,Name="Service duration fixture",CreatedUtc=now,CategoryId=cat.Id,BookingSlotMinutes=30};
+var durationService=new BusinessService{Id=Guid.NewGuid(),BusinessId=durationBusiness.Id,CategoryId=cat.Id,Name="45-minute service",IntervalDays=30,DurationMinutes=45};
+var durationDate=bookingDate.AddDays(3);
+db.AddRange(durationBusiness,durationService,new WorkInterval{Id=Guid.NewGuid(),BusinessId=durationBusiness.Id,Weekday=((int)durationDate.DayOfWeek+1)%7,Ordinal=1,Start=new(9,0),End=new(12,0)},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=durationBusiness.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
+    new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=durationBusiness.Id,CustomerAccountId=registered.Id,Mobile=registered.Mobile,DisplayName=registered.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now});
+await db.SaveChangesAsync();
+var durationSlots=await bookingEngine.AvailabilityAsync(customer.Id,durationBusiness.Id,durationDate,null,default,true,durationService.Id);
+if(durationSlots is null||!durationSlots.Contains(new AvailableBookingInterval("09:00","09:45"))||
+   !durationSlots.Contains(new AvailableBookingInterval("09:30","10:15"))||
+   (await Compete(customer.Id,durationBusiness.Id,durationService.Id,new(durationDate,new(9,0),new(9,30)))).Outcome!=BookingOutcome.Conflict)
+    throw new Exception("Service-specific duration/booking step mismatch.");
+var durationRace=await Task.WhenAll(Compete(customer.Id,durationBusiness.Id,durationService.Id,new(durationDate,new(9,0),new(9,45))),Compete(registered.Id,durationBusiness.Id,durationService.Id,new(durationDate,new(9,0),new(9,45))));
+if(durationRace.Count(r=>r.Outcome==BookingOutcome.Saved)!=1||durationRace.Count(r=>r.Outcome==BookingOutcome.Conflict)!=1)
+    throw new Exception("Duration-specific capacity-one race failed.");
+var durationLoser=durationRace[0].Outcome==BookingOutcome.Saved?registered.Id:customer.Id;
+var remainingDurationSlots=await bookingEngine.AvailabilityAsync(durationLoser,durationBusiness.Id,durationDate,null,default,true,durationService.Id);
+if(remainingDurationSlots is null||remainingDurationSlots.Any(r=>r.Start is "09:00" or "09:30"))
+    throw new Exception("Occupied duration-specific slots returned as available.");
+var durationWon=durationRace.Single(r=>r.Outcome==BookingOutcome.Saved).BookingId!.Value;
+if((await lifecycle.EditServiceAsync(owner.Id,durationBusiness.Id,durationService.Id,durationService.Name,30,default,60)).Outcome!=BusinessOutcome.Saved||
+   (await bookingEngine.ChangeAsync(owner.Id,true,durationBusiness.Id,durationWon,"accepted",null,default)).Outcome!=BookingOutcome.Saved||
+   (await db.Bookings.AsNoTracking().SingleAsync(b=>b.Id==durationWon)).End!=new TimeOnly(9,45))
+    throw new Exception("Changing offer duration altered an existing booking.");
+Console.WriteLine("Service-specific duration, independent grid, overlapping pending capacity and unchanged historical booking passed.");
+
 var scheduler = new BusinessSchedule(db,scope,clock);
 var oldSchedule = await scheduler.ReadAsync(owner.Id,bookBusiness.Id,default)??throw new Exception("Schedule missing.");
 if(await scheduler.SaveAsync(owner.Id,bookBusiness.Id,oldSchedule with {Holidays=[bookingDate]},default)!=BookingOutcome.Conflict)
@@ -753,6 +781,44 @@ if(laterFinance is not {SmsSettledRial:"0",SmsAttemptCount:0,VerifiedFunding.Cou
     throw new Exception("Financial range must not hide current wallet balances or include older movements.");
 clock.Now=now.AddMinutes(5);
 Console.WriteLine("Admin financial reports: exact verified funding and SMS settlements, sandbox separation, holds, role isolation, bounded pages and range filtering passed.");
+// Exact recurrence unit persistence and snapshot invariants (separate service from booking duration).
+clock.Now=now;
+var temporalBusiness=profile.Id!.Value;
+var temporalCategory=category.Id!.Value;
+var hourlyService=await providerBusinesses.AddServiceAsync(newProvider,temporalBusiness,temporalCategory,"Synthetic hourly service",2,default,recurrenceUnit:"hour");
+if(hourlyService.Id is not Guid hourlyId||
+   (await providerBusinesses.AddServiceAsync(newProvider,temporalBusiness,temporalCategory,"Invalid calendar recurrence",121,default,recurrenceUnit:"month")).Outcome!=BusinessOutcome.Invalid)
+    throw new Exception("Hourly valid / calendar invalid service rule failed.");
+var temporalDate=ServiceRecurrence.Today(now).AddDays(-1);
+var hourlyInput=new ProductionVisitInput(null,Guid.NewGuid(),link.RelationshipId!.Value,hourlyId,temporalDate,null,null,[],new TimeOnly(10,15));
+var hourlyVisit=await providerVisits.SaveAsync(newProvider,temporalBusiness,hourlyInput,default);
+if(hourlyVisit.Id is not Guid hourlyVisitId|| (await providerVisits.SaveAsync(newProvider,temporalBusiness,hourlyInput,default)).Id!=hourlyVisitId)
+    throw new Exception("Hourly visit or idempotent replay failed.");
+if((await providerVisits.SaveAsync(newProvider,temporalBusiness,hourlyInput with {RequestId=Guid.NewGuid(),VisitTime=null},default)).Outcome!=VisitOutcome.Invalid)
+    throw new Exception("Hourly visit without clock was accepted.");
+var exactHour=(await providerVisits.ProviderHistoryAsync(newProvider,temporalBusiness,0,100,default))!.Single(v=>v.Id==hourlyVisitId);
+if(exactHour.RecurrenceUnit!="hour"||exactHour.RecurrenceCount!=2||exactHour.BaseDue!=temporalDate||exactHour.BaseDueAtUtc-exactHour.VisitedAtUtc!=TimeSpan.FromHours(2))
+    throw new Exception("Exact hourly snapshot was not persisted.");
+if((await providerBusinesses.EditServiceAsync(newProvider,temporalBusiness,hourlyId,"Synthetic hourly service",1,default,recurrenceUnit:"month")).Outcome!=BusinessOutcome.Saved||
+    (await providerVisits.SaveAsync(newProvider,temporalBusiness,hourlyInput with {Id=hourlyVisitId,RequestId=null,Note="Updated historic hour"},default)).Outcome!=VisitOutcome.Saved)
+    throw new Exception("Service cadence change or historic edit failed.");
+var historicHour=(await providerVisits.CustomerHistoryAsync(customer.Id,temporalBusiness,0,100,default))!.Single(v=>v.Id==hourlyVisitId);
+if(historicHour.RecurrenceUnit!="hour"||historicHour.RecurrenceCount!=2||historicHour.BaseDueAtUtc!=exactHour.BaseDueAtUtc)
+    throw new Exception("Historic hour changed after service edit.");
+var monthVisit=await providerVisits.SaveAsync(newProvider,temporalBusiness,hourlyInput with {RequestId=Guid.NewGuid(),VisitTime=null,Date=new DateOnly(2025,9,22)},default);
+if(monthVisit.Id is not Guid monthVisitId)throw new Exception("Persian monthly visit not saved.");
+var exactMonth=(await providerVisits.ProviderHistoryAsync(newProvider,temporalBusiness,0,100,default))!.Single(v=>v.Id==monthVisitId);
+var expectedMonth=ServiceRecurrence.Create(1,"month")!.Calculate(new DateOnly(2025,9,22),null,null,now)!.BaseDue;
+if(exactMonth.RecurrenceUnit!="month"||exactMonth.BaseDue!=expectedMonth||exactMonth.BaseDueAtUtc!=null)
+    throw new Exception("Exact Persian monthly snapshot not stored.");
+// Latest hour keeps precise eligibility and stable per-instant source; the historical day contract remains intact.
+var currentHour=(await new RecurringDueQueries(db,scope).ForCustomer(customer.Id,temporalBusiness,0,100,default)).Single(v=>v.VisitId==hourlyVisitId);
+if(currentHour.EffectiveDueAtUtc is null||RecurringReminderTiming.IsDue(currentHour,currentHour.EffectiveDueAtUtc.Value.AddMinutes(1))||
+   !RecurringReminderTiming.TryReadVisit(RecurringReminderTiming.SourceKey(currentHour),out var sourceVisit)||sourceVisit!=hourlyVisitId)
+    throw new Exception("Clock-aware recurring notification eligibility/source failed.");
+Console.WriteLine("PostgreSQL hourly/monthly recurrence, same-day due, validation, immutable history and exact reminder source passed.");
+await AppointmentReminderChecks.RunAsync(connection);
+
 sealed class AdjustableClock(DateTimeOffset now):TimeProvider
 {
     public DateTimeOffset Now {get;set;}=now;

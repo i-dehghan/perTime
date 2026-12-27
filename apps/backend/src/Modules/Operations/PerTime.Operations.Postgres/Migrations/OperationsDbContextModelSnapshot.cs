@@ -317,6 +317,9 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<int>("IntervalDays")
                         .HasColumnType("integer");
 
@@ -328,13 +331,21 @@ namespace PerTime.Operations.Postgres.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("RecurrenceUnit")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
 
                     b.ToTable("business_services", "pertime", t =>
                         {
+                            t.HasCheckConstraint("ck_service_booking_duration", "\"DurationMinutes\" IS NULL OR \"DurationMinutes\" BETWEEN 5 AND 240");
+
                             t.HasCheckConstraint("ck_service_interval", "\"IntervalDays\" BETWEEN 1 AND 3650");
+                            t.HasCheckConstraint("ck_service_recurrence_unit", "(\"RecurrenceUnit\" IN ('day','hour') AND \"IntervalDays\" BETWEEN 1 AND 3650) OR (\"RecurrenceUnit\"='month' AND \"IntervalDays\" BETWEEN 1 AND 120) OR (\"RecurrenceUnit\"='year' AND \"IntervalDays\" BETWEEN 1 AND 10)");
                         });
                 });
 
@@ -1112,6 +1123,22 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<DateOnly>("VisitedOn")
                         .HasColumnType("date");
 
+                    b.Property<DateTimeOffset?>("BaseDueAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ProviderDueAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RecurrenceCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RecurrenceUnit")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTimeOffset?>("VisitedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BusinessId", "BusinessServiceId");
@@ -1133,7 +1160,8 @@ namespace PerTime.Operations.Postgres.Migrations
 
                     b.ToTable("visits", "pertime", t =>
                         {
-                            t.HasCheckConstraint("ck_visit_dates", "\"BaseDue\" > \"VisitedOn\" AND \"ProviderDue\" > \"VisitedOn\"");
+                            t.HasCheckConstraint("ck_visit_dates", "((\"RecurrenceUnit\"='hour' AND \"RecurrenceUnit\" IS NOT NULL AND \"VisitedAtUtc\" IS NOT NULL AND \"BaseDueAtUtc\" IS NOT NULL AND \"ProviderDueAtUtc\" IS NOT NULL AND \"BaseDueAtUtc\">\"VisitedAtUtc\" AND \"ProviderDueAtUtc\">\"VisitedAtUtc\" AND \"BaseDue\">=\"VisitedOn\" AND \"ProviderDue\">=\"VisitedOn\") OR (\"RecurrenceUnit\" IS DISTINCT FROM 'hour' AND \"VisitedAtUtc\" IS NULL AND \"BaseDueAtUtc\" IS NULL AND \"ProviderDueAtUtc\" IS NULL AND \"BaseDue\">\"VisitedOn\" AND \"ProviderDue\">\"VisitedOn\"))");
+                            t.HasCheckConstraint("ck_visit_recurrence_snapshot", "((\"RecurrenceUnit\" IS NULL AND \"RecurrenceCount\" IS NULL) OR (\"RecurrenceUnit\" IS NOT NULL AND \"RecurrenceCount\" IS NOT NULL AND ((\"RecurrenceUnit\" IN ('day','hour') AND \"RecurrenceCount\" BETWEEN 1 AND 3650) OR (\"RecurrenceUnit\"='month' AND \"RecurrenceCount\" BETWEEN 1 AND 120) OR (\"RecurrenceUnit\"='year' AND \"RecurrenceCount\" BETWEEN 1 AND 10))))");
                         });
                 });
 

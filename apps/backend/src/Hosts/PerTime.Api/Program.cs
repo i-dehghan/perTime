@@ -83,10 +83,17 @@ var sandboxPayments=SandboxPaymentConfiguration.Enabled(builder.Configuration,bu
 if(sandboxPayments)builder.Services.AddScoped<SandboxPayments>();
 if(sandboxAuthentication is not null)builder.Services.AddSingleton(sandboxAuthentication);
 builder.Services.AddAccountAuthentication(builder.Configuration);
+builder.Services.AddSingleton<BookingRealtimeBus>();
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<PostgresReadinessCheck>("postgres", timeout: TimeSpan.FromSeconds(5));
 
 var app = builder.Build();
+if (PanelProxyTrust.Configure(app.Configuration) is { } proxyOptions)
+{
+    if (sandboxAuthentication is not null)
+        throw new InvalidOperationException("Panel proxy forwarding is not permitted for isolated sandbox authentication.");
+    app.UseForwardedHeaders(proxyOptions);
+}
 var productionSandboxDatabase=app.Environment.IsProduction() &&
     SandboxAuthentication.IsDedicatedDatabase(app.Configuration.GetConnectionString("PerTime"));
 app.UseExceptionHandler();
@@ -112,6 +119,7 @@ app.Use(async (context, next) =>
         context.Response.Headers.CacheControl = "no-store";
     await next();
 });
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval=TimeSpan.FromSeconds(20) });
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -156,6 +164,8 @@ app.MapOperationsReadEndpoints();
 app.MapRecurringWriteEndpoints();
 app.MapNotificationEndpoints();
 app.MapBookingEndpoints();
+app.MapBookingRealtime();
+app.MapAppointmentReminderEndpoints();
 app.MapCheckInEndpoints();
 app.MapSubscriptionEndpoints();
 app.MapWalletEndpoints();

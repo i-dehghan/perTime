@@ -61,6 +61,10 @@ with sync_playwright() as pw:
     def otp(role,mobile,clear=True):
         portal(role,clear)
         role_headers={**headers,"X-PerTime-Panel":role}
+        wrong_panel={**headers,"X-PerTime-Panel":"provider" if role=="customer" else "customer"}
+        # Separate production edges pin the panel header; a forged role may not
+        # issue an OTP, register, or consume a valid challenge for another role.
+        assert write(api+"/otp/request",headers=wrong_panel,data={"mobile":mobile,"role":role}).status==403
         page.get_by_role("textbox",name="شماره موبایل").fill(mobile)
         with page.expect_response(lambda r:r.url==api+"/otp/request" and r.request.method=="POST") as receipt:
             page.get_by_role("button",name="دریافت کد ورود").click()
@@ -75,6 +79,9 @@ with sync_playwright() as pw:
         # Autofill is not authentication. Clicking confirm remains mandatory.
         assert read(api+"/me",headers=role_headers).status==401
         assert page.evaluate("!Object.values(localStorage).some(v => v.includes('testCode')) && !Object.values(sessionStorage).some(v => v.includes('testCode'))")
+        wrong_panel_payload={"mobile":mobile,"role":role,"challengeId":payload["challengeId"],"code":payload["testCode"],"displayName":"Synthetic panel check"}
+        assert write(api+"/otp/verify",headers=wrong_panel,data=wrong_panel_payload).status==403
+        assert write(api+f"/{role}/register",headers=wrong_panel,data=wrong_panel_payload).status==403
         # A separate wrong code attempt must not establish a session.
         code.fill("0000" if payload["testCode"]!="0000" else "1111")
         page.get_by_role("button",name="تأیید",exact=True).click()
@@ -238,6 +245,7 @@ with sync_playwright() as pw:
         raise SystemExit(0)
     portal("admin",clear=False)
     admin_headers={"X-PerTime-Panel":"admin"}
+    assert write(api+"/admin/login",headers={**headers,"X-PerTime-Panel":"customer"},data={"username":"synthetic","password":"synthetic"}).status==403
     assert page.get_by_role("textbox",name="شماره موبایل").count()==0
     page.get_by_label("نام کاربری").fill(username)
     page.get_by_label("رمز عبور").fill(password+"-wrong")

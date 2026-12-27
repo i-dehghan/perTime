@@ -1,0 +1,63 @@
+name: pertime-panels
+# Separate public frontends only; no database, no migrations, no live provider.
+# Deploy each service separately or bind each to a distinct IP on one host.
+x-panel-common: &panel-common
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777,nosuid,nodev
+  environment: &panel-env
+    PERTIME_API_UPSTREAM: ${PERTIME_API_UPSTREAM:?Set private central API authority with HTTPS port}
+    PERTIME_API_TLS_NAME: ${PERTIME_API_TLS_NAME:?Set the central API certificate DNS name}
+services:
+  customer:
+    <<: *panel-common
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.panels
+      args:
+        PERTIME_PANEL: customer
+    image: pertime-customer:release-candidate
+    ports:
+      - "${PERTIME_CUSTOMER_IP:?Set distinct customer host IP}:443:8443"
+    environment:
+      <<: *panel-env
+      PERTIME_PUBLIC_HOST: ${PERTIME_CUSTOMER_HOST:?Set exact public customer hostname or IPv4}
+    volumes:
+      - "${PERTIME_CUSTOMER_CERT:?Set customer certificate path}:/run/pertime/web.crt:ro"
+      - "${PERTIME_CUSTOMER_KEY:?Set customer TLS key path}:/run/pertime/web.key:ro"
+      - "${PERTIME_API_CA:?Set trusted central API CA bundle}:/run/pertime/api-ca.crt:ro"
+  provider:
+    <<: *panel-common
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.panels
+      args:
+        PERTIME_PANEL: provider
+    image: pertime-provider:release-candidate
+    ports:
+      - "${PERTIME_PROVIDER_IP:?Set distinct provider host IP}:443:8443"
+    environment:
+      <<: *panel-env
+      PERTIME_PUBLIC_HOST: ${PERTIME_PROVIDER_HOST:?Set exact public provider hostname or IPv4}
+    volumes:
+      - "${PERTIME_PROVIDER_CERT:?Set provider certificate path}:/run/pertime/web.crt:ro"
+      - "${PERTIME_PROVIDER_KEY:?Set provider TLS key path}:/run/pertime/web.key:ro"
+      - "${PERTIME_API_CA:?Set trusted central API CA bundle}:/run/pertime/api-ca.crt:ro"
+  admin:
+    <<: *panel-common
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.panels
+      args:
+        PERTIME_PANEL: admin
+    image: pertime-admin:release-candidate
+    ports:
+      - "${PERTIME_ADMIN_IP:?Set distinct admin host IP}:443:8443"
+    environment:
+      <<: *panel-env
+      PERTIME_PUBLIC_HOST: ${PERTIME_ADMIN_HOST:?Set exact public admin hostname or IPv4}
+    volumes:
+      - "${PERTIME_ADMIN_CERT:?Set admin certificate path}:/run/pertime/web.crt:ro"
+      - "${PERTIME_ADMIN_KEY:?Set admin TLS key path}:/run/pertime/web.key:ro"
+      - "${PERTIME_API_CA:?Set trusted central API CA bundle}:/run/pertime/api-ca.crt:ro"

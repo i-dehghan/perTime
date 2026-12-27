@@ -3,7 +3,7 @@ import { CustomerExplore } from './customer-explore';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { activeBusinessCategories, availableBusinesses, savedBusinessIds } from './business-directory-state';
-import { businessRating, filterBusinesses, type BusinessCard } from './business-directory-model';
+import { businessRating, filterBusinesses, type BusinessCard } from './domain/business-directory-model';
 import { customerReviews } from '../design-preview/preview-state';
 import { toggleSaved } from '../design-preview/preview-interactions';
 

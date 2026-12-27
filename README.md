@@ -8,7 +8,9 @@ Angular PWA and ASP.NET Core/.NET 10; Persian RTL and Jalali dates.
 - Business: `/#/provider`
 - Administration: `/#/admin`
 
-The root portal links to three panels. The product uses `/api/v1/identity` and
+The independent customer, provider and admin frontend builds and HTTPS gateway
+configuration are documented in [independent panel deployment](docs/deployment/INDEPENDENT_PANELS.md).
+The combined development root portal still links to three panels. The product uses `/api/v1/identity` and
 `/api/v1/operations` against PostgreSQL. The old SQLite workspace route is
 only an explicit local engineering fixture, excluded from Release.
 

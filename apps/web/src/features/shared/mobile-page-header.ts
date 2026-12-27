@@ -1,3 +1,4 @@
+import { BookingRealtime } from '../bookings/infrastructure/booking-realtime';
 import { Component, input, inject, OnInit, OnDestroy, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
@@ -41,10 +42,13 @@ export class MobilePageHeader implements OnInit,OnDestroy {
  private readonly http=inject(HttpClient);
  readonly unread=signal(false);
  private timer?:ReturnType<typeof setInterval>;
+ private readonly realtime=inject(BookingRealtime);
+ private unsubscribe?:()=>void;
+ private pending=false;
  private destroyed=false;
  private refreshing=false;
- ngOnInit(){if(!this.title()){void this.refreshUnread();this.timer=setInterval(()=>{if(!document.hidden)void this.refreshUnread();},15000);}}
- ngOnDestroy(){this.destroyed=true;if(this.timer!==undefined)clearInterval(this.timer);}
+ ngOnInit(){if(!this.title()){void this.refreshUnread();this.unsubscribe=this.realtime.subscribe(this.role(),()=>{if(this.refreshing)this.pending=true;else void this.refreshUnread();});this.timer=setInterval(()=>{if(!document.hidden)void this.refreshUnread();},15000);}}
+ ngOnDestroy(){this.destroyed=true;this.unsubscribe?.();if(this.timer!==undefined)clearInterval(this.timer);}
  private async refreshUnread(){
    if(this.destroyed||this.refreshing)return;
    this.refreshing=true;
@@ -55,7 +59,7 @@ export class MobilePageHeader implements OnInit,OnDestroy {
      const rows=await firstValueFrom(this.http.get<{isRead?:boolean;readUtc?:string|null}[]>(path,{headers}).pipe(timeout(8000)));
      if(!this.destroyed&&this.role()===role)this.unread.set(rows.some(r=>status.workspace?r.isRead===false:r.readUtc===null));
    }catch{if(!this.destroyed)this.unread.set(false);}
-   finally{this.refreshing=false;}
+   finally{this.refreshing=false;if(this.pending&&!this.destroyed){this.pending=false;void this.refreshUnread();}}
  }
  readonly role=input.required<'customer'|'provider'>();
  readonly title=input('');

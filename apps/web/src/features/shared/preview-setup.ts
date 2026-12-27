@@ -1,3 +1,4 @@
+import {recurrenceUnit,recurrenceUnits,recurrenceLabel,recurrenceMaximum,validRecurrence,type RecurrenceUnit} from '../recurrence/domain/service-recurrence';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { WorkspaceApi, NamedRow, ServiceRow, FieldDefinition } from '../live/workspace-api';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
@@ -5,20 +6,20 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { PersianTimePicker } from './persian-time-picker';
 import { ScrollNumberPicker } from './scroll-number-picker';
-import { persianTime } from './persian-time-model';
-import { jalaliFormat,parseDay } from '../design-preview/jalali-date';
+import { persianTime } from './domain/persian-time-model';
+import { jalaliFormat,parseDay } from './domain/jalali-date';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { previewData } from '../shared/preview-catalog';
-import { categoriesOf, servicesOf, splitOptions } from '../shared/preview-catalog-model';
+import { categoriesOf, servicesOf, splitOptions } from '../catalog/domain/preview-catalog-model';
 import { customer, provider } from '../design-preview/preview-screens';
 import { workHours, businessDraft, businessCategory, businessServices, customerDraft, businessLocationDraft } from '../design-preview/preview-state';
 import { validWorkHours } from '../design-preview/preview-interactions';
 import { IranMap } from './iran-map';
 import { PreviewDialog } from './preview-dialog';
-import type { GeoPoint } from './iran-map-model';
+import type { GeoPoint } from './domain/iran-map-model';
 
-type CatalogService={id:number|string;categoryId:number|string;name:string;intervalDays:number;isActive?:boolean};
+type CatalogService={id:number|string;categoryId:number|string;name:string;intervalDays:number;recurrenceUnit?:RecurrenceUnit;isActive?:boolean;durationMinutes?:number|null};
 type ServiceField={id:number|string;serviceId:number|string;label:string;type:'text'|'number'|'select';required:false;options:string[];isActive:boolean;isShadowed?:boolean};
 type InheritedField=Omit<FieldDefinition,'id'|'categoryId'>&{id:number|string;categoryId:number|string};
 @Component({selector:'pertime-preview-setup',imports:[RouterLink,ReactiveFormsModule,IranMap,JalaliPicker,PersianTimePicker,ScrollNumberPicker,NgTemplateOutlet,PreviewDialog],templateUrl:'./preview-setup.html'})
@@ -103,6 +104,8 @@ export class PreviewSetup {
   private creationRequest:string|null=null;
   readonly serviceName=new FormControl('',{nonNullable:true});
   readonly interval=new FormControl<number|null>(30);
+  readonly serviceDuration=new FormControl(0,{nonNullable:true});
+  durationText(minutes?:number|null){return minutes?minutes.toLocaleString("fa-IR")+" دقیقه":"طبق برنامه کاری";}
   categoryLabel(c:{id:number|string;name:string;parentId?:number|string|null}){const parent=this.serverCategories().find(p=>p.id===c.parentId);return parent?parent.name+' / '+c.name:c.name;}
   categoryName(id:number|string|null){const row=this.serverCategories().find(c=>String(c.id)===String(id));return row?this.categoryLabel(row):'انتخاب نشده';}
   chooseServerCategory(id:number|string){
@@ -114,7 +117,10 @@ export class PreviewSetup {
     this.draftCategory.set(this.serverCategory());this.categoryDialog.set(false);
     this.error.set('');this.notice.set('');
   }
-  private resetInterval(){this.interval.setValue(this.productionSchedule()?this.serverCategories().find(c=>c.id===this.serverCategory())?.defaultIntervalDays??null:30);}
+  readonly recurrenceUnits=recurrenceUnits;readonly recurrenceLabel=recurrenceLabel;readonly intervalUnit=signal<RecurrenceUnit>('day');
+  readonly recurrenceMax=computed(()=>recurrenceMaximum(this.intervalUnit()));
+  setIntervalUnit(value:string){this.intervalUnit.set(recurrenceUnit(value));if(!validRecurrence(this.interval.value,this.intervalUnit()))this.interval.reset();}
+  private resetInterval(){this.intervalUnit.set('day');this.interval.setValue(this.productionSchedule()?this.serverCategories().find(c=>c.id===this.serverCategory())?.defaultIntervalDays??null:30);}
   constructor(){void this.load();}
   async load(){
     if(this.role!=='provider'||!['setup','edit','category','services','schedule'].includes(this.key)){this.mode.set('preview');return;}
@@ -202,21 +208,22 @@ export class PreviewSetup {
   focusServiceForm(){this.element.nativeElement.querySelector<HTMLInputElement>('.service-form input')?.focus();}
   editService(service:CatalogService){
     if(service.isActive===false||String(service.categoryId)!==String(this.serverCategory()))return;
-    this.editingServiceId.set(service.id);this.serviceName.setValue(service.name);this.interval.setValue(service.intervalDays);this.error.set('');this.notice.set('');
+    this.editingServiceId.set(service.id);this.serviceName.setValue(service.name);this.intervalUnit.set(recurrenceUnit(service.recurrenceUnit));this.interval.setValue(service.intervalDays);this.serviceDuration.setValue(service.durationMinutes??0);this.error.set('');this.notice.set('');
   }
-  cancelServiceEdit(){this.editingServiceId.set(null);this.serviceName.reset();this.resetInterval();}
+  cancelServiceEdit(){this.editingServiceId.set(null);this.serviceName.reset();this.resetInterval();this.serviceDuration.reset(0);}
   async addService(){
-    const id=this.businessId(),categoryId=this.serverCategory(),name=this.serviceName.value.trim(),intervalDays=this.interval.value,editing=this.editingServiceId();
+    const id=this.businessId(),categoryId=this.serverCategory(),name=this.serviceName.value.trim(),intervalDays=this.interval.value,editing=this.editingServiceId(),durationMinutes=this.serviceDuration.value;
     if(this.busy()||id===null||categoryId===null)return;
-    if(!name||name.length>120||intervalDays===null||!Number.isInteger(intervalDays)||intervalDays<1||intervalDays>3650){this.error.set('نام و تناوب معتبر وارد کنید.');return;}
+    if(durationMinutes!==0&&(!Number.isInteger(durationMinutes)||durationMinutes<5||durationMinutes>240)){this.error.set("مدت انجام خدمت باید بین ۵ و ۲۴۰ دقیقه باشد.");return;}
+    if(!name||name.length>120||!validRecurrence(intervalDays,this.intervalUnit())){this.error.set('نام و تناوب معتبر وارد کنید.');return;}
     this.busy.set(true);this.error.set('');this.notice.set('');
     try{
       if(editing!==null){
-        if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services/${editing}`,{name,intervalDays});
-        else await this.api.post(`/businesses/${id}/services/${editing}`,{name,intervalDays});
+        if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services/${editing}`,{name,intervalDays,durationMinutes,recurrenceUnit:this.intervalUnit()});
+        else await this.api.post(`/businesses/${id}/services/${editing}`,{name,intervalDays,durationMinutes,recurrenceUnit:this.intervalUnit()});
       }
-      else if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services`,{name,categoryId,intervalDays});
-      else await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays});
+      else if(this.productionSchedule())await this.operations.post(`/provider/businesses/${id}/services`,{name,categoryId,intervalDays,durationMinutes,recurrenceUnit:this.intervalUnit()});
+      else await this.api.post(`/businesses/${id}/services`,{name,categoryId,intervalDays,durationMinutes,recurrenceUnit:this.intervalUnit()});
       this.cancelServiceEdit();await this.refreshServices(id);this.notice.set('خدمت ذخیره شد.');
     }catch(error){const e=error as {status?:number,error?:{reason?:string}};
       this.error.set(e?.error?.reason==='booking_history'?'این خدمت سابقه نوبت دارد؛ برای حفظ عنوان نوبت‌های قبلی، فقط تناوب آن قابل تغییر است. برای عنوان جدید خدمت دیگری ثبت کنید.':e?.status===409?'نام خدمت تکراری است یا دسته‌بندی آن تغییر کرده. در صورت غیرفعال بودن آن را فعال کنید.':'ثبت یا دریافت خدمات ناموفق بود.');

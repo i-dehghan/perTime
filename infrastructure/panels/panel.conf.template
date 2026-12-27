@@ -1,0 +1,86 @@
+map $http_upgrade $pertime_connection {
+    default upgrade;
+    '' close;
+}
+# Allow the exact browser origin, and headerless same-origin reads/non-browser
+# clients. State-changing APIs still require verified role + custom write header.
+map $http_origin $pertime_origin_allowed {
+    default 0;
+    '' 1;
+    "https://${PERTIME_PUBLIC_HOST}" 1;
+}
+# A fixed role path allowlist, not a path chosen by a browser header.
+# Local workspace, Swagger, other panel APIs and future unknown routes are denied.
+map $uri $pertime_api_allowed {
+    default 0;
+    ~^/api/v1/status$ 1;
+    ~^/api/v1/identity/(access-mode|me|logout|mobile-format|otp/request|otp/verify|${PERTIME_PANEL}/register|${PERTIME_PANEL}/login)$ 1;
+    ~^/api/v1/operations/${PERTIME_PANEL}(/|$) 1;
+    ~^/api/v1/realtime/${PERTIME_PANEL}(/|$) 1;
+    ~^/health/(live|ready)$ 1;
+}
+server {
+    listen 8443 ssl default_server;
+    server_name _;
+    # Host is not taken from an arbitrary incoming value. The exact configured
+    # authority (hostname/IP and optional public non-default port) is required.
+    if ($http_host != "${PERTIME_PUBLIC_HOST}") { return 421; }
+
+    root /opt/pertime/web;
+    ssl_certificate /run/pertime/web.crt;
+    ssl_certificate_key /run/pertime/web.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    # A provider image may upload existing authorized <= 4 MiB business photos.
+    client_max_body_size 5m;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    location ~ ^/(api|health)(/|$) {
+        if ($pertime_api_allowed = 0) { return 404; }
+        if ($pertime_origin_allowed = 0) { return 403; }
+        proxy_pass https://${PERTIME_API_UPSTREAM};
+        proxy_ssl_server_name on;
+        proxy_ssl_name "${PERTIME_API_TLS_NAME}";
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 4;
+        proxy_ssl_trusted_certificate /run/pertime/api-ca.crt;
+        proxy_ssl_protocols TLSv1.2 TLSv1.3;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host "${PERTIME_PUBLIC_HOST}";
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-PerTime-Panel "${PERTIME_PANEL}";
+        # Only one trusted hop; override rather than append untrusted values.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Proto "";
+        proxy_set_header X-Forwarded-Prefix "";
+        proxy_set_header Forwarded "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $pertime_connection;
+        proxy_read_timeout 120s;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+    }
+
+    location = / {
+        try_files /index.html =404;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+    }
+    location ~ ^/(index\.html|manifest\.webmanifest|ngsw\.json|ngsw-worker\.js)$ {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+    }
+    # Angular keeps its existing hash routes; do not silently serve the SPA in
+    # place of a missing API, worker, or resource.
+    location / { try_files $uri =404; }
+}

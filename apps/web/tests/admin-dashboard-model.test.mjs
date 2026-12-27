@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activityPlot, statusPlot } from '../src/features/admin/admin-dashboard-model.ts';
-import { adminPages, filterAdminNavigation } from '../src/features/admin/admin-navigation-model.ts';
+import { activityPlot, statusPlot } from '../src/features/admin/application/admin-dashboard-model.ts';
+import { adminPages, filterAdminNavigation } from '../src/features/admin/application/admin-navigation-model.ts';
 
 test('admin activity plot uses actual weekly points, zero baseline and integer count ticks', () => {
   const plot = activityPlot([

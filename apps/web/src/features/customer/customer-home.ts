@@ -5,9 +5,9 @@ import { PreviewNav } from '../shared/preview-nav';
 import { MobilePageHeader } from '../shared/mobile-page-header';
 import { PreviewDialog } from '../shared/preview-dialog';
 import { previewVisits, customerUnreadContacts } from '../design-preview/preview-state';
-import { jalaliFormat } from '../design-preview/jalali-date';
+import { jalaliFormat } from '../shared/domain/jalali-date';
 import { availableBusinesses } from './business-directory-state';
-import { filterVisits, isInCurrentWeek, demoBusinesses, type DateFilter, type StatusFilter, type CustomerVisit } from './business-directory-model';
+import { filterVisits, isInCurrentWeek, demoBusinesses, type DateFilter, type StatusFilter, type CustomerVisit } from './domain/business-directory-model';
 
 @Component({selector:'pertime-customer-home',imports:[CustomerConnected,RouterLink,PreviewNav,PreviewDialog,MobilePageHeader],templateUrl:'./customer-home.html',styleUrl:'./customer-home.scss'})
 export class CustomerHome {

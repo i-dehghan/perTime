@@ -6,8 +6,8 @@ using PerTime.Operations.Postgres;
 
 public static class NotificationEndpoints
 {
-    private static readonly string[] CustomerKinds=["recurring_due","capacity_open","relationship_invite","relationship_customer_granted","relationship_customer_rejected","relationship_customer_revoked"];
-    private static readonly string[] ProviderKinds=["relationship_granted","relationship_rejected","relationship_revoked"];
+    private static readonly string[] CustomerKinds=["appointment_due","recurring_due","capacity_open","relationship_invite","relationship_customer_granted","relationship_customer_rejected","relationship_customer_revoked",..BookingNotification.Kinds("customer")];
+    private static readonly string[] ProviderKinds=["relationship_granted","relationship_rejected","relationship_revoked",..BookingNotification.Kinds("provider")];
     public static void MapNotificationEndpoints(this WebApplication app)
     {
         foreach(var role in new[]{"customer","provider"})

@@ -92,11 +92,65 @@ assert new_visit['service']==renamed and new_visit['baseDue']==(datetime.date.fr
 assert select_field['id'] not in {f['id'] for f in new_visit['customFields']}
 provider.call(sp+'/fields/'+str(select_management['id'])+'/active',{'isActive':True},204)
 assert select_field['id'] in {f['id'] for f in provider.call(path+'/service-visit-fields')}
+# Exact hourly cadence remains a visit snapshot when the service later becomes monthly.
+provider.call(sp2,{'name':other_name,'intervalDays':2,'recurrenceUnit':'hour'},204)
+assert next(s for s in provider.call(path+'/service-catalog') if s['id']==sid2)['recurrenceUnit']=='hour'
+provider.call(sp2,{'name':other_name,'intervalDays':121,'recurrenceUnit':'month'},400)
+hour_date=(datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3,minutes=30))).date()-datetime.timedelta(days=1)).isoformat()
+hour_visit={'clientId':client,'serviceId':sid2,'date':hour_date,'nextDate':None,'note':'Synthetic hourly recurrence','fields':[]}
+provider.call(path+'/customer-visits',hour_visit,400)
+provider.call(path+'/customer-visits',{**hour_visit,'visitTime':'10:15:00'},204)
+record=next(v for v in provider.call(path+'/customer-visits') if v['note']==hour_visit['note'])
+assert record['baseDue']==hour_date and record['recurrenceCount']==2 and record['recurrenceUnit']=='hour'
+assert datetime.datetime.fromisoformat(record['baseDueAtUtc'])-datetime.datetime.fromisoformat(record['visitedAtUtc'])==datetime.timedelta(hours=2)
+provider.call(sp2,{'name':other_name,'intervalDays':1,'recurrenceUnit':'month'},204)
+provider.call(path+'/customer-visits',{**hour_visit,'id':record['id'],'note':'Synthetic hourly snapshot retained'},204)
+changed=next(v for v in provider.call(path+'/customer-visits') if v['id']==record['id'])
+assert changed['recurrenceUnit']=='hour' and changed['baseDueAtUtc']==record['baseDueAtUtc']
+# 1404 Shahrivar 31 -> Mehr 30; not 30-day arithmetic in general.
+provider.call(path+'/customer-visits',{**hour_visit,'date':'2025-09-22','note':'Synthetic Persian monthly recurrence'},204)
+month=next(v for v in provider.call(path+'/customer-visits') if v['note']=='Synthetic Persian monthly recurrence')
+assert month['recurrenceUnit']=='month' and month['baseDue']=='2025-10-22' and month['baseDueAtUtc'] is None
+owned=next(v for v in customer.call('/workspace/customer/businesses')['visits'] if v['id']==record['id'])
+assert owned['effectiveDueAtUtc']==record['baseDueAtUtc']
 # A booked label must not change; pending old booking remains approvable after explicit category change.
 work={'enabled':True,'start':'10:00','end':'19:00','second':False,'start2':'15:00','end2':'18:00'}
 provider.call(path+'/work-schedule',{'days':[work]*7,'holidays':[],'slotMinutes':30},204)
 book={'businessId':bid,'serviceId':sid,'date':(datetime.date.today()+datetime.timedelta(days=2)).isoformat(),'start':'12:00','end':'12:30'}
 booking=customer.call('/workspace/customer/bookings',book)
+# Per-offer 45-minute duration, independent of the 30-minute start grid.
+provider.call(sp,{'name':renamed,'intervalDays':60,'durationMinutes':4},400)
+provider.call(sp,{'name':renamed,'intervalDays':60,'durationMinutes':45},204)
+assert next(r for r in provider.call(path+'/service-catalog') if r['id']==sid)['durationMinutes']==45
+# A second independently consented customer competes for the same future time.
+second=Client('customer','09000001954')
+provider.call(path+'/relationships',{'mobile':'09000001954'},204)
+second_rel=next(r for r in second.call('/workspace/customer/relationships') if r['businessId']==str(bid))
+second.call('/workspace/customer/relationships/'+second_rel['relationshipId']+'/decision',{'state':'granted'},204)
+race_day=(datetime.date.today()+datetime.timedelta(days=3)).isoformat()
+availability=f'/workspace/customer/businesses/{bid}/booking-availability?date={race_day}&slots=true&serviceId={sid}'
+assert {'start':'10:00','end':'10:45'} in customer.call(availability)
+assert {'start':'10:30','end':'11:15'} in customer.call(availability)
+reservation={**book,'date':race_day,'end':'12:45'}
+customer.call('/workspace/customer/bookings',{**reservation,'end':'12:30'},409)
+from concurrent.futures import ThreadPoolExecutor
+def reserve(actor):
+    h={'X-PerTime-Panel':'customer','X-PerTime-Identity':'1','X-PerTime-Workspace':'1','Content-Type':'application/json'}
+    req=urllib.request.Request(base+'/api/v1/workspace/customer/bookings',headers=h,data=json.dumps(reservation).encode())
+    try:
+        with actor.opener.open(req,timeout=30) as response:return (response.status,json.loads(response.read()))
+    except urllib.error.HTTPError as error:return (error.code,None)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    results=list(pool.map(reserve,(customer,second)))
+assert sorted(r[0] for r in results)==[200,409],results
+winner=customer if results[0][0]==200 else second
+loser=second if winner is customer else customer
+won=next(r[1]['id'] for r in results if r[0]==200)
+assert not any(r['start'] in ('12:00','12:30') for r in loser.call(availability))
+winner.call('/workspace/customer/bookings/'+str(won)+'/cancel',{},204)
+assert {'start':'12:00','end':'12:45'} in loser.call(availability)
+# Existing original 30-minute booking remains unchanged and may still be accepted.
+assert next(b for b in customer.call('/workspace/customer/bookings') if b['id']==booking['id'])['end']=='12:30'
 assert provider.call(sp,{'name':name+' ممنوع','intervalDays':60},409)['reason']=='booking_history'
 provider.call(sp,{'name':renamed,'intervalDays':90},204)
 for service_id in (sid,sid2): provider.call(path+'/services/'+str(service_id)+'/active',{'isActive':False},204)

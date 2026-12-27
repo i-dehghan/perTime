@@ -44,12 +44,17 @@ authoritative.
 ## Migration approach
 
 Keep old public namespaces, EF entity identities and persisted values stable.
-Move remaining existing models and rules into bounded-context folders without
-rewriting their behavior; introduce explicit ports as write slices evolve.
+The existing operations entities/rules and PostgreSQL use cases are now physically
+organized into their bounded-context Domain/Infrastructure folders; the Identity
+OTP use case and its value objects have Application/Domain folders. Type names,
+namespace and EF metadata are unchanged. Introduce explicit ports as write slices evolve.
 Legacy application handlers currently in the PostgreSQL module remain
 transactional use cases and must be extracted incrementally, not relabeled as
-fully isolated. Existing flat UI components remain compatible while new work
-extracts pure domain rules and service ports by feature. CI verifies pure
+fully isolated. Existing UI entrypoints remain compatible. Pure catalog, recurrence, booking/time,
+customer/provider, identity and relationship models were moved to domain folders;
+booking and reminder/inbox UI live in their own bounded contexts, WebSocket transport
+in booking infrastructure, and admin read projections in application. New work
+extracts remaining pure rules and service ports by feature. CI verifies pure
 domain/application dependency rules for the new slice in addition to
 real database/browser tests. No destructive migration is part of this
 architecture restructuring. Migrations for new business features are additive.

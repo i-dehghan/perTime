@@ -78,19 +78,21 @@
       </section>
       <section class="service-form-card" [class.editing]="editingServiceId()!==null">
       <h3>{{editingServiceId()===null?'ثبت خدمت جدید':'ویرایش خدمت'}}</h3>
-      <p>نام خدمت و فاصله زمانی مراجعه بعدی را تعیین کنید.</p>
-      <form class="service-form" (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120" placeholder="مثلاً پیرایش داماد"></label><pertime-scroll-number-picker label="تناوب (روز)" unit="روز" [min]="1" [max]="3650" [control]="interval" [disabled]="busy()"/>
+      <p>نام خدمت، مدت انجام و فاصله زمانی مراجعه بعدی را تعیین کنید.</p>
+      <form class="service-form" (submit)="$event.preventDefault();addService()"><label>نام خدمت<input [formControl]="serviceName" required maxlength="120" placeholder="مثلاً پیرایش داماد"></label><label>واحد تناوب<select aria-label="واحد تناوب" [value]="intervalUnit()" [disabled]="busy()" (change)="setIntervalUnit($any($event.target).value)">@for(unit of recurrenceUnits;track unit){<option [value]="unit" [selected]="unit===intervalUnit()">{{recurrenceLabel(unit)}}</option>}</select></label><pertime-scroll-number-picker [label]="'تناوب ('+recurrenceLabel(intervalUnit())+')'" [unit]="recurrenceLabel(intervalUnit())" [min]="1" [max]="recurrenceMax()" [control]="interval" [disabled]="busy()"/>
+        <pertime-scroll-number-picker label="مدت انجام خدمت" unit="دقیقه" defaultLabel="طبق برنامه کاری" [min]="5" [max]="240" [control]="serviceDuration" [disabled]="busy()"/>
+        <p class="service-hint">مدت انجام خدمت مستقل از تناوب مراجعه است. فاصله شروع نوبت‌ها در برنامه کاری تعیین می‌شود.</p>
         <div class="category-actions"><button type="submit" [disabled]="busy()" data-pt-action="primary">{{editingServiceId()===null?'ثبت خدمت':'ذخیره ویرایش'}}</button>
         @if(editingServiceId()!==null){<button class="panel-link" type="button" [disabled]="busy()" (click)="cancelServiceEdit()" data-pt-action="neutral">انصراف</button>}</div>
       </form>
-      @if(editingServiceId()!==null){<p class="service-hint">تناوب جدید برای مراجعات آینده است. نام خدمات دارای سابقه نوبت برای حفظ عنوان قبلی تغییر نمی‌کند.</p>}
+      @if(editingServiceId()!==null){<p class="service-hint">تناوب جدید برای مراجعات آینده است. مدت جدید برای رزروهای آتی است. نوبت‌های ثبت‌شده زمان پایان قبلی خود را حفظ می‌کنند. نام خدمات دارای سابقه نوبت برای حفظ عنوان قبلی تغییر نمی‌کند.</p>}
       </section>
       <section class="info service-list" aria-label="خدمات ثبت‌شده">
         <div class="service-list-heading"><h2>خدمات ثبت‌شده</h2><span>{{filteredServerServices().length.toLocaleString('fa-IR')}} خدمت</span></div>
         <label class="services-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="جستجوی خدمات" placeholder="جستجوی خدمات" [value]="query()" (input)="query.set($any($event.target).value)"></label>
         @for(service of filteredServerServices();track service.id){
           <article class="service-management" [class.inactive-service]="service.isActive===false">
-            <div class="service-name-row"><span class="service-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h10M5 18h14"/></svg></span><div><strong>{{service.name}}</strong><small>{{categoryName(service.categoryId)}} · هر {{service.intervalDays.toLocaleString('fa-IR')}} روز</small></div><span [attr.data-pt-status]="service.isActive===false?'inactive':'active'">{{service.isActive===false?'غیرفعال':'فعال'}}</span></div>
+            <div class="service-name-row"><span class="service-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h10M5 18h14"/></svg></span><div><strong>{{service.name}}</strong><small>{{categoryName(service.categoryId)}} · هر {{service.intervalDays.toLocaleString('fa-IR')}} {{recurrenceLabel(service.recurrenceUnit)}}</small><small>مدت انجام: {{durationText(service.durationMinutes)}}</small></div><span [attr.data-pt-status]="service.isActive===false?'inactive':'active'">{{service.isActive===false?'غیرفعال':'فعال'}}</span></div>
             <div class="service-actions">
               <button class="panel-link" type="button" [disabled]="busy()||(service.isActive===false&&service.categoryId!==serverCategory())" (click)="setServiceActive(service)" [attr.data-pt-action]="service.isActive===false?'positive':'danger'">{{service.isActive===false?'فعال‌سازی':'غیرفعال‌سازی'}}</button>
               <button class="panel-link" type="button" [disabled]="busy()||service.isActive===false||service.categoryId!==serverCategory()" (click)="editService(service); focusServiceForm()" data-pt-action="edit">ویرایش خدمت</button>
@@ -163,7 +165,7 @@
 <ng-template #hoursForm>
   <form class="schedule-form" (submit)="$event.preventDefault();saveHours()">
     <pertime-scroll-number-picker label="مدت هر نوبت (دقیقه)" unit="دقیقه" [min]="5" [max]="240" [control]="slotMinutes" [disabled]="busy()"/>
-    <p>ساعت‌های قابل انتخاب مشتری بر اساس این مدت و بازه‌های کاری تنظیم می‌شوند.</p>
+    <p>فاصله شروع نوبت‌های مشتری بر اساس این مقدار و بازه‌های کاری تنظیم می‌شود. برای خدماتی که مدت اختصاصی ندارند، همین مقدار مدت پیش‌فرض نیز هست.</p>
     <p class="schedule-hint">روز و ساعات کاری خود را انتخاب کنید. حداقل یک روز و یک بازه زمانی باید فعال باشد.</p>
     @for(day of days;track day.label){
       <article class="hours-card" [class.closed]="!day.enabled.value">

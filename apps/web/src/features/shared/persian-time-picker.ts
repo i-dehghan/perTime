@@ -1,6 +1,6 @@
 import { Component,Input,signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
-import { minuteTime,persianDigits,persianTime,timeMinutes } from './persian-time-model';
+import { minuteTime,persianDigits,persianTime,timeMinutes } from './domain/persian-time-model';
 import { PreviewDialog } from './preview-dialog';
 @Component({
   selector:'pertime-persian-time-picker',

@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, OnDestroy, Output, signal, ViewChild } from '@angular/core';
-import { cityPresets, iranOverview, mapZoom, maxZoom, minZoom, osmLocationUrl, panPoint, pixelAtPoint, pointAtPixel, readPoint, regionalCenter, regionalPoint, tehran, visibleTiles, type GeoPoint, type Pixel } from './iran-map-model';
+import { cityPresets, iranOverview, mapZoom, maxZoom, minZoom, osmLocationUrl, panPoint, pixelAtPoint, pointAtPixel, readPoint, regionalCenter, regionalPoint, tehran, visibleTiles, type GeoPoint, type Pixel } from './domain/iran-map-model';
 
 type Mode = 'idle' | 'osm' | 'offline';
 @Component({ selector: 'pertime-iran-map', templateUrl: './iran-map.html', styleUrl: './iran-map.scss' })

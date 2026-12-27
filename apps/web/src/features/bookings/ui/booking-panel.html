@@ -1,0 +1,43 @@
+<section class="booking-panel" dir="rtl">
+<h2>{{role()==='customer'?'رزرو و نوبت‌های من':'مدیریت درخواست‌های نوبت'}}</h2>
+<p>رزرو نوبت پس از تأیید کسب‌وکار ثبت نهایی می‌شود.</p>
+<label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="" [selected]="businessId()===null">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===businessId()">{{b.name}}</option>}</select></label>
+<button type="button" [disabled]="busy()" (click)="load()" data-pt-action="neutral">به‌روزرسانی</button>
+@if(role()==='provider'&&!local()&&businessId()!==null){<label>ظرفیت همزمان<input type="number" min="1" max="100" [formControl]="capacity"></label><button type="button" [disabled]="busy()||capacity.value<1||capacity.value>100" (click)="saveCapacity()" data-pt-action="primary">ذخیره ظرفیت</button>}
+@if(error()){<p role="alert">{{error()}}</p>}
+@if(notice()){<p role="status">{{notice()}}</p>}
+@if(busy()){<p role="status">در حال دریافت یا ذخیره…</p>}
+@if(role()==='customer'&&view()==='appointments'&&editing()===null){<a class="booking-add" routerLink="/customer/booking" [queryParams]="businessId()===null?{}:{business:businessId()}">＋ افزودن وقت جدید</a>}
+@if(role()==='customer' && options() && businessId()!==null && (view()==='booking'||editing()!==null)){
+<form (submit)="$event.preventDefault();submit()"><h3>{{editing()===null?'ثبت درخواست':'تغییر نوبت'}}</h3>
+@if(editing()===null){<label>خدمت<select aria-label="خدمت" [formControl]="service"><option value="">انتخاب کنید</option>@for(s of options()!.services;track s.id){<option [value]="s.id">{{s.name}}</option>}</select></label>}
+<div class="date-heading"><strong>انتخاب روز</strong><small>یک روز را برای مراجعه انتخاب کنید.</small></div>
+<div class="quick-dates" aria-label="انتخاب سریع تاریخ">@for(d of quickDates;track d.offset){<button type="button" [disabled]="busy()" [attr.aria-pressed]="day.value===quickDate(d.offset)" (click)="selectQuickDate(d.offset)">{{d.label}}</button>}</div>
+<pertime-jalali-picker label="تاریخ شمسی" [control]="day" [min]="today" max="2100-12-31"/>
+<p class="schedule-caption">{{hoursLabel()}}</p>
+@if(!local()&&editing()===null){<button class="watch-switch" type="button" [disabled]="busy()||options()?.isMuted" [attr.aria-pressed]="watchMode()" (click)="toggleWatchMode()">{{watchMode()?'بازگشت به رزرو نوبت':'اگر ظرفیت باز شد اطلاع بده'}}</button>}
+@if(watchMode()){<p class="hint">زمان دلخواه در ساعات کاری را انتخاب کنید. اگر در آن زمان ظرفیت باز شود اعلان داخلی دریافت می‌کنید.</p>}
+@else if(availabilityState()==='loading'){<p role="status" class="hint">در حال بررسی زمان‌های آزاد…</p>}
+@else if(availabilityState()==='error'){<p role="alert">دریافت زمان‌های آزاد ناموفق بود.</p><button type="button" (click)="refreshAvailability()" data-pt-action="neutral">تلاش مجدد</button>}
+@else if(availabilityState()==='ready'&&!availability().length){<p class="hint">برای این روز زمان آزادی وجود ندارد؛ تاریخ دیگری انتخاب کنید.</p>}
+@if(hourTiles().length){
+  <div class="date-heading"><strong>انتخاب ساعت نوبت</strong><small>مدت هر نوبت: {{durationLabel()}}؛ یکی از ساعت‌ها را انتخاب کنید.</small></div>
+  <div class="hour-tiles" aria-label="ساعات پیشنهادی">@for(t of hourTiles();track t.start){<button type="button" [disabled]="!slotEnabled(t)" [attr.data-start]="t.start" [attr.data-end]="t.end" [attr.aria-pressed]="slotEnabled(t)&&start.value===t.start&&end.value===t.end" (click)="chooseSlot(t)"><strong>{{timeLabel(t.start).split(' ')[0]}}</strong><small>{{timeLabel(t.start).split(' ').slice(1).join(' ')}}</small>@if(!watchMode()&&availabilityState()==='ready'&&!slotEnabled(t)){<span class="slot-note">در دسترس نیست</span>}</button>}</div>
+}
+@if(!day.value||(!service.value&&editing()===null)){<p class="status-caption">برای ثبت درخواست، خدمت و تاریخ شمسی را انتخاب کنید.</p>}
+@if(watchMode()){<button type="button" [disabled]="!canWatch()" (click)="watch()" data-pt-action="primary">ثبت درخواست اطلاع ظرفیت</button>}
+@else{<button type="submit" [disabled]="!canSubmit()" data-pt-action="primary">ارسال درخواست</button>}
+@if(!local()&&options()?.isMuted){<p class="status-caption">اعلان ظرفیت برای کسب‌وکار بی‌صدا فعال نیست؛ از فهرست کسب‌وکارها یادآوری را فعال کنید.</p>}
+@if(editing()!==null){<button type="button" (click)="reset()" data-pt-action="neutral">انصراف از تغییر</button>}
+</form>}
+@if(!local()&&role()==='customer'&&businessId()!==null){<h3>درخواست‌های اطلاع ظرفیت</h3>@for(w of watches();track w.id){<article><strong>{{w.serviceName}}</strong><p>{{format(w.date)}} · <bdi>{{timeLabel(w.start)}} تا {{timeLabel(w.end)}}</bdi></p><p>{{w.fulfilledUtc?'اطلاع‌رسانی شد':w.isActive?'در انتظار ظرفیت':'متوقف شده'}}</p>@if(w.isActive){<button [disabled]="busy()" type="button" (click)="stopWatch(w)" data-pt-action="danger">توقف اطلاع‌رسانی</button>}</article>}@empty{<p>درخواستی برای ظرفیت ثبت نشده.</p>}}
+<div class="filters">@for(f of filters;track f){<button type="button" [attr.aria-pressed]="filter()===f" (click)="filter.set(f)">{{f==='all'?'همه':statusLabels[f]}}</button>}</div>
+@for(b of visible();track b.id){<article class="booking-record"><div class="booking-record-row"><span class="booking-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><ellipse cx="12" cy="18" rx="7" ry="4"/></svg></span><div class="booking-record-copy"><strong>{{role()==='provider'?b.customerName:b.businessName}}</strong><p>{{format(b.date)}} · <bdi>{{timeLabel(b.start)}} تا {{timeLabel(b.end)}}</bdi></p><div class="booking-tags"><span>{{b.service}}</span><span class="booking-status" [attr.data-state]="b.status" [attr.data-pt-status]="b.status">{{statusLabels[b.status]}}</span></div></div></div>
+@if(active(b)){<div class="booking-actions">
+@if(role()==='provider' && b.status==='pending'){<button type="button" [disabled]="busy()" (click)="status(b,'accepted')" data-pt-action="positive">تأیید</button><button type="button" [disabled]="busy()" (click)="status(b,'rejected')" data-pt-action="danger">رد درخواست</button>}
+@if(role()==='customer' && businessId()===b.businessId){<button type="button" [disabled]="busy()" (click)="edit(b)" data-pt-action="edit">تغییر نوبت</button>}
+@if(confirming()===b.id){<p>نوبت لغو شود؟</p><button type="button" [disabled]="busy()" (click)="status(b,'cancelled')" data-pt-action="danger">تأیید لغو</button><button type="button" (click)="confirming.set(null)" data-pt-action="neutral">انصراف</button>}@else{<button type="button" [disabled]="busy()" (click)="confirming.set(b.id)" data-pt-action="danger">لغو نوبت</button>}
+</div>}
+@if(role()==='customer'&&active(b)&&b.date>=today){<pertime-booking-reminder [bookingId]="b.id" [businessId]="b.businessId" [local]="local()"/>}
+</article>}@empty{<p>نوبتی ثبت نشده است.</p>}
+</section>

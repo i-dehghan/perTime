@@ -1,0 +1,39 @@
+{
+  "id": "./?panel=customer",
+  "name": "پرتایم | پنل مشتریان",
+  "short_name": "پنل مشتریان",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./#/customer/login",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1C263E",
+  "icons": [
+    {
+      "src": "icons/pertime-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/pertime-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "مدیریت موعدهای مراجعه، نوبت‌دهی و خدمات کسب‌وکار",
+  "shortcuts": [
+    {
+      "name": "پنل مشتریان",
+      "url": "./#/customer",
+      "icons": [
+        {
+          "src": "icons/pertime-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

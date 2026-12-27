@@ -21,8 +21,8 @@ function configuration(value) {
 
 test('dev proxy defaults to the real local acceptance API and preserves origin', () => {
   const proxy = configuration(undefined);
-  assert.deepEqual(proxy['/api/**'], {target:'https://127.0.0.1:8443', changeOrigin:false, secure:false});
-  assert.deepEqual(proxy['/health/**'], proxy['/api/**']);
+  assert.deepEqual(proxy['/api/**'], {target:'https://127.0.0.1:8443', changeOrigin:false, secure:false, ws:true});
+  assert.deepEqual(proxy['/health/**'], {target:'https://127.0.0.1:8443', changeOrigin:false, secure:false});
   const workspace = JSON.parse(readFileSync(new URL('../angular.json', import.meta.url), 'utf8'));
   const serve = workspace.projects.admin.architect.serve.options;
   assert.equal(serve.ssl, true);

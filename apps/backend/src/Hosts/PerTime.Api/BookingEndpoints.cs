@@ -14,30 +14,30 @@ public static class BookingEndpoints
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
             var options=await engine!.OptionsAsync(actor,businessId,ct);return options is null?Results.NotFound():Results.Ok(options);
         });
-        customer.MapGet("/booking-availability",async (Guid businessId,DateOnly date,Guid? exclude,bool? slots,HttpContext context,CancellationToken ct)=>{
+        customer.MapGet("/booking-availability",async (Guid businessId,DateOnly date,Guid? exclude,bool? slots,Guid? serviceId,HttpContext context,CancellationToken ct)=>{
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            var ranges=await engine!.AvailabilityAsync(actor,businessId,date,exclude,ct,slots==true);
+            var ranges=await engine!.AvailabilityAsync(actor,businessId,date,exclude,ct,slots==true,serviceId);
             return ranges is null?Results.NotFound():Results.Ok(ranges);
         });
         customer.MapPost("/bookings",async (Guid businessId,NewBooking input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Result(await engine!.CreateAsync(actor,businessId,input.ServiceId,new(input.Date,input.Start,input.End),ct));
+            return Committed(context,await engine!.CreateAsync(actor,businessId,input.ServiceId,new(input.Date,input.Start,input.End),ct));
         });
         customer.MapPost("/bookings/{id:guid}/reschedule",async (Guid businessId,Guid id,BookingSlot input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Result(await engine!.ChangeAsync(actor,false,businessId,id,"rescheduled",input,ct));
+            return Committed(context,await engine!.ChangeAsync(actor,false,businessId,id,"rescheduled",input,ct));
         });
         customer.MapPost("/bookings/{id:guid}/cancel",async (Guid businessId,Guid id,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Result(await engine!.ChangeAsync(actor,false,businessId,id,"cancelled",null,ct));
+            return Committed(context,await engine!.ChangeAsync(actor,false,businessId,id,"cancelled",null,ct));
         });
         provider.MapPost("/bookings/{id:guid}/status",async (Guid businessId,Guid id,StatusInput input,HttpContext context,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(context))return Results.StatusCode(403);
             if(!Resolve(context,out var actor,out var engine))return Results.StatusCode(503);
-            return Result(await engine!.ChangeAsync(actor,true,businessId,id,input.Status??"",null,ct));
+            return Committed(context,await engine!.ChangeAsync(actor,true,businessId,id,input.Status??"",null,ct));
         });
         provider.MapGet("/work-schedule",async (Guid businessId,HttpContext context,CancellationToken ct)=>{
             if(!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||context.RequestServices.GetService<BusinessSchedule>() is not { } schedule)return Results.StatusCode(503);
@@ -59,6 +59,12 @@ public static class BookingEndpoints
     {
         engine=http.RequestServices.GetService<BookingEngine>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&engine is not null;
+    }
+    private static IResult Committed(HttpContext context, BookingResult result)
+    {
+        if(result.Change is { } change)
+            context.RequestServices.GetRequiredService<BookingRealtimeBus>().Publish(change.Customer.ToString(),change.Provider.ToString());
+        return Result(result);
     }
     private static IResult Result(BookingResult result)=>result.Outcome switch
     {

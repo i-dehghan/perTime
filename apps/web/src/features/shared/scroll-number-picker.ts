@@ -1,7 +1,7 @@
 import { Component, Input, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { PreviewDialog } from './preview-dialog';
-import { persianDigits } from './persian-time-model';
+import { persianDigits } from './domain/persian-time-model';
 
 @Component({
   selector:'pertime-scroll-number-picker',
@@ -18,9 +18,9 @@ import { persianDigits } from './persian-time-model';
         <div class="pt-wheel-content">
           <p>با حرکت در فهرست، مقدار دلخواه را انتخاب کنید.</p>
           <select class="pt-wheel" size="5" [attr.aria-label]="'فهرست '+label" [value]="draft()" (change)="choose($any($event.target).value)">
-            @for(n of values();track n){<option [value]="n" [selected]="n===draft()">{{digits(n)}} {{unit}}</option>}
+            @for(n of values();track n){<option [value]="n" [selected]="n===draft()">{{optionLabel(n)}}</option>}
           </select>
-          <div class="pt-wheel-summary">انتخاب شما: <strong>{{digits(draft())}} {{unit}}</strong></div>
+          <div class="pt-wheel-summary">انتخاب شما: <strong>{{optionLabel(draft())}}</strong></div>
           <div class="pt-wheel-actions"><button type="button" data-pt-action="neutral" (click)="opened.set(false)">انصراف</button><button type="button" data-pt-action="primary" (click)="apply()" [disabled]="disabled||control.disabled">تأیید انتخاب</button></div>
         </div>
       </pertime-preview-dialog>
@@ -33,19 +33,24 @@ export class ScrollNumberPicker {
   @Input({required:true}) min=1;
   @Input({required:true}) max=3650;
   @Input() unit='';
+  /** Optional explicit zero override, used for inherited scheduling duration. */
+  @Input() defaultLabel='';
   @Input() disabled=false;
   readonly opened=signal(false);
   readonly draft=signal(1);
   readonly values=signal<number[]>([]);
   digits(n:number){return persianDigits(String(n));}
-  displayValue(){const value=this.control.value;return typeof value==='number'&&Number.isInteger(value)&&value>=this.min&&value<=this.max?this.digits(value)+(this.unit?' '+this.unit:''):'انتخاب کنید';}
+  optionLabel(value:number){return value===0&&this.defaultLabel?this.defaultLabel:this.digits(value)+(this.unit?' '+this.unit:'');}
+  private valid(value:number|null):value is number{return typeof value==='number'&&Number.isInteger(value)&&(!!this.defaultLabel&&value===0||value>=this.min&&value<=this.max);}
+  displayValue(){const value=this.control.value;return this.valid(value)?this.optionLabel(value):'انتخاب کنید';}
   open(){
     if(this.disabled||this.control.disabled)return;
     const value=this.control.value;
-    this.values.set(Array.from({length:this.max-this.min+1},(_,i)=>this.min+i));
-    this.draft.set(typeof value==='number'&&Number.isInteger(value)&&value>=this.min&&value<=this.max?value:this.min);
+    const range=Array.from({length:this.max-this.min+1},(_,i)=>this.min+i);
+    this.values.set(this.defaultLabel?[0,...range]:range);
+    this.draft.set(this.valid(value)?value:this.defaultLabel?0:this.min);
     this.opened.set(true);
   }
-  choose(raw:string){const value=Number(raw);if(Number.isInteger(value)&&value>=this.min&&value<=this.max)this.draft.set(value);}
+  choose(raw:string){const value=Number(raw);if(this.valid(value))this.draft.set(value);}
   apply(){if(this.disabled||this.control.disabled)return;this.control.setValue(this.draft());this.control.markAsDirty();this.control.markAsTouched();this.opened.set(false);}
 }

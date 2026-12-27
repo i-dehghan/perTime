@@ -1,23 +1,24 @@
+import {recurrenceClock,isRecurrenceUpcoming} from '../recurrence/domain/service-recurrence';
 import { WeeklyDueRing } from '../shared/weekly-due-ring';
-import { isInCurrentWeek } from '../customer/business-directory-model';
+import { isInCurrentWeek } from '../customer/domain/business-directory-model';
 import { OperationsApi, OperationBusiness } from '../live/operations-api';
 import { IdentityApi } from '../access/identity-api';
 import { WorkspaceApi, type NamedRow, type VisitRow, toServiceVisit } from '../live/workspace-api';
-import type { Client, ServiceVisit } from '../design-preview/provider-client-model';
-import { BookingPanel } from '../shared/booking-panel';
+import type { Client, ServiceVisit } from './domain/provider-client-model';
+import { BookingPanel } from '../bookings/ui/booking-panel';
 import { RoleGuide } from '../shared/role-guide';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { isoDay, parseDay, jalaliFormat } from '../design-preview/jalali-date';
+import { isoDay, parseDay, jalaliFormat } from '../shared/domain/jalali-date';
 import { customer, provider } from '../design-preview/preview-screens';
 import { ledger, bookingRequests } from '../design-preview/preview-state';
 
 type DashboardId=number|string;
 type DashboardClient=Omit<Client,'id'>&{id:DashboardId};
 type DashboardVisit=Omit<ServiceVisit,'id'|'clientId'|'customFields'>&{id:DashboardId;clientId:DashboardId;customFields:{id:DashboardId;label:string;value:string}[]};
-interface ProviderOperationVisit {id:string;clientId:string;service:string;date:string;nextDate:string;note:string;categoryId:string;serviceId:string;customFields:{id:DashboardId;label:string;value:string}[]}
-interface ProviderDue {visitId:string;relationshipId:string;serviceId:string;serviceName:string;visitedOn:string;effectiveDue:string}
+interface ProviderOperationVisit {id:string;clientId:string;service:string;date:string;nextDate:string;providerDueAtUtc?:string|null;note:string;categoryId:string;serviceId:string;customFields:{id:DashboardId;label:string;value:string}[]}
+interface ProviderDue {visitId:string;relationshipId:string;serviceId:string;serviceName:string;visitedOn:string;effectiveDue:string;effectiveDueAtUtc?:string|null}
 @Component({selector:'pertime-provider-operations',imports:[RouterLink,ReactiveFormsModule,BookingPanel,WeeklyDueRing,RoleGuide],templateUrl:'./provider-operations.html'})
 export class ProviderOperationsPreview {
   private readonly route=inject(ActivatedRoute);
@@ -29,7 +30,8 @@ export class ProviderOperationsPreview {
   readonly query=signal('');
   readonly notice=signal('');
   readonly formatDate=(date:Date)=>jalaliFormat.format(date);
-  readonly upcomingVisits=computed(()=>(this.local()?this.clientVisits():this.productionDue()).filter(v=>v.nextDate>=this.todayIso).slice().sort((a,b)=>a.nextDate.localeCompare(b.nextDate)));
+  readonly recurrenceClock=recurrenceClock;
+  readonly upcomingVisits=computed(()=>(this.local()?this.clientVisits():this.productionDue()).filter(v=>isRecurrenceUpcoming(v.nextDate,v.providerDueAtUtc,new Date())).slice().sort((a,b)=>(a.providerDueAtUtc??a.nextDate).localeCompare(b.providerDueAtUtc??b.nextDate)));
   readonly todayOnly=signal(false);
   readonly weekVisits=computed(()=>this.upcomingVisits().filter(v=>{const day=parseDay(v.nextDate);return !!day&&isInCurrentWeek(day,new Date());}));
   readonly weekCustomers=computed(()=>new Set(this.weekVisits().map(v=>v.clientId)).size);
@@ -86,7 +88,7 @@ export class ProviderOperationsPreview {
         const [clients,visits,bookings,due]=await Promise.all([this.operations.list<{id:string;displayName:string;mobile:string}>(base+'/customers'),this.operations.list<ProviderOperationVisit>(base+'/customer-visits'),this.operations.list<{status:string}>(base+'/bookings'),this.operations.list<ProviderDue>(base+'/recurring')]);
         this.clients.set(clients.map(c=>({id:c.id,name:c.displayName,mobile:c.mobile,confirmed:true})));
         this.clientVisits.set(visits);
-        this.productionDue.set(due.map(v=>({id:v.visitId,clientId:v.relationshipId,service:v.serviceName,date:v.visitedOn,nextDate:v.effectiveDue,categoryId:'',serviceId:v.serviceId,customFields:[],note:''})));
+        this.productionDue.set(due.map(v=>({id:v.visitId,clientId:v.relationshipId,service:v.serviceName,date:v.visitedOn,nextDate:v.effectiveDue,providerDueAtUtc:v.effectiveDueAtUtc,categoryId:'',serviceId:v.serviceId,customFields:[],note:''})));
         this.pendingBookings.set(bookings.filter(b=>b.status==='pending').length);
       }
       this.ready.set(true);

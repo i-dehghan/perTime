@@ -2,7 +2,7 @@ import { OperationsApi } from '../live/operations-api';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
-import { isolatedOtpAutofill } from './otp-autofill';
+import { isolatedOtpAutofill } from './domain/otp-autofill';
 
 export type AccountRole = 'customer' | 'provider' | 'admin';
 export interface AccountIdentity { accountId: string; role: AccountRole; displayName?: string; maskedMobile?: string }

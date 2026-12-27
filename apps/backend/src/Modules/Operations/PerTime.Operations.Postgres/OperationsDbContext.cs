@@ -236,7 +236,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasOne<Account>().WithMany().HasForeignKey(x=>x.ActorAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<BusinessService>(b=>{
-            b.ToTable("business_services",t=>t.HasCheckConstraint("ck_service_interval","\"IntervalDays\" BETWEEN 1 AND 3650"));
+            b.ToTable("business_services",t=>{t.HasCheckConstraint("ck_service_interval","\"IntervalDays\" BETWEEN 1 AND 3650");t.HasCheckConstraint("ck_service_booking_duration","\"DurationMinutes\" IS NULL OR \"DurationMinutes\" BETWEEN 5 AND 240");t.HasCheckConstraint("ck_service_recurrence_unit","(\"RecurrenceUnit\" IN ('day','hour') AND \"IntervalDays\" BETWEEN 1 AND 3650) OR (\"RecurrenceUnit\"='month' AND \"IntervalDays\" BETWEEN 1 AND 120) OR (\"RecurrenceUnit\"='year' AND \"IntervalDays\" BETWEEN 1 AND 10)");});
+            b.Property(x=>x.RecurrenceUnit).HasMaxLength(8);
             b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Name).HasMaxLength(120);b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasOne<ServiceCategory>().WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<FieldDefinition>(b=>{
@@ -250,7 +251,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             b.HasIndex(x=>new{x.BusinessServiceId,x.Label}).IsUnique();b.HasOne<BusinessService>().WithMany().HasForeignKey(x=>x.BusinessServiceId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ServiceVisit>(b=>{
-            b.ToTable("visits",t=>t.HasCheckConstraint("ck_visit_dates","\"BaseDue\" > \"VisitedOn\" AND \"ProviderDue\" > \"VisitedOn\""));
+            b.ToTable("visits",t=>{t.HasCheckConstraint("ck_visit_dates","((\"RecurrenceUnit\"='hour' AND \"RecurrenceUnit\" IS NOT NULL AND \"VisitedAtUtc\" IS NOT NULL AND \"BaseDueAtUtc\" IS NOT NULL AND \"ProviderDueAtUtc\" IS NOT NULL AND \"BaseDueAtUtc\">\"VisitedAtUtc\" AND \"ProviderDueAtUtc\">\"VisitedAtUtc\" AND \"BaseDue\">=\"VisitedOn\" AND \"ProviderDue\">=\"VisitedOn\") OR (\"RecurrenceUnit\" IS DISTINCT FROM 'hour' AND \"VisitedAtUtc\" IS NULL AND \"BaseDueAtUtc\" IS NULL AND \"ProviderDueAtUtc\" IS NULL AND \"BaseDue\">\"VisitedOn\" AND \"ProviderDue\">\"VisitedOn\"))");t.HasCheckConstraint("ck_visit_recurrence_snapshot","((\"RecurrenceUnit\" IS NULL AND \"RecurrenceCount\" IS NULL) OR (\"RecurrenceUnit\" IS NOT NULL AND \"RecurrenceCount\" IS NOT NULL AND ((\"RecurrenceUnit\" IN ('day','hour') AND \"RecurrenceCount\" BETWEEN 1 AND 3650) OR (\"RecurrenceUnit\"='month' AND \"RecurrenceCount\" BETWEEN 1 AND 120) OR (\"RecurrenceUnit\"='year' AND \"RecurrenceCount\" BETWEEN 1 AND 10))))");});
+            b.Property(x=>x.RecurrenceUnit).HasMaxLength(8);
             b.HasKey(x=>x.Id);b.Property(x=>x.ServiceName).HasMaxLength(120);b.Property(x=>x.Note).HasMaxLength(1000);
             b.HasAlternateKey(x=>new{x.BusinessServiceId,x.Id});
             b.HasOne<CustomerRelationship>().WithMany().HasForeignKey(x=>new{x.BusinessId,x.CustomerRelationshipId}).HasPrincipalKey(x=>new{x.BusinessId,x.Id}).OnDelete(DeleteBehavior.Restrict);

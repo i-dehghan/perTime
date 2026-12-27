@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.RateLimiting;
+using PerTime.Api;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
@@ -10,7 +11,7 @@ internal static class LocalWorkspaceHost
     public static async Task RunAsync(WebApplicationBuilder builder, bool acceptanceMode=false)
     {
         if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Local workspace requires Development.");
-        if (acceptanceMode && new[]{"Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled"}.Any(flag=>builder.Configuration.GetValue<bool>(flag)))
+        if (acceptanceMode && new[]{"Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled","WebPush:Enabled"}.Any(flag=>builder.Configuration.GetValue<bool>(flag)))
             throw new InvalidOperationException("SQLite acceptance requires external reminder and reconciliation disabled.");
         if (!acceptanceMode) builder.WebHost.UseUrls("http://127.0.0.1:5080");
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerTime");
@@ -21,6 +22,7 @@ internal static class LocalWorkspaceHost
         var databasePath = !acceptanceMode && File.Exists(existing) ? existing : Path.Combine(folder,"pertime.db");
         builder.Services.AddDbContext<WorkspaceDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = databasePath }.ToString()));
         builder.Services.AddProblemDetails();
+        builder.Services.AddHostedService<WorkspaceAppointmentReminderWorker>();
         void ConfigureCookie(CookieAuthenticationOptions o, string name, bool local)
         {
             o.Cookie.Name = name; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
@@ -63,6 +65,7 @@ internal static class LocalWorkspaceHost
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(o=>ConfigureCookie(o,"PerTime.Session",false));
         builder.Services.AddAuthorization();
+        builder.Services.AddSingleton<BookingRealtimeBus>();
         var app = builder.Build();
         app.UseExceptionHandler();
         app.Use(async (ctx, next) => {
@@ -81,6 +84,7 @@ internal static class LocalWorkspaceHost
             await WorkspaceSchedules.Initialize(db);
             await WorkspaceBookings.Initialize(db);
             await WorkspaceNotifications.Initialize(db);
+            await WorkspaceAppointmentReminders.Initialize(db);
             await WorkspaceAdministration.Initialize(db);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS DemoPreferences (Id INTEGER PRIMARY KEY, Weekdays INTEGER NOT NULL, Enabled INTEGER NOT NULL)");
 #if LOCAL_ACCEPTANCE
@@ -100,7 +104,9 @@ internal static class LocalWorkspaceHost
             }
 #endif
         }
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval=TimeSpan.FromSeconds(20) });
         app.UseAuthentication(); app.UseAuthorization();
+        if(acceptanceMode)app.MapBookingRealtime(localAcceptance:true);
         if(acceptanceMode&&builder.Configuration.GetValue<bool>("Kavenegar:OtpEnabled"))app.UseRateLimiter();
 #if LOCAL_ACCEPTANCE
         if(acceptanceMode)WorkspaceIdentity.Map(app);
@@ -113,6 +119,7 @@ internal static class LocalWorkspaceHost
         WorkspaceBookings.Map(api);
         WorkspaceRecentBookings.Map(api);
         WorkspaceNotifications.Map(api);
+        WorkspaceAppointmentReminders.Map(api);
         WorkspaceAdministration.Map(api);
         if(acceptanceMode) WorkspaceConsent.Map(api);
         if(acceptanceMode) WorkspaceCheckIn.Map(api);

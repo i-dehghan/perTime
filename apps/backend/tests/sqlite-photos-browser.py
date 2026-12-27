@@ -104,6 +104,9 @@ with sync_playwright() as playwright:
         picker=page.locator('pertime-jalali-picker')
         picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
         expect(picker.locator('button[data-date]').first).to_be_visible()
+        today=page.evaluate("()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())")
+        past=picker.locator('button[data-date]').evaluate_all("(els,today)=>els.filter(e=>e.dataset.date<today).every(e=>e.disabled)",today)
+        assert past,'Past dates must not be selectable'
         # Match the actual calendar date, not localized ICU aria text.
         target=page.evaluate("""()=>{const d=new Date();d.setDate(d.getDate()+2);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}""")
         day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
@@ -124,6 +127,16 @@ with sync_playwright() as playwright:
         page.get_by_role('button',name='ارسال درخواست').click()
         expect(page.get_by_text('درخواست نوبت ثبت شد؛ تأیید خدمات‌دهنده لازم است.')).to_be_visible(timeout=30000)
         expect(page.locator('.booking-panel article').filter(has_text=service)).to_contain_text('در انتظار تأیید')
+        # The same occupied tile remains visible, but cannot be chosen or submitted.
+        page.get_by_label('خدمت',exact=True).select_option(label=service)
+        picker.get_by_role('button',name='انتخاب تاریخ شمسی').click()
+        day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
+        if not day.count(): picker.get_by_role('button',name='ماه بعد').click()
+        day.click()
+        unavailable=page.locator(f'.hour-tiles button[data-start="{start}"][data-end="{end}"]')
+        expect(unavailable).to_contain_text('در دسترس نیست')
+        expect(unavailable).to_be_disabled()
+        expect(page.get_by_role('button',name='ارسال درخواست')).to_be_disabled()
     page.goto(base+'/#/provider/requests')
     pending=page.locator('.booking-panel article').filter(has_text='اصلاح ساده')
     expect(pending).to_be_visible(timeout=30000)

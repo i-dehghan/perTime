@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using PerTime.Identity;
+using PerTime.Operations;
 
 internal static class WorkspaceAdministration
 {
@@ -10,7 +11,8 @@ internal static class WorkspaceAdministration
     private sealed record SeriesRow(string Date,int Total);
     private sealed record Entry(int Id,string Name,string Detail,string Status,string Date);
     private sealed record CategoryInput(string? Name);
-    private sealed record ServiceInput(string? Name,int IntervalDays);
+    private sealed record ServiceInput(string? Name,int IntervalDays,string? RecurrenceUnit=null);
+    private sealed record TemporalEntry(int Id,string Name,string Detail,string Status,string Date,string RecurrenceUnit);
     private sealed record FieldEdit(string? Label,bool Required,string[]? Options);
     private sealed record BusinessInput(string? Name,int CategoryId,string? OwnerMobile,string? Province,string? City,string? Address);
     private sealed record BusinessRecord(int Id,string Name,int? CategoryId,string CategoryName,string OwnerName,string OwnerHint,string Province,string City,string Address,string Status,int ActiveServices);
@@ -39,10 +41,10 @@ internal static class WorkspaceAdministration
             return Results.Ok(new {customers,businesses,visits,bookings,series,statuses,cities,recent});
         });
         admin.MapGet("/records/{kind}",async Task<IResult> (string kind,WorkspaceDb db,CancellationToken ct)=>{
+            if(kind=="services")return Results.Ok(await db.Database.SqlQueryRaw<TemporalEntry>("SELECT s.Id,s.Name,b.Name AS Detail,CAST(s.IntervalDays AS TEXT) AS Status,'' AS Date,COALESCE((SELECT rr.RecurrenceUnit FROM LocalServiceRecurrences rr WHERE rr.ServiceId=s.Id),'day') AS RecurrenceUnit FROM DemoServices s JOIN DemoBusinesses b ON b.Id=s.BusinessId ORDER BY s.Id DESC LIMIT 250").ToListAsync(ct));
             var sql=kind switch{
                 "users"=>"SELECT c.Id,c.Name,b.Name AS Detail,'customer' AS Status,'' AS Date FROM DemoClients c JOIN DemoBusinesses b ON b.Id=c.BusinessId ORDER BY c.Id DESC LIMIT 250",
                 "businesses"=>"SELECT b.Id,b.Name,COALESCE(p.City,'') AS Detail,CASE WHEN p.CategoryId IS NULL THEN 'incomplete' ELSE 'registered' END AS Status,'' AS Date FROM DemoBusinesses b LEFT JOIN DemoBusinessProfiles p ON p.BusinessId=b.Id LEFT JOIN DemoCategories c ON c.Id=p.CategoryId ORDER BY b.Id DESC LIMIT 250",
-                "services"=>"SELECT s.Id,s.Name,b.Name AS Detail,CAST(s.IntervalDays AS TEXT) AS Status,'' AS Date FROM DemoServices s JOIN DemoBusinesses b ON b.Id=s.BusinessId ORDER BY s.Id DESC LIMIT 250",
                 "visits"=>"SELECT v.Id,v.Service AS Name,b.Name AS Detail,'registered' AS Status,v.Date FROM DemoClientVisits v JOIN DemoBusinesses b ON b.Id=v.BusinessId ORDER BY v.Date DESC,v.Id DESC LIMIT 250",
                 "bookings"=>BookingList+" LIMIT 250",
                 "notifications"=>"SELECT n.Id,n.Service AS Name,n.BusinessName AS Detail,n.Action AS Status,n.Date FROM DemoNotifications n ORDER BY n.Id DESC LIMIT 250",
@@ -90,8 +92,16 @@ internal static class WorkspaceAdministration
         });
         admin.MapPost("/services/{id:int}",async Task<IResult> (int id,ServiceInput input,WorkspaceDb db,CancellationToken ct)=>{
             if(!Valid(input.Name)||input.IntervalDays is <1 or >3650)return Results.BadRequest();
-            var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoServices SET Name={input.Name!.Trim()},IntervalDays={input.IntervalDays} WHERE Id={id}",ct);
-            return changed==0?Results.NotFound():Results.NoContent();
+            await using var tx=await db.Database.BeginTransactionAsync(ct);
+            var prior=await db.Database.SqlQuery<int>($"SELECT IntervalDays AS Value FROM DemoServices WHERE Id={id}").SingleOrDefaultAsync(ct);
+            if(prior==0)return Results.NotFound();
+            var unit=await WorkspaceCatalog.ServiceUnit(db,id,ct);
+            if(input.RecurrenceUnit is null&&unit!=ServiceRecurrence.Day&&prior!=input.IntervalDays||
+               ServiceRecurrence.Create(input.IntervalDays,input.RecurrenceUnit??unit) is not { } recurrence)return Results.BadRequest();
+            var changed=await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE DemoServices SET Name={input.Name!.Trim()},IntervalDays={recurrence.Count} WHERE Id={id}",ct);
+            if(changed==0)return Results.NotFound();
+            await WorkspaceCatalog.SaveServiceUnit(db,id,recurrence.Unit,ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
         });
         admin.MapGet("/reminder-default",async (WorkspaceDb db,CancellationToken ct)=>new DefaultReminder(await ReminderDays(db,ct)));
         admin.MapPost("/reminder-default",async Task<IResult> (DefaultReminder input,WorkspaceDb db,CancellationToken ct)=>{
