@@ -79,11 +79,11 @@ export class AccessPreview {
       if (!this.identity.pending || this.identity.pending.role !== this.role) {
         void this.router.navigate(['/', this.role, 'login'], {replaceUrl: true});
       } else {
-        this.code.set('');
+        this.code.set(this.identity.takeTestCode(this.role));
         this.startCountdown();
       }
     }
-    this.destroyRef.onDestroy(() => { clearInterval(this.resendTimer); this.password.reset(); });
+    this.destroyRef.onDestroy(() => { clearInterval(this.resendTimer); this.password.reset(); this.code.set(''); });
   }
 
   protected async loadMode(): Promise<void> {
@@ -137,7 +137,7 @@ export class AccessPreview {
     if (!this.mode() || this.phone.invalid || this.busy() || (this.registration() && !this.displayName.value.trim())) return;
     this.busy.set(true); this.error.set('');
     try {
-      await this.identity.request(normalizeDigits(this.phone.value), this.role, this.registration() ? this.displayName.value.trim() : undefined);
+      await this.identity.request(normalizeDigits(this.phone.value), this.role, this.registration() ? this.displayName.value.trim() : undefined, this.mode()?.testAuthentication === true);
       await this.router.navigate(['/', this.role, 'code']);
     } catch (error) {
       this.error.set(this.errorMessage(error));
@@ -174,8 +174,8 @@ export class AccessPreview {
     if (this.remainingSeconds() > 0 || this.busy() || !this.identity.pending) return;
     this.busy.set(true); this.error.set(''); this.confirmation.set(null);
     try {
-      await this.identity.request(this.identity.pending.mobile, this.role, this.identity.pending.displayName);
-      this.code.set(''); this.startCountdown();
+      await this.identity.request(this.identity.pending.mobile, this.role, this.identity.pending.displayName, this.identity.pending.testAuthentication);
+      this.code.set(this.identity.takeTestCode(this.role)); this.startCountdown();
     } catch (error) { this.error.set(this.errorMessage(error)); }
     finally { this.busy.set(false); }
   }

@@ -185,8 +185,11 @@ test('portal skips the splash and only exposes server-authorized test sign-in', 
   assert.match(page,/mode\(\)\?\.adminPasswordEnabled/);
   assert.match(page,/type="password"/);
   assert.doesNotMatch(page,/ورود به محیط توسعه/);
-  assert.doesNotMatch(source,/testCode/);
-  assert.doesNotMatch(api,/testCode/);
+  assert.match(source,/this\.mode\(\)\?\.testAuthentication === true/);
+  assert.match(source,/this\.identity\.takeTestCode\(this\.role\)/);
+  assert.match(api,/isolatedOtpAutofill\(testAuthentication, result\.testCode\)/);
+  assert.match(api,/this\.pendingTestCode = '';/);
+  assert.doesNotMatch(api,/localStorage\.|sessionStorage\./);
   assert.match(api,/\/access-mode/);
   assert.match(api,/\/admin\/login/);
   assert.doesNotMatch(api,/localStorage\.|sessionStorage\./);
@@ -264,4 +267,25 @@ test('membership QR is opaque, distinct from check-in, and round-trips through t
   const gray=new Uint8ClampedArray(png.width*png.height);for(let i=0;i<gray.length;i++)gray[i]=png.data[i*4];
   const decoded=new ZXing.QRCodeReader().decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,png.width,png.height))));
   assert.equal(decoded.getText(),payload);
+});
+
+import { isolatedOtpAutofill } from '../src/features/access/otp-autofill.ts';
+test('only an isolated sign-in can autofill an exact four-digit server code', () => {
+  assert.equal(isolatedOtpAutofill(true, '0042'), '0042');
+  assert.equal(isolatedOtpAutofill(false, '0042'), '');
+  for (const invalid of [undefined, null, 42, '', '123', '12345', '۱۲۳۴', '12 3', '0042\n']) {
+    assert.equal(isolatedOtpAutofill(true, invalid), '');
+  }
+});
+test('default Debug launch profiles explicitly opt into local OTP without Kavenegar', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const launch = JSON.parse(await readFile(new URL('../../backend/src/Hosts/PerTime.Api/Properties/launchSettings.json', import.meta.url), 'utf8'));
+  for (const profile of Object.values(launch.profiles)) {
+    assert.equal(profile.environmentVariables.ASPNETCORE_ENVIRONMENT, 'Development');
+    assert.equal(profile.environmentVariables.LocalAcceptance__Enabled, 'true');
+    assert.equal(profile.environmentVariables.LocalAcceptance__TestOtpEnabled, 'true');
+    assert.equal(profile.environmentVariables.Kavenegar__OtpEnabled, 'false');
+    assert.equal(profile.applicationUrl, 'https://localhost:8443');
+  }
+  assert.equal(launch.profiles['PerTime.Api'].environmentVariables.LocalAcceptance__Provider, 'SQLite');
 });

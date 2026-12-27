@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         fixture_code=otp_response.value.json()["testCode"]
         code_input=page.get_by_role('textbox',name='کد چهار رقمی ورود')
         expect(code_input).to_be_visible()
-        expect(code_input).to_have_value('');code_input.fill(fixture_code)
+        expect(code_input).to_have_value(fixture_code)
         page.get_by_role('button',name='تأیید',exact=True).click()
         expect(page).to_have_url(base+f'/#/{role}/home')
     enter('customer','09000001001')

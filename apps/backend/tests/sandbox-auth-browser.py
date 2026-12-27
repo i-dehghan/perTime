@@ -71,13 +71,27 @@ with sync_playwright() as pw:
         assert re.fullmatch(r"[0-9]{4}",payload["testCode"])
         expect(page).to_have_url(args.base+f"/#/{role}/code")
         code=page.get_by_role("textbox",name="کد چهار رقمی ورود")
-        assert code.input_value()=="", "OTP input must start empty"
+        expect(code).to_have_value(payload["testCode"])
+        # Autofill is not authentication. Clicking confirm remains mandatory.
+        assert read(api+"/me",headers=role_headers).status==401
+        assert page.evaluate("!Object.values(localStorage).some(v => v.includes('testCode')) && !Object.values(sessionStorage).some(v => v.includes('testCode'))")
         # A separate wrong code attempt must not establish a session.
         code.fill("0000" if payload["testCode"]!="0000" else "1111")
         page.get_by_role("button",name="تأیید",exact=True).click()
         expect(page.get_by_role("alert")).to_contain_text("کد نامعتبر")
         assert read(api+"/me",headers=role_headers).status==401
-        code.fill(payload["testCode"])
+        if args.sqlite:
+            previous=payload
+            with page.expect_response(lambda r:r.url==api+"/otp/request" and r.request.method=="POST") as resent:
+                page.get_by_role("button",name="ارسال دوباره",exact=True).click()
+            assert resent.value.ok
+            payload=resent.value.json()
+            assert payload["challengeId"]!=previous["challengeId"]
+            expect(code).to_have_value(payload["testCode"])
+            assert write(api+"/otp/verify",headers=headers,data={
+                "mobile":mobile,"role":role,"challengeId":previous["challengeId"],"code":previous["testCode"]}).status==401
+        else:
+            code.fill(payload["testCode"])
         with page.expect_response(lambda r:r.url==api+"/otp/verify" and r.request.method=="POST", timeout=30000) as verification:
             page.get_by_role("button",name="تأیید",exact=True).click()
         assert verification.value.ok, "Valid server-generated code was not verified"

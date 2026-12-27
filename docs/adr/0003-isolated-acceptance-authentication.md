@@ -38,3 +38,7 @@ Retire the acceptance switches and synthetic database from a live deployment.
 ## Superseding decision (2026-12-26)
 
 Customer/provider OTP is entered manually. The default local SQLite profile requires real Kavenegar SMS configuration; test code disclosure is restricted to explicit isolated fixtures. The Angular client never retains or autofills a returned code.
+
+## Superseding decision (2026-12-27)
+
+Until live SMS is operational, the owner requested no Kavenegar calls and automatic four-digit OTP prefill in the .NET local acceptance profiles. Both Debug Development launch profiles explicitly enable fixture OTP and disable live OTP. The configured private SMS file is skipped. Angular only consumes the exact server-generated code if the prior access-mode response explicitly authorizes isolated authentication; the code stays in memory, and the user must confirm against the backend. Resend uses the new challenge, and live/Production mode still never discloses or autofills an OTP. Existing password admin, role-bound sessions, expiry, attempt limit, single use and production rate limiting are unchanged.

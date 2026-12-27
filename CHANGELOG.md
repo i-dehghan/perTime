@@ -446,3 +446,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 ## Stage 33J — Real SMS manual entry
 
 - Default local SQLite sign-in consumes actual four-digit Kavenegar SMS when the private ignored root configuration is present; no automatic code fill or plaintext response. Standard send and explicit VerifyLookup modes, sender optional for standard send, fail closed on provider/transport errors, no fallback. Tests use explicitly opted-in isolated fixtures and manually fill the received test code. Production PostgreSQL remains explicitly configured, secure role/session behavior unchanged. No schema change or actual SMS send.
+
+## Stage 33K — Isolated OTP restored for local development
+
+- Default .NET Debug Development profiles use backend-generated four-digit OTP without external SMS or private API keys; customer/provider verification fields autofill only when the server explicitly advertises isolated authentication. Resending uses the new challenge, and confirmation remains mandatory. Real SMS and production verification remain manual with no returned code. No schema change.

@@ -7,7 +7,9 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "LocalAcceptance__Enabled": "true",
-        "LocalAcceptance__Provider": "SQLite"
+        "LocalAcceptance__Provider": "SQLite",
+        "LocalAcceptance__TestOtpEnabled": "true",
+        "Kavenegar__OtpEnabled": "false"
       }
     },
     "PerTime.PostgresAcceptance": {
@@ -17,7 +19,9 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "LocalAcceptance__Enabled": "true",
-        "LocalAcceptance__Provider": "PostgreSQL"
+        "LocalAcceptance__Provider": "PostgreSQL",
+        "LocalAcceptance__TestOtpEnabled": "true",
+        "Kavenegar__OtpEnabled": "false"
       }
     }
   }

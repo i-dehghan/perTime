@@ -26,8 +26,7 @@ with sync_playwright() as pw:
     with page.expect_response(lambda r:r.url.endswith("/api/v1/identity/otp/request") and r.request.method=="POST") as otp_response:
         page.get_by_role('button',name='دریافت کد ورود').click()
     fixture_code=otp_response.value.json()["testCode"]
-    expect(page.get_by_role('textbox',name='کد چهار رقمی ورود')).to_have_value('')
-    page.get_by_role('textbox',name='کد چهار رقمی ورود').fill(fixture_code)
+    expect(page.get_by_role('textbox',name='کد چهار رقمی ورود')).to_have_value(fixture_code)
     page.get_by_role('button',name='تأیید',exact=True).click()
     expect(page).to_have_url(args.base+'/#/provider/home')
     page.goto(args.base+'/#/admin/login')

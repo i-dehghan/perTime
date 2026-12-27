@@ -145,7 +145,7 @@ The separate full PostgreSQL acceptance workflow uses the
 
 The developer launcher auto-provisions an isolated local PostgreSQL container
 when none is configured, applies the existing migrations, inserts the fictional
-catalog once, generates a private local OTP key, requires manually entered fixture OTP when explicitly opted in, and enables the test
+catalog once, generates a private local OTP key, prefills the server-generated four-digit fixture OTP and requires confirmation, and enables the test
 gateway. It supports the owner-designated test administrator with an isolated
 salted verifier, never a plaintext password in Git. For an existing native
 loopback PostgreSQL instance, place its connection in the ignored
@@ -163,7 +163,8 @@ unchanged explicit acceptance instructions above apply to that package.
 The default `PerTime.Api` Debug launch profile now runs a separate local SQLite
 file automatically, with no Docker, PostgreSQL installation or PowerShell
 environment variable setup. Run the normal backend and `npm start`; open
-`https://localhost:4200`. Actual backend OTP verification and unique mobile
+`https://localhost:4200`. The default local profile disables Kavenegar and autofills a backend-generated
+four-digit code; the user must still confirm it. Actual backend OTP verification and unique mobile
 accounts, seeded granted relationships, provider scoping and configured
 test administrator work in this profile. Data persists locally and the seed
 does not overwrite it. SQLite 3.53.4 is pinned locally instead of the affected
