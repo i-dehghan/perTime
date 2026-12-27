@@ -47,9 +47,18 @@ with sync_playwright() as pw:
             goto(role+'/home')
             ring=page.locator('pertime-weekly-due-ring')
             expect(ring).to_be_visible()
-            # Same first-screen visual hierarchy as exports 18 and 45:
-            # no form, refresh action, or walkthrough above the primary ring.
-            assert ring.bounding_box()['y'] < 105, ring.bounding_box()
+            # Owner's post-review customer homepage intentionally puts actual
+            # recent bookings above the recurring-due ring; the provider
+            # retains the original Figma first-screen hierarchy.
+            if role=='customer':
+                recent=page.get_by_role('region',name='نوبت‌های هفت روز اخیر')
+                expect(recent).to_be_visible()
+                expect(recent.get_by_role('link',name='همه نوبت‌ها')).to_be_visible()
+                recent_box,ring_box=recent.bounding_box(),ring.bounding_box()
+                assert recent_box['y']<105,recent_box
+                assert ring_box['y']>=recent_box['y']+recent_box['height']-1,(recent_box,ring_box)
+            else:
+                assert ring.bounding_box()['y'] < 105, ring.bounding_box()
             assert ring.locator('.ring-art').evaluate('(img)=>img.complete && img.naturalWidth>0')
             nav=page.get_by_role('navigation',name='ناوبری اصلی')
             expect(nav.get_by_role('link')).to_have_count(4)
