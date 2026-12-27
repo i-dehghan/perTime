@@ -1,4 +1,6 @@
 import { safeCsvCell } from './csv-export';
+import { activityPlot, statusPlot, type DailyActivity, type StatusCount } from './admin-dashboard-model';
+import { adminPages, filterAdminNavigation } from './admin-navigation-model';
 import { Component,computed,inject,signal } from '@angular/core';
 import { ActivatedRoute,RouterLink } from '@angular/router';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
@@ -16,22 +18,20 @@ interface AdminField{id:AdminId;categoryId:AdminId;label:string;type:string;requ
 interface Row{id:number|string;name:string;detail:string;status:string;date:string}
 interface AdminBusiness extends Row {categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;activeServices:number}
 interface BusinessData {id:AdminId;name:string;categoryId:AdminId|null;categoryName:string;ownerName:string;ownerHint:string;province:string;city:string;address:string;status:string;activeServices:number}
-interface Series{date:string;visits:number;bookings:number}
-interface Count{label:string;total:number}
 interface FinancialReport{from:string;through:string;asOfUtc:string;walletBalanceRial:string;reservedRial:string;availableRial:string;smsSettledRial:string;currentTariffRial:string|null;verifiedFunding:{gateway:string;purpose:string;count:number;amountRial:string}[];smsStates:{state:string;count:number}[];smsAttemptCount:number;smsRows:{id:string;business:string;state:string;chargeRial:string;createdUtc:string;completedUtc:string|null;lastStatusCode:number|null}[];page:number;size:number;}
-interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:Series[];statuses:Count[];cities:Count[];recent:Row[]}
+interface Summary{customers:number;businesses:number;visits:number;bookings:number;series:DailyActivity[];statuses:StatusCount[];cities:StatusCount[];recent:Row[]}
 @Component({selector:'pertime-admin-panel',imports:[RouterLink,ReactiveFormsModule,SubscriptionPanel,WalletPanel,SupportPanel],templateUrl:'./admin-panel.html',styleUrl:'./admin-panel.scss'})
 export class AdminPanel {
  private readonly api=inject(WorkspaceApi);private readonly operations=inject(OperationsApi);private readonly identity=inject(IdentityApi);readonly production=signal(false);readonly localAcceptance=signal(false);readonly verified=signal(false);readonly adminName=signal('');
  private readonly route=inject(ActivatedRoute);readonly key=this.route.snapshot.data['screen'] as string;
- readonly pages=[{key:'dashboard',title:'داشبورد',icon:'home'},{key:'users',title:'مشتریان',icon:'users'},{key:'businesses',title:'کسب‌وکارها',icon:'features'},{key:'categories',title:'دسته‌بندی‌ها',icon:'features'},{key:'services',title:'خدمات',icon:'features'},{key:'fields',title:'فیلدهای اختصاصی',icon:'settings'},{key:'visits',title:'مراجعات',icon:'calendar'},{key:'bookings',title:'نوبت‌ها',icon:'calendar'},{key:'notifications',title:'اعلان‌ها',icon:'features'},{key:'settings',title:'تنظیمات یادآوری',icon:'settings'},{key:'subscriptions',title:'اشتراک و پلن‌ها',icon:'settings'},{key:'wallets',title:'کیف پول پیامکی',icon:'features'},{key:'financial-report',title:'گزارش مالی و پیامک',icon:'features'},{key:'support',title:'پشتیبانی',icon:'features'}];
+ readonly pages=adminPages;
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
- readonly state=signal<'loading'|'login'|'ready'|'error'>('loading');readonly busy=signal(false);readonly error=signal('');readonly notice=signal('');
+ readonly state=signal<'loading'|'login'|'ready'|'error'>('loading');readonly busy=signal(false);readonly loaded=signal(false);readonly error=signal('');readonly notice=signal('');
  readonly businesses=signal<AdminBusiness[]>([]);readonly businessName=new FormControl('',{nonNullable:true});readonly ownerMobile=new FormControl('',{nonNullable:true});readonly province=new FormControl('',{nonNullable:true});readonly city=new FormControl('',{nonNullable:true});readonly address=new FormControl('',{nonNullable:true});
  readonly shownBusinesses=computed(()=>this.businesses().filter(r=>this.search([r.name,r.city,r.categoryName,r.ownerName,r.ownerHint].join(' '))));
  readonly financial=signal<FinancialReport|null>(null);readonly reportDays=new FormControl(30,{nonNullable:true});readonly reportPage=signal(1);
  readonly summary=signal<Summary|null>(null);readonly records=signal<Row[]>([]);readonly categories=signal<AdminCategory[]>([]);readonly fields=signal<AdminField[]>([]);
- readonly query=signal('');readonly navQuery=signal('');readonly nav=computed(()=>this.pages.filter(p=>p.title.includes(this.navQuery())));
+ readonly query=signal('');readonly navQuery=signal('');readonly navOpen=signal(false);readonly navGroups=computed(()=>filterAdminNavigation(this.navQuery()));
  readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
  readonly shownCategories=computed(()=>this.categories().filter(r=>this.search(r.name)));readonly shownFields=computed(()=>this.fields().filter(r=>this.search(r.label)));
  readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly parent=new FormControl('',{nonNullable:true});readonly defaultInterval=new FormControl<number|null>(null);readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly days=new FormControl<number|null>(3);
@@ -43,10 +43,10 @@ export class AdminPanel {
  categoryName(id:AdminId){return this.categories().find(c=>c.id===id)?.name??'—';}
  async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const status=await this.api.status();this.localAcceptance.set(status.localAcceptance===true);if(!status.workspace){this.production.set(true);try{const me=await this.identity.me();this.verified.set(me.role==='admin');this.adminName.set(this.verified()?me.displayName??'':'');}catch{this.verified.set(false);}const supported=['dashboard','users','businesses','services','visits','bookings','notifications','subscriptions','wallets','support','financial-report','categories','fields','settings'].includes(this.key);
       this.state.set(this.verified()&&supported?'ready':this.verified()?'error':'login');
-      if(this.verified()&&supported)await this.refresh();
-      else {this.clearPrivateResults();if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');}return;}try{const me=await this.api.get<{role:string;displayName?:string}>('/me');this.verified.set(me.role==='admin');this.adminName.set(me.role==='admin'?me.displayName??'':'');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();}catch{this.verified.set(false);this.clearPrivateResults();this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
+      if(this.verified()&&supported){await this.refresh();this.loaded.set(true);}
+      else {this.clearPrivateResults();if(this.verified())this.error.set('دسترسی مدیر تأیید شد؛ این بخش مدیریتی هنوز فعال نیست.');}return;}try{const me=await this.api.get<{role:string;displayName?:string}>('/me');this.verified.set(me.role==='admin');this.adminName.set(me.role==='admin'?me.displayName??'':'');if(me.role!=='admin'){this.state.set('login');return;}}catch{this.state.set('login');return;}this.state.set('ready');await this.refresh();this.loaded.set(true);}catch{this.verified.set(false);this.clearPrivateResults();this.state.set('error');this.error.set('ارتباط با سرور برقرار نشد.');}finally{this.busy.set(false);}}
  async logout(){if(this.busy())return;this.busy.set(true);try{await this.identity.logout();this.verified.set(false);this.clearPrivateResults();this.state.set('login');this.error.set('');}catch{this.error.set('خروج ناموفق بود.');}finally{this.busy.set(false);}}
- private clearPrivateResults(){this.adminName.set('');this.summary.set(null);this.financial.set(null);this.records.set([]);this.businesses.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
+ private clearPrivateResults(){this.loaded.set(false);this.adminName.set('');this.summary.set(null);this.financial.set(null);this.records.set([]);this.businesses.set([]);this.categories.set([]);this.fields.set([]);this.reset();this.category.setValue('');this.days.setValue(null);this.notice.set('');}
  private async refresh(){if(['subscriptions','wallets','support'].includes(this.key))return;
     if(this.production()){
       if(this.key==='dashboard')this.summary.set(await this.operations.get<Summary>('/admin/summary'));
@@ -93,9 +93,10 @@ export class AdminPanel {
  saveService(){if(this.editing()!==null&&this.name.value.trim()&&this.interval.value>=1&&this.interval.value<=3650)void this.mutate('/admin/services/'+this.editing(),{name:this.name.value.trim(),intervalDays:this.interval.value});}
  saveSettings(){const days=this.days.value;if(days!==null&&Number.isInteger(days)&&days>=1&&days<=30)void this.mutate('/admin/reminder-default',{days});}
  readonly metrics=computed(()=>{const s=this.summary();return s?[{label:'مشتریان ثبت‌شده',value:s.customers,icon:'metric-users',key:'users'},{label:'کسب‌وکارها',value:s.businesses,icon:'metric-features',key:'businesses'},{label:'مراجعات',value:s.visits,icon:'views',key:'visits'},{label:'درخواست‌های نوبت',value:s.bookings,icon:'signups',key:'bookings'}]:[];});
- readonly donutGradient=computed(()=>{const s=this.summary();if(!s?.bookings)return '#26314f';const colors:Record<string,string>={pending:'#cb3cff',accepted:'#00c2ff',rejected:'#7e89ac',cancelled:'#7f25fb'};let offset=0;const segments=s.statuses.map(c=>{const start=offset;offset+=180*c.total/s.bookings;return (colors[c.label]??'#aeb9e1')+' '+start+'deg '+offset+'deg';});return 'conic-gradient(from 270deg at 50% 100%,'+segments.join(',')+',transparent 180deg)';});
- readonly maxValue=computed(()=>Math.max(1,...(this.summary()?.series??[]).flatMap(d=>[d.visits,d.bookings])));
- points(kind:'visits'|'bookings'){const arr=this.summary()?.series??[];return arr.map((d,i)=>`${20+i*100},${190-d[kind]/this.maxValue()*155}`).join(' ');}
+ readonly plot=computed(()=>activityPlot(this.summary()?.series??[]));
+ readonly statusChart=computed(()=>statusPlot(this.summary()?.statuses??[],this.summary()?.bookings??0));
+ readonly shortDateFormat=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'short'});
+ chartDate(v:string){const d=parseDay(v);return d?this.shortDateFormat.format(d):'—';}
  percent(n:number,total:number){return total?Math.round(n/total*100):0;}
  export(){const rows:Row[]=this.key==='dashboard'?this.summary()?.recent??[]:this.key==='categories'?this.shownCategories().map(r=>({id:r.id,name:r.name,detail:'',status:'',date:''})):this.key==='fields'?this.shownFields().map(r=>({id:r.id,name:r.label,detail:this.categoryName(r.categoryId),status:r.type,date:''})):this.visible();const csv='\ufeff'+['شناسه,عنوان,کسب‌وکار,وضعیت,تاریخ',...rows.map(r=>[r.id,r.name,r.detail,this.label(r.status),r.date].map(safeCsvCell).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pertime-'+this.key+'.csv';a.click();URL.revokeObjectURL(url);}
 }

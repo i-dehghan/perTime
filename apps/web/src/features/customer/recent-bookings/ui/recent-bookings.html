@@ -1,0 +1,19 @@
+<section class="recent-card" aria-label="نوبت‌های هفت روز اخیر" dir="rtl">
+  <header>
+    <div class="recent-heading"><span class="recent-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M7 15h4"/></svg></span>
+      <div><h2>نوبت‌های هفت روز اخیر</h2>@if(period();as dates){<p>{{date(dates.from)}} تا {{date(dates.through)}}</p>}@else{<p>نوبت‌های رزروشده شما</p>}</div>
+    </div>
+    <a routerLink="/customer/appointments" class="view-all">همه نوبت‌ها <span aria-hidden="true">←</span></a>
+  </header>
+  @if(error()){<p role="alert">دریافت نوبت‌ها ناموفق بود.</p><button type="button" data-pt-action="neutral" (click)="load()">تلاش مجدد</button>}
+  @for(row of rows();track row.id){
+    <a class="recent-row" routerLink="/customer/appointments" [queryParams]="{business:row.businessId}">
+      <div class="recent-copy"><strong>{{row.businessName}}</strong><span>{{row.serviceName}}</span><small>{{date(row.date)}} · <bdi>{{time(row.start)}} تا {{time(row.end)}}</bdi></small></div>
+      <span [attr.data-pt-status]="row.status">{{statusLabel(row.status)}}</span>
+    </a>
+  }@empty{
+    @if(!loading()&&!error()){<div class="recent-empty"><span aria-hidden="true">✓</span><p>در این هفت روز نوبتی ثبت نشده است.</p></div>}
+  }
+  @if(loading()){<p class="recent-loading" role="status">در حال دریافت نوبت‌ها…</p>}
+  @if(hasMore()&&!error()&&!loading()){<button type="button" data-pt-action="neutral" (click)="load()">نمایش نوبت‌های بیشتر</button>}
+</section>

@@ -27,6 +27,17 @@ with sync_playwright() as pw:
     expect(page.get_by_role('textbox',name='کد چهار رقمی ورود')).to_have_value(fixture_code)
     page.get_by_role('button',name='تأیید',exact=True).click()
     expect(page).to_have_url(base+'/#/customer/home')
+    recent=page.get_by_role('region',name='نوبت‌های هفت روز اخیر')
+    expect(recent).to_be_visible()
+    expect(recent.get_by_role('link',name='همه نوبت‌ها')).to_have_attribute('href',re.compile(r'#/customer/appointments$'))
+    # Real SQLite response; those exact records (or explicit empty state) must render.
+    result=page.evaluate("""async()=>await (await fetch('/api/v1/workspace/customer/bookings/recent',{headers:{'X-PerTime-Panel':'customer'},cache:'no-store'})).json()""")
+    if result['items']:
+        expect(recent.locator('.recent-row')).to_have_count(len(result['items']))
+        expect(recent.locator('.recent-row').first).to_contain_text(result['items'][0]['businessName'])
+    else:
+        expect(recent.get_by_text('در این هفت روز نوبتی ثبت نشده است.')).to_be_visible()
+
     page.goto(base+'/#/customer/businesses')
     cards=page.locator('.directory-card-wrap')
     expect(cards).to_have_count(12)

@@ -130,6 +130,29 @@ assert next(r for r in all_items if r['id']==bid)['isMember']
 # Scope, slot validation, and consent changes on actual synthetic fixture entities.
 booking=next(q for q in customer.call('/workspace/customer/bookings') if q['businessId']==bid)
 assert booking['status']=='pending'
+# Insert past synthetic appointments in this guarded disposable SQLite test,
+# then remove only the rows inserted by this test.
+clock=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3.5))).date()
+with sqlite3.connect(database) as test_db:
+    source=test_db.execute("SELECT BusinessId,ServiceId,ClientId,CustomerId FROM DemoBookings WHERE Id=?",(booking['id'],)).fetchone()
+    ids=[]
+    for offset,start,end in [(-6,'08:00','09:00'),(-7,'08:00','09:00'),(1,'08:00','09:00')]:
+        cursor=test_db.execute("INSERT INTO DemoBookings(BusinessId,ServiceId,ClientId,CustomerId,Date,Start,End,Status) VALUES(?,?,?,?,?,?,?,'cancelled')",(*source,(clock+datetime.timedelta(days=offset)).isoformat(),start,end))
+        ids.append(cursor.lastrowid)
+    test_db.commit()
+    try:
+        recent=customer.call('/workspace/customer/bookings/recent')
+        assert recent['from']==(clock-datetime.timedelta(days=6)).isoformat() and recent['through']==clock.isoformat()
+        found={int(r['id']) for r in recent['items']}
+        assert ids[0] in found and ids[1] not in found and ids[2] not in found
+        assert all(recent['from']<=r['date']<=recent['through'] for r in recent['items'])
+        assert ids[0] not in {int(r['id']) for r in pending.call('/workspace/customer/bookings/recent')['items']}
+        provider.call('/workspace/customer/bookings/recent',status=403)
+        customer.call('/workspace/customer/bookings/recent?page=0',status=400)
+    finally:
+        test_db.executemany("DELETE FROM DemoBookings WHERE Id=?",[(id,) for id in ids])
+        test_db.commit()
+
 customer.call('/workspace/customer/bookings',{'businessId':bid,'serviceId':booking['serviceId'],'date':booking['date'],'start':booking['start'],'end':booking['end']},409)
 pending.call('/workspace/customer/relationships/'+relationship['relationshipId']+'/decision',{'state':'granted'},204)
 assert any(b['id']==bid for b in pending.call('/workspace/customer/businesses')['businesses'])

@@ -13,6 +13,7 @@ public static class OperationsReadEndpoints
             .RequireAuthorization(policy => policy.RequireRole("customer"));
 
         customer.MapExplore();
+        customer.MapRecentBookings();
 
         provider.MapGet("/businesses", (HttpContext http, int? page, int? size, CancellationToken ct) =>
             Scoped(http, page, size, async (scope, account, skip, take) =>

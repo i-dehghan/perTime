@@ -111,6 +111,7 @@ internal static class LocalWorkspaceHost
         WorkspacePhotos.Map(api);
         WorkspaceSchedules.Map(api);
         WorkspaceBookings.Map(api);
+        WorkspaceRecentBookings.Map(api);
         WorkspaceNotifications.Map(api);
         WorkspaceAdministration.Map(api);
         if(acceptanceMode) WorkspaceConsent.Map(api);

@@ -5,6 +5,7 @@
   @if(error()){<p role="alert">{{error()}}</p>}
   @if(ready()){
     @if(page()==='home'){
+      <pertime-recent-bookings [local]="local()"/>
       <section class="overview" aria-label="موعدهای این هفته">
         <pertime-weekly-due-ring audience="customer" [total]="week().length" [badge]="number.format(weekServices().length)+' سرویس'" [todayOnly]="todayOnly()" (toggleToday)="todayOnly.set(!todayOnly())"/>
         <div class="chips">@for(service of weekServices();track service){<button type="button" [attr.aria-pressed]="query()===service" (click)="query.set(query()===service?'':service)">{{service}}</button>}</div>

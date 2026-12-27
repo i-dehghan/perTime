@@ -156,6 +156,7 @@ db.AddRange(bookBusiness,crossBusiness,bookingService,crossService,third,new Acc
     new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=bookBusiness.Id,CustomerAccountId=third.Id,Mobile=third.Mobile,DisplayName=third.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now},
     new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=crossBusiness.Id,CustomerAccountId=customer.Id,Mobile=customer.Mobile,DisplayName=customer.DisplayName,ConsentState="granted",ConsentedUtc=now,CreatedUtc=now});
 await db.SaveChangesAsync();
+await RecentBookingChecks.Run(db,scope,customer,registered,bookBusiness,bookingService,clock);
 var providerSchedule=new BusinessSchedule(db,scope,clock);
 var editableSchedule=await providerSchedule.ReadAsync(owner.Id,bookBusiness.Id,default)??throw new Exception("Owner schedule missing.");
 if(await providerSchedule.SaveAsync(owner.Id,bookBusiness.Id,editableSchedule with {SlotMinutes=30},default)!=BookingOutcome.Saved||

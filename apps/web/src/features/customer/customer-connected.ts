@@ -4,6 +4,7 @@ import { IranMap } from '../shared/iran-map';
 import {storedBusinessPoint} from '../shared/iran-map-model';
 import { RoleGuide } from '../shared/role-guide';
 import { BookingPanel } from '../shared/booking-panel';
+import { RecentBookings } from './recent-bookings/ui/recent-bookings';
 import { FormControl } from '@angular/forms';
 import { JalaliPicker } from '../design-preview/jalali-picker';
 import { RouterLink } from '@angular/router';
@@ -27,7 +28,7 @@ export class CustomerConnection {
   async detect(){this.mode.set('loading');try{const status=await this.api.status();this.mode.set(status.workspace||status.ready?'connected':'error');}catch(error){this.mode.set('error');}}
 }
 
-@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel,WeeklyDueRing,RoleGuide,IranMap],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
+@Component({selector:'pertime-customer-connected',imports:[RouterLink,JalaliPicker,BookingPanel,WeeklyDueRing,RoleGuide,IranMap,RecentBookings],templateUrl:'./customer-connected.html',styleUrls:['./customer-home.scss','./customer-connected.scss']})
 export class CustomerConnected {
   readonly page=input.required<string>();
   readonly businessId=input<string|null>(null);
