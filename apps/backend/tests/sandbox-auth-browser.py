@@ -100,8 +100,15 @@ with sync_playwright() as pw:
         assert me["role"]==role
         if args.sqlite:
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible(timeout=30000)
+            # Verify the automatic first impression before the existing reload.
+            # All three OTP calls in this fresh browser use distinct role/account pairs.
+            first_guide=page.locator("pertime-role-guide")
+            welcome="به پنل مشتریان خوش آمدید" if role=="customer" else "به پنل کسب‌وکار خوش آمدید"
+            expect(first_guide.get_by_text(welcome,exact=True)).to_be_visible(timeout=30000)
             page.reload()
             expect(page.locator(".connected .stats" if role=="customer" else ".dashboard-client").first).to_be_visible(timeout=30000)
+            expect(first_guide.get_by_role("button",name="راهنمای شروع",exact=True)).to_be_visible(timeout=30000)
+            expect(first_guide.get_by_text(welcome,exact=True)).to_have_count(0)
         replay=write(api+"/otp/verify",headers=headers,data={
             "mobile":mobile,"role":role,"challengeId":payload["challengeId"],"code":payload["testCode"]})
         assert replay.status==401
@@ -109,6 +116,7 @@ with sync_playwright() as pw:
     customer=otp("customer","09000001001")
     if args.sqlite:
         guide=page.locator("pertime-role-guide")
+        guide.get_by_role("button",name="راهنمای شروع",exact=True).click()
         expect(guide.get_by_text("به پنل مشتریان خوش آمدید",exact=True)).to_be_visible(timeout=30000)
         expect(guide.get_by_role("heading",name="درخواست عضویت را بررسی کنید")).to_be_visible()
         guide.get_by_role("button",name="بعدی",exact=True).click()
@@ -131,6 +139,7 @@ with sync_playwright() as pw:
     assert provider!=customer
     if args.sqlite:
         guide=page.locator("pertime-role-guide")
+        guide.get_by_role("button",name="راهنمای شروع",exact=True).click()
         expect(guide.get_by_text("به پنل کسب‌وکار خوش آمدید",exact=True)).to_be_visible(timeout=30000)
         expect(guide.get_by_role("heading",name="اطلاعات کسب‌وکار را ثبت کنید")).to_be_visible()
         page.set_viewport_size({"width":320,"height":700})
