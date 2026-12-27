@@ -169,8 +169,14 @@ with sync_playwright() as playwright:
         other.click()
         expect(other).to_have_attribute('aria-pressed','true')
         picker.locator('button.value').click()
+        # Angular renders calendar cells asynchronously. Wait for the open month
+        # before deciding whether the target lies in the preceding month.
+        expect(picker.locator('button[data-date]').first).to_be_visible()
         day=picker.locator(f'button[data-date="{target}"]:not([disabled])')
-        if not day.count(): picker.get_by_role('button',name='ماه قبل').click()
+        if not day.count():
+            previous=picker.get_by_role('button',name='ماه قبل')
+            expect(previous).to_be_enabled()
+            previous.click()
         expect(day).to_be_visible()
         day.click()
         expect(other).to_have_attribute('aria-pressed','false')

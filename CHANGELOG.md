@@ -473,3 +473,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Booking UI additionally checks own active overlapping appointments; browser regression verifies the exact server availability response following creation.
 
 - Retain the selected service/date after creating a reservation; clear the selection and refresh occupied and free slots.
+
+- Wait for actual Jalali calendar cells before navigating months during browser regression.
