@@ -1,6 +1,8 @@
 """Actual HTTPS websocket booking fanout and scoped read model, SQLite or PostgreSQL acceptance only."""
 import argparse
 import base64
+import http.client
+import ssl
 import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
@@ -116,9 +118,26 @@ with sync_playwright() as pw:
     foreign.goto(args.base+'/health/live');ws(foreign,'provider')
     anon.goto(args.base+'/health/live');socket_rejected(anon,'customer')
     socket_rejected(foreign,'customer')
-    # A logged-in cookie is insufficient for a cross-origin handshake.
-    cross=customer.request.get(base+'/realtime/customer',headers={'Origin':'https://foreign.invalid','Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':base64.b64encode(secrets.token_bytes(16)).decode('ascii')})
-    assert cross.status==403,cross.status
+    # A logged-in cookie is insufficient for a cross-origin handshake. The
+    # browser request client may omit SameSite cookies for a foreign Origin;
+    # use the exact same synthetic role cookie in both explicit HTTPS requests.
+    cookie_name='__Host-pertime-local-customer' if args.sqlite else '__Host-pertime-session-customer'
+    role_cookies=[c['value'] for c in customer.cookies(args.base) if c['name']==cookie_name]
+    assert len(role_cookies)==1,'Expected exactly one authenticated customer role cookie'
+    def handshake(origin):
+        # Only the isolated loopback test host uses a temporary self-signed cert.
+        conn=http.client.HTTPSConnection(address.hostname,address.port or 443,context=ssl._create_unverified_context(),timeout=10)
+        try:
+            conn.request('GET','/api/v1/realtime/customer',headers={
+                'Cookie':f'{cookie_name}={role_cookies[0]}','Origin':origin,'Connection':'Upgrade','Upgrade':'websocket',
+                'Sec-WebSocket-Version':'13','Sec-WebSocket-Key':base64.b64encode(secrets.token_bytes(16)).decode('ascii')})
+            return conn.getresponse().status
+        finally:
+            conn.close()
+    same=handshake(f'{address.scheme}://{address.netloc}')
+    assert same==101,('Authenticated same-origin control',same)
+    cross=handshake('https://foreign.invalid')
+    assert cross==403,('Authenticated foreign-origin denial',cross)
     # UI lists and both socket streams must react without navigation or clicking refresh.
     customer_pending=cp.locator('.booking-status[data-state="pending"]')
     provider_pending=pp.locator('.booking-status[data-state="pending"]')
