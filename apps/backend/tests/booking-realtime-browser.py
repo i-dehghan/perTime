@@ -137,7 +137,14 @@ with sync_playwright() as pw:
     same=handshake(f'{address.scheme}://{address.netloc}')
     assert same==101,('Authenticated same-origin control',same)
     cross=handshake('https://foreign.invalid')
-    assert cross==403,('Authenticated foreign-origin denial',cross)
+    # PostgreSQL acceptance runs in the isolated SandboxAuthentication mode:
+    # SessionAuthenticationHandler calls IsLocalRequest and rejects the foreign
+    # Origin before the endpoint, returning 401. SQLite reaches the endpoint's
+    # explicit SameOrigin guard and returns 403. Neither may upgrade the socket.
+    expected_denial=403 if args.sqlite else 401
+    assert cross==expected_denial,('Authenticated foreign-origin denial',cross,expected_denial)
+    same_after=handshake(f'{address.scheme}://{address.netloc}')
+    assert same_after==101,('Authenticated cookie still valid after foreign rejection',same_after)
     # UI lists and both socket streams must react without navigation or clicking refresh.
     customer_pending=cp.locator('.booking-status[data-state="pending"]')
     provider_pending=pp.locator('.booking-status[data-state="pending"]')

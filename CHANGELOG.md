@@ -477,3 +477,5 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Wait for actual Jalali calendar cells before navigating months during browser regression.
 
 - Verify realtime same-origin and foreign-origin handshakes using the same authenticated synthetic role cookie; no server behavior changed.
+
+- Assert the exact fail-closed Origin rejection at the applicable authentication or endpoint layer.
