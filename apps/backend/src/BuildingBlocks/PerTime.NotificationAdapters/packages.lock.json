@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "pertime.identity": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.identity.domain": {
+        "type": "Project"
+      },
+      "pertime.operations": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.domain": {
+        "type": "Project"
+      },
+      "pertime.push.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

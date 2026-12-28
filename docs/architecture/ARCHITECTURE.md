@@ -2,10 +2,11 @@
 
 PerTime is an API-first .NET modular monolith with an authoritative PostgreSQL
 operations store and a separately isolated Debug SQLite acceptance adapter.
-The host owns HTTP authentication, routing, configuration, observability and
-composition. Identity and Operations have provider-independent domain
-assemblies; the PostgreSQL projects implement persistence and transactional
-handlers. The Operations source is grouped into bounded contexts: Accounts,
+The executable host owns only composition and the ASP.NET pipeline. Separate
+HTTP, notification-adapter, hosting-composition and local-workspace assemblies
+contain their respective implementation details. Identity and Operations have
+separate provider-independent Domain and Application assemblies; PostgreSQL
+projects implement persistence and transactional handlers. The Operations source is grouped into bounded contexts: Accounts,
 Businesses, Catalog, Relationships, Visits, Bookings, Notifications, Commerce,
 Support and Administration. Existing namespaces/EF identities remain stable.
 Application ports and typed read models now separate production HTTP endpoints

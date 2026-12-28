@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <InternalsVisibleTo Include="PerTime.Authentication.Checks" />
+  </ItemGroup>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -10,31 +13,19 @@
     <NuGetLockFilePath Condition="'$(IncludeLocalWorkspace)' != 'true'">packages.release.lock.json</NuGetLockFilePath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
-    <ProjectReference Include="../../Modules/Identity/PerTime.Identity.Postgres/PerTime.Identity.Postgres.csproj" />
-    <ProjectReference Include="../../Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/PerTime.Hosting/PerTime.Hosting.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/PerTime.Presentation.Http/PerTime.Presentation.Http.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/PerTime.LocalWorkspace/PerTime.LocalWorkspace.csproj" Condition="'$(IncludeLocalWorkspace)' == 'true'" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.3" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" Condition="'$(IncludeLocalWorkspace)' == 'true'" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" Condition="'$(IncludeLocalWorkspace)' == 'true'" />
-    <PackageReference Include="Npgsql" Version="10.0.0" />
-    <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" GeneratePathProperty="true" />
   </ItemGroup>
   <ItemGroup>
     <Content Remove="pertime.local-scenario.json" />
     <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
-  <ItemGroup Condition="'$(IncludeLocalWorkspace)' == 'true' and '$(Configuration)' == 'Debug'">
-    <EmbeddedResource Include="../../../../../infrastructure/seed-synthetic-data.sql" LogicalName="PerTime.LocalAcceptance.Seed.sql" />
-    <EmbeddedResource Include="LocalPhotos/*.jpg" LogicalName="PerTime.LocalAcceptance.Photos.%(Filename)%(Extension)" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true' or '$(Configuration)' != 'Debug'">
-    <Compile Remove="LocalAcceptanceBootstrap.cs" />
-  </ItemGroup>
   <ItemGroup Condition="'$(IncludeLocalWorkspace)' != 'true'">
-    <Compile Remove="LocalWorkspaceHost.cs;Workspace*.cs" />
     <Content Update="appsettings.Development.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <ItemGroup Condition="'$(PkgSkiaSharp_NativeAssets_Linux_NoDependencies)' != ''">

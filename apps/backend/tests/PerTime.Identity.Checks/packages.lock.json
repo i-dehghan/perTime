@@ -126,6 +126,12 @@
         }
       },
       "pertime.identity": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.identity.domain": {
         "type": "Project"
       },
       "pertime.identity.postgres": {

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <IncludeLocalWorkspace Condition="'$(IncludeLocalWorkspace)' == ''">true</IncludeLocalWorkspace>
+    <DefineConstants Condition="'$(IncludeLocalWorkspace)' == 'true' and '$(Configuration)' == 'Debug'">$(DefineConstants);LOCAL_ACCEPTANCE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PerTime.Hosting/PerTime.Hosting.csproj" />
+    <ProjectReference Include="../PerTime.Presentation.Http/PerTime.Presentation.Http.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <EmbeddedResource Include="../../../../../infrastructure/seed-synthetic-data.sql" LogicalName="PerTime.LocalAcceptance.Seed.sql" />
+    <EmbeddedResource Include="Fixtures/LocalPhotos/*.jpg" LogicalName="PerTime.LocalAcceptance.Photos.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Hosting/LocalAcceptanceBootstrap.cs" />
+  </ItemGroup>
+</Project>

@@ -100,7 +100,7 @@ var invalidConfiguration=new Microsoft.Extensions.Configuration.ConfigurationBui
     .AddInMemoryCollection(new Dictionary<string,string?>{{"Kavenegar:OtpEnabled","true"}}).Build();
 try
 {
-    new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddAccountAuthentication(invalidConfiguration);
+    new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddPerTimeRuntime(invalidConfiguration);
     throw new Exception("Invalid enabled OTP configuration accepted.");
 }
 catch(InvalidOperationException error){Check(error.Message=="Enabled OTP delivery requires the Identity OTP key.","Missing OTP security key fails closed");}
@@ -109,7 +109,7 @@ var missingStatusConfig=new Microsoft.Extensions.Configuration.ConfigurationBuil
     .AddInMemoryCollection(new Dictionary<string,string?>{{"ConnectionStrings:PerTime","Host=127.0.0.1;Database=pertime_test_config"},{"Kavenegar:ReconciliationEnabled","true"}}).Build();
 try
 {
-    new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddAccountAuthentication(missingStatusConfig);
+    new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddPerTimeRuntime(missingStatusConfig);
     throw new Exception("Unconfigured status reconciliation accepted.");
 }
 catch(InvalidOperationException error){Check(error.Message=="Enabled SMS reconciliation requires approved secret, cutover and polling interval.","Unconfigured reconciliation fails closed");}
@@ -171,7 +171,7 @@ builder.Configuration["ConnectionStrings:PerTime"] = connection;
 builder.Configuration["Identity:OtpKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
 builder.Services.AddDbContext<OperationsDbContext>(o => o.UseNpgsql(connection));
-builder.Services.AddAccountAuthentication(builder.Configuration);
+builder.Services.AddPerTimeRuntime(builder.Configuration);
 builder.Services.AddSingleton<PerTime.Api.BookingRealtimeBus>();
 var delivery = new TestDelivery();
 builder.Services.AddSingleton<IOtpDelivery>(delivery);
@@ -689,35 +689,35 @@ sandboxBuilder.Configuration["Identity:SandboxAdminMobile"]="09000000006";
 foreach(var flag in new[]{"Kavenegar:OtpEnabled","Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled","Workspace:Enabled","Demo:Enabled"})
     sandboxBuilder.Configuration[flag]="false";
 
-Check(SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment) is {AdminPasswordEnabled:true},
+Check(SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment) is {AdminPasswordEnabled:true},
     "Explicit isolated Staging sandbox configuration accepted");
 sandboxBuilder.Environment.EnvironmentName="Production";
-CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Production sandbox authentication rejected");
+CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Production sandbox authentication rejected");
 sandboxBuilder.Environment.EnvironmentName="Staging";
 foreach(var flag in new[]{"Kavenegar:OtpEnabled","Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled","Workspace:Enabled","Demo:Enabled"})
 {
     sandboxBuilder.Configuration[flag]="true";
-    CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Mixed sandbox/external or legacy workspace configuration rejected");
+    CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Mixed sandbox/external or legacy workspace configuration rejected");
     sandboxBuilder.Configuration[flag]="false";
 }
 sandboxBuilder.Configuration["ConnectionStrings:PerTime"]="Host=example.invalid;Database=pertime_test_auth";
-CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Non-loopback DB rejected");
+CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Non-loopback DB rejected");
 sandboxBuilder.Configuration["ConnectionStrings:PerTime"]="Host=127.0.0.1;Database=pertime_live";
-CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Non-isolated DB rejected");
+CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Non-isolated DB rejected");
 sandboxBuilder.Configuration["ConnectionStrings:PerTime"]="Host=127.0.0.1;Database=pertime_test_auth";
-CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Production-shaped regression DB rejected");
+CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Production-shaped regression DB rejected");
 sandboxBuilder.Configuration["ConnectionStrings:PerTime"]=sandboxConnection;
 var sandboxKey=sandboxBuilder.Configuration["Identity:OtpKey"];
 sandboxBuilder.Configuration["Identity:OtpKey"]=null;
-CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Sandbox requires normal OTP security key");
+CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Sandbox requires normal OTP security key");
 sandboxBuilder.Configuration["Identity:OtpKey"]=sandboxKey;
 sandboxBuilder.Configuration["Identity:SandboxAdminPassword"]=null;
-CheckRejected(()=>SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Incomplete administrator credentials rejected");
+CheckRejected(()=>SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment),"Incomplete administrator credentials rejected");
 sandboxBuilder.Configuration["Identity:SandboxAdminPassword"]=sandboxPassword;
 sandboxBuilder.WebHost.ConfigureKestrel(k=>k.Listen(IPAddress.Loopback,0,listen=>listen.UseHttps(certificate)));
 sandboxBuilder.Services.AddDbContext<OperationsDbContext>(o=>o.UseNpgsql(sandboxConnection));
-sandboxBuilder.Services.AddSingleton(SandboxAuthentication.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment)!);
-sandboxBuilder.Services.AddAccountAuthentication(sandboxBuilder.Configuration);
+sandboxBuilder.Services.AddSingleton(SandboxAuthenticationConfiguration.Configure(sandboxBuilder.Configuration,sandboxBuilder.Environment)!);
+sandboxBuilder.Services.AddPerTimeRuntime(sandboxBuilder.Configuration);
 var sandboxClock=new SandboxClock();
 sandboxBuilder.Services.AddSingleton<TimeProvider>(sandboxClock);
 await using var sandboxApp=sandboxBuilder.Build();

@@ -116,5 +116,3 @@ public sealed class KavenegarSms(HttpClient http, string apiKey, string otpTempl
         catch(IOException){throw new SmsTransportException("SMS transport outcome unknown.");}
     }
 }
-
-public sealed class SmsTransportException(string message):Exception(message);

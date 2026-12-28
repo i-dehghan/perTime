@@ -3,8 +3,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PerTime.Identity.Postgres" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PerTime.Identity.Domain/PerTime.Identity.Domain.csproj" />
   </ItemGroup>
 </Project>

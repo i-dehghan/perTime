@@ -10,7 +10,7 @@ using PerTime.Operations.Postgres;
 namespace PerTime.Api;
 
 /// <summary>Source-development launcher only. Never compiled into the release image.</summary>
-internal static class LocalAcceptanceBootstrap
+public static class LocalAcceptanceBootstrap
 {
     private const string DatabaseName = "pertime_sandbox_delivery";
     private const string DockerImage = "postgres:17.12";
@@ -41,7 +41,7 @@ internal static class LocalAcceptanceBootstrap
         builder.Configuration["Identity:OtpKey"] = state.OtpKey;
         builder.Configuration["Identity:SandboxEnabled"] = "true";
         builder.Configuration["Payments:SandboxEnabled"] = "true";
-        var sandbox = SandboxAuthentication.Configure(builder.Configuration, builder.Environment)
+        var sandbox = SandboxAuthenticationConfiguration.Configure(builder.Configuration, builder.Environment)
             ?? throw new InvalidOperationException("Local acceptance authentication configuration failed.");
 
         await using (var identity = new IdentityDbContext(new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(connection).Options))

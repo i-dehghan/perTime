@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
-internal static class LocalWorkspaceHost
+public static class LocalWorkspaceHost
 {
     public static async Task RunAsync(WebApplicationBuilder builder, bool acceptanceMode=false)
     {

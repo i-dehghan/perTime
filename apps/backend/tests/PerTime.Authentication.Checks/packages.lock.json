@@ -160,19 +160,32 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.AspNetCore.OpenApi": "[10.0.3, )",
-          "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.0, )",
           "Microsoft.OpenApi": "[2.7.5, )",
-          "Npgsql": "[10.0.0, )",
-          "PerTime.Identity": "[1.0.0, )",
-          "PerTime.Identity.Postgres": "[1.0.0, )",
-          "PerTime.Operations.Postgres": "[1.0.0, )",
-          "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
-          "SkiaSharp": "[4.159.0, )",
+          "PerTime.Hosting": "[1.0.0, )",
+          "PerTime.LocalWorkspace": "[1.0.0, )",
+          "PerTime.Presentation.Http": "[1.0.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.159.0, )",
           "Swashbuckle.AspNetCore.SwaggerUI": "[10.0.1, )"
         }
       },
+      "pertime.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity": "[1.0.0, )",
+          "PerTime.Identity.Postgres": "[1.0.0, )",
+          "PerTime.NotificationAdapters": "[1.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "PerTime.Operations.Postgres": "[1.0.0, )",
+          "PerTime.Presentation.Http": "[1.0.0, )"
+        }
+      },
       "pertime.identity": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.identity.domain": {
         "type": "Project"
       },
       "pertime.identity.postgres": {
@@ -182,13 +195,51 @@
           "PerTime.Identity": "[1.0.0, )"
         }
       },
+      "pertime.localworkspace": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.0, )",
+          "PerTime.Hosting": "[1.0.0, )",
+          "PerTime.Presentation.Http": "[1.0.0, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )"
+        }
+      },
+      "pertime.notificationadapters": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity": "[1.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "PerTime.Push.Protocol": "[1.0.0, )"
+        }
+      },
       "pertime.operations": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.domain": {
         "type": "Project"
       },
       "pertime.operations.postgres": {
         "type": "Project",
         "dependencies": {
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "PerTime.Push.Protocol": "[1.0.0, )"
+        }
+      },
+      "pertime.presentation.http": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity": "[1.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "SkiaSharp": "[4.159.0, )"
+        }
+      },
+      "pertime.push.protocol": {
+        "type": "Project",
+        "dependencies": {
           "PerTime.Operations": "[1.0.0, )"
         }
       }

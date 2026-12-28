@@ -7,12 +7,21 @@
   </Folder>
   <Folder Name="/apps/backend/src/Modules/" />
   <Folder Name="/apps/backend/src/Modules/Identity/">
+    <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity.Domain/PerTime.Identity.Domain.csproj" />
     <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity.Postgres/PerTime.Identity.Postgres.csproj" />
     <Project Path="apps/backend/src/Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
   </Folder>
   <Folder Name="/apps/backend/src/Modules/Operations/">
+    <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations.Domain/PerTime.Operations.Domain.csproj" />
     <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations/PerTime.Operations.csproj" />
     <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/BuildingBlocks/">
+    <Project Path="apps/backend/src/BuildingBlocks/PerTime.Presentation.Http/PerTime.Presentation.Http.csproj" />
+    <Project Path="apps/backend/src/BuildingBlocks/PerTime.Hosting/PerTime.Hosting.csproj" />
+    <Project Path="apps/backend/src/BuildingBlocks/PerTime.LocalWorkspace/PerTime.LocalWorkspace.csproj" />
+    <Project Path="apps/backend/src/BuildingBlocks/PerTime.NotificationAdapters/PerTime.NotificationAdapters.csproj" />
+    <Project Path="apps/backend/src/BuildingBlocks/PerTime.Push.Protocol/PerTime.Push.Protocol.csproj" />
   </Folder>
   <Folder Name="/apps/backend/tests/">
     <Project Path="apps/backend/tests/PerTime.Authentication.Checks/PerTime.Authentication.Checks.csproj" />

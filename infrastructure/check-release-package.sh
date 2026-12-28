@@ -6,7 +6,10 @@ python3 - "$dir" <<'PY'
 import json,pathlib,sys
 out=pathlib.Path(sys.argv[1])
 deps=json.loads((out/"PerTime.Api.deps.json").read_text())["libraries"]
-assert not any("sqlite" in name.lower() for name in deps), "SQLite found in release dependency graph"
+assert not any("sqlite" in name.lower() or "pertime.localworkspace" in name.lower() for name in deps), "Local persistence found in release dependency graph"
+assert not (out/"PerTime.LocalWorkspace.dll").exists(), "Local workspace assembly must not be published"
+for assembly in ("PerTime.Identity.Domain", "PerTime.Operations.Domain", "PerTime.Presentation.Http", "PerTime.Hosting", "PerTime.NotificationAdapters", "PerTime.Push.Protocol"):
+    assert (out/(assembly+".dll")).is_file(), f"Missing distinct architecture assembly: {assembly}"
 assert not (out/"appsettings.Development.json").exists(), "Local configuration found in release package"
 assert not (out/"appsettings.Local.json").exists(), "Private local configuration found in release package"
 assert not any("sqlite" in x.name.lower() for x in out.rglob("*") if x.is_file()), "Native or managed SQLite library found"

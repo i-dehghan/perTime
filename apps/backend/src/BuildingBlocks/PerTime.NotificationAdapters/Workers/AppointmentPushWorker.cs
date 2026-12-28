@@ -1,5 +1,5 @@
 using PerTime.Operations;
-using WebPushEncoding = PerTime.Operations.Postgres.WebPushEncoding;
+using PerTime.Notifications.Transport;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;

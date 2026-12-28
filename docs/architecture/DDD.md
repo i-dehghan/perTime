@@ -90,3 +90,13 @@ context map and rationale. Storage adapters retain transactional implementation
 where needed to preserve consistency; this is a modular monolith, not a fully
 split assembly-per-context or microservice architecture. Existing debug-only
 legacy acceptance and design tooling are distinct from production runtime.
+
+## Stage 60: enforceable assembly boundaries
+
+The executable Host now only composes the platform. Domain and Application are
+separate .NET projects for Identity and Operations; HTTP, notification
+adapters, the push protocol, composition and local SQLite are physically
+separate assemblies. The local adapter is excluded from production by a
+conditional project reference, not merely by hiding routes. See
+[ADR 0005](../adr/0005-executable-host-and-assembly-boundaries.md) for the
+project graph and explicit remaining limitations.

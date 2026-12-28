@@ -418,7 +418,19 @@
         "contentHash": "U9msthvnH2Fsw7xwAvIhNHOdnIjOQTwOc8Vd0oGOsiRcGMGoBFlUD6qtYawRUoQdKH9ysxesZ9juFElt1Jw/7A=="
       },
       "pertime.operations": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.domain": {
         "type": "Project"
+      },
+      "pertime.push.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations": "[1.0.0, )"
+        }
       }
     }
   }

@@ -13,6 +13,29 @@ internal static class ApplicationBoundaryChecks
             (n.StartsWith("Microsoft.EntityFrameworkCore")||n.StartsWith("Npgsql")||n.StartsWith("Microsoft.AspNetCore")||n.Contains("Postgres"))),
             "Application/domain assembly must not depend on presentation or persistence");
 
+        var domain = typeof(Booking).Assembly;
+        var identityDomain = typeof(PerTime.Identity.OtpChallenge).Assembly;
+        var identityApplication = typeof(PerTime.Identity.IOtpChallenges).Assembly;
+        var transport = typeof(AccountAuthentication).Assembly;
+        var delivery = typeof(KavenegarSms).Assembly;
+        Check(domain != core && identityDomain != identityApplication &&
+            domain.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("PerTime.")) &&
+            identityDomain.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("PerTime.")),
+            "Domain models must inhabit independent assemblies without outward references");
+        Check(transport.GetName().Name == "PerTime.Presentation.Http" &&
+            delivery.GetName().Name == "PerTime.NotificationAdapters" &&
+            typeof(RuntimeComposition).Assembly.GetName().Name == "PerTime.Hosting",
+            "HTTP, delivery adapters and real composition must inhabit independent assemblies");
+        foreach (var adapter in new[] { transport, delivery })
+            Check(!adapter.GetReferencedAssemblies().Any(a => a.Name!.Contains("Postgres") ||
+                a.Name.StartsWith("Microsoft.EntityFrameworkCore") || a.Name.StartsWith("Npgsql") ||
+                a.Name == "PerTime.Api" || a.Name == "PerTime.Hosting" || a.Name == "PerTime.LocalWorkspace"),
+                "HTTP and delivery adapters must not reference the executable, composition or persistence");
+#if LOCAL_ACCEPTANCE_TEST
+        Check(typeof(WorkspaceIdentity).Assembly.GetName().Name == "PerTime.LocalWorkspace",
+            "Local acceptance code must be compiled into its own assembly");
+#endif
+
         // The real API's composition method must supply the ports (not a test-only wiring).
         // Resolving scoped query/transaction adapters never opens this disposable connection.
         var services=new ServiceCollection();
@@ -22,7 +45,7 @@ internal static class ApplicationBoundaryChecks
             ["ConnectionStrings:PerTime"]=connection,["Operations:AppointmentReminderWorkerEnabled"]="false"
         }).Build();
         services.AddDbContext<OperationsDbContext>(o=>o.UseNpgsql(connection));
-        services.AddAccountAuthentication(config);
+        services.AddPerTimeRuntime(config);
         services.AddSingleton<BookingRealtimeBus>(); // same composition hook as the synthetic HTTP host
         using(var provider=services.BuildServiceProvider(new ServiceProviderOptions{ValidateScopes=true}))
         using(var scope=provider.CreateScope())

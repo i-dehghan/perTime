@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
+    <ProjectReference Include="../../Modules/Operations/PerTime.Operations/PerTime.Operations.csproj" />
+    <ProjectReference Include="../../Modules/Identity/PerTime.Identity.Postgres/PerTime.Identity.Postgres.csproj" />
+    <ProjectReference Include="../../Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
+    <ProjectReference Include="../PerTime.Presentation.Http/PerTime.Presentation.Http.csproj" />
+    <ProjectReference Include="../PerTime.NotificationAdapters/PerTime.NotificationAdapters.csproj" />
+    <InternalsVisibleTo Include="PerTime.Api" />
+    <InternalsVisibleTo Include="PerTime.LocalWorkspace" />
+    <InternalsVisibleTo Include="PerTime.Authentication.Checks" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

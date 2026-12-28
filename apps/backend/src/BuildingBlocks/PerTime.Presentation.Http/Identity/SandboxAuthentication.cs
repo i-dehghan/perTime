@@ -1,8 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using Npgsql;
-using PerTime.Identity;
 
 namespace PerTime.Api;
 
@@ -19,7 +17,7 @@ public sealed class SandboxAuthentication
     private byte[]? localVerifierSalt;
 #endif
 
-    private SandboxAuthentication(string? username, string? password, string? adminMobile)
+    internal SandboxAuthentication(string? username, string? password, string? adminMobile)
     {
         usernameDigest = username is null ? null : Digest(username);
         passwordDigest = password is null ? null : Digest(password);
@@ -44,41 +42,6 @@ public sealed class SandboxAuthentication
     public string? AdminMobile { get; }
     public bool AdminPasswordEnabled => AdminMobile is not null;
 
-    public static SandboxAuthentication? Configure(IConfiguration configuration, IWebHostEnvironment environment)
-    {
-        if (!configuration.GetValue<bool>("Identity:SandboxEnabled")) return null;
-        if (!environment.IsDevelopment() && !environment.IsStaging())
-            throw new InvalidOperationException("Sandbox authentication cannot be enabled in Production.");
-        NpgsqlConnectionStringBuilder db;
-        try { db = new(configuration.GetConnectionString("PerTime") ?? ""); }
-        catch (ArgumentException) { throw new InvalidOperationException("Sandbox authentication requires an isolated PostgreSQL database."); }
-
-        if (db.Host is not ("127.0.0.1" or "localhost" or "::1") ||
-            db.Database is not { Length: > 0 } name ||
-            !name.StartsWith("pertime_sandbox_", StringComparison.Ordinal) ||
-            configuration.GetValue<bool>("Kavenegar:OtpEnabled") ||
-            configuration.GetValue<bool>("Kavenegar:ReminderEnabled") ||
-            configuration.GetValue<bool>("Kavenegar:ReconciliationEnabled") ||
-            configuration.GetValue<bool>("Workspace:Enabled") ||
-            configuration.GetValue<bool>("Demo:Enabled"))
-            throw new InvalidOperationException("Sandbox authentication requires isolated loopback PostgreSQL, disabled workspace and disabled external SMS.");
-
-        if (string.IsNullOrWhiteSpace(configuration["Identity:OtpKey"]))
-            throw new InvalidOperationException("Sandbox authentication requires the Identity OTP key.");
-
-        // Administrator password support is optional. When selected, bind it to a specific,
-        // existing administrator account. Never provision or grant an administrator role.
-        var username = configuration["Identity:SandboxAdminUsername"];
-        var password = configuration["Identity:SandboxAdminPassword"];
-        var mobile = configuration["Identity:SandboxAdminMobile"];
-        if (username is null && password is null && mobile is null) return new(null, null, null);
-        if (username is not { Length: > 0 and <= 120 } || string.IsNullOrWhiteSpace(username) || username.Any(char.IsControl) ||
-            password is not { Length: > 0 and <= 256 } || string.IsNullOrWhiteSpace(password) || password.Any(char.IsControl) ||
-            !IranianMobileNumber.TryParse(mobile, out var adminMobile))
-            throw new InvalidOperationException("Sandbox administrator authentication requires username, password and an existing administrator mobile.");
-        return new(username, password, adminMobile.CanonicalValue);
-    }
-
     // An isolated DB is not enough. Prevent the test-only shortcuts from being used by
     // remotely connected clients or by a request claiming a non-local HTTP Host header.
     public static bool IsLocalRequest(HttpContext context)
@@ -95,17 +58,6 @@ public sealed class SandboxAuthentication
             origin.Scheme == "https" && origin.Host.Equals(context.Request.Host.Host, StringComparison.OrdinalIgnoreCase) &&
             origin.Port == (context.Request.Host.Port ?? 443) && origin.UserInfo.Length == 0 &&
             origin.AbsolutePath == "/" && origin.Query.Length == 0 && origin.Fragment.Length == 0;
-    }
-
-    public static bool IsDedicatedDatabase(string? connectionString)
-    {
-        if (string.IsNullOrWhiteSpace(connectionString)) return false;
-        try
-        {
-            return new NpgsqlConnectionStringBuilder(connectionString).Database is { } name &&
-                name.StartsWith("pertime_sandbox_", StringComparison.Ordinal);
-        }
-        catch (ArgumentException) { return false; }
     }
 
     public bool ValidateCredentials(string? username, string? password)

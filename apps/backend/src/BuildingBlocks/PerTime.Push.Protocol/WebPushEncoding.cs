@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace PerTime.Operations.Postgres;
+namespace PerTime.Notifications.Transport;
 
 /// <summary>Single-record Web Push aes128gcm per RFC 8291 / RFC 8188; VAPID RFC 8292.
 /// Uses OS-backed P-256, HKDF-SHA256 and AES-GCM; never logs a subscription or secret.</summary>

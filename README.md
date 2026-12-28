@@ -14,6 +14,14 @@ The combined development root portal still links to three panels. The product us
 `/api/v1/operations` against PostgreSQL. The old SQLite workspace route is
 only an explicit local engineering fixture, excluded from Release.
 
+## Backend architecture
+
+The executable `Hosts/PerTime.Api` contains only the composition entrypoint.
+Independent Domain/Application projects and feature-organized HTTP, delivery,
+PostgreSQL and local SQLite adapters enforce the dependency direction through
+.NET project references. The production package cannot load the local
+workspace assembly. See [the architecture decision](docs/adr/0005-executable-host-and-assembly-boundaries.md).
+
 ## Run locally
 
 Use the SDK pinned by `global.json` and Node pinned by `.nvmrc`.

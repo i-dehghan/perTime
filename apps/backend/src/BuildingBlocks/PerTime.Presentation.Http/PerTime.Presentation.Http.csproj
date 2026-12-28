@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <IncludeLocalWorkspace Condition="'$(IncludeLocalWorkspace)' == ''">true</IncludeLocalWorkspace>
+    <DefineConstants Condition="'$(IncludeLocalWorkspace)' == 'true' and '$(Configuration)' == 'Debug'">$(DefineConstants);LOCAL_ACCEPTANCE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Modules/Identity/PerTime.Identity/PerTime.Identity.csproj" />
+    <ProjectReference Include="../../Modules/Operations/PerTime.Operations/PerTime.Operations.csproj" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <InternalsVisibleTo Include="PerTime.Hosting" />
+    <InternalsVisibleTo Include="PerTime.LocalWorkspace" />
+    <InternalsVisibleTo Include="PerTime.Api" />
+    <InternalsVisibleTo Include="PerTime.Authentication.Checks" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

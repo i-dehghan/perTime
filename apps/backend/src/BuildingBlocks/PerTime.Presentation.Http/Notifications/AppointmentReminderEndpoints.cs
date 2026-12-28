@@ -8,12 +8,12 @@ internal static class AppointmentReminderEndpoints
     {
         var push=app.MapGroup("/api/v1/operations/customer/push").WithTags("Web push").RequireAuthorization(p=>p.RequireRole("customer"));
         push.MapGet("/configuration",(HttpContext http)=>{
-            var settings=http.RequestServices.GetService<AppointmentPushSettings>();
+            var settings=http.RequestServices.GetService<PushPublicConfiguration>();
             return Results.Ok(new {enabled=settings is not null,publicKey=settings?.PublicKey});
         });
         push.MapPost("/subscribe",async (PushDestination destination,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
-            if(http.RequestServices.GetService<AppointmentPushSettings>() is null)return Results.StatusCode(503);
+            if(http.RequestServices.GetService<PushPublicConfiguration>() is null)return Results.StatusCode(503);
             if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var account)||http.RequestServices.GetService<IAppointmentPushStore>() is not {} store)return Results.StatusCode(503);
             return (await store.SubscribeAsync(account,destination,ct)) switch
             {

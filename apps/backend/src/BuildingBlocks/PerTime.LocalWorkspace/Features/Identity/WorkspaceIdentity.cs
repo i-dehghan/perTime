@@ -114,7 +114,7 @@ internal static class WorkspaceIdentity
             if(issued is null)return Results.StatusCode(live?429:503);
             if(fixture)return Results.Ok(new{challengeId=issued.Value.Id,resendSeconds=0,expiresSeconds=300,testCode=issued.Value.Code});
             try{await context.RequestServices.GetRequiredService<IOtpDelivery>().SendAsync(mobile,issued.Value.Code,ct);}
-            catch(PerTime.Api.SmsTransportException){challenges.Invalidate(mobile.CanonicalValue,input.Role,issued.Value.Id);return Results.StatusCode(503);}
+            catch(PerTime.Identity.SmsTransportException){challenges.Invalidate(mobile.CanonicalValue,input.Role,issued.Value.Id);return Results.StatusCode(503);}
             catch{challenges.Invalidate(mobile.CanonicalValue,input.Role,issued.Value.Id);throw;}
             return Results.Ok(new{challengeId=issued.Value.Id,resendSeconds=60,expiresSeconds=300});
         });

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Split the .NET executable Host into independently compiled Domain, Application, HTTP, infrastructure/composition, notification and local acceptance projects. Scoped adapters register by context; the release excludes the SQLite workspace assembly. Existing API and database contracts remain unchanged.
+
 - Reworked provider business-profile editing: square photo above the business name, tap-to-open photo actions, hidden image picker, owner-confirmed deletion in SQLite and PostgreSQL, and map-only location selection.
 - Unified operational page styling and responsive forms across customer, provider and admin; consistent success/error/loading feedback, clearer notification states, accessible navigation contrast, styled subscription/wallet/support pages, and more readable desktop admin tables.
 

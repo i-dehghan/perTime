@@ -11,7 +11,7 @@ import urllib.request
 base = sys.argv[1].rstrip('/')
 address = urllib.parse.urlsplit(base)
 assert address.scheme == 'https' and address.hostname in ('localhost','127.0.0.1')
-asset = Path(__file__).resolve().parents[1] / 'src/Hosts/PerTime.Api/LocalPhotos/auto-maintenance.jpg'
+asset = Path(__file__).resolve().parents[1] / 'src/BuildingBlocks/PerTime.LocalWorkspace/Fixtures/LocalPhotos/auto-maintenance.jpg'
 fixture = asset.read_bytes()
 api = base + '/api/v1'
 def opener():

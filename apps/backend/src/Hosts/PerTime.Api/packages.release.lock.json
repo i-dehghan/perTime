@@ -17,22 +17,6 @@
         "resolved": "2.7.5",
         "contentHash": "0FA67RSnRM4tcBKqiqVu/HPdZ9+QOKbmeRjxRUGTCjPU4C0bmUhd97Dso7Yild5P7nOV6GxJ2xrK0Kv/O9xp0w=="
       },
-      "Npgsql": {
-        "type": "Direct",
-        "requested": "[10.0.0, )",
-        "resolved": "10.0.0",
-        "contentHash": "xZAYhPOU2rUIFpV48xsqhCx9vXs6Y+0jX2LCoSEfDFYMw9jtAOUk3iQsCnDLrFIv9NT3JGMihn7nnuZsPKqJmA=="
-      },
-      "SkiaSharp": {
-        "type": "Direct",
-        "requested": "[4.159.0, )",
-        "resolved": "4.159.0",
-        "contentHash": "8vtRQYuOVdK9PzZ4R9bdyc9JCDclakO1JmMMSR90ODDaLnPRd1+7R3nAjCNWMIBJfsmPZ9hJNK356o3TETE6RQ==",
-        "dependencies": {
-          "SkiaSharp.NativeAssets.Win32": "4.159.0",
-          "SkiaSharp.NativeAssets.macOS": "4.159.0"
-        }
-      },
       "SkiaSharp.NativeAssets.Linux.NoDependencies": {
         "type": "Direct",
         "requested": "[4.159.0, )",
@@ -72,6 +56,11 @@
           "Microsoft.EntityFrameworkCore": "10.0.0"
         }
       },
+      "Npgsql": {
+        "type": "Transitive",
+        "resolved": "10.0.0",
+        "contentHash": "xZAYhPOU2rUIFpV48xsqhCx9vXs6Y+0jX2LCoSEfDFYMw9jtAOUk3iQsCnDLrFIv9NT3JGMihn7nnuZsPKqJmA=="
+      },
       "Npgsql.EntityFrameworkCore.PostgreSQL": {
         "type": "Transitive",
         "resolved": "10.0.0",
@@ -80,6 +69,15 @@
           "Microsoft.EntityFrameworkCore": "[10.0.0, 11.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.0, 11.0.0)",
           "Npgsql": "10.0.0"
+        }
+      },
+      "SkiaSharp": {
+        "type": "Transitive",
+        "resolved": "4.159.0",
+        "contentHash": "8vtRQYuOVdK9PzZ4R9bdyc9JCDclakO1JmMMSR90ODDaLnPRd1+7R3nAjCNWMIBJfsmPZ9hJNK356o3TETE6RQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Win32": "4.159.0",
+          "SkiaSharp.NativeAssets.macOS": "4.159.0"
         }
       },
       "SkiaSharp.NativeAssets.macOS": {
@@ -92,7 +90,24 @@
         "resolved": "4.159.0",
         "contentHash": "CaXGpYyLv7z3NDnZXmT2p+NeDJXFhjmcunNH9Q0rYS98iRYF2cNNK44YoF63oVYarFSNJzIPE+IyobGHG3TzsA=="
       },
+      "pertime.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity": "[1.0.0, )",
+          "PerTime.Identity.Postgres": "[1.0.0, )",
+          "PerTime.NotificationAdapters": "[1.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "PerTime.Operations.Postgres": "[1.0.0, )",
+          "PerTime.Presentation.Http": "[1.0.0, )"
+        }
+      },
       "pertime.identity": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.identity.domain": {
         "type": "Project"
       },
       "pertime.identity.postgres": {
@@ -102,13 +117,42 @@
           "PerTime.Identity": "[1.0.0, )"
         }
       },
+      "pertime.notificationadapters": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity": "[1.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "PerTime.Push.Protocol": "[1.0.0, )"
+        }
+      },
       "pertime.operations": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.domain": {
         "type": "Project"
       },
       "pertime.operations.postgres": {
         "type": "Project",
         "dependencies": {
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "PerTime.Push.Protocol": "[1.0.0, )"
+        }
+      },
+      "pertime.presentation.http": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Identity": "[1.0.0, )",
+          "PerTime.Operations": "[1.0.0, )",
+          "SkiaSharp": "[4.159.0, )"
+        }
+      },
+      "pertime.push.protocol": {
+        "type": "Project",
+        "dependencies": {
           "PerTime.Operations": "[1.0.0, )"
         }
       }
