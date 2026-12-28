@@ -7,12 +7,25 @@ suffix=$(openssl rand -hex 4)
 network="pertime-panel-check-$suffix"
 upstream="$network-upstream"
 cleanup(){
+  local status=$?
+  # Only synthetic fixtures; preserve useful startup/TLS diagnostics before
+  # removing containers, including failures before any request can be sent.
+  if (( status != 0 )); then
+    for name in "$upstream" "$network-customer" "$network-provider" "$network-admin" "$network-invalid-tls"; do
+      if docker inspect "$name" >/dev/null 2>&1; then
+        echo "--- $name ---" >&2
+        docker inspect --format 'state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' "$name" >&2 || true
+        docker logs --tail 100 "$name" >&2 || true
+      fi
+    done
+  fi
   for name in "$upstream" "$network-customer" "$network-provider" "$network-admin" "$network-invalid-tls"; do
     docker rm -f "$name" >/dev/null 2>&1 || true
   done
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -f "$scratch"/{api.key,api.crt,web.crt,web.key,upstream.mjs,cookies.txt}
   rmdir "$scratch"
+  return "$status"
 }
 trap cleanup EXIT
 # Synthetic one-day certs; only this ephemeral isolated fixture trusts them.
@@ -71,11 +84,24 @@ run_panel(){
 run_panel "$network-customer" customer 127.0.0.1 18443 upstream
 run_panel "$network-provider" provider 127.0.0.2 18443 upstream
 run_panel "$network-admin" admin 127.0.0.3 18443 upstream
-curl_web(){ curl --noproxy '*' --cacert "$scratch/web.crt" -s "$@"; }
-for i in {1..30}; do
-  if curl_web -f https://127.0.0.1:18443/api/v1/status >/dev/null; then break; fi
-  sleep 1
-done
+curl_web(){ curl --noproxy '*' --cacert "$scratch/web.crt" --connect-timeout 2 --max-time 5 -sS "$@"; }
+await_panel(){
+  local name=$1 url=$2
+  for i in {1..30}; do
+    if curl_web -f "$url" >/dev/null 2>&1; then return 0; fi
+    if [[ $(docker inspect --format '{{.State.Running}}' "$name") != true ]]; then
+      echo "Panel stopped before TLS readiness: $name" >&2
+      return 1
+    fi
+    sleep 1
+  done
+  echo "Timed out waiting for TLS readiness: $name ($url)" >&2
+  curl_web -f "$url" >/dev/null || true
+  return 1
+}
+await_panel "$network-customer" 'https://127.0.0.1:18443/api/v1/status'
+await_panel "$network-provider" 'https://127.0.0.2:18443/api/v1/status'
+await_panel "$network-admin" 'https://127.0.0.3:18443/api/v1/status'
 # Python standard library: actual TLS / host / proxy checks, no live backend.
 # curl cookie jar is shared by all three network origins.
 export PERTIME_EDGE_TEST_CA="$scratch/web.crt"
@@ -86,9 +112,6 @@ for role in customer provider admin; do
 done
 # Wrong upstream certificate name must fail closed even with correct CA.
 run_panel "$network-invalid-tls" customer 127.0.0.1 18444 wrong.internal
-for i in {1..15}; do
-  if curl_web -f https://127.0.0.1:18444/ >/dev/null; then break; fi
-  sleep 1
-done
+await_panel "$network-invalid-tls" https://127.0.0.1:18444/
 test "$(curl_web -o /dev/null -w '%{http_code}' https://127.0.0.1:18444/api/v1/status)" = 502
 echo 'Three independent non-root HTTPS panel gateways: role allowlists, origin, host-only cookies, TLS and WebSocket upgrade passed.'

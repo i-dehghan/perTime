@@ -26,6 +26,6 @@ for file in /run/pertime/web.crt /run/pertime/web.key /run/pertime/api-ca.crt /r
 done
 export PERTIME_PANEL PERTIME_PUBLIC_HOST PERTIME_AUTH_ROUTES PERTIME_API_UPSTREAM PERTIME_API_TLS_NAME PERTIME_REALTIME_UPSTREAM PERTIME_REALTIME_TLS_NAME
 envsubst '${PERTIME_PANEL} ${PERTIME_PUBLIC_HOST} ${PERTIME_AUTH_ROUTES} ${PERTIME_API_UPSTREAM} ${PERTIME_API_TLS_NAME} ${PERTIME_REALTIME_UPSTREAM} ${PERTIME_REALTIME_TLS_NAME}' \
-    /etc/pertime/panel.conf.template >/tmp/pertime-panel.conf
+    </etc/pertime/panel.conf.template >/tmp/pertime-panel.conf
 nginx -t -c /etc/pertime/nginx.conf
 exec nginx -c /etc/pertime/nginx.conf -g 'daemon off;'
