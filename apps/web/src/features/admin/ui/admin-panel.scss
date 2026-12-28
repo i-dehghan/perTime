@@ -240,3 +240,9 @@ form>button,form>.actions>button,.table-wrap td>button.secondary{min-height:44px
   .city-row{gap:7px;grid-template-columns:minmax(65px,1fr) minmax(0,1.8fr) minmax(25px,.35fr) minmax(33px,.4fr)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.table-wrap {overscroll-behavior-inline:contain;scroll-padding-inline:12px}
+.table-wrap th:first-child {position:sticky;inset-inline-start:0;z-index:1}
+.table-wrap tbody td:first-child {position:sticky;inset-inline-start:0;background:var(--surface);z-index:1;border-inline-end:1px solid var(--border)}
+.table-wrap tbody tr:nth-child(even) td:first-child{background:#14213a}
+.table-wrap tbody tr:hover td:first-child{background:#1b2b48}
+@media(max-width:760px){.table-wrap th:first-child,.table-wrap tbody td:first-child{position:static;border-inline-end:0}}

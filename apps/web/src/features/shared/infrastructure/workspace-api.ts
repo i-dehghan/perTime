@@ -19,6 +19,7 @@ export class WorkspaceApi {
  businessPhotoUrl(role:'provider'|'customer',id:string,version?:number):string {
    return this.base+'/'+role+'/businesses/'+encodeURIComponent(id)+'/photo'+(version===undefined?'':'?v='+version);
  }
+ removeBusinessPhoto(id:string):Promise<void>{return firstValueFrom(this.http.delete<void>(this.base+'/provider/businesses/'+encodeURIComponent(id)+'/photo',{headers:this.headers}).pipe(timeout(8000)));}
  uploadBusinessPhoto(id:string,file:File):Promise<void>{return firstValueFrom(this.http.post<void>(this.base+'/provider/businesses/'+encodeURIComponent(id)+'/photo',file,{headers:this.headers.set('Content-Type',file.type)}).pipe(timeout(20000)));}
  post(path:string,body:object):Promise<unknown>{return firstValueFrom(this.http.post(this.base+path,body,{headers:this.headers}).pipe(timeout(8000)));}
 }

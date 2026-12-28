@@ -1,12 +1,14 @@
 import { Component, inject, input, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { COMMERCE_PORT } from '../infrastructure/http-commerce-port';
 import { CommerceUseCases } from '../application/commerce-use-cases';
 import type { Plan,Subscription,Business,SandboxCheckout } from '../domain/commerce';
 
+import { MobilePageHeader } from '../../shared/ui/mobile-page-header';
+
 @Component({
- selector:'pertime-subscription-panel',imports:[RouterLink],templateUrl:'./subscription-panel.html',
- styles:[`:host{display:block;color:inherit}.subscription{display:grid;gap:12px;padding:12px}article,form{display:grid;gap:10px;border:1px solid #71829a;border-radius:12px;padding:12px}label{display:grid;gap:5px}input,select,button{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}button:disabled{opacity:.5}p{margin:0}p[role=alert]{color:#e06757}`]
+ selector:'pertime-subscription-panel',imports:[MobilePageHeader],templateUrl:'./subscription-panel.html',
+ styles:[`:host{display:block;color:inherit;min-inline-size:0}`]
 })
 export class SubscriptionPanel implements OnInit{
   readonly embedded=input(false);

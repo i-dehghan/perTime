@@ -1,22 +1,42 @@
-@if(mode()==='loading'){<p role="status">در حال دریافت اطلاعات...</p>}
-@else if(mode()==='error'){<p role="alert">{{error()}}</p><button type="button" (click)="load()" data-pt-action="neutral">تلاش مجدد</button>}
+@if(mode()==='loading'){<p role="status" data-pt-feedback="loading">در حال دریافت اطلاعات...</p>}
+@else if(mode()==='error'){<p role="alert" data-pt-feedback="error">{{error()}}</p><button type="button" (click)="load()" data-pt-action="neutral">تلاش مجدد</button>}
 @else if(mode()==='demo'){
   <label>کسب‌وکار<select aria-label="کسب‌وکار" [disabled]="busy()" [value]="businessId()??''" (change)="selectBusiness($any($event.target).value || null)"><option value="" [selected]="businessId()===null">{{hasLocationFields?'کسب‌وکار جدید':'انتخاب کسب‌وکار'}}</option>@for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===businessId()">{{b.name}}</option>}</select></label>
-  @if(error()&&!categoryDialog()){<p role="alert">{{error()}}</p>}
+  @if(error()&&!categoryDialog()){<p role="alert" data-pt-feedback="error">{{error()}}</p>}
   @if(hasLocationFields){
-    <form (submit)="$event.preventDefault();saveProfile()">@for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}
-    <section aria-label="موقعیت کسب‌وکار"><h2>موقعیت محل کار</h2><pertime-iran-map [editable]="true" [location]="selectedLocation()" (locationChange)="selectedLocation.set($event)"/></section>
-    <button type="submit" [disabled]="busy()" data-pt-action="primary">ذخیره اطلاعات</button></form>
-      <section class="business-photo-editor" aria-label="تصویر کسب‌وکار"><h2>تصویر کسب‌وکار</h2>
-      @if(businessId()===null){<p>ابتدا مشخصات کسب‌وکار را ذخیره کنید.</p>}
-      @else{
-        @if(photoUrl();as url){<img [src]="url" alt="تصویر کسب‌وکار" (error)="hasPhoto.set(false)">}
-        <label>انتخاب تصویر کسب‌وکار<input #photoInput type="file" accept="image/jpeg,image/png" [disabled]="busy()" (change)="uploadPhoto(photoInput)"></label>
-        <p>تصویر JPEG یا PNG، حداکثر ۴ مگابایت؛ مشتریان دارای ارتباط تأییدشده می‌توانند تصویر را ببینند.</p>
-        @if(photoNotice()){<p role="status">{{photoNotice()}}</p>}
+    <section class="business-photo-editor" aria-label="تصویر کسب‌وکار">
+      <button type="button" class="business-photo-trigger" aria-label="مدیریت تصویر کسب‌وکار" aria-haspopup="dialog" [disabled]="busy()||businessId()===null" (click)="openPhotoMenu()">
+        @if(photoUrl()&&!photoUnavailable()){<img [src]="photoUrl()" alt="تصویر کسب‌وکار" (error)="photoUnavailable.set(true)">}
+        @else{<svg class="business-photo-placeholder" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="12" width="34" height="27" rx="5"/><path d="M17 12l3-5h8l3 5"/><circle cx="24" cy="25" r="7"/></svg>}
+        <span class="business-photo-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 16 11-11 3 3L8 19l-4 1zM14 7l3 3"/></svg></span>
+      </button>
+      <strong class="business-photo-name">{{fields[2]?.control?.value || 'کسب‌وکار شما'}}</strong>
+      @if(businessId()===null){<p>پس از ذخیره مشخصات، تصویر خود را انتخاب کنید.</p>}
+      @else{<p>برای تغییر تصویر، روی آن بزنید.</p>}
+      @if(photoNotice()){<p role="status" data-pt-feedback="success">{{photoNotice()}}</p>}
+      <input #photoInput type="file" hidden aria-label="انتخاب تصویر کسب‌وکار" accept="image/jpeg,image/png" [disabled]="busy()" (change)="uploadPhoto(photoInput)">
+      @if(photoMenu()){
+        <pertime-preview-dialog heading="تصویر کسب‌وکار" [sheet]="true" (dismissed)="closePhotoMenu()">
+          <div class="business-photo-actions">
+            @if(photoMenu()==='actions'){
+              <button type="button" data-pt-action="edit" (click)="choosePhoto(photoInput)">{{hasPhoto()?'ویرایش تصویر':'انتخاب تصویر'}}</button>
+              @if(hasPhoto()){<button type="button" data-pt-action="danger" (click)="photoMenu.set('confirm')">حذف تصویر</button>}
+              <p>JPEG یا PNG، حداکثر ۴ مگابایت. تصویر فقط برای مشتریان دارای ارتباط تأییدشده نمایش داده می‌شود.</p>
+            }@else{
+              <p>تصویر فعلی کسب‌وکار حذف شود؟</p>
+              <button type="button" data-pt-action="danger" (click)="removePhoto()">تأیید حذف تصویر</button>
+            }
+            <button type="button" data-pt-action="neutral" (click)="closePhotoMenu()">انصراف</button>
+          </div>
+        </pertime-preview-dialog>
       }
-      </section>
-    @if(notice()){<p role="status">{{notice()}}</p><a class="action" data-pt-action="primary" routerLink="/provider/category" [queryParams]="categoryQuery()">ادامه</a>}
+    </section>
+    <form class="business-profile-form" (submit)="$event.preventDefault();saveProfile()">
+      @for(field of fields;track field.label){<label>{{field.label}}<input [formControl]="field.control" required></label>}
+      <section aria-label="موقعیت کسب‌وکار"><h2>موقعیت محل کار</h2><pertime-iran-map [editable]="true" [location]="selectedLocation()" (locationChange)="selectedLocation.set($event)"/></section>
+      <div class="business-profile-actions"><button type="submit" [disabled]="busy()" data-pt-action="primary">ذخیره اطلاعات</button>@if(key==='edit'){<a routerLink="/provider/profile" data-pt-action="neutral">بازگشت</a>}</div>
+    </form>
+    @if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p>@if(key==='setup'){<a class="action" data-pt-action="primary" routerLink="/provider/category" [queryParams]="categoryQuery()">ادامه</a>}}
   }@else if(businessId()===null){<a class="menu" routerLink="/provider/setup">ثبت یا انتخاب کسب‌وکار</a>}
   @else if(key==='category'){
     <section class="provider-category-picker">
@@ -56,8 +76,8 @@
                 }
               </section>
             }@else{<p class="category-dialog-hint">با تأیید شما دسته‌بندی جدید ثبت می‌شود. سوابق قبلی بدون تغییر می‌مانند.</p>}
-            @if(error()){<p role="alert">{{error()}}</p>}
-            @if(notice()){<p role="status">{{notice()}}</p>}
+            @if(error()){<p role="alert" data-pt-feedback="error">{{error()}}</p>}
+            @if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p>}
             <div class="category-dialog-actions">
               <button type="button" class="category-cancel" [disabled]="busy()" (click)="cancelCategoryChange()" data-pt-action="neutral">انصراف</button>
               <button type="button" class="action" [disabled]="busy()||draftCategory()===null||conflictingServices().length>0" (click)="saveCategory()" data-pt-action="primary">ذخیره دسته‌بندی</button>
@@ -67,7 +87,7 @@
       }
     </section>
   }@else if(key==='schedule'){
-    @if(scheduleReady()){<ng-container *ngTemplateOutlet="hoursForm"/>}@if(notice()){<p role="status">{{notice()}}</p><a class="action" data-pt-action="primary" routerLink="/provider/home">ادامه</a>}
+    @if(scheduleReady()){<ng-container *ngTemplateOutlet="hoursForm"/>}@if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p><a class="action" data-pt-action="primary" routerLink="/provider/home">ادامه</a>}
   }@else if(key==='services'){
     @if(serverCategory()===null){<a class="menu" routerLink="/provider/category" [queryParams]="categoryQuery()">انتخاب دسته‌بندی</a>}@else{
     <section class="provider-service-editor">
@@ -124,7 +144,7 @@
           <p>تغییر وضعیت فیلد فقط بر فرم مراجعات جدید اثر می‌گذارد. اطلاعات مراجعات قبلی حفظ می‌شوند.</p>
         </section>
       }
-      @if(notice()){<p role="status">{{notice()}}</p>}
+      @if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p>}
       @if(hasActiveService()){<a class="action" data-pt-action="primary" routerLink="/provider/schedule" [queryParams]="categoryQuery()">ادامه</a>}
     </section>
     }
@@ -157,7 +177,7 @@
       @if(selectedCategory();as category){<p role="status">{{category.values['name']}} — داده واقعی کسب‌وکار هنوز متصل نیست.</p><a class="action" data-pt-action="primary" routerLink="/provider/services">ادامه</a>}
     }
 }
-@if(notice()){<p role="status">{{notice()}}</p>}
+@if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p>}
 @if(nextRoute[key] && (key==='setup'||key==='schedule') && notice()){<a class="action" data-pt-action="primary" [routerLink]="nextRoute[key]">ادامه</a>}
 
 }

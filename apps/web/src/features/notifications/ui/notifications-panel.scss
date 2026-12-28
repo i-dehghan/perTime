@@ -1,5 +1,5 @@
 :host{display:block;color:#27262c;background:#f8f8f8;min-height:100svh}
-main{max-width:400px;margin:auto;padding:0 16px calc(105px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;box-sizing:border-box;min-height:100svh;background:#fff}
+main{max-width:400px;margin:auto;padding:0 16px calc(105px + env(safe-area-inset-bottom,0px));display:grid;align-content:start;gap:12px;box-sizing:border-box;min-height:100svh;background:#fff}
 pertime-mobile-page-header{margin-inline:-16px}
 h1{font-size:16px;margin:6px 0}
 h2{font-size:15px;margin:0}
@@ -26,3 +26,13 @@ form input[type=number]{min-width:0;flex:1}
 form button[type=submit]{background:#0caeb0;color:#fff;border:0}
 p{margin:0}p[role=alert]{color:#b43e30}
 .notice-copy strong{line-height:1.7}
+article{border:1px solid #e0e9e9;border-radius:14px;background:#fff;padding:12px;margin:0}
+article.unread{background:#edf8f7;border-color:#c5e3df}
+.notice-copy p,.notice-copy small,main>p{color:#526379}
+.notice-copy strong{color:#1c263e}
+.notice-avatar{color:#526379}
+article.unread .notice-avatar{color:#08736f}
+.read-action{font-size:12px;min-inline-size:62px}
+.notice-controls{align-items:stretch}
+.notice-controls button{min-inline-size:min(100%,126px);line-height:1.6}
+@media(max-width:360px){article{gap:8px;padding:10px}.notice-avatar{inline-size:34px;block-size:34px}.read-action{min-inline-size:54px}}

@@ -1,10 +1,12 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { SUPPORT_PORT } from '../infrastructure/http-support-port';
 import type { Role,Ticket,Detail } from '../domain/support-records';
 
-@Component({selector:'pertime-support-panel',imports:[RouterLink],templateUrl:'./support-panel.html',
- styles:[`:host{display:block;color:inherit}.support{display:grid;gap:12px;padding:12px}article,form{display:grid;gap:10px;border:1px solid #71829a;border-radius:12px;padding:12px}input,textarea,button{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}textarea{width:100%;min-height:84px;box-sizing:border-box}button:disabled{opacity:.5}p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}p[role=alert]{color:#e06757}`]})
+import { MobilePageHeader } from '../../shared/ui/mobile-page-header';
+
+@Component({selector:'pertime-support-panel',imports:[MobilePageHeader],templateUrl:'./support-panel.html',
+ styles:[`:host{display:block;color:inherit;min-inline-size:0}`]})
 export class SupportPanel implements OnInit{
   readonly embedded=input(false);readonly explicitRole=input<Role|null>(null);
   private readonly route=inject(ActivatedRoute);private readonly port=inject(SUPPORT_PORT);

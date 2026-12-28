@@ -1,8 +1,8 @@
 <section class="connected" [class.dashboard-connected]="page()==='home'" [class.details-connected]="page()==='details'" dir="rtl">
 
   @if(!ready()||error()){<button class="reload-link" type="button" (click)="reload()" [disabled]="busy()" data-pt-action="neutral">به‌روزرسانی</button>}
-  @if(busy()){<p role="status">در حال دریافت یا ذخیره اطلاعات…</p>}
-  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(busy()){<p role="status" data-pt-feedback="loading">در حال دریافت یا ذخیره اطلاعات…</p>}
+  @if(error()){<p role="alert" data-pt-feedback="error">{{error()}}</p>}
   @if(ready()){
     @if(page()==='home'){
       <pertime-recent-bookings [local]="local()"/>

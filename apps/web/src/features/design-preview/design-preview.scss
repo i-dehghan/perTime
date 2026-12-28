@@ -64,8 +64,23 @@ pertime-design-preview .hours-edit{display:grid;place-items:center;inline-size:3
 pertime-design-preview .hours-editor{padding:10px 12px;border-top:1px solid #eaeaea;display:grid;gap:10px}.hours-editor .panel-link{text-align:center;border-radius:10px;background:#f4f4f4}
 pertime-design-preview .schedule-form .action{margin:0;width:100%;min-height:44px}
 
-pertime-design-preview .business-photo-editor{display:grid;gap:12px;margin:20px 0;padding:16px;border:1px solid #e1e6e9;border-radius:16px}
-pertime-design-preview .business-photo-editor img{display:block;width:100%;max-height:230px;object-fit:contain;background:#f4f7f8;border-radius:12px}
+/* Profile image is a single square tappable avatar, not an attachment form. */
+pertime-design-preview .business-photo-editor{display:grid;justify-items:center;gap:8px;margin:20px 0 10px;padding:18px 12px;background:#f5f8f8;border:1px solid #e1e9e9;border-radius:20px;text-align:center}
+pertime-design-preview .business-photo-trigger{position:relative;display:grid;place-items:center;inline-size:112px;block-size:112px;aspect-ratio:1;padding:0;border:1px solid #d5e0e0;border-radius:20px;color:#008785;background:#e6f4f3;overflow:visible}
+pertime-design-preview .business-photo-trigger img{inline-size:100%;block-size:100%;object-fit:cover;border-radius:inherit;display:block}
+pertime-design-preview .business-photo-placeholder{inline-size:52px;block-size:52px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+pertime-design-preview .business-photo-badge{display:grid;place-items:center;position:absolute;inset-inline-end:-5px;inset-block-end:-5px;inline-size:32px;block-size:32px;border:2px solid white;box-sizing:border-box;border-radius:10px;background:#1c263e;color:#fff}
+pertime-design-preview .business-photo-badge svg{inline-size:18px;block-size:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+pertime-design-preview .business-photo-name{font-size:16px;max-inline-size:100%;overflow-wrap:anywhere;margin-block-start:5px}
+pertime-design-preview .business-photo-editor p,.business-photo-actions p{margin:0;color:#58696e;font-size:12px;line-height:1.75}
+pertime-design-preview .business-photo-editor input[hidden]{display:none}
+pertime-design-preview .business-photo-actions{display:grid;gap:10px;text-align:start}
+pertime-design-preview .business-photo-actions button{width:100%;min-block-size:48px}
+pertime-design-preview .business-profile-form{margin-block-start:16px;gap:16px}
+pertime-design-preview .business-profile-actions{display:flex;gap:10px}
+pertime-design-preview .business-profile-actions>*{flex:1}
+pertime-design-preview .business-profile-form label{font-size:13px;font-weight:600;color:#526379}
+pertime-design-preview .business-profile-form input{min-block-size:48px;color:#1c263e;border-color:#cdd8dd}
 
 /* Match the profile menu typography, with an explicit readable exit action. */
 pertime-design-preview pertime-preview-profile button.menu.exit{

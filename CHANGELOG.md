@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reworked provider business-profile editing: square photo above the business name, tap-to-open photo actions, hidden image picker, owner-confirmed deletion in SQLite and PostgreSQL, and map-only location selection.
+- Unified operational page styling and responsive forms across customer, provider and admin; consistent success/error/loading feedback, clearer notification states, accessible navigation contrast, styled subscription/wallet/support pages, and more readable desktop admin tables.
+
 - Added independent deployable customer, provider and admin Angular PWA projects and HTTPS panel gateways; fixed future calendar and occupied-slot UX with service-specific duration and exact hourly/day/Persian month/year recurrence.
 - Added authenticated booking WebSocket invalidation and durable bilateral status notifications; configurable appointment reminder lead with internal inbox, consented SMS outbox and optional device Web Push. Reorganized domain entities and feature adapters by bounded context while retaining schema and API compatibility.
 

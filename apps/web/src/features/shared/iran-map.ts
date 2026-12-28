@@ -9,7 +9,7 @@ export class IranMap implements AfterViewInit, OnDestroy {
     const next = point && regionalPoint(point) ? point : null;
     if (this.selection()?.lat === next?.lat && this.selection()?.lng === next?.lng) return;
     this.selection.set(next);
-    this.syncFields(next);
+    this.fieldError.set('');
     this.closeMap();
     this.moveTo(next ?? tehran, 13);
   }
@@ -26,12 +26,11 @@ export class IranMap implements AfterViewInit, OnDestroy {
   readonly failedTiles = signal<ReadonlySet<string>>(new Set());
   readonly tileProblem = computed(() => this.tiles().some(tile => this.failedTiles().has(tile.key)));
   readonly cityPresets = cityPresets;
-  readonly latitudeText = signal('');
-  readonly longitudeText = signal('');
   readonly fieldError = signal('');
   readonly coordinateLabel = computed(() => {
     const p = this.selection();
     if (!p) return 'هنوز موقعیتی انتخاب نشده است.';
+    if (this.editable) return 'موقعیت انتخاب شد؛ برای ثبت نهایی اطلاعات را ذخیره کنید.';
     const fmt = new Intl.NumberFormat('fa-IR', { minimumFractionDigits: 4, maximumFractionDigits: 6, useGrouping: false });
     return `عرض: ${fmt.format(p.lat)} · طول: ${fmt.format(p.lng)}`;
   });
@@ -45,7 +44,7 @@ export class IranMap implements AfterViewInit, OnDestroy {
     if (this.mode() === 'idle') return;
     this.stopRuntime();
     this.mode.set('offline');
-    this.message.set('نقشه آنلاین در دسترس نیست؛ مختصات ذخیره‌شده همچنان قابل مشاهده است.');
+    this.message.set('نقشه آنلاین در دسترس نیست؛ موقعیت قبلی حفظ می‌شود.');
   };
 
   ngAfterViewInit() {
@@ -76,10 +75,6 @@ export class IranMap implements AfterViewInit, OnDestroy {
     this.mode.set('osm');
     this.message.set('نقشه OpenStreetMap؛ زبان نام مکان‌ها از داده نقشه می‌آید.');
   }
-  private syncFields(point: GeoPoint | null) {
-    this.latitudeText.set(point ? point.lat.toFixed(6) : '');
-    this.longitudeText.set(point ? point.lng.toFixed(6) : '');
-  }
   private moveTo(point: GeoPoint, zoom = this.zoom()) {
     const c = regionalCenter(point), z = mapZoom(zoom);
     this.center.set(c); this.zoom.set(z);
@@ -89,23 +84,17 @@ export class IranMap implements AfterViewInit, OnDestroy {
   changeZoom(by: number) { this.moveTo(this.center(), this.zoom() + by); }
   pan(dx: number, dy: number) { this.moveTo(panPoint(this.center(), this.zoom(), dx, dy)); }
   locatePin() { this.moveTo(this.selection() ?? tehran, 13); }
-  selectCenter() { if (this.editable) this.choosePoint(this.center(), false); }
-  private choosePoint(point: GeoPoint, center: boolean) {
+  selectCenter() { if (this.editable) this.choosePoint(this.center()); }
+  private choosePoint(point: GeoPoint) {
     if (!this.editable) return;
     const p = readPoint(point.lat.toFixed(6), point.lng.toFixed(6));
-    if (!p) { this.fieldError.set('مختصات باید در محدوده تقریبی ایران باشد.'); return; }
-    this.fieldError.set(''); this.selection.set(p); this.syncFields(p);
-    if (center) this.moveTo(p, 13);
+    if (!p) { this.fieldError.set('موقعیتی در محدوده تقریبی ایران انتخاب کنید.'); return; }
+    this.fieldError.set(''); this.selection.set(p);
     this.locationChange.emit(p);
-  }
-  applyCoordinates() {
-    const p = readPoint(this.latitudeText(), this.longitudeText());
-    if (!p) { this.fieldError.set('عرض و طول جغرافیایی معتبر در محدوده تقریبی ایران وارد کنید.'); return; }
-    this.choosePoint(p, true);
   }
   clearPoint() {
     if (!this.editable) return;
-    this.selection.set(null); this.syncFields(null); this.fieldError.set(''); this.locationChange.emit(null);
+    this.selection.set(null); this.fieldError.set(''); this.locationChange.emit(null);
   }
   beginGesture(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -119,7 +108,7 @@ export class IranMap implements AfterViewInit, OnDestroy {
     if (Math.hypot(dx, dy) > 8) this.pan(-dx, -dy);
     else if (this.editable) {
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-      this.choosePoint(pointAtPixel(this.center(), this.zoom(), this.size(), { x: event.clientX - rect.left, y: event.clientY - rect.top }), false);
+      this.choosePoint(pointAtPixel(this.center(), this.zoom(), this.size(), { x: event.clientX - rect.left, y: event.clientY - rect.top }));
     }
   }
   cancelGesture() { this.gesture = undefined; }

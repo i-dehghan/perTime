@@ -128,10 +128,27 @@ with sync_playwright() as pw:
                 expect(page.get_by_role('link',name='افزودن وقت جدید',exact=False)).to_be_visible()
                 expect(page.locator('.booking-panel form')).to_have_count(0)
                 snap('customer-appointments',width)
+                for route in ['relationships','check-in','support']:
+                    goto('customer/'+route)
+                    if route=='support':
+                        expect(page.locator('.pt-operational-page')).to_be_visible()
+                    else:
+                        expect(page.locator('main')).to_be_visible()
+                    snap('customer-'+route,width)
             else:
-                for route in ['category','services','schedule','clients','visit','history','requests','relationships','check-in']:
+                for route in ['setup','edit','category','services','schedule','clients','visit','history','requests','relationships','check-in']:
                     goto('provider/'+route+'?businessId=1')
                     expect(page.locator('main')).to_be_visible()
+                    if route in ['setup','edit']:
+                        avatar=page.get_by_role('button',name='مدیریت تصویر کسب‌وکار')
+                        expect(avatar).to_be_enabled()
+                        expect(avatar).to_be_visible()
+                        expect(avatar).to_have_css('width','112px')
+                        expect(avatar).to_have_css('height','112px')
+                        bounds=avatar.bounding_box()
+                        assert bounds and abs(bounds['width']-bounds['height'])<=1
+                        expect(page.locator('pertime-iran-map input')).to_have_count(0)
+                        expect(page.get_by_label('انتخاب تصویر کسب‌وکار')).not_to_be_visible()
                     if route=='schedule':
                         day=page.get_by_role('button',name='ویرایش شنبه',exact=True)
                         expect(day).to_be_visible()
@@ -146,6 +163,10 @@ with sync_playwright() as pw:
                         expect(page.get_by_label('نام خدمت',exact=True)).to_be_visible()
                     elif route=='visit':
                         expect(page.get_by_label('انتخاب مشتری')).to_be_visible()
+                    snap('provider-'+route,width)
+                for route in ['wallet','subscriptions','support']:
+                    goto('provider/'+route)
+                    expect(page.locator('.pt-operational-page')).to_be_visible()
                     snap('provider-'+route,width)
     assert not errors,errors
     browser.close()

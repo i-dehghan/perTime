@@ -1,26 +1,26 @@
-<section class="support" dir="rtl">
-@if(!embedded()){<a [routerLink]="['/',role(),'profile']">بازگشت به حساب</a>}
-<h1>پشتیبانی پرتایم</h1>
-<p>این بخش ارتباط با تیم پشتیبانی مرکزی است، نه چت مستقیم مشتری و کسب‌وکار.</p>
-@if(error()){<p role="alert">{{error()}}</p>}
-@if(notice()){<p role="status">{{notice()}}</p>}
+<section class="support pt-operational-page" dir="rtl" [class.pt-embedded]="embedded()" [attr.aria-busy]="busy()">
+@if(!embedded()){<pertime-mobile-page-header [role]="role()==='customer'?'customer':'provider'" title="پشتیبانی پرتایم" [back]="'/'+role()+'/profile'"/>}@else{<h2>پشتیبانی پرتایم</h2>}
+<p class="pt-page-intro">این بخش ارتباط با تیم پشتیبانی مرکزی است، نه چت مستقیم مشتری و کسب‌وکار.</p>
+@if(busy()){<p role="status" data-pt-feedback="loading">در حال دریافت اطلاعات…</p>}
+@if(error()){<p role="alert" data-pt-feedback="error">{{error()}}</p>}
+@if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p>}
 <button [disabled]="busy()" type="button" (click)="load()" data-pt-action="neutral">به‌روزرسانی</button>
 @if(role()!=='admin'){
 <form (submit)="$event.preventDefault();create()"><h2>تیکت جدید</h2>
-<input aria-label="موضوع تیکت" placeholder="موضوع" maxlength="160" [value]="subject()" [disabled]="busy()||!!createId()" (input)="subject.set($any($event.target).value)" required>
-<textarea aria-label="توضیحات" placeholder="توضیحات" maxlength="4000" [value]="body()" [disabled]="busy()||!!createId()" (input)="body.set($any($event.target).value)" required></textarea>
+<label>موضوع تیکت<input aria-label="موضوع تیکت" placeholder="موضوع" maxlength="160" [value]="subject()" [disabled]="busy()||!!createId()" (input)="subject.set($any($event.target).value)" required></label>
+<label>توضیحات<textarea aria-label="توضیحات" placeholder="توضیحات" maxlength="4000" [value]="body()" [disabled]="busy()||!!createId()" (input)="body.set($any($event.target).value)" required></textarea></label>
 <button [disabled]="busy()||!subject().trim()||!body().trim()" type="submit" data-pt-action="primary">{{createId()?'تکرار ثبت همین تیکت':'ارسال تیکت'}}</button>
 </form>
 }
 <h2>تیکت‌ها</h2>
-@for(t of tickets();track t.id){<article><strong>{{t.subject}}</strong><span>{{labels[t.status]}} · {{format(t.updatedUtc)}}</span><button type="button" [disabled]="busy()||!!replyId()" (click)="open(t)" data-pt-action="neutral">جزئیات</button></article>}@empty{<p>تیکتی ثبت نشده است.</p>}
-<button [disabled]="busy()||page()===1" (click)="changePage(-1)">صفحه قبل</button><button [disabled]="busy()||tickets().length<50" (click)="changePage(1)">صفحه بعد</button>
-@if(detail();as d){<article><h2>{{d.ticket.subject}}</h2><p>{{labels[d.ticket.status]}}</p>
-@for(m of d.messages;track m.id){<article><strong>{{m.actorRole==='admin'?'پشتیبانی':'درخواست‌کننده'}}</strong><p>{{m.body}}</p><small>{{format(m.createdUtc)}}</small></article>}
-<button [disabled]="busy()||messagePage()===1" (click)="changeMessagePage(-1)">پیام‌های قبل</button><button [disabled]="busy()||d.messages.length<100" (click)="changeMessagePage(1)">پیام‌های بعد</button>
+@for(t of tickets();track t.id){<article><strong>{{t.subject}}</strong><span [attr.data-pt-status]="t.status">{{labels[t.status]}}</span><small>{{format(t.updatedUtc)}}</small><button type="button" [disabled]="busy()||!!replyId()" (click)="open(t)" data-pt-action="neutral">جزئیات</button></article>}@empty{@if(!busy()&&!error()){<p class="pt-empty">تیکتی ثبت نشده است. برای دریافت کمک، درخواست جدید ثبت کنید.</p>}}
+<div class="pt-pagination"><button type="button" [disabled]="busy()||page()===1" (click)="changePage(-1)" data-pt-action="neutral">صفحه قبل</button><span>صفحه {{page().toLocaleString('fa-IR')}}</span><button type="button" [disabled]="busy()||tickets().length<50" (click)="changePage(1)" data-pt-action="neutral">صفحه بعد</button></div>
+@if(detail();as d){<article><h2>{{d.ticket.subject}}</h2><p [attr.data-pt-status]="d.ticket.status">{{labels[d.ticket.status]}}</p>
+@for(m of d.messages;track m.id){<article class="pt-ticket-message" [attr.data-actor]="m.actorRole"><strong>{{m.actorRole==='admin'?'پشتیبانی':'درخواست‌کننده'}}</strong><p>{{m.body}}</p><small>{{format(m.createdUtc)}}</small></article>}
+<div class="pt-pagination"><button type="button" [disabled]="busy()||messagePage()===1" (click)="changeMessagePage(-1)" data-pt-action="neutral">پیام‌های قبل</button><span>{{messagePage().toLocaleString('fa-IR')}}</span><button type="button" [disabled]="busy()||d.messages.length<100" (click)="changeMessagePage(1)" data-pt-action="neutral">پیام‌های بعد</button></div>
 @if(d.ticket.status==='open'||d.ticket.status==='in_progress'){
 <form (submit)="$event.preventDefault();sendReply()"><textarea aria-label="پاسخ تیکت" maxlength="4000" [value]="reply()" [disabled]="busy()||!!replyId()" (input)="reply.set($any($event.target).value)" required></textarea><button type="submit" [disabled]="busy()||!reply().trim()" data-pt-action="primary">{{replyId()?'تکرار همین پاسخ':'ارسال پاسخ'}}</button></form>
-@if(role()==='admin'){<button type="button" [disabled]="busy()" (click)="status('in_progress')">در حال بررسی</button><button type="button" [disabled]="busy()" (click)="status('resolved')" data-pt-action="positive">حل‌شده</button>}
+@if(role()==='admin'){<button type="button" [disabled]="busy()" (click)="status('in_progress')" data-pt-action="edit">در حال بررسی</button><button type="button" [disabled]="busy()" (click)="status('resolved')" data-pt-action="positive">حل‌شده</button>}
 }
 @if(d.ticket.status!=='closed'){<button type="button" [disabled]="busy()||!!replyId()" (click)="status('closed')" data-pt-action="danger">بستن تیکت</button>}
 </article>}

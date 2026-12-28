@@ -7,7 +7,7 @@
       @for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===business()">{{b.name}}</option>}
     </select>
   </label>
-  @if(error()){<p role="alert">{{error()}}</p><button [disabled]="busy()" type="button" (click)="load()" data-pt-action="neutral">تلاش مجدد</button>}
+  @if(error()){<p role="alert" data-pt-feedback="error">{{error()}}</p><button [disabled]="busy()" type="button" (click)="load()" data-pt-action="neutral">تلاش مجدد</button>}
   @if(role==='customer'){
     <section class="qr-card">
       <button [disabled]="busy()||!business()" type="button" (click)="issue()">{{grant()?'دریافت کد جدید':'ایجاد کد پذیرش'}}</button>

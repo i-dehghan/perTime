@@ -46,6 +46,7 @@ class HttpProviderPort implements ProviderPort {
   schedule(local:boolean,id:ProviderId){return this.transport(local).get<WorkSchedule>(this.base(local,id)+'/work-schedule');}
   async saveSchedule(local:boolean,id:ProviderId,schedule:WorkSchedule){await this.transport(local).post(this.base(local,id)+'/work-schedule',schedule);}
   photoUrl(local:boolean,id:ProviderId,version:number){return this.transport(local).businessPhotoUrl('provider',String(id),version);}
+  removePhoto(local:boolean,id:ProviderId){return this.transport(local).removeBusinessPhoto(String(id));}
   async uploadPhoto(local:boolean,id:ProviderId,photo:{bytes:ArrayBuffer;mediaType:string}){await this.transport(local).uploadBusinessPhoto(String(id),new File([photo.bytes],'business-photo',{type:photo.mediaType}));}
   serviceCatalog(local:boolean,id:ProviderId){return this.transport(local).get<CatalogService[]>(this.base(local,id)+'/service-catalog');}
   async setCategory(local:boolean,id:ProviderId,categoryId:ProviderId){await this.transport(local).post(this.base(local,id)+'/category',{categoryId});}

@@ -245,6 +245,7 @@ try
     Check((await client.GetAsync(operationsRoot+$"/customer/businesses/{pendingBusiness}/photo")).StatusCode==HttpStatusCode.NotFound&&
         (await client.GetAsync(operationsRoot+$"/customer/businesses/{otherBusiness}/photo")).StatusCode==HttpStatusCode.NotFound,"Existing pending/revoked photos denied");
     Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(12,12,SKEncodedImageFormat.Jpeg),"image/jpeg"))).StatusCode==HttpStatusCode.Forbidden,"Customer photo upload denied");
+    Check((await client.DeleteAsync(ownerPhotoPath)).StatusCode==HttpStatusCode.Forbidden,"Customer photo removal denied");
     var mutePath=operationsRoot+$"/customer/businesses/{allowedBusiness}/reminder-enabled";
     client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
     Check((await client.PostAsJsonAsync(mutePath,new{enabled=false})).StatusCode==HttpStatusCode.Forbidden,"Mute requires write header");
@@ -372,6 +373,15 @@ try
     Check((await client.PostAsync(ownerPhotoPath,ImageContent(new byte[4*1024*1024+1],"image/png"))).StatusCode==HttpStatusCode.RequestEntityTooLarge,"Oversized photo denied");
     Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(4097,1,SKEncodedImageFormat.Png),"image/png"))).StatusCode==HttpStatusCode.BadRequest,"Excess image dimensions rejected");
     Check((await client.PostAsync(ownerPhotoPath,ImageContent(Raster(20,10,SKEncodedImageFormat.Jpeg),"image/jpeg"))).StatusCode==HttpStatusCode.NoContent,"Valid JPEG input normalized and saved");
+    client.DefaultRequestHeaders.Remove("X-PerTime-Identity");
+    Check((await client.DeleteAsync(ownerPhotoPath)).StatusCode==HttpStatusCode.Forbidden,"Photo removal requires write header");
+    client.DefaultRequestHeaders.Add("X-PerTime-Identity","1");
+    Check((await client.DeleteAsync(operationsRoot+$"/provider/businesses/{otherBusiness}/photo")).StatusCode==HttpStatusCode.NotFound,"Foreign provider removal denied");
+    Check((await client.GetAsync(ownerPhotoPath)).IsSuccessStatusCode,"Denied deletion preserves owner photo");
+    Check((await client.DeleteAsync(ownerPhotoPath)).StatusCode==HttpStatusCode.NoContent&&
+        (await client.DeleteAsync(ownerPhotoPath)).StatusCode==HttpStatusCode.NoContent,"Owner photo removal is idempotent");
+    Check((await client.GetAsync(ownerPhotoPath)).StatusCode==HttpStatusCode.NotFound&&
+        (await client.GetFromJsonAsync<BusinessResult[]>(operationsRoot+"/provider/businesses"))?.Single().HasPhoto==false,"Removed photo bytes and presence unavailable");
     var marked=png.Concat("synthetic trailing metadata"u8.ToArray()).ToArray();
     Check((await client.PostAsync(ownerPhotoPath,ImageContent(marked,"image/png"))).StatusCode==HttpStatusCode.NoContent,"Owner valid image normalized and saved");
     var cover=await client.GetAsync(ownerPhotoPath);var coverBytes=await cover.Content.ReadAsByteArrayAsync();

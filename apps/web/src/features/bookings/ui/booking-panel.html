@@ -1,13 +1,13 @@
-<section class="booking-panel" dir="rtl">
+<section class="booking-panel" dir="rtl" [attr.aria-busy]="busy()">
 <h2>{{role()==='customer'?'رزرو و نوبت‌های من':'مدیریت درخواست‌های نوبت'}}</h2>
 <p>رزرو نوبت پس از تأیید کسب‌وکار ثبت نهایی می‌شود.</p>
 <label>کسب‌وکار<select [disabled]="busy()" [value]="businessId()??''" (change)="select($any($event.target).value)"><option value="" [selected]="businessId()===null">انتخاب کسب‌وکار</option>@for(b of businesses();track b.id){<option [value]="b.id" [selected]="b.id===businessId()">{{b.name}}</option>}</select></label>
 <button type="button" [disabled]="busy()" (click)="load()" data-pt-action="neutral">به‌روزرسانی</button>
 @if(role()==='provider'&&!local()&&businessId()!==null){<label>ظرفیت همزمان<input type="number" min="1" max="100" [formControl]="capacity"></label><button type="button" [disabled]="busy()||capacity.value<1||capacity.value>100" (click)="saveCapacity()" data-pt-action="primary">ذخیره ظرفیت</button>}
-@if(error()){<p role="alert">{{error()}}</p>}
-@if(notice()){<p role="status">{{notice()}}</p>}
-@if(busy()){<p role="status">در حال دریافت یا ذخیره…</p>}
-@if(role()==='customer'&&view()==='appointments'&&editing()===null){<a class="booking-add" routerLink="/customer/booking" [queryParams]="businessId()===null?{}:{business:businessId()}">＋ افزودن وقت جدید</a>}
+@if(error()){<p role="alert" data-pt-feedback="error">{{error()}}</p>}
+@if(notice()){<p role="status" data-pt-feedback="success">{{notice()}}</p>}
+@if(busy()){<p role="status" data-pt-feedback="loading">در حال دریافت یا ذخیره…</p>}
+@if(role()==='customer'&&view()==='appointments'&&editing()===null){<a class="booking-add" data-pt-action="primary" routerLink="/customer/booking" [queryParams]="businessId()===null?{}:{business:businessId()}">＋ افزودن وقت جدید</a>}
 @if(role()==='customer' && options() && businessId()!==null && (view()==='booking'||editing()!==null)){
 <form (submit)="$event.preventDefault();submit()"><h3>{{editing()===null?'ثبت درخواست':'تغییر نوبت'}}</h3>
 @if(editing()===null){<label>خدمت<select aria-label="خدمت" [formControl]="service"><option value="">انتخاب کنید</option>@for(s of options()!.services;track s.id){<option [value]="s.id">{{s.name}}</option>}</select></label>}
@@ -39,5 +39,5 @@
 @if(confirming()===b.id){<p>نوبت لغو شود؟</p><button type="button" [disabled]="busy()" (click)="status(b,'cancelled')" data-pt-action="danger">تأیید لغو</button><button type="button" (click)="confirming.set(null)" data-pt-action="neutral">انصراف</button>}@else{<button type="button" [disabled]="busy()" (click)="confirming.set(b.id)" data-pt-action="danger">لغو نوبت</button>}
 </div>}
 @if(role()==='customer'&&active(b)&&b.date>=today){<pertime-booking-reminder [bookingId]="b.id" [businessId]="b.businessId" [local]="local()"/>}
-</article>}@empty{<p>نوبتی ثبت نشده است.</p>}
+</article>}@empty{@if(!busy()&&!error()){<p class="pt-empty">نوبتی ثبت نشده است.</p>}}
 </section>

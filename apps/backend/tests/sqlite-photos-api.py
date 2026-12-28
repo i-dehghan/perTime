@@ -16,11 +16,11 @@ fixture = asset.read_bytes()
 api = base + '/api/v1'
 def opener():
     return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-def call(client,path,role=None,body=None,status=200,content_type='application/json',write=True):
+def call(client,path,role=None,body=None,status=200,content_type='application/json',write=True,method=None):
     headers = {'Content-Type':content_type}
     if role: headers['X-PerTime-Panel'] = role
     if write: headers.update({'X-PerTime-Identity':'1','X-PerTime-Workspace':'1'})
-    req = urllib.request.Request(api+path,data=json.dumps(body).encode() if isinstance(body,dict) else body,headers=headers)
+    req = urllib.request.Request(api+path,data=json.dumps(body).encode() if isinstance(body,dict) else body,headers=headers,method=method)
     try: response=client.open(req,timeout=30)
     except urllib.error.HTTPError as error: response=error
     with response:
@@ -70,4 +70,18 @@ login(revoked,'customer','09000001977')
 call(revoked,customer_path,status=404)
 call(combined,provider_path,'provider',b'invalid JPEG raster',status=400,content_type='image/jpeg')
 assert call(combined,provider_path)[0]==owner_bytes
+# Only an authenticated owner with the mutation header can remove the photo.
+call(combined,provider_path,'provider',status=403,write=False,method='DELETE')
+call(other_provider,provider_path,'provider',status=404,method='DELETE')
+call(combined,provider_path,'customer',status=403,method='DELETE')
+assert call(combined,provider_path)[0]==owner_bytes
+call(combined,provider_path,'provider',status=204,method='DELETE')
+call(combined,provider_path,'provider',status=204,method='DELETE')
+call(combined,provider_path,status=404)
+call(combined,customer_path,status=404)
+assert value(combined,profile,'provider')['hasPhoto'] is False
+assert next(b for b in value(combined,'/workspace/customer/businesses','customer')['businesses'] if b['id']==bid)['hasPhoto'] is False
+# Restore the synthetic fixture for later photo/card regression.
+call(combined,provider_path,'provider',fixture,status=204,content_type='image/jpeg')
+assert value(combined,profile,'provider')['hasPhoto'] is True
 print('SQLite photos: real JPEG upload and normalized bytes, same browser independent role cookies, ownership/consent, and invalid replacement preservation passed.')

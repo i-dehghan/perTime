@@ -30,6 +30,7 @@ internal static class WorkspacePhotos
         var provider = api.MapGroup("/provider/businesses").RequireAuthorization(p=>p.RequireRole("provider"));
         provider.MapGet("/{id:int}/photo",(int id,HttpContext http,WorkspaceDb db,CancellationToken ct)=>Read(id,http,db,false,ct));
         provider.MapPost("/{id:int}/photo", Upload);
+        provider.MapDelete("/{id:int}/photo", Remove);
         var customer = api.MapGroup("/customer/businesses").RequireAuthorization(p=>p.RequireRole("customer"));
         customer.MapGet("/{id:int}/photo",(int id,HttpContext http,WorkspaceDb db,CancellationToken ct)=>Read(id,http,db,true,ct));
     }
@@ -52,6 +53,17 @@ internal static class WorkspacePhotos
         http.Response.Headers["X-Content-Type-Options"]="nosniff";
         http.Response.Headers["Cross-Origin-Resource-Policy"]="same-origin";
         return Results.File(bytes,"image/jpeg");
+    }
+
+    private static async Task<IResult> Remove(int id,HttpContext http,WorkspaceDb db,CancellationToken ct)
+    {
+        var owner=WorkspaceIdentity.Owner(http.User);
+        var affected=await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM LocalBusinessPhotos WHERE BusinessId={id}
+            AND EXISTS(SELECT 1 FROM DemoBusinesses WHERE Id=LocalBusinessPhotos.BusinessId AND Owner={owner})
+            """,ct);
+        return affected>0||await db.Database.SqlQuery<int>($"SELECT Id AS Value FROM DemoBusinesses WHERE Id={id} AND Owner={owner}").AnyAsync(ct)
+            ?Results.NoContent():Results.NotFound();
     }
 
     private static async Task<IResult> Upload(int id,HttpContext http,WorkspaceDb db,CancellationToken ct)

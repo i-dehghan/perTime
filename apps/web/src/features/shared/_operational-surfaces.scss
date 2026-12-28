@@ -1,0 +1,67 @@
+// Shared UI surfaces for secondary operational pages, without replacing the
+// PDF-derived dashboard, access screens, or approved dark admin design.
+:root {
+  --pt-page-width: 400px;
+  --pt-card-bg: #fff;
+  --pt-card-border: #dce5eb;
+  --pt-field-bg: #fff;
+  --pt-field-line: #b7c8ce;
+  --pt-copy: #526379;
+  --pt-feedback-info: #e9f4f4;
+  --pt-feedback-info-ink: #275b61;
+  --pt-feedback-info-line: #bcd9d7;
+}
+pertime-admin-panel .admin-shell {
+  --pt-card-bg:#111d36;
+  --pt-card-border:#344664;
+  --pt-field-bg:#0d172e;
+  --pt-field-line:#425377;
+  --pt-copy:#a9bad5;
+  --pt-feedback-info:#142343;
+  --pt-feedback-info-ink:#c5dfff;
+  --pt-feedback-info-line:#425377;
+}
+body [data-pt-feedback] {
+  --pt-feedback-bg:var(--pt-feedback-info);
+  --pt-feedback-ink:var(--pt-feedback-info-ink);
+  --pt-feedback-line:var(--pt-feedback-info-line);
+  box-sizing:border-box; margin:0; padding:11px 13px;
+  border:1px solid var(--pt-feedback-line);border-radius:12px;
+  background:var(--pt-feedback-bg);color:var(--pt-feedback-ink)!important;
+  font-size:13px;line-height:1.75;overflow-wrap:anywhere;
+}
+body [data-pt-feedback="error"] {--pt-feedback-bg:var(--pt-danger-bg);--pt-feedback-ink:var(--pt-danger-ink);--pt-feedback-line:var(--pt-danger-line)}
+body [data-pt-feedback="success"] {--pt-feedback-bg:var(--pt-positive-bg);--pt-feedback-ink:var(--pt-positive-ink);--pt-feedback-line:var(--pt-positive-line)}
+body [data-pt-feedback="loading"] {display:flex;align-items:center;gap:8px}
+body [data-pt-feedback="loading"]::before {content:"";flex:none;width:14px;height:14px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:pt-spin .9s linear infinite}
+@keyframes pt-spin {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body [data-pt-feedback="loading"]::before{animation:none}}
+body .pt-empty{border:1px dashed var(--pt-card-border);border-radius:14px;padding:20px 12px;text-align:center;color:var(--pt-copy);font-size:13px;line-height:1.8}
+body .pt-operational-page {
+  display:grid;gap:14px;min-inline-size:0;box-sizing:border-box;max-inline-size:var(--pt-page-width);margin:auto;
+  padding:0 16px max(28px,env(safe-area-inset-bottom));min-block-size:100svh;color:var(--pt-ink);background:#fff;align-content:start;
+}
+body .pt-operational-page.pt-embedded{max-inline-size:none;min-block-size:0;padding:16px;background:transparent;color:inherit;grid-template-columns:minmax(0,1fr)}
+body .pt-operational-page > pertime-mobile-page-header{margin-inline:-16px}
+body .pt-operational-page :is(h1,h2,h3,p){margin:0;overflow-wrap:anywhere}
+body .pt-operational-page h2{font-size:16px;line-height:1.65;font-weight:720}
+body .pt-operational-page :is(article,form){min-inline-size:0;box-sizing:border-box;display:grid;gap:12px;background:var(--pt-card-bg);border:1px solid var(--pt-card-border);border-radius:16px;padding:15px;overflow-wrap:anywhere}
+body .pt-operational-page .pt-page-intro{background:var(--pt-feedback-info);border:1px solid var(--pt-feedback-info-line);border-radius:14px;padding:14px;color:var(--pt-feedback-info-ink);font-size:13px;line-height:1.8}
+body .pt-operational-page :is(p,small,span):not([data-pt-status]){line-height:1.8}
+body .pt-operational-page small{color:var(--pt-copy);font-size:12px}
+body .pt-operational-page label{display:grid;gap:6px;min-inline-size:0;color:var(--pt-copy);font-size:13px;font-weight:600}
+body .pt-operational-page :is(input:not([type=checkbox]),select,textarea){
+  width:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;min-block-size:48px;
+  background:var(--pt-field-bg);color:inherit;border:1px solid var(--pt-field-line);border-radius:12px;padding:10px 12px;font:inherit;
+}
+body .pt-operational-page textarea{min-block-size:110px;resize:vertical;line-height:1.8}
+body .pt-operational-page input[type=checkbox]{accent-color:#08736f;width:20px;height:20px}
+body .pt-operational-page :is(button,input,select,textarea):focus-visible{outline:2px solid #148c90;outline-offset:3px}
+body .pt-operational-page .credit-balance{background:var(--pt-feedback-info);border-color:var(--pt-feedback-info-line);color:var(--pt-feedback-info-ink)}
+body .pt-operational-page .credit-balance h2{font-size:26px;font-weight:800}
+body .pt-operational-page .pt-ticket-message{background:var(--pt-neutral-bg);color:var(--pt-neutral-ink);white-space:pre-wrap}
+body .pt-operational-page .pt-ticket-message[data-actor=admin]{background:var(--pt-feedback-info);color:var(--pt-feedback-info-ink)}
+body .pt-pagination {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;text-align:center;font-size:12px;color:var(--pt-copy)}
+body .pt-pagination button{width:100%}
+@media(min-width:950px){body .pt-operational-page.pt-embedded {padding:0 4px;max-inline-size:900px;margin-inline:0}}
+@media(max-width:360px){body .pt-pagination{gap:4px}body .pt-operational-page :is(article,form){padding:12px}}

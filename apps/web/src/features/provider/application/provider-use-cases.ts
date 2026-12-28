@@ -15,6 +15,7 @@ export interface ProviderPort {
   schedule(local:boolean,id:ProviderId):Promise<WorkSchedule>;
   saveSchedule(local:boolean,id:ProviderId,schedule:WorkSchedule):Promise<void>;
   photoUrl(local:boolean,id:ProviderId,version:number):string;
+  removePhoto(local:boolean,id:ProviderId):Promise<void>;
   uploadPhoto(local:boolean,id:ProviderId,photo:{bytes:ArrayBuffer;mediaType:string}):Promise<void>;
   serviceCatalog(local:boolean,id:ProviderId):Promise<CatalogService[]>;
   setCategory(local:boolean,id:ProviderId,categoryId:ProviderId):Promise<void>;

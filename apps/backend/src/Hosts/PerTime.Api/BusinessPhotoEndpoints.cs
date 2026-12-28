@@ -13,6 +13,7 @@ public static class BusinessPhotoEndpoints
         provider.MapGet("/{id:guid}/photo",(Guid id,HttpContext http,CancellationToken ct)=>Read(id,http,false,ct));
         customer.MapGet("/{id:guid}/photo",(Guid id,HttpContext http,CancellationToken ct)=>Read(id,http,true,ct));
         provider.MapPost("/{id:guid}/photo",Upload);
+        provider.MapDelete("/{id:guid}/photo",Remove);
     }
 
     private static async Task<IResult> Read(Guid id,HttpContext http,bool customer,CancellationToken ct)
@@ -24,6 +25,13 @@ public static class BusinessPhotoEndpoints
         http.Response.Headers["X-Content-Type-Options"]="nosniff";
         http.Response.Headers["Cross-Origin-Resource-Policy"]="same-origin";
         return Results.File(bytes,"image/jpeg");
+    }
+
+    private static async Task<IResult> Remove(Guid id,HttpContext http,CancellationToken ct)
+    {
+        if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+        if(!Resolve(http,out var actor,out var photos))return Results.StatusCode(503);
+        return await photos!.RemoveAsync(actor,id,ct)?Results.NoContent():Results.NotFound();
     }
 
     private static async Task<IResult> Upload(Guid id,HttpContext http,CancellationToken ct)

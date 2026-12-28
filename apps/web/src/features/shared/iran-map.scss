@@ -20,8 +20,8 @@
 .map-attribution{position:absolute;bottom:0;right:0;font:10px/1.35 system-ui,sans-serif;background:#fffffff2;padding:3px 4px;max-width:100%;text-align:right;color:#1c263e;z-index:2}.map-attribution a{text-decoration:underline;color:inherit}
 .map-zoom,.map-arrows{display:flex;gap:5px;flex-wrap:wrap}.map-arrows{justify-content:center}.map-zoom button,.map-arrows button{font-size:18px;padding:4px}
 .map-wide{inline-size:100%}.map-caption,.coordinate-caption,.map-error{font-size:12px;line-height:1.7;margin:0;overflow-wrap:anywhere}.map-caption,.coordinate-caption{color:#53656b}.map-error{color:#b24b42}
-.coordinate-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-inline-size:0}.coordinate-fields label,.city-label{display:grid;gap:5px;min-inline-size:0;font-size:12px}
-.coordinate-fields input,.city-label select{font:inherit;inline-size:100%;min-inline-size:0;box-sizing:border-box;border:1px solid #d5dddd;border-radius:9px;background:#fff;color:inherit;padding:9px;min-block-size:44px}
+.city-label{display:grid;gap:5px;min-inline-size:0;font-size:12px}
+.city-label select{font:inherit;inline-size:100%;min-inline-size:0;box-sizing:border-box;border:1px solid #d5dddd;border-radius:9px;background:#fff;color:inherit;padding:9px;min-block-size:44px}
 .map-links{display:grid;gap:5px;font-size:11px;overflow-wrap:anywhere}.map-links a{color:#006b70;text-decoration:underline;line-height:1.6}
 
 .map-frame.compact{block-size:132px}

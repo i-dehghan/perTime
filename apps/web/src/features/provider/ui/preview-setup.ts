@@ -62,6 +62,19 @@ export class PreviewSetup {
   readonly hasPhoto=signal(false);
   readonly photoVersion=signal(0);
   readonly photoNotice=signal('');
+  readonly photoMenu=signal<'actions'|'confirm'|null>(null);
+  readonly photoUnavailable=signal(false);
+  openPhotoMenu(){if(!this.busy()&&this.businessId()!==null){this.photoMenu.set('actions');this.photoNotice.set('');this.error.set('');}}
+  closePhotoMenu(){if(!this.busy())this.photoMenu.set(null);}
+  choosePhoto(input:HTMLInputElement){if(this.busy())return;input.click();this.closePhotoMenu();}
+  async removePhoto(){
+    const id=this.businessId();
+    if(this.busy()||id===null||!this.hasPhoto()||this.photoMenu()!=='confirm')return;
+    this.photoMenu.set(null);this.busy.set(true);this.error.set('');this.photoNotice.set('');
+    try{await this.port.removePhoto(!this.productionSchedule(),id);this.hasPhoto.set(false);this.photoUnavailable.set(false);this.photoVersion.update(v=>v+1);this.photoNotice.set('تصویر کسب‌وکار حذف شد.');}
+    catch{this.error.set('حذف تصویر ناموفق بود. دوباره تلاش کنید.');}
+    finally{this.busy.set(false);}
+  }
   readonly photoUrl=computed(()=>this.hasPhoto()&&this.businessId()!==null?this.port.photoUrl(!this.productionSchedule(),this.businessId()!,this.photoVersion()):null);
   async uploadPhoto(input:HTMLInputElement){
     const file=input.files?.[0],id=this.businessId();input.value='';
@@ -69,7 +82,7 @@ export class PreviewSetup {
     this.error.set('');this.photoNotice.set('');
     if(!['image/jpeg','image/png'].includes(file.type)||file.size===0||file.size>4*1024*1024){this.error.set('تصویر باید JPEG یا PNG و حداکثر ۴ مگابایت باشد.');return;}
     this.busy.set(true);
-    try{await this.port.uploadPhoto(!this.productionSchedule(),id,{bytes:await file.arrayBuffer(),mediaType:file.type});this.hasPhoto.set(true);this.photoVersion.update(v=>v+1);this.photoNotice.set('تصویر کسب‌وکار ذخیره شد.');}
+    try{await this.port.uploadPhoto(!this.productionSchedule(),id,{bytes:await file.arrayBuffer(),mediaType:file.type});this.hasPhoto.set(true);this.photoUnavailable.set(false);this.photoVersion.update(v=>v+1);this.photoNotice.set('تصویر کسب‌وکار ذخیره شد.');}
     catch{this.error.set('ثبت تصویر ناموفق بود. تصویر معتبر و حداکثر ۴۰۹۶ پیکسل در هر بعد انتخاب کنید.');}
     finally{this.busy.set(false);}
   }
@@ -132,7 +145,7 @@ export class PreviewSetup {
   async selectBusiness(value:number|string|null){
     const id=value===null?null:this.productionSchedule()?String(value):Number(value);
     if(this.busy())return;
-    this.businessId.set(id);this.hasPhoto.set(false);this.photoNotice.set('');this.serverCategory.set(null);this.draftCategory.set(null);this.categoryDialog.set(false);this.categoryFilter.set('');this.serverServices.set([]);this.cancelServiceEdit();this.closeServiceFields();this.notice.set('');this.error.set('');
+    this.businessId.set(id);this.hasPhoto.set(false);this.photoUnavailable.set(false);this.photoMenu.set(null);this.photoNotice.set('');this.serverCategory.set(null);this.draftCategory.set(null);this.categoryDialog.set(false);this.categoryFilter.set('');this.serverServices.set([]);this.cancelServiceEdit();this.closeServiceFields();this.notice.set('');this.error.set('');
     for(const field of this.fields)field.control.setValue('');this.selectedLocation.set(null);
     this.holidays.set([]);this.scheduleReady.set(false);this.editingDay.set(null);
     if(this.key==='schedule')this.setDays(workHours().map(d=>({...d,enabled:false,second:false})));

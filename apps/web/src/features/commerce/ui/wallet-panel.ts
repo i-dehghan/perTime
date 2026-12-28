@@ -1,11 +1,11 @@
 import { Component, inject, input, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { COMMERCE_PORT } from '../infrastructure/http-commerce-port';
 import { CommerceUseCases } from '../application/commerce-use-cases';
 import { positiveRial,type Business,type Wallet,type Payment,type Tariff,type SandboxCheckout } from '../domain/commerce';
 import { MobilePageHeader } from '../../shared/ui/mobile-page-header';
 
-@Component({selector:'pertime-wallet-panel',imports:[RouterLink,MobilePageHeader],templateUrl:'./wallet-panel.html',
+@Component({selector:'pertime-wallet-panel',imports:[MobilePageHeader],templateUrl:'./wallet-panel.html',
  styles:[`:host{display:block;color:inherit}section{display:grid;gap:12px;padding:12px}article{display:grid;gap:8px;border:1px solid #71829a;border-radius:12px;padding:14px}select,button,input{font:inherit;color:inherit;background:transparent;border:1px solid #71829a;border-radius:8px;padding:8px}p{margin:0}p[role=alert]{color:#e06757}
 .wallet-mobile{max-width:400px;margin:auto;padding:0 16px 30px;background:#fff;color:#27262c;box-sizing:border-box;min-height:100svh}
 .wallet-mobile>pertime-mobile-page-header{margin-inline:-16px}

@@ -11,8 +11,8 @@
     @if (mode() === 'idle' || mode() === 'offline') {
       <div class="map-placeholder" role="status">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 43S8 25 8 17a16 16 0 0 1 32 0c0 8-16 26-16 26Z"/><circle cx="24" cy="17" r="6"/></svg>
-        <strong>{{mode() === 'offline' ? 'نقشه آنلاین در دسترس نیست' : 'موقعیت روی نقشه'}}</strong>
-        <span>{{mode() === 'idle' ? 'با باز کردن نقشه، درخواست تصاویر نقشه به سرویس بیرونی ارسال می‌شود.' : 'آدرس و مختصات همچنان قابل استفاده هستند.'}}</span>
+        <strong>{{mode() === 'offline' ? 'نقشه آنلاین در دسترس نیست' : editable ? 'انتخاب موقعیت روی نقشه' : 'موقعیت روی نقشه'}}</strong>
+        <span>{{mode() === 'idle' ? 'با باز کردن نقشه، درخواست تصاویر نقشه به سرویس بیرونی ارسال می‌شود.' : 'موقعیت قبلی حفظ می‌شود.'}}</span>
       </div>
     }
     @if (mode() === 'osm') {
@@ -51,20 +51,16 @@
         <select #city (change)="focusCity(city.value)"><option value="">انتخاب شهر</option>@for (item of cityPresets; track item.name; let i = $index) { <option [value]="''+i">{{item.name}}</option> }</select>
       </label>
       <button type="button" class="map-primary map-wide" (click)="selectCenter()">انتخاب مرکز نقشه</button>
-      <p class="map-caption">روی نقشه بزنید یا مرکز نقشه را انتخاب کنید. موقعیت دستگاه درخواست نمی‌شود.</p>
+      <p class="map-caption">نقشه را جابه‌جا کنید و روی محل کسب‌وکار بزنید؛ یا مرکز نقشه را انتخاب کنید.</p>
     }
   }
   @if (message()) { <p class="map-caption" role="status">{{message()}}</p> }
   @if (mode() === 'osm' && tileProblem()) { <p class="map-caption" role="status">بخشی از نقشه بارگیری نشد. اتصال را بررسی کنید یا نقشه را ببندید و دوباره باز کنید.</p> }
   <p class="coordinate-caption" data-testid="map-coordinate" aria-live="polite">{{coordinateLabel()}}</p>
   @if (editable) {
-    <div class="coordinate-fields">
-      <label>عرض جغرافیایی<input type="text" inputmode="decimal" dir="ltr" autocomplete="off" [value]="latitudeText()" (input)="latitudeText.set($any($event.target).value)"></label>
-      <label>طول جغرافیایی<input type="text" inputmode="decimal" dir="ltr" autocomplete="off" [value]="longitudeText()" (input)="longitudeText.set($any($event.target).value)"></label>
-    </div>
-    <div class="coordinate-actions"><button type="button" class="map-primary" (click)="applyCoordinates()">ثبت مختصات دستی</button>@if (selection()) { <button type="button" class="map-secondary" (click)="clearPoint()">پاک کردن موقعیت</button> }</div>
+    @if (selection()) { <div class="coordinate-actions"><button type="button" class="map-secondary" (click)="clearPoint()">پاک کردن موقعیت</button></div> }
     @if (fieldError()) { <p role="alert" class="map-error">{{fieldError()}}</p> }
-    <p class="map-caption">ثبت موقعیت کسب‌وکار اختیاری است. محدوده کنترل مختصات، مرز دقیق کشور نیست.</p>
+    <p class="map-caption">ثبت موقعیت کسب‌وکار اختیاری است.</p>
   }
   @if (selection() || mode() === 'osm') {
     <div class="map-links"><a [href]="externalUrl()" target="_blank" rel="noopener noreferrer">باز کردن موقعیت در OpenStreetMap</a>@if (mode() === 'osm') { <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">گزارش خطای نقشه</a> }</div>

@@ -62,17 +62,69 @@ with sync_playwright() as pw:
     for label,value in [('نام','آرش'),('نام خانوادگی','آزمایشی'),('نام کسب‌وکار',business_name),('استان محل کار','تهران'),('شهر محل کار','تهران'),('آدرس محل کار','نشانی آزمایشی')]:
         page.get_by_label(label,exact=True).fill(value)
     map_widget=page.locator('pertime-iran-map')
-    map_widget.get_by_label('عرض جغرافیایی',exact=True).fill('۳۵٫۶۸۹۲')
-    map_widget.get_by_label('طول جغرافیایی',exact=True).fill('۵۱٫۳۸۹')
-    map_widget.get_by_role('button',name='ثبت مختصات دستی').click()
-    expect(map_widget.get_by_label('عرض جغرافیایی',exact=True)).to_have_value('35.689200')
+    expect(map_widget.get_by_label('عرض جغرافیایی',exact=True)).to_have_count(0)
+    expect(map_widget.get_by_label('طول جغرافیایی',exact=True)).to_have_count(0)
     assert not tile_requests
+    map_widget.get_by_role('button',name='نمایش نقشه ایران').click()
+    expect(map_widget.locator('.osm-surface')).to_be_visible()
+    page.wait_for_function("document.querySelector('.map-tile')?.naturalWidth > 0")
+    map_widget.get_by_label('رفتن به مرکز شهر نمونه').select_option(label='تهران')
+    map_widget.get_by_role('button',name='انتخاب مرکز نقشه').click()
+    expect(map_widget.locator('.map-pin')).to_be_visible()
+    expect(map_widget.get_by_test_id('map-coordinate')).to_contain_text('موقعیت انتخاب شد')
+    link=map_widget.get_by_role('link',name='باز کردن موقعیت در OpenStreetMap')
+    center=link.get_attribute('href')
+    map_widget.locator('.osm-surface').click(position={'x':90,'y':70})
+    expect(link).not_to_have_attribute('href',center)
+    map_widget.get_by_role('button',name='پاک کردن موقعیت').click()
+    expect(map_widget.locator('.map-pin')).to_have_count(0)
+    map_widget.get_by_role('button',name='انتخاب مرکز نقشه').click()
+    expect(link).to_have_attribute('href',center)
+    assert tile_requests and not unexpected_map
     page.get_by_role('button',name='ذخیره اطلاعات').click()
     expect(page.get_by_text('مشخصات کسب‌وکار در سرور ذخیره شد.',exact=True)).to_be_visible()
     bid=next(r['id'] for r in api('/workspace/businesses') if r['name']==business_name)
     path=f'/workspace/businesses/{bid}'
     profile=api(path+'/profile')
     assert (profile['latitude'],profile['longitude'])==(35.6892,51.389)
+    page.goto(args.base+f'/#/provider/edit?businessId={bid}')
+    avatar=page.get_by_role('button',name='مدیریت تصویر کسب‌وکار')
+    expect(avatar).to_be_enabled()
+    expect(avatar).to_be_visible()
+    expect(avatar).to_have_css('width','112px')
+    expect(avatar).to_have_css('height','112px')
+    bounds=avatar.bounding_box()
+    assert bounds and abs(bounds['width']-bounds['height'])<=1,bounds
+    assert bounds['y']<page.get_by_label('نام کسب‌وکار',exact=True).bounding_box()['y']
+    expect(page.get_by_label('انتخاب تصویر کسب‌وکار')).not_to_be_visible()
+    widget=page.locator('pertime-iran-map')
+    expect(widget.get_by_test_id('map-coordinate')).to_contain_text('موقعیت انتخاب شد')
+    widget.get_by_role('button',name='نمایش نقشه ایران').click()
+    expect(widget.locator('.map-pin')).to_be_visible()
+    expect(widget.get_by_role('link',name='باز کردن موقعیت در OpenStreetMap')).to_have_attribute('href',re.compile(r'mlat=35\.689200&mlon=51\.389000'))
+    # Upload and replace via the actual file chooser, not a visible attachment control.
+    for action in ('انتخاب تصویر','ویرایش تصویر'):
+        avatar.click()
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role('button',name=action,exact=True).click()
+        chooser.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':mock_tile})
+        expect(page.get_by_text('تصویر کسب‌وکار ذخیره شد.',exact=True)).to_be_visible()
+        expect(avatar.locator('img')).to_be_visible()
+        assert api(path+'/profile')['hasPhoto'] is True
+    avatar.click()
+    page.get_by_role('button',name='حذف تصویر',exact=True).click()
+    page.get_by_role('button',name='انصراف',exact=True).click()
+    assert api(path+'/profile')['hasPhoto'] is True
+    avatar.click()
+    page.get_by_role('button',name='حذف تصویر',exact=True).click()
+    page.get_by_role('button',name='تأیید حذف تصویر',exact=True).click()
+    expect(page.get_by_text('تصویر کسب‌وکار حذف شد.',exact=True)).to_be_visible()
+    assert api(path+'/profile')['hasPhoto'] is False
+    page.reload()
+    expect(avatar).to_be_enabled()
+    expect(avatar.locator('img')).to_have_count(0)
+    assert api(path+'/profile')['hasPhoto'] is False
+    tile_requests.clear()
     page.goto(args.base+f'/#/provider/category?businessId={bid}')
     geometry('.provider-category-picker')
     page.get_by_role('button',name='آرایشگاه',exact=True).click()

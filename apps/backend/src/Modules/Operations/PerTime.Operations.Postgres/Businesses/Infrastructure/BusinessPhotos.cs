@@ -17,6 +17,14 @@ public sealed class BusinessPhotos(OperationsDbContext db,TenantScope scope,Time
             .Select(p=>p.Jpeg).SingleOrDefaultAsync(ct);
     }
 
+    /// <summary>Idempotent removal restricted to the current owner and provider role.</summary>
+    public async Task<bool> RemoveAsync(Guid actor,Guid business,CancellationToken ct)
+    {
+        var owned=scope.OwnedBusinesses(actor);
+        var count=await db.BusinessPhotos.Where(p=>p.BusinessId==business&&owned.Any(b=>b.Id==p.BusinessId)).ExecuteDeleteAsync(ct);
+        return count>0||await IsOwnerAsync(actor,business,ct);
+    }
+
     /// <summary>Accepts canonical bytes only from the server image normalizer.</summary>
     public async Task<bool> SaveAsync(Guid actor,Guid business,byte[] jpeg,CancellationToken ct)
     {
