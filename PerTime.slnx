@@ -16,6 +16,49 @@
     <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations/PerTime.Operations.csproj" />
     <Project Path="apps/backend/src/Modules/Operations/PerTime.Operations.Postgres/PerTime.Operations.Postgres.csproj" />
   </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Accounts/">
+    <Project Path="apps/backend/src/Modules/Operations/Accounts/PerTime.Operations.Accounts.Domain/PerTime.Operations.Accounts.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Accounts/PerTime.Operations.Accounts.Application/PerTime.Operations.Accounts.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Administration/">
+    <Project Path="apps/backend/src/Modules/Operations/Administration/PerTime.Operations.Administration.Domain/PerTime.Operations.Administration.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Administration/PerTime.Operations.Administration.Application/PerTime.Operations.Administration.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Bookings/">
+    <Project Path="apps/backend/src/Modules/Operations/Bookings/PerTime.Operations.Bookings.Domain/PerTime.Operations.Bookings.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Bookings/PerTime.Operations.Bookings.Application/PerTime.Operations.Bookings.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Businesses/">
+    <Project Path="apps/backend/src/Modules/Operations/Businesses/PerTime.Operations.Businesses.Domain/PerTime.Operations.Businesses.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Businesses/PerTime.Operations.Businesses.Application/PerTime.Operations.Businesses.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Catalog/">
+    <Project Path="apps/backend/src/Modules/Operations/Catalog/PerTime.Operations.Catalog.Domain/PerTime.Operations.Catalog.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Catalog/PerTime.Operations.Catalog.Application/PerTime.Operations.Catalog.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Commerce/">
+    <Project Path="apps/backend/src/Modules/Operations/Commerce/PerTime.Operations.Commerce.Domain/PerTime.Operations.Commerce.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Commerce/PerTime.Operations.Commerce.Application/PerTime.Operations.Commerce.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Notifications/">
+    <Project Path="apps/backend/src/Modules/Operations/Notifications/PerTime.Operations.Notifications.Domain/PerTime.Operations.Notifications.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Notifications/PerTime.Operations.Notifications.Application/PerTime.Operations.Notifications.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Relationships/">
+    <Project Path="apps/backend/src/Modules/Operations/Relationships/PerTime.Operations.Relationships.Domain/PerTime.Operations.Relationships.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Relationships/PerTime.Operations.Relationships.Application/PerTime.Operations.Relationships.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Support/">
+    <Project Path="apps/backend/src/Modules/Operations/Support/PerTime.Operations.Support.Domain/PerTime.Operations.Support.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Support/PerTime.Operations.Support.Application/PerTime.Operations.Support.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/Visits/">
+    <Project Path="apps/backend/src/Modules/Operations/Visits/PerTime.Operations.Visits.Domain/PerTime.Operations.Visits.Domain.csproj" />
+    <Project Path="apps/backend/src/Modules/Operations/Visits/PerTime.Operations.Visits.Application/PerTime.Operations.Visits.Application.csproj" />
+  </Folder>
+  <Folder Name="/apps/backend/src/Modules/Operations/SharedKernel/">
+    <Project Path="apps/backend/src/Modules/Operations/SharedKernel/PerTime.Operations.SharedKernel/PerTime.Operations.SharedKernel.csproj" />
+  </Folder>
   <Folder Name="/apps/backend/src/BuildingBlocks/">
     <Project Path="apps/backend/src/BuildingBlocks/PerTime.Presentation.Http/PerTime.Presentation.Http.csproj" />
     <Project Path="apps/backend/src/BuildingBlocks/PerTime.Hosting/PerTime.Hosting.csproj" />

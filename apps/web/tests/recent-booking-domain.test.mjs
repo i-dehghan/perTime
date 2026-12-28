@@ -25,14 +25,14 @@ test('recent bookings domain/application remain independent of Angular/HTTP/DOM'
     const source=readFileSync(new URL(file,root),'utf8');
     assert.doesNotMatch(source,/@angular|\/infrastructure\/|\/ui\/|\bfetch\(|\blocalStorage\b|\bdocument\b/);
   }
-  for (const module of ['Operations', 'Identity']) {
-    const name = `PerTime.${module}`;
+  const moduleProjects = [['Identity','PerTime.Identity','../PerTime.Identity.Domain/PerTime.Identity.Domain.csproj'],['Operations/Bookings','PerTime.Operations.Bookings.Application','../PerTime.Operations.Bookings.Domain/PerTime.Operations.Bookings.Domain.csproj']];
+  for (const [module,name,reference] of moduleProjects) {
     const base = `../../backend/src/Modules/${module}/`;
     const application = readFileSync(new URL(`${base}${name}/${name}.csproj`,import.meta.url),'utf8');
-    const domain = readFileSync(new URL(`${base}${name}.Domain/${name}.Domain.csproj`,import.meta.url),'utf8');
     assert.doesNotMatch(application,/EntityFramework|Npgsql|AspNetCore|FrameworkReference|PackageReference/);
-    assert.deepEqual([...application.matchAll(/<ProjectReference Include="([^"]+)"/g)].map(m=>m[1]),
-      [`../${name}.Domain/${name}.Domain.csproj`]);
-    assert.doesNotMatch(domain,/EntityFramework|Npgsql|AspNetCore|ProjectReference|FrameworkReference|PackageReference/);
+    assert.deepEqual([...application.matchAll(/<ProjectReference Include="([^"]+)"/g)].map(m=>m[1]),[reference]);
+    const domain = readFileSync(new URL(`${base}${reference.slice(3)}`,import.meta.url),'utf8');
+    assert.doesNotMatch(domain,/EntityFramework|Npgsql|AspNetCore|FrameworkReference|PackageReference/);
+    assert.deepEqual([...domain.matchAll(/<ProjectReference Include="([^"]+)"/g)].map(m=>m[1]),module==='Identity'?[]:['../../SharedKernel/PerTime.Operations.SharedKernel/PerTime.Operations.SharedKernel.csproj']);
   }
 });

@@ -7,5 +7,15 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PerTime.Operations.Domain/PerTime.Operations.Domain.csproj" />
+    <ProjectReference Include="../Accounts/PerTime.Operations.Accounts.Application/PerTime.Operations.Accounts.Application.csproj" />
+    <ProjectReference Include="../Administration/PerTime.Operations.Administration.Application/PerTime.Operations.Administration.Application.csproj" />
+    <ProjectReference Include="../Bookings/PerTime.Operations.Bookings.Application/PerTime.Operations.Bookings.Application.csproj" />
+    <ProjectReference Include="../Businesses/PerTime.Operations.Businesses.Application/PerTime.Operations.Businesses.Application.csproj" />
+    <ProjectReference Include="../Catalog/PerTime.Operations.Catalog.Application/PerTime.Operations.Catalog.Application.csproj" />
+    <ProjectReference Include="../Commerce/PerTime.Operations.Commerce.Application/PerTime.Operations.Commerce.Application.csproj" />
+    <ProjectReference Include="../Notifications/PerTime.Operations.Notifications.Application/PerTime.Operations.Notifications.Application.csproj" />
+    <ProjectReference Include="../Relationships/PerTime.Operations.Relationships.Application/PerTime.Operations.Relationships.Application.csproj" />
+    <ProjectReference Include="../Support/PerTime.Operations.Support.Application/PerTime.Operations.Support.Application.csproj" />
+    <ProjectReference Include="../Visits/PerTime.Operations.Visits.Application/PerTime.Operations.Visits.Application.csproj" />
   </ItemGroup>
 </Project>

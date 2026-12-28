@@ -1,5 +1,11 @@
 # Changelog
 
+## Stage 61 — Context-owned DDD boundaries
+
+- Ten independently compiled operational Domain/Application pairs and pure recurrence/duration shared kernel; existing Identity boundary and API host retained.
+- Nonpublic domain setters and aggregate transitions exercised by production adapters; context use cases used by actual HTTP endpoints, including separately owned administration defaults.
+- No migration, route or external package version change.
+
 ## Unreleased
 
 - Split the .NET executable Host into independently compiled Domain, Application, HTTP, infrastructure/composition, notification and local acceptance projects. Scoped adapters register by context; the release excludes the SQLite workspace assembly. Existing API and database contracts remain unchanged.

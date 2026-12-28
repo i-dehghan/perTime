@@ -7,8 +7,7 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
 {
     public async Task<ConsentResult> RequestAsync(Guid provider,Guid business,string canonicalMobile,CancellationToken ct)
     {
-        if(canonicalMobile.Length!=13||!canonicalMobile.StartsWith("+989",StringComparison.Ordinal)||
-           !canonicalMobile.AsSpan(1).ToString().All(char.IsAsciiDigit))return new(ConsentOutcome.Invalid);
+        if(!CustomerRelationship.ValidCanonicalMobile(canonicalMobile))return new(ConsentOutcome.Invalid);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         var locked=await db.Businesses.FromSql($"SELECT * FROM pertime.businesses WHERE \"Id\"={business} FOR UPDATE").AsNoTracking().ToListAsync(ct);
         if(locked.Count!=1||!await tenant.OwnedBusinesses(provider).AnyAsync(b=>b.Id==business,ct))return new(ConsentOutcome.NotFound);
@@ -22,7 +21,7 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
             return new(ConsentOutcome.Conflict);
         }
         // Never look up or reveal whether this number has an account. Bind only on customer acceptance.
-        var row=new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=business,Mobile=canonicalMobile,DisplayName="",ConsentState="pending",CreatedUtc=clock.GetUtcNow()};
+        var row=CustomerRelationship.Request(Guid.NewGuid(),business,canonicalMobile,clock.GetUtcNow());
         db.CustomerRelationships.Add(row);Event(row,provider,"pending");await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return new(ConsentOutcome.Saved,row.Id);
     }
@@ -47,7 +46,7 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
 
     public async Task<ConsentResult> DecideAsync(Guid customer,Guid relationship,string decision,CancellationToken ct)
     {
-        if(decision is not ("granted" or "rejected" or "revoked"))return new(ConsentOutcome.Invalid);
+        if(!CustomerRelationship.ValidDecision(decision))return new(ConsentOutcome.Invalid);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         var account=await db.Accounts.AsNoTracking().Where(a=>a.Id==customer&&db.AccountRoles.Any(r=>r.AccountId==a.Id&&r.Role=="customer")).SingleOrDefaultAsync(ct);
         if(account is null)return new(ConsentOutcome.NotFound);
@@ -58,12 +57,10 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
         var row=rows.SingleOrDefault();
         if(row is null)return new(ConsentOutcome.NotFound);
         if(row.ConsentState==decision)return new(ConsentOutcome.Saved,row.Id);
-        if(decision=="revoked"?row.ConsentState!="granted":row.ConsentState!="pending")return new(ConsentOutcome.Conflict);
+        if(!row.CanDecide(customer,decision))return new(ConsentOutcome.Conflict);
         if(decision=="granted"&&await db.CustomerRelationships.AnyAsync(r=>r.BusinessId==row.BusinessId&&r.CustomerAccountId==customer&&r.Id!=row.Id,ct))
             return new(ConsentOutcome.Conflict);
-        row.ConsentState=decision;
-        // A rejecting customer is not bound to the business; audit contains only server-side actor.
-        if(decision=="granted"){row.CustomerAccountId=customer;row.DisplayName=account.DisplayName;row.ConsentedUtc=clock.GetUtcNow();}
+        if(!row.Decide(customer,account.DisplayName,decision,clock.GetUtcNow()))return new(ConsentOutcome.Conflict);
         Event(row,customer,decision);
         // Delivery is an internal, durable notification in the same commit as the
         // decision. The provider receives only a masked number, never personal profile data.

@@ -43,9 +43,9 @@ public static class ConsentEndpoints
             return Result(await consent!.DecideAsync(actor,id,input.State??"",ct));
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out ICustomerConsent? consent)
+    private static bool Resolve(HttpContext http,out Guid actor,out ConsentUseCases? consent)
     {
-        consent=http.RequestServices.GetService<ICustomerConsent>();
+        consent=http.RequestServices.GetService<ConsentUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&consent is not null;
     }
     private static IResult Result(ConsentResult r)=>r.Outcome switch

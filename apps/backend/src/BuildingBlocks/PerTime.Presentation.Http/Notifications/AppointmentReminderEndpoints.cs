@@ -42,9 +42,9 @@ internal static class AppointmentReminderEndpoints
         });
     }
     private sealed record PushUnsubscribe(string Endpoint);
-    private static bool TryResolve(HttpContext http,out Guid account,out IAppointmentReminderStore? store)
+    private static bool TryResolve(HttpContext http,out Guid account,out AppointmentReminderUseCases? store)
     {
-        store=http.RequestServices.GetService<IAppointmentReminderStore>();
+        store=http.RequestServices.GetService<AppointmentReminderUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out account)&&store is not null;
     }
 }

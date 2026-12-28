@@ -42,8 +42,9 @@ public sealed class SupportTickets(OperationsDbContext db,TenantScope tenant,Tim
             var allowed=role=="provider"?tenant.OwnedBusinesses(actor):tenant.CustomerBusinesses(actor);
             if(!await allowed.AnyAsync(b=>b.Id==tenantId,ct))return new(TicketOutcome.NotFound);
         }
-        var now=clock.GetUtcNow();var ticket=new SupportTicket{Id=Guid.NewGuid(),RequesterAccountId=actor,RequesterRole=role,BusinessId=business,RequestId=request,Subject=subject.Trim(),Status="open",CreatedUtc=now,UpdatedUtc=now};
-        db.SupportTickets.Add(ticket);db.SupportMessages.Add(new SupportMessage{Id=Guid.NewGuid(),TicketId=ticket.Id,ActorAccountId=actor,ActorRole=role,RequestId=request,Body=body.Trim(),CreatedUtc=now});
+        var now=clock.GetUtcNow();var ticket=SupportTicket.Open(Guid.NewGuid(),actor,role,business,request,subject,now);
+        var message=ticket.Reply(Guid.NewGuid(),actor,role,request,body,now)!;
+        db.SupportTickets.Add(ticket);db.SupportMessages.Add(message);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(TicketOutcome.Saved,ticket.Id);
     }
 
@@ -62,9 +63,9 @@ public sealed class SupportTickets(OperationsDbContext db,TenantScope tenant,Tim
         if(ticket is null)return new(TicketOutcome.NotFound);
         var replay=await db.SupportMessages.AsNoTracking().SingleOrDefaultAsync(m=>m.TicketId==id&&m.RequestId==request,ct);
         if(replay is not null)return replay.ActorAccountId==actor&&replay.ActorRole==role&&replay.Body==body.Trim()?new(TicketOutcome.Saved,replay.Id):new(TicketOutcome.Conflict);
-        if(!TicketLifecycle.CanReply(ticket.Status))return new(TicketOutcome.Conflict);
-        var now=clock.GetUtcNow();var message=new SupportMessage{Id=Guid.NewGuid(),TicketId=id,ActorAccountId=actor,ActorRole=role,RequestId=request,Body=body.Trim(),CreatedUtc=now};
-        db.SupportMessages.Add(message);ticket.UpdatedUtc=now;ticket.Status=TicketLifecycle.ReplyStatus(role,ticket.Status);
+        var message=ticket.Reply(Guid.NewGuid(),actor,role,request,body,clock.GetUtcNow());
+        if(message is null)return new(TicketOutcome.Conflict);
+        db.SupportMessages.Add(message);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(TicketOutcome.Saved,message.Id);
     }
 
@@ -75,7 +76,7 @@ public sealed class SupportTickets(OperationsDbContext db,TenantScope tenant,Tim
         var ticket=await LockAsync(actor,role,id,ct);
         if(ticket is null)return new(TicketOutcome.NotFound);
         if(ticket.Status==state)return new(TicketOutcome.Saved,id);
-        if(!TicketLifecycle.CanTransition(ticket.Status,state))return new(TicketOutcome.Conflict);
-        ticket.Status=state;ticket.UpdatedUtc=clock.GetUtcNow();await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(TicketOutcome.Saved,id);
+        if(!ticket.ChangeStatus(role,state,clock.GetUtcNow()))return new(TicketOutcome.Conflict);
+        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(TicketOutcome.Saved,id);
     }
 }

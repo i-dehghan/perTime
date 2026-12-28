@@ -46,7 +46,7 @@ public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,
         var row=await db.PaymentIntents.SingleAsync(p=>p.Id==intentId,ct);await db.Entry(row).ReloadAsync(ct);
         if(row.Authority!=null)return row.Authority==authority?PaymentOutcome.Saved:PaymentOutcome.Conflict;
         if(await db.PaymentIntents.AnyAsync(p=>p.Gateway==row.Gateway&&p.Authority==authority&&p.Id!=row.Id,ct))return PaymentOutcome.Conflict;
-        row.Authority=authority;row.State="bound";
+        if(!row.Bind(authority))return PaymentOutcome.Conflict;
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}
         catch(DbUpdateException e) when(e.InnerException is PostgresException {SqlState:PostgresErrorCodes.UniqueViolation}){return PaymentOutcome.Conflict;}
         return PaymentOutcome.Saved;
@@ -60,13 +60,12 @@ public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,
         if(existing.Authority is null||existing.State!="bound")return PaymentOutcome.Unverified;
         // External verification is outside the database lock. Unknown/error remains bound.
         var verified=await trustedVerifier.VerifyAsync(existing.Authority,ct);
-        if(verified is null||verified.Gateway!=existing.Gateway||verified.Authority!=existing.Authority||
-            verified.AmountRial!=existing.AmountRial||verified.Currency!="IRR"||!Valid(verified.Reference,200))return PaymentOutcome.Unverified;
+        if(verified is null||!existing.MatchesVerification(verified.Gateway,verified.Authority,verified.AmountRial,verified.Currency,verified.Reference))return PaymentOutcome.Unverified;
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         if(await locks.LockBusiness(existing.BusinessId,ct) is null)return PaymentOutcome.NotFound;
         var row=await db.PaymentIntents.SingleAsync(p=>p.Id==intentId,ct);await db.Entry(row).ReloadAsync(ct);
         if(row.State=="settled")return row.VerifiedReference==verified.Reference?PaymentOutcome.Saved:PaymentOutcome.Conflict;
-        if(row.State!="bound"||row.Authority!=verified.Authority||row.AmountRial!=verified.AmountRial||row.Gateway!=verified.Gateway)return PaymentOutcome.Unverified;
+        if(!row.MatchesVerification(verified.Gateway,verified.Authority,verified.AmountRial,verified.Currency,verified.Reference))return PaymentOutcome.Unverified;
         if(await db.PaymentIntents.AnyAsync(p=>p.Gateway==verified.Gateway&&p.VerifiedReference==verified.Reference&&p.Id!=row.Id,ct)||
            await db.VerifiedWalletPayments.AnyAsync(p=>p.Gateway==verified.Gateway&&p.Reference==verified.Reference,ct))return PaymentOutcome.Conflict;
         var now=clock.GetUtcNow();
@@ -89,7 +88,7 @@ public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,
                 DurationDays=days,PriceRial=row.AmountRial,StartsUtc=starts,EndsUtc=starts.AddDays(days),GrantedByAccountId=row.OwnerAccountId,
                 RequestId=row.Id,VerifiedPaymentIntentId=row.Id,CreatedUtc=now});
         }
-        row.State="settled";row.VerifiedReference=verified.Reference;row.SettledUtc=now;
+        if(!row.Settle(verified.Gateway,verified.Authority,verified.AmountRial,verified.Currency,verified.Reference,now))return PaymentOutcome.Conflict;
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}
         catch(DbUpdateException e) when(e.InnerException is PostgresException {SqlState:PostgresErrorCodes.UniqueViolation}){return PaymentOutcome.Conflict;}
         return PaymentOutcome.Saved;

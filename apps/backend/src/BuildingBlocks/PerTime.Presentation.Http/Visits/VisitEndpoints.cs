@@ -25,9 +25,9 @@ public static class VisitEndpoints
             var value=await service!.CustomerHistoryAsync(actor,businessId,skip,take,ct);return value is null?Results.NotFound():Results.Ok(value);
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out IProviderVisits? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out VisitUseCases? service)
     {
-        service=http.RequestServices.GetService<IProviderVisits>();
+        service=http.RequestServices.GetService<VisitUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static bool Page(int? page,int? size,out int skip,out int take){var number=page??1;take=size??50;skip=0;if(number is <1 or >10000||take is <1 or >100)return false;skip=(number-1)*take;return true;}

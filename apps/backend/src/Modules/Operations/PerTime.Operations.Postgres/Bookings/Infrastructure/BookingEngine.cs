@@ -107,8 +107,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         var offer=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==service&&s.BusinessId==businessId&&s.IsActive,ct);
         if(business is null||relationship is null||offer is null)return new(BookingOutcome.NotFound);
         if(!await Available(business,account,slot,null,ct,true,offer.DurationMinutes))return new(BookingOutcome.Conflict);
-        var booking=new Booking{Id=Guid.NewGuid(),BusinessId=businessId,CustomerRelationshipId=relationship.Id,BusinessServiceId=service,
-            Date=slot.Date,Start=slot.Start,End=slot.End,Status="pending",CreatedUtc=clock.GetUtcNow()};
+        var booking=Booking.Request(Guid.NewGuid(),businessId,relationship.Id,service,slot.Date,slot.Start,slot.End,clock.GetUtcNow());
         db.Bookings.Add(booking);RecordChange(booking,account,business,account,"created");await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return new(BookingOutcome.Saved,booking.Id,new(account,business.OwnerAccountId));
     }
@@ -130,7 +129,7 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
            !provider&&customer!=actor)return new(BookingOutcome.NotFound);
         var row=await db.Bookings.SingleOrDefaultAsync(b=>b.Id==bookingId&&b.BusinessId==businessId&&b.CustomerRelationshipId==relation.Id,ct);
         if(row is null)return new(BookingOutcome.NotFound);
-        var transition=BookingLifecycle.Evaluate(row.Status,provider,action,slot is not null);
+        var transition=row.PlanChange(provider,action,slot is not null);
         if(transition.Outcome==BookingTransitionOutcome.Unchanged)return new(BookingOutcome.Saved,row.Id);
         if(transition.Outcome!=BookingTransitionOutcome.Change)return new(BookingOutcome.Conflict);
         if(transition.RequiresAvailability)
@@ -146,9 +145,10 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
             }
             var proposed=slot??new BookingSlot(row.Date,row.Start,row.End);
             if(!await Available(business,customer.Value,proposed,row.Id,ct,action=="rescheduled",duration))return new(BookingOutcome.Conflict);
-            if(action=="rescheduled"){row.Date=proposed.Date;row.Start=proposed.Start;row.End=proposed.End;}
+
         }
-        row.Status=transition.NextStatus!;
+        if(row.ApplyChange(provider,action,availabilityConfirmed:true,slot?.Date,slot?.Start,slot?.End)!=BookingTransitionOutcome.Change)
+            return new(BookingOutcome.Conflict);
         RecordChange(row,actor,business,customer.Value,action);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return new(BookingOutcome.Saved,row.Id,new(customer.Value,business.OwnerAccountId));
     }

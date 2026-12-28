@@ -100,3 +100,19 @@ separate assemblies. The local adapter is excluded from production by a
 conditional project reference, not merely by hiding routes. See
 [ADR 0005](../adr/0005-executable-host-and-assembly-boundaries.md) for the
 project graph and explicit remaining limitations.
+
+## Stage 61: bounded contexts are independently compiled
+
+Each of the ten operational contexts now owns a Domain and Application project at
+`Modules/Operations/<Context>/PerTime.Operations.<Context>.<Layer>`. Identity already
+has separate projects. The prior Operations assemblies are source-free integration
+manifests. A pure shared kernel contains recurrence and appointment-duration value
+policy; the only explicit cross-context Application dependencies are documented in
+[ADR 0006](../adr/0006-context-owned-domain-and-application.md), and tested against the
+exact project graph. Public aggregate setters are no longer available to HTTP or
+Application. Actual endpoint commands drive aggregate validation/mutation inside the
+transactional adapter; e.g., booking reschedule, consent grant/revoke, support lifecycle,
+commercial payment proof, and durable SMS acknowledgement all preserve their existing
+transactional consistency and replay protection. Shared PG storage remains intentional.
+Context assemblies are not independent services, and legacy local-only adapter and
+atomic SQL paths are not passed off as fully decomposed rich aggregates.

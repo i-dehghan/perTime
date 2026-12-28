@@ -5,4 +5,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SharedKernel/PerTime.Operations.SharedKernel/PerTime.Operations.SharedKernel.csproj" />
+    <ProjectReference Include="../Accounts/PerTime.Operations.Accounts.Domain/PerTime.Operations.Accounts.Domain.csproj" />
+    <ProjectReference Include="../Administration/PerTime.Operations.Administration.Domain/PerTime.Operations.Administration.Domain.csproj" />
+    <ProjectReference Include="../Bookings/PerTime.Operations.Bookings.Domain/PerTime.Operations.Bookings.Domain.csproj" />
+    <ProjectReference Include="../Businesses/PerTime.Operations.Businesses.Domain/PerTime.Operations.Businesses.Domain.csproj" />
+    <ProjectReference Include="../Catalog/PerTime.Operations.Catalog.Domain/PerTime.Operations.Catalog.Domain.csproj" />
+    <ProjectReference Include="../Commerce/PerTime.Operations.Commerce.Domain/PerTime.Operations.Commerce.Domain.csproj" />
+    <ProjectReference Include="../Notifications/PerTime.Operations.Notifications.Domain/PerTime.Operations.Notifications.Domain.csproj" />
+    <ProjectReference Include="../Relationships/PerTime.Operations.Relationships.Domain/PerTime.Operations.Relationships.Domain.csproj" />
+    <ProjectReference Include="../Support/PerTime.Operations.Support.Domain/PerTime.Operations.Support.Domain.csproj" />
+    <ProjectReference Include="../Visits/PerTime.Operations.Visits.Domain/PerTime.Operations.Visits.Domain.csproj" />
+  </ItemGroup>
 </Project>

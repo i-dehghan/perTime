@@ -10,6 +10,11 @@ assert not any("sqlite" in name.lower() or "pertime.localworkspace" in name.lowe
 assert not (out/"PerTime.LocalWorkspace.dll").exists(), "Local workspace assembly must not be published"
 for assembly in ("PerTime.Identity.Domain", "PerTime.Operations.Domain", "PerTime.Presentation.Http", "PerTime.Hosting", "PerTime.NotificationAdapters", "PerTime.Push.Protocol"):
     assert (out/(assembly+".dll")).is_file(), f"Missing distinct architecture assembly: {assembly}"
+for context in ("Accounts","Administration","Bookings","Businesses","Catalog","Commerce","Notifications","Relationships","Support","Visits"):
+    for layer in ("Domain","Application"):
+        assembly=f"PerTime.Operations.{context}.{layer}.dll"
+        assert (out/assembly).is_file(), f"Missing independently compiled context: {assembly}"
+assert (out/"PerTime.Operations.SharedKernel.dll").is_file()
 assert not (out/"appsettings.Development.json").exists(), "Local configuration found in release package"
 assert not (out/"appsettings.Local.json").exists(), "Private local configuration found in release package"
 assert not any("sqlite" in x.name.lower() for x in out.rglob("*") if x.is_file()), "Native or managed SQLite library found"

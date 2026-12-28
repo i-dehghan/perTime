@@ -14,17 +14,12 @@ public sealed class CustomerAccounts(OperationsDbContext db, TimeProvider clock)
 
     private async Task<Guid> RegisterRoleAsync(string canonicalMobile, string displayName,string role, CancellationToken ct)
     {
-        if (canonicalMobile.Length != 13 || !canonicalMobile.StartsWith("+989", StringComparison.Ordinal)
-            || !canonicalMobile.AsSpan(1).ToString().All(char.IsAsciiDigit))
-            throw new ArgumentException("Canonical mobile required.", nameof(canonicalMobile));
-        displayName = displayName.Trim();
-        if (displayName.Length is < 1 or > 120 || displayName.Any(char.IsControl))
-            throw new ArgumentException("Invalid display name.", nameof(displayName));
+        var registration=Account.Register(Guid.NewGuid(),canonicalMobile,displayName,clock.GetUtcNow());
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO pertime.accounts ("Id","Mobile","DisplayName","CreatedUtc")
-            VALUES ({Guid.NewGuid()}, {canonicalMobile}, {displayName}, {clock.GetUtcNow()})
+            VALUES ({registration.Id}, {registration.Mobile}, {registration.DisplayName}, {registration.CreatedUtc})
             ON CONFLICT ("Mobile") DO NOTHING
             """, ct);
         var accountId = await db.Accounts.AsNoTracking().Where(a => a.Mobile == canonicalMobile)

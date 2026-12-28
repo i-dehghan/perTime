@@ -6,6 +6,7 @@ using PerTime.Operations.Postgres;
 ServiceRecurrenceChecks.Run();
 BookingLifecycleChecks.Run();
 await LocalBookingCommandChecks.RunAsync();
+await ContextAggregateChecks.RunAsync();
 if(args.Contains("--domain-only",StringComparer.Ordinal))return;
 var connection=Environment.GetEnvironmentVariable("PERTIME_OPERATIONS_TEST_CONNECTION")??throw new InvalidOperationException("Set a disposable local PostgreSQL test connection.");
 var parsed=new NpgsqlConnectionStringBuilder(connection);
@@ -466,8 +467,9 @@ var oldField=await db.FieldDefinitions.AsNoTracking().SingleAsync(f=>f.Id==field
 var currentFields=await catalog.FieldsAsync(category.Id,default);
 if(oldField.IsActive||!oldField.Required||!oldField.OptionsJson.Contains("B")||currentFields.Single().Version!=2||currentFields.Single().Required)
     throw new Exception("Field version history lost.");
-if(await catalog.SaveDefaultLeadDaysAsync(admin.Id,4,default)!=CatalogOutcome.Saved||await catalog.DefaultLeadDaysAsync(default)!=4)throw new Exception("Reminder setting failed.");
-if(await catalog.SaveDefaultLeadDaysAsync(owner.Id,6,default)!=CatalogOutcome.NotFound)throw new Exception("Provider changed platform settings.");
+var platformSettings=new PlatformReminderUseCases(new PlatformReminderSettings(db),clock);
+if(await platformSettings.SaveAsync(admin.Id,4,default)!=SettingsOutcome.Saved||await platformSettings.DefaultLeadDaysAsync(default)!=4)throw new Exception("Reminder setting failed.");
+if(await platformSettings.SaveAsync(owner.Id,6,default)!=SettingsOutcome.NotFound)throw new Exception("Provider changed platform settings.");
 if((await catalog.UpdateServiceAsync(admin.Id,bookingService.Id,"Updated service",45,default)).Outcome!=CatalogOutcome.Saved||
    (await db.BusinessServices.AsNoTracking().SingleAsync(s=>s.Id==bookingService.Id)).IntervalDays!=45)throw new Exception("Service edit failed.");
 Console.WriteLine("Central admin catalog, field version history, service interval and configured reminder default checks passed.");

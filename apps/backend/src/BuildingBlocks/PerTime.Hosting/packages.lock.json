@@ -90,10 +90,111 @@
       "pertime.operations": {
         "type": "Project",
         "dependencies": {
-          "PerTime.Operations.Domain": "[1.0.0, )"
+          "PerTime.Operations.Accounts.Application": "[1.0.0, )",
+          "PerTime.Operations.Administration.Application": "[1.0.0, )",
+          "PerTime.Operations.Bookings.Application": "[1.0.0, )",
+          "PerTime.Operations.Businesses.Application": "[1.0.0, )",
+          "PerTime.Operations.Catalog.Application": "[1.0.0, )",
+          "PerTime.Operations.Commerce.Application": "[1.0.0, )",
+          "PerTime.Operations.Domain": "[1.0.0, )",
+          "PerTime.Operations.Notifications.Application": "[1.0.0, )",
+          "PerTime.Operations.Relationships.Application": "[1.0.0, )",
+          "PerTime.Operations.Support.Application": "[1.0.0, )",
+          "PerTime.Operations.Visits.Application": "[1.0.0, )"
         }
       },
+      "pertime.operations.accounts.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Accounts.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.accounts.domain": {
+        "type": "Project"
+      },
+      "pertime.operations.administration.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Administration.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.administration.domain": {
+        "type": "Project"
+      },
+      "pertime.operations.bookings.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Bookings.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.bookings.domain": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.businesses.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Businesses.Domain": "[1.0.0, )",
+          "PerTime.Operations.SharedKernel": "[1.0.0, )",
+          "PerTime.Operations.Visits.Application": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.businesses.domain": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.catalog.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Catalog.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.catalog.domain": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.commerce.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Commerce.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.commerce.domain": {
+        "type": "Project"
+      },
       "pertime.operations.domain": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Accounts.Domain": "[1.0.0, )",
+          "PerTime.Operations.Administration.Domain": "[1.0.0, )",
+          "PerTime.Operations.Bookings.Domain": "[1.0.0, )",
+          "PerTime.Operations.Businesses.Domain": "[1.0.0, )",
+          "PerTime.Operations.Catalog.Domain": "[1.0.0, )",
+          "PerTime.Operations.Commerce.Domain": "[1.0.0, )",
+          "PerTime.Operations.Notifications.Domain": "[1.0.0, )",
+          "PerTime.Operations.Relationships.Domain": "[1.0.0, )",
+          "PerTime.Operations.SharedKernel": "[1.0.0, )",
+          "PerTime.Operations.Support.Domain": "[1.0.0, )",
+          "PerTime.Operations.Visits.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.notifications.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Bookings.Application": "[1.0.0, )",
+          "PerTime.Operations.Commerce.Application": "[1.0.0, )",
+          "PerTime.Operations.Notifications.Domain": "[1.0.0, )",
+          "PerTime.Operations.SharedKernel": "[1.0.0, )",
+          "PerTime.Operations.Visits.Application": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.notifications.domain": {
         "type": "Project"
       },
       "pertime.operations.postgres": {
@@ -102,6 +203,39 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
           "PerTime.Operations": "[1.0.0, )",
           "PerTime.Push.Protocol": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.relationships.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Relationships.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.relationships.domain": {
+        "type": "Project"
+      },
+      "pertime.operations.sharedkernel": {
+        "type": "Project"
+      },
+      "pertime.operations.support.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Support.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.support.domain": {
+        "type": "Project"
+      },
+      "pertime.operations.visits.application": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.Visits.Domain": "[1.0.0, )"
+        }
+      },
+      "pertime.operations.visits.domain": {
+        "type": "Project",
+        "dependencies": {
+          "PerTime.Operations.SharedKernel": "[1.0.0, )"
         }
       },
       "pertime.presentation.http": {

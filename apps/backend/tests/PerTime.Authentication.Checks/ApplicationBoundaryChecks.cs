@@ -19,9 +19,9 @@ internal static class ApplicationBoundaryChecks
         var transport = typeof(AccountAuthentication).Assembly;
         var delivery = typeof(KavenegarSms).Assembly;
         Check(domain != core && identityDomain != identityApplication &&
-            domain.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("PerTime.")) &&
+            domain.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("PerTime.") || a.Name=="PerTime.Operations.SharedKernel") &&
             identityDomain.GetReferencedAssemblies().All(a => !a.Name!.StartsWith("PerTime.")),
-            "Domain models must inhabit independent assemblies without outward references");
+            "Domain models must inhabit independent assemblies with only pure shared kernel references");
         Check(transport.GetName().Name == "PerTime.Presentation.Http" &&
             delivery.GetName().Name == "PerTime.NotificationAdapters" &&
             typeof(RuntimeComposition).Assembly.GetName().Name == "PerTime.Hosting",
@@ -35,6 +35,27 @@ internal static class ApplicationBoundaryChecks
         Check(typeof(WorkspaceIdentity).Assembly.GetName().Name == "PerTime.LocalWorkspace",
             "Local acceptance code must be compiled into its own assembly");
 #endif
+
+        var contexts=new (string,Type,Type)[]{
+            ("Accounts",typeof(Account),typeof(VerifiedAccountAccess)),
+            ("Administration",typeof(PlatformSettings),typeof(AdministrationQueries)),
+            ("Bookings",typeof(Booking),typeof(BookingCommands)),
+            ("Businesses",typeof(Business),typeof(BusinessProfileCommands)),
+            ("Catalog",typeof(ServiceCategory),typeof(CatalogCommands)),
+            ("Commerce",typeof(PaymentIntent),typeof(SubscriptionUseCases)),
+            ("Notifications",typeof(SmsDelivery),typeof(AppointmentReminderUseCases)),
+            ("Relationships",typeof(CustomerRelationship),typeof(ConsentUseCases)),
+            ("Support",typeof(SupportTicket),typeof(SupportUseCases)),
+            ("Visits",typeof(ServiceVisit),typeof(VisitUseCases))};
+        foreach(var (name,root,handler) in contexts)
+        {
+            Check(root.Assembly.GetName().Name=="PerTime.Operations."+name+".Domain","Aggregate ownership: "+name);
+            Check(handler.Assembly.GetName().Name=="PerTime.Operations."+name+".Application","Use case ownership: "+name);
+            Check(root.GetProperties().All(p=>p.GetSetMethod() is null),"Aggregate state setters must not be public: "+name);
+            Check(root.Assembly.GetReferencedAssemblies().All(a=>!a.Name!.StartsWith("PerTime.")||a.Name=="PerTime.Operations.SharedKernel"),"Domain dependencies: "+name);
+            Check(handler.Assembly.GetReferencedAssemblies().All(a=>!a.Name!.Contains("Postgres")&&!a.Name.StartsWith("Microsoft.EntityFrameworkCore")&&!a.Name.StartsWith("Microsoft.AspNetCore")&&!a.Name.StartsWith("Npgsql")),"Pure Application: "+name);
+        }
+        Check(contexts.Select(x=>x.Item2.Assembly).Distinct().Count()==10&&contexts.Select(x=>x.Item3.Assembly).Distinct().Count()==10,"Real separate context assemblies");
 
         // The real API's composition method must supply the ports (not a test-only wiring).
         // Resolving scoped query/transaction adapters never opens this disposable connection.
@@ -56,11 +77,11 @@ internal static class ApplicationBoundaryChecks
                 typeof(IAppointmentPushStore),typeof(IBookingEngine),typeof(IBusinessSchedule),typeof(ICheckInTokens),typeof(ISubscriptions),
                 typeof(ISmsWallet),typeof(ISmsOutbox),typeof(ISmsTariffs),typeof(IPaymentSettlement),typeof(ICustomerConsent),
                 typeof(IMembershipInvitationTokens),typeof(ISupportTickets),typeof(IAdminReports),typeof(IAdminFinancialReports),
-                typeof(IAdminBusinesses),typeof(IAdminCatalog),typeof(IProviderBusinesses),typeof(IBusinessPhotos),typeof(IProviderVisits),typeof(ICapacityAlerts)];
+                typeof(IAdminBusinesses),typeof(IAdminCatalog),typeof(IProviderBusinesses),typeof(IBusinessPhotos),typeof(IProviderVisits),typeof(ICapacityAlerts),typeof(IPlatformReminderSettings)];
             foreach(var port in ports)
             {
                 var adapter=scope.ServiceProvider.GetRequiredService(port);
-                Check(port.Assembly==core&&port.IsAssignableFrom(adapter.GetType())&&adapter.GetType().Assembly==typeof(OperationsDbContext).Assembly,
+                Check(port.Assembly.GetName().Name!.StartsWith("PerTime.Operations.")&&port.Assembly.GetName().Name!.EndsWith(".Application")&&port.IsAssignableFrom(adapter.GetType())&&adapter.GetType().Assembly==typeof(OperationsDbContext).Assembly,
                     $"Typed adapter missing or wrong layer: {port.Name}");
                 Check(ReferenceEquals(adapter,scope.ServiceProvider.GetRequiredService(port)),"Port lifetime must be scoped");
                 foreach(var method in port.GetMethods())
@@ -70,6 +91,8 @@ internal static class ApplicationBoundaryChecks
             Check(scope.ServiceProvider.GetRequiredService<VerifiedAccountAccess>() is not null&&
                 scope.ServiceProvider.GetRequiredService<BookingCommands>() is not null&&
                 scope.ServiceProvider.GetRequiredService<RecentCustomerBookingQuery>() is not null,"Application use cases are composed");
+            var useCases=new[]{typeof(ConsentUseCases),typeof(SupportUseCases),typeof(VisitUseCases),typeof(BusinessProfileCommands),typeof(PlatformReminderUseCases),typeof(AdministrationQueries),typeof(CatalogCommands),typeof(SubscriptionUseCases),typeof(AppointmentReminderUseCases)};
+            foreach(var useCase in useCases)Check(scope.ServiceProvider.GetRequiredService(useCase).GetType()==useCase&&useCase.Assembly.GetName().Name!.EndsWith(".Application"),"Actual use case registration: "+useCase.Name);
             Check(scope.ServiceProvider.GetService<ISandboxPayments>() is null,"Ordinary composition must not register synthetic payment port");
         }
 
@@ -116,7 +139,7 @@ internal static class ApplicationBoundaryChecks
         Check(TicketLifecycle.CanReply("open")&&!TicketLifecycle.CanReply("resolved")&&TicketLifecycle.ReplyStatus("admin","open")=="in_progress"&&
             !TicketLifecycle.CanRequestStatus("customer","resolved")&&!TicketLifecycle.CanTransition("closed","in_progress")&&TicketLifecycle.CanTransition("resolved","closed"),
             "Support lifecycle preserves centralized transitions");
-        Console.WriteLine("Application boundary: 32 scoped ports, pure assembly, committed booking events, verified-account roles, discovery, schedule, field and support policy checks passed.");
+        Console.WriteLine("Application boundary: 33 scoped ports, pure assembly, committed booking events, verified-account roles, discovery, schedule, field and support policy checks passed.");
     }
 
     private static bool ExposesPersistence(Type type)=>type.Namespace?.StartsWith("Microsoft.EntityFrameworkCore")==true||

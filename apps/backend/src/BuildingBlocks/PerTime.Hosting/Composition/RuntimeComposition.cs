@@ -23,6 +23,15 @@ public static class RuntimeComposition
 
         services.AddOperationsAdapters();
         services.AddScoped<VerifiedAccountAccess>();
+        services.AddScoped<ConsentUseCases>();
+        services.AddScoped<SupportUseCases>();
+        services.AddScoped<VisitUseCases>();
+        services.AddScoped<BusinessProfileCommands>();
+        services.AddScoped<PlatformReminderUseCases>();
+        services.AddScoped<AdministrationQueries>();
+        services.AddScoped<CatalogCommands>();
+        services.AddScoped<SubscriptionUseCases>();
+        services.AddScoped<AppointmentReminderUseCases>();
         services.AddScoped<RecentCustomerBookingQuery>();
         // The application command publishes only a committed change. Tests/tools may
         // deliberately omit an observer, without changing durable transaction semantics.

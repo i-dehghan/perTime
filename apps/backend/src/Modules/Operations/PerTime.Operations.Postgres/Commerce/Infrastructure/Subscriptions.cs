@@ -26,7 +26,7 @@ public sealed class Subscriptions(OperationsDbContext db,TenantScope tenant,Time
         var now=clock.GetUtcNow();
         var plan=id is null?new SubscriptionPlan{Id=Guid.NewGuid(),CreatedUtc=now}:await db.SubscriptionPlans.SingleOrDefaultAsync(p=>p.Id==id,ct);
         if(plan is null)return new(SubscriptionOutcome.NotFound);
-        plan.Name=name;plan.DurationDays=input.DurationDays;plan.PriceRial=input.PriceRial;plan.IsActive=input.IsActive;plan.UpdatedUtc=now;
+        if(!plan.Revise(name,input.DurationDays,input.PriceRial,input.IsActive,now))return new(SubscriptionOutcome.Invalid);
         if(id is null)db.SubscriptionPlans.Add(plan);
         try{await db.SaveChangesAsync(ct);}
         catch(DbUpdateException e) when(e.InnerException is PostgresException {SqlState:PostgresErrorCodes.UniqueViolation})

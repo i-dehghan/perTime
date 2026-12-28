@@ -16,7 +16,7 @@ public sealed class AdminCatalog(OperationsDbContext db,TimeProvider clock) : IA
         return rows.Select(f=>new CatalogField(f.Id,f.CategoryId,f.Label,f.Type,f.Required,JsonSerializer.Deserialize<string[]>(f.OptionsJson)??[],f.Version)).ToList();
     }
 
-    private static bool ValidName(string? value)=>value?.Trim() is {Length:>0 and <=120} text&&!text.Any(char.IsControl);
+    private static bool ValidName(string? value)=>ServiceCategory.ValidName(value);
     public async Task<CatalogResult> SaveCategoryAsync(Guid admin,Guid? id,string? name,CancellationToken ct,Guid? parentId=null,int? defaultIntervalDays=null,bool updateDetails=false)
     {
         if(!await IsAdmin(admin,ct))return new(CatalogOutcome.NotFound);
@@ -36,9 +36,9 @@ public sealed class AdminCatalog(OperationsDbContext db,TimeProvider clock) : IA
                 if(parent==category.Id||!await db.Categories.AnyAsync(c=>c.Id==parent&&c.IsActive&&c.ParentId==null,ct)||
                    await db.Categories.AnyAsync(c=>c.ParentId==category.Id,ct))return new(CatalogOutcome.Invalid);
             }
-            category.ParentId=parentId;category.DefaultIntervalDays=defaultIntervalDays;
+            // Parent hierarchy invariants are checked under the advisory lock; apply the domain revision below.
         }
-        category.Name=label;if(id is null)db.Categories.Add(category);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(CatalogOutcome.Saved,category.Id);
+        if(!category.Revise(label,parentId,defaultIntervalDays,id is null||updateDetails))return new(CatalogOutcome.Invalid);if(id is null)db.Categories.Add(category);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(CatalogOutcome.Saved,category.Id);
     }
 
     public async Task<CatalogResult> SaveFieldAsync(Guid admin,Guid? id,FieldInput input,CancellationToken ct)
@@ -69,23 +69,8 @@ public sealed class AdminCatalog(OperationsDbContext db,TimeProvider clock) : IA
         if(!ValidName(name)||intervalDays is <1 or >3650)return new(CatalogOutcome.Invalid);
         var service=await db.BusinessServices.SingleOrDefaultAsync(s=>s.Id==id,ct);
         if(service is null)return new(CatalogOutcome.NotFound);
-        if(recurrenceUnit is null&&service.RecurrenceUnit!=ServiceRecurrence.Day&&service.IntervalDays!=intervalDays||
-           ServiceRecurrence.Create(intervalDays,recurrenceUnit??service.RecurrenceUnit) is not { } recurrence)return new(CatalogOutcome.Invalid);
-        service.Name=name!.Trim();service.IntervalDays=recurrence.Count;service.RecurrenceUnit=recurrence.Unit;await db.SaveChangesAsync(ct);
+        if(!service.Revise(name,intervalDays,recurrenceUnit))return new(CatalogOutcome.Invalid);await db.SaveChangesAsync(ct);
         return new(CatalogOutcome.Saved,id);
     }
 
-    public Task<int?> DefaultLeadDaysAsync(CancellationToken ct)=>db.PlatformSettings.AsNoTracking().Where(s=>s.Id==1).Select(s=>(int?)s.DefaultReminderLeadDays).SingleOrDefaultAsync(ct);
-    public async Task<CatalogOutcome> SaveDefaultLeadDaysAsync(Guid admin,int days,CancellationToken ct)
-    {
-        if(!await IsAdmin(admin,ct))return CatalogOutcome.NotFound;
-        if(days is <1 or >30)return CatalogOutcome.Invalid;
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO pertime.platform_settings ("Id","DefaultReminderLeadDays","UpdatedByAccountId","UpdatedUtc")
-            VALUES (1,{days},{admin},{clock.GetUtcNow()})
-            ON CONFLICT ("Id") DO UPDATE SET "DefaultReminderLeadDays"=EXCLUDED."DefaultReminderLeadDays",
-                "UpdatedByAccountId"=EXCLUDED."UpdatedByAccountId","UpdatedUtc"=EXCLUDED."UpdatedUtc"
-            """,ct);
-        return CatalogOutcome.Saved;
-    }
 }

@@ -32,9 +32,8 @@ public static class AdminReportEndpoints
         });
         group.MapGet("/records/{kind}",async(string kind,int? page,int? size,HttpContext http,CancellationToken ct)=>{
             if(!Resolve(http,out var actor,out var reports))return Results.StatusCode(503);
-            var number=page??1;var limit=size??50;
-            if(number is <1 or >10000||limit is <1 or >100)return Results.BadRequest();
-            var value=await reports!.RowsAsync(actor,kind,(number-1)*limit,limit,ct);
+            if(!AdministrationQueries.TryPage(page,size,out var skip,out var limit))return Results.BadRequest();
+            var value=await reports!.RowsAsync(actor,kind,skip,limit,ct);
             return value is null?Results.NotFound():Results.Ok(value);
         });
     }
@@ -57,9 +56,9 @@ public static class AdminReportEndpoints
         };
     }
 
-    private static bool Resolve(HttpContext http,out Guid actor,out IAdminReports? reports)
+    private static bool Resolve(HttpContext http,out Guid actor,out AdministrationQueries? reports)
     {
-        reports=http.RequestServices.GetService<IAdminReports>();
+        reports=http.RequestServices.GetService<AdministrationQueries>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&reports is not null;
     }
 }

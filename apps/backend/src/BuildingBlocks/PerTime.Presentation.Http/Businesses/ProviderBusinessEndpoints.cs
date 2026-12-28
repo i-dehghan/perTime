@@ -13,8 +13,8 @@ public static class ProviderBusinessEndpoints
         });
         group.MapPost("/profile",async(ProfileInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
-            if(!Resolve(http,out var owner,out var service))return Results.StatusCode(503);
-            return Result(await service!.SaveProfileAsync(owner,input,ct));
+            if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var owner)||http.RequestServices.GetService<BusinessProfileCommands>() is not {} commands)return Results.StatusCode(503);
+            return Result(await commands.SaveAsync(owner,input,ct));
         });
         group.MapPost("/{id:guid}/category",async(Guid id,CategoryInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);

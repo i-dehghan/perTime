@@ -15,7 +15,7 @@ public sealed class AccountSessions(OperationsDbContext db,TimeProvider clock) :
         if(!await db.AccountRoles.AnyAsync(x=>x.AccountId==accountId&&x.Role==role,ct))return null;
         var now=clock.GetUtcNow();
         var token=Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_');
-        var row=new AccountSession{Id=Guid.NewGuid(),AccountId=accountId,Role=role,IssuedUtc=now,ExpiresUtc=now+lifetime,TokenDigest=Digest(token)};
+        var row=AccountSession.Issue(Guid.NewGuid(),accountId,role,Digest(token),now,lifetime);
         db.AccountSessions.Add(row);await db.SaveChangesAsync(ct);
         return new IssuedSession{Identity=new(row.Id,row.AccountId,row.Role,row.ExpiresUtc),Token=token};
     }

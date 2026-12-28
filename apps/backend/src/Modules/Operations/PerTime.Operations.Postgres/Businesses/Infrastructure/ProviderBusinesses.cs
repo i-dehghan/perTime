@@ -14,9 +14,8 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
     public async Task<BusinessResult> SaveProfileAsync(Guid owner,ProfileInput input,CancellationToken ct)
     {
         if(!await IsProvider(owner,ct))return new(BusinessOutcome.NotFound);
-        if(!Valid(input.FirstName,120)||!Valid(input.LastName,120)||!Valid(input.Name,120)||!Valid(input.Province,120)||!Valid(input.City,120)||!Valid(input.Address,500)||
-           input.Latitude.HasValue!=input.Longitude.HasValue||input.Latitude is double lat&&(!double.IsFinite(lat)||lat is <-90 or >90)||
-           input.Longitude is double lon&&(!double.IsFinite(lon)||lon is <-180 or >180)||input.Id==null&&(input.RequestId is null||input.RequestId==Guid.Empty))
+        if(!Business.ValidProfile(input.FirstName,input.LastName,input.Name,input.Province,input.City,input.Address,input.Latitude,input.Longitude)||
+           input.Id==null&&(input.RequestId is null||input.RequestId==Guid.Empty))
             return new(BusinessOutcome.Invalid);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         _=await db.Accounts.FromSql($"SELECT * FROM pertime.accounts WHERE \"Id\"={owner} FOR UPDATE").AsNoTracking().ToListAsync(ct);
@@ -35,8 +34,7 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
             business=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner,CreationRequestId=input.RequestId,CreatedUtc=clock.GetUtcNow()};
             db.Businesses.Add(business);
         }
-        business.ContactFirstName=input.FirstName.Trim();business.ContactLastName=input.LastName.Trim();business.Name=input.Name.Trim();
-        business.Province=input.Province.Trim();business.City=input.City.Trim();business.Address=input.Address.Trim();business.Latitude=input.Latitude;business.Longitude=input.Longitude;
+        if(!business.UpdateProfile(input.FirstName,input.LastName,input.Name,input.Province,input.City,input.Address,input.Latitude,input.Longitude))return new(BusinessOutcome.Invalid);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,business.Id);
     }
 
@@ -116,8 +114,7 @@ public sealed class ProviderBusinesses(OperationsDbContext db,TenantScope tenant
             return new(BusinessOutcome.Conflict,Reason:"booking_history");
         if(await db.BusinessServices.AnyAsync(s=>s.Id!=serviceId&&s.BusinessId==business&&s.CategoryId==row.CategoryId&&s.Name==label,ct))
             return new(BusinessOutcome.Conflict,Reason:"duplicate_name");
-        row.Name=label;row.IntervalDays=recurrence.Count;row.RecurrenceUnit=recurrence.Unit;
-        if(durationMinutes.HasValue)row.DurationMinutes=durationMinutes==0?null:durationMinutes;
+        if(!row.Revise(label,recurrence.Count,recurrence.Unit,durationMinutes))return new(BusinessOutcome.Invalid);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BusinessOutcome.Saved,row.Id);
     }
 

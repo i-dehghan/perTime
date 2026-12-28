@@ -38,9 +38,9 @@ public static class SubscriptionEndpoints
         var rows=await service!.HistoryAsync(actor,business,admin,ct);
         return rows is null?Results.NotFound():Results.Ok(rows);
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out ISubscriptions? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out SubscriptionUseCases? service)
     {
-        service=http.RequestServices.GetService<ISubscriptions>();
+        service=http.RequestServices.GetService<SubscriptionUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static IResult Result(SubscriptionResult r)=>r.Outcome switch

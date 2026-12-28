@@ -30,11 +30,32 @@ def packages(project):
     tree = ET.parse(project / (project.name + '.csproj'))
     return {x.attrib['Include'] for x in tree.iter('PackageReference')}
 
-assert references(od) == references(idom) == set()
-assert packages(od) == packages(idom) == set()
-assert references(core) == {od.name}
-assert references(identity) == {idom.name}
-assert not packages(core) and not packages(identity)
+# A source-free integration manifest is the only project that can depend on all contexts.
+# Neither an individual context nor the shared kernel may depend back on a manifest.
+contexts = ('Accounts','Administration','Bookings','Businesses','Catalog','Commerce','Notifications','Relationships','Support','Visits')
+operations = modules / 'Operations'
+def context(name, layer): return operations / name / f'PerTime.Operations.{name}.{layer}'
+kernel = operations / 'SharedKernel/PerTime.Operations.SharedKernel'
+domains = {context(c, 'Domain') for c in contexts}
+applications = {context(c, 'Application') for c in contexts}
+assert not source_files(core) and not source_files(od), 'Compatibility manifests must remain source-free'
+assert references(od) == {kernel.name} | {d.name for d in domains}
+assert references(core) == {od.name} | {a.name for a in applications}
+assert not references(kernel)
+assert references(identity) == {idom.name} and not references(idom)
+assert not any(packages(p) for p in (core, od, kernel, identity, idom, *domains, *applications))
+for c in contexts:
+    domain = context(c,'Domain'); application = context(c,'Application')
+    domain_allowed = {kernel.name} if c in ('Bookings','Businesses','Catalog','Visits') else set()
+    app_allowed = {domain.name}
+    if c == 'Businesses': app_allowed |= {kernel.name,context('Visits','Application').name}
+    if c == 'Notifications': app_allowed |= {kernel.name,context('Visits','Application').name,context('Bookings','Application').name,context('Commerce','Application').name}
+    assert references(domain) == domain_allowed, (domain,references(domain),domain_allowed)
+    assert references(application) == app_allowed, (application,references(application),app_allowed)
+    assert source_files(domain) and source_files(application), 'No empty context projects allowed'
+    for entity_file in domain.glob('Entities.cs'):
+        assert not re.search(r'\{\s*get;\s*set;',entity_file.read_text()), 'Domain state must not have public setters'
+
 assert references(http) == {core.name, identity.name}
 assert references(delivery) == {core.name, identity.name, protocol.name}
 assert references(protocol) == {core.name}
@@ -50,9 +71,9 @@ tree = ET.parse(host / (host.name + '.csproj'))
 local_reference = next(x for x in tree.iter('ProjectReference') if Path(x.attrib['Include']).stem == local.name)
 assert local_reference.attrib.get('Condition') == "'$(IncludeLocalWorkspace)' == 'true'"
 
-ports = {p.stem.removesuffix('Port') for p in core.rglob('*Port.cs')}
+ports = {p.stem.removesuffix('Port') for folder in applications for p in folder.rglob('*Port.cs')}
 assert len(ports) >= 29
-for folder in (core, identity, od, idom):
+for folder in (*applications, *domains, kernel, identity, idom):
     for p in source_files(folder):
         assert not re.search(r'using\s+(?:Microsoft\.EntityFrameworkCore|Microsoft\.AspNetCore|Npgsql|PerTime\.\w+\.Postgres)\b', p.read_text()), p
 
@@ -75,5 +96,13 @@ assert not re.search(r'\b(?:WorkspaceDb|BookingRealtimeBus|ExecuteSql|SqlQuery|M
 local_store = (local / 'Features/Bookings/WorkspaceBookingStore.cs').read_text()
 assert not re.search(r'\b(?:IResult|Results|ClaimsPrincipal|HttpContext|BookingRealtimeBus)\b', local_store)
 assert 'BookingLifecycle.Evaluate' in local_store
-assert 'BookingLifecycle.Evaluate' in (pg / 'Bookings/Infrastructure/BookingEngine.cs').read_text()
+assert 'row.PlanChange' in (pg / 'Bookings/Infrastructure/BookingEngine.cs').read_text()
+assert 'row.ApplyChange' in (pg / 'Bookings/Infrastructure/BookingEngine.cs').read_text()
+assert 'BookingLifecycle.Evaluate' in (context('Bookings','Domain') / 'Entities.cs').read_text()
 print('Local and PostgreSQL booking adapters share domain state transitions; local transport boundary verified.')
+
+# Ensure representative HTTP entrypoints invoke a real Application case in each context,
+# not simply a renamed adapter interface or a type held by the composition root.
+for feature, name in (("Identity","VerifiedAccountAccess"),("Bookings","BookingCommands"),("Businesses","BusinessProfileCommands"),("Catalog","CatalogCommands"),("Commerce","SubscriptionUseCases"),("Notifications","AppointmentReminderUseCases"),("Relationships","ConsentUseCases"),("Support","SupportUseCases"),("Visits","VisitUseCases"),("Administration","AdministrationQueries")):
+    assert any(name in p.read_text() for p in source_files(http/feature)), (feature,name)
+print('Ten independent Operations context project graphs and endpoint-reachable Application use cases verified.')

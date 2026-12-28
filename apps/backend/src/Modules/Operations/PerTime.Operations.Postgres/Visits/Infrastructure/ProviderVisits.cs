@@ -43,9 +43,8 @@ public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,Tim
 
     public async Task<VisitResult> SaveAsync(Guid owner,Guid business,ProductionVisitInput input,CancellationToken ct)
     {
-        var now=clock.GetUtcNow();var today=ServiceRecurrence.Today(now);
-        if(input.Date.Year<2000||input.Date>today||input.NextDate is DateOnly next&&(next<=input.Date||next.Year>2100)||
-           input.Note?.Length>1000||input.Id==null&&(input.RequestId is null||input.RequestId==Guid.Empty)||input.Fields?.Length>200||input.Fields?.Any(f=>f is null)==true)
+        var now=clock.GetUtcNow();
+        if(!VisitUseCases.ValidInput(input,now))
             return new(VisitOutcome.Invalid);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         var owned=(await db.Businesses.FromSql($"SELECT * FROM pertime.businesses WHERE \"Id\"={business} AND \"OwnerAccountId\"={owner} FOR UPDATE").AsNoTracking().ToListAsync(ct)).SingleOrDefault();
@@ -101,9 +100,7 @@ public sealed class ProviderVisits(OperationsDbContext db,TenantScope tenant,Tim
         foreach(var field in fields)field.Value=normalizedValues[field.DefinitionId];
         foreach(var field in serviceFields)field.Value=normalizedValues[field.DefinitionId];
         var visit=existing??new ServiceVisit{Id=Guid.NewGuid(),CreationRequestId=input.RequestId,BusinessId=business,CustomerRelationshipId=relation.Id,BusinessServiceId=service.Id,ServiceName=service.Name,CreatedUtc=clock.GetUtcNow()};
-        visit.VisitedOn=input.Date;visit.BaseDue=occurrence.BaseDue;visit.ProviderDue=occurrence.ProviderDue;visit.Note=(input.Note??"").Trim();
-        visit.RecurrenceCount=recurrence.Count;visit.RecurrenceUnit=recurrence.Unit;
-        visit.VisitedAtUtc=occurrence.VisitedAtUtc;visit.BaseDueAtUtc=occurrence.BaseDueAtUtc;visit.ProviderDueAtUtc=occurrence.ProviderDueAtUtc;
+        if(!visit.Revise(input.Date,visitTime,input.NextDate,input.Note,recurrence,now))return new(VisitOutcome.Invalid);
         if(existing is null)
         {
             db.Visits.Add(visit);foreach(var field in fields)field.VisitId=visit.Id;db.VisitFields.AddRange(fields);

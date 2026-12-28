@@ -112,6 +112,7 @@ public static class OperationsRegistration
     {
         services.AddScoped<AdminReports>();
         services.AddScoped<IAdminReports>(sp => sp.GetRequiredService<AdminReports>());
+        services.AddScoped<IPlatformReminderSettings,PlatformReminderSettings>();
     }
 
     private static void AddCatalog(IServiceCollection services)

@@ -120,8 +120,7 @@ public sealed class SmsOutbox(OperationsDbContext db,BookingEngine locks,Recurri
         if(await db.SmsDeliveries.AnyAsync(s=>s.ProviderMessageId==providerId&&s.Id!=id,ct))return WalletOutcome.Conflict;
         var result=await wallet.AppendUnderLockAsync(row.BusinessId,row.Id,"debit",row.ChargeRial,null,row.Id,ct);
         if(result.Outcome!=WalletOutcome.Saved)return result.Outcome;
-        row.State="accepted";row.ProviderMessageId=providerId;row.CompletedUtc=clock.GetUtcNow();
-        if(proof is not null)row.LastStatusCode=statusCode;
+        if(!row.Accept(providerId,clock.GetUtcNow(),proof is not null?statusCode:null))return WalletOutcome.Conflict;
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return WalletOutcome.Saved;
     }
 }

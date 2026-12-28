@@ -67,7 +67,7 @@ public sealed class SandboxPayments(OperationsDbContext db,TenantScope tenant,Bo
                 var now=clock.GetUtcNow();
                 gateway.State=decision;gateway.DecidedUtc=now;
                 if(decision=="paid")gateway.Reference="test-ref-"+id.ToString("N");
-                else {intent.State="failed";intent.FailedUtc=now;}
+                else if(!intent.Fail(now))return PaymentOutcome.Conflict;
                 await db.SaveChangesAsync(ct);
             }
             await tx.CommitAsync(ct);

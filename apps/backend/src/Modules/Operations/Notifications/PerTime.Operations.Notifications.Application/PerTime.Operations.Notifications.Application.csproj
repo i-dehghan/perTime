@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PerTime.Operations.Notifications.Domain/PerTime.Operations.Notifications.Domain.csproj" />
+    <ProjectReference Include="../../SharedKernel/PerTime.Operations.SharedKernel/PerTime.Operations.SharedKernel.csproj" />
+    <ProjectReference Include="../../Visits/PerTime.Operations.Visits.Application/PerTime.Operations.Visits.Application.csproj" />
+    <ProjectReference Include="../../Bookings/PerTime.Operations.Bookings.Application/PerTime.Operations.Bookings.Application.csproj" />
+    <ProjectReference Include="../../Commerce/PerTime.Operations.Commerce.Application/PerTime.Operations.Commerce.Application.csproj" />
+  </ItemGroup>
+</Project>
