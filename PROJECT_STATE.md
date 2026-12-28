@@ -1,5 +1,17 @@
 # Project state
 
+## Stage 61-LR — Laravel/React parity milestone (2026-12-28)
+
+- Target `feature/laravel-react-integration`, original baseline `bee0dd6e30e0baa6b455803312fc2b65f4058474`; compared against exact .NET/Angular reference `be9cf56a1ce9fe823634dd9238a85861cb62f081`. Original branch untouched.
+- Local generated four-digit OTP prefill, only authorized loopback fixture mode; live manual entry unchanged. Role isolation and independent React panels/hosts.
+- Service duration independent of booking grid and recurrence; elapsed-hour/day/Persian month/year recurrence with immutable visit snapshots, seven-day customer booking query and disabled occupied slots. Appointment reminder preference, in-app durable generation, wallet-gated SMS and encrypted browser push outbox; no external sends.
+- Square photo management, map-only location, `provider/edit` alias. Authenticated content-free per-role/account booking revisions commit atomically with mutation and real WebSocket invalidation.
+- Additive migrations 2026_12_28_000010/000101/000102/000300; no destructive migration or .NET data import.
+- Independent panel deployment reference and local gateway provided; actual production IP/TLS provisioning and container host are not claimed. Actual integrated verification: PHP 32 tests/620 assertions, full Pint, PostgreSQL 17.12 seven concurrent HTTP checks, React 21 tests, combined and all three role builds, gateway 2 tests, actual combined Chromium plus focused media 320/400px and actual independent role/WS browser, production offline PWA public shell, Composer/npm audit clean. Hosted CI and actual edge/container deployment not claimed. Current test evidence and residual gaps in [parity matrix](docs/migration/LARAVEL_REACT_PARITY.md).
+- Next: additive multi-activity/category catalog parity while preserving historical snapshots, complete visual acceptance against both reference PDFs/dark admin, physical phone/PWA/QR testing and explicit release configuration. No live SMS/Push, payment, real customer data, deploy or merge into the original branch.
+
+> The older local SMS state below is historical; this milestone supersedes manual-only fixture login.
+
 ## Current variant — Laravel / React (2026-12-26)
 
 - Branch: `feature/laravel-react-integration` (owner-approved stack alternative).

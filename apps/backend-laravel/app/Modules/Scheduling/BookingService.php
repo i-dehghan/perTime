@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling;
 
+use App\Modules\Notifications\BookingRevision;
 use App\Support\Actor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -47,18 +48,19 @@ final class BookingService
         $b = Actor::business($r, $bid);
         $relation = DB::table('relationships')->where('business_id', $bid)->where('customer_id', Actor::id($r))->where('state', 'granted')->first();
 
-        return ['services' => DB::table('services')->where('business_id', $bid)->where('active', true)->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name]),
+        return ['services' => DB::table('services')->where('business_id', $bid)->where('active', true)->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'durationMinutes' => $s->duration_minutes === null ? null : (int) $s->duration_minutes]),
             'workIntervals' => $this->intervals($bid), 'holidays' => $this->holidays($bid), 'isMuted' => (bool) $relation->is_muted, 'slotMinutes' => (int) $b->slot_minutes];
     }
 
-    public function slots(object $b, string $date, int $customer, ?int $exclude = null, bool $ignoreBookings = false): array
+    public function slots(object $b, string $date, int $customer, ?int $exclude = null, bool $ignoreBookings = false, ?int $durationOverride = null): array
     {
         $now = now(self::timezone());
         if ($date < $now->toDateString() || $date > $now->copy()->addYear()->toDateString() || in_array($date, $this->holidays($b->id), true)) {
             return [];
         }
-        $duration = (int) $b->slot_minutes;
-        abort_unless($duration >= 5 && $duration <= 240, 500);
+        $step = (int) $b->slot_minutes;
+        $duration = $durationOverride ?? $step;
+        abort_unless($step >= 5 && $step <= 240 && $duration >= 5 && $duration <= 240, 500);
         $windows = DB::table('work_intervals')->where('business_id', $b->id)->where('weekday', self::weekday($date))->orderBy('ordinal')->get();
         $q = DB::table('bookings')->where('date', $date)->whereIn('status', self::ACTIVE)->where(fn ($q) => $q->where('business_id', $b->id)->orWhere('customer_id', $customer));
         if ($exclude) {
@@ -67,7 +69,7 @@ final class BookingService
         $booked = $ignoreBookings ? collect() : $q->get();
         $result = [];
         foreach ($windows as $w) {
-            for ($from = self::minutes($w->start_time),$last = self::minutes($w->end_time); $from + $duration <= $last; $from += $duration) {
+            for ($from = self::minutes($w->start_time),$last = self::minutes($w->end_time); $from + $duration <= $last; $from += $step) {
                 $start = self::hhmm($from);
                 $end = self::hhmm($from + $duration);
                 if ($date === $now->toDateString() && $start <= $now->format('H:i')) {
@@ -111,14 +113,23 @@ final class BookingService
         return $max;
     }
 
-    public function availability(Request $r, int $bid, string $date, ?int $exclude): array
+    public function availability(Request $r, int $bid, string $date, ?int $exclude, ?int $serviceId = null): array
     {
         $b = Actor::business($r, $bid);
         if ($exclude) {
-            abort_unless(DB::table('bookings')->where('id', $exclude)->where('customer_id', Actor::id($r))->where('business_id', $bid)->whereIn('status', self::ACTIVE)->exists(), 404);
+            $booking = DB::table('bookings')->where('id', $exclude)->where('customer_id', Actor::id($r))->where('business_id', $bid)->whereIn('status', self::ACTIVE)->first() ?? abort(404);
+            abort_if($serviceId !== null && $serviceId !== (int) $booking->service_id, 422);
+            $serviceId = (int) $booking->service_id;
         }
 
-        return $this->slots($b, $date, Actor::id($r), $exclude);
+        $offer = $serviceId === null ? null : $this->activeService($bid, $serviceId);
+
+        return $this->slots($b, $date, Actor::id($r), $exclude, false, $offer?->duration_minutes === null ? null : (int) $offer->duration_minutes);
+    }
+
+    private function activeService(int $businessId, int $serviceId): object
+    {
+        return DB::table('services')->where('id', $serviceId)->where('business_id', $businessId)->where('active', true)->first() ?? abort(404);
     }
 
     private function lockCustomer(int $customerId): void
@@ -126,9 +137,9 @@ final class BookingService
         abort_unless(DB::table('accounts')->where('id', $customerId)->where('active', true)->lockForUpdate()->first(), 404);
     }
 
-    private function validateSlot(object $business, int $customer, array $input, ?int $exclude = null): void
+    private function validateSlot(object $business, int $customer, array $input, ?int $exclude = null, ?int $duration = null): void
     {
-        abort_unless(in_array(['start' => $input['start'], 'end' => $input['end']], $this->slots($business, $input['date'], $customer, $exclude), true), 409, 'Selected slot is unavailable.');
+        abort_unless(in_array(['start' => $input['start'], 'end' => $input['end']], $this->slots($business, $input['date'], $customer, $exclude, false, $duration), true), 409, 'Selected slot is unavailable.');
     }
 
     public function create(Request $r, int $bid, array $data): array
@@ -139,10 +150,11 @@ final class BookingService
             $this->lockCustomer($customer);
             // Revalidate membership after business lock (consent uses same order).
             Actor::business($r, $bid);
-            abort_unless(DB::table('services')->where('id', $data['serviceId'])->where('business_id', $bid)->where('active', true)->exists(), 422);
-            $this->validateSlot($b, $customer, $data);
+            $offer = $this->activeService($bid, (int) $data['serviceId']);
+            $this->validateSlot($b, $customer, $data, null, $offer->duration_minutes === null ? null : (int) $offer->duration_minutes);
             $id = DB::table('bookings')->insertGetId(['business_id' => $bid, 'customer_id' => $customer, 'service_id' => $data['serviceId'], 'date' => $data['date'], 'start_time' => $data['start'], 'end_time' => $data['end'], 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
             Actor::notify($b->owner_id, 'provider', 'booking_pending', 'درخواست نوبت جدید', 'یک درخواست نوبت جدید برای '.$b->name.' ثبت شد.');
+            BookingRevision::changed($customer, (int) $b->owner_id);
 
             return ['id' => (string) $id];
         }, 3);
@@ -169,7 +181,9 @@ final class BookingService
             }
             $update = ['updated_at' => now(), 'status' => $status];
             if ($status === 'rescheduled') {
-                $this->validateSlot($b, $current->customer_id, $input, $id);
+                $offer = $this->activeService($bid, (int) $current->service_id);
+                abort_if(isset($input['serviceId']) && (int) $input['serviceId'] !== (int) $current->service_id, 422);
+                $this->validateSlot($b, $current->customer_id, $input, $id, $offer->duration_minutes === null ? null : (int) $offer->duration_minutes);
                 $update += ['date' => $input['date'], 'start_time' => $input['start'], 'end_time' => $input['end']];
                 $update['status'] = 'pending';
             }
@@ -177,6 +191,7 @@ final class BookingService
             $recipient = Actor::role($r) === 'customer' ? $b->owner_id : $current->customer_id;
             $role = Actor::role($r) === 'customer' ? 'provider' : 'customer';
             Actor::notify($recipient, $role, 'booking_'.$status, 'تغییر وضعیت نوبت', 'وضعیت نوبت '.$b->name.' به روز شد.');
+            BookingRevision::changed((int) $current->customer_id, (int) $b->owner_id);
 
             return ['id' => (string) $id];
         }, 3);

@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+FROM node:24.22.3-bookworm-slim AS web-build
+ARG PERTIME_PANEL
+WORKDIR /src
+COPY apps/web-react/package.json apps/web-react/package-lock.json apps/web-react/
+RUN cd apps/web-react && npm ci --no-audit --no-fund
+COPY apps/web-react/ apps/web-react/
+RUN case "$PERTIME_PANEL" in customer|provider|admin) ;; *) echo 'Build requires PERTIME_PANEL=customer,provider,admin' >&2; exit 1 ;; esac && \
+    cd apps/web-react && npm run "build:$PERTIME_PANEL"
+
+FROM nginx:1.28.3-trixie AS panel
+ARG PERTIME_PANEL
+COPY --from=web-build /src/apps/web-react/dist/${PERTIME_PANEL}-panel/ /opt/pertime/web/
+COPY infrastructure/laravel-panels/nginx.conf /etc/pertime/nginx.conf
+COPY infrastructure/laravel-panels/panel.conf.template /etc/pertime/panel.conf.template
+COPY infrastructure/laravel-panels/entrypoint.sh /opt/pertime/entrypoint.sh
+RUN printf '%s\n' "$PERTIME_PANEL" >/etc/pertime/panel-role && chmod 755 /opt/pertime/entrypoint.sh
+EXPOSE 8443
+USER nginx
+ENTRYPOINT ["/opt/pertime/entrypoint.sh"]

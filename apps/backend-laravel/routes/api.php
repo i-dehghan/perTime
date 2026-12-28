@@ -26,7 +26,7 @@ Route::prefix('v1')->middleware('api.security')->group(function () {
         Route::post('logout', 'logout')->middleware('panel');
     });
 });
-foreach (['catalog', 'membership', 'scheduling', 'visits', 'notifications', 'admin', 'support', 'commercial'] as $module) {
+foreach (['catalog', 'membership', 'scheduling', 'visits', 'notifications', 'admin', 'support', 'commercial', 'realtime'] as $module) {
     if (is_file(__DIR__.'/'.$module.'.php')) {
         require __DIR__.'/'.$module.'.php';
     }

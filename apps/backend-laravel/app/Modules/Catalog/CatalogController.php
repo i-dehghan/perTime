@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalog;
 
+use App\Modules\Visits\Domain\ServiceRecurrence;
 use App\Support\Actor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 final class CatalogController
 {
-    public function __construct(private CatalogService $service) {}
+    public function __construct(private CatalogService $service, private BusinessPhotoService $photos) {}
 
     public function businesses(Request $r)
     {
@@ -48,9 +49,20 @@ final class CatalogController
 
     public function saveProfile(Request $r)
     {
-        $data = $r->validate(['id' => 'nullable|integer|min:1', 'name' => 'required|string|max:150', 'categoryId' => 'required|integer|exists:categories,id', 'province' => 'required|string|max:80', 'city' => 'required|string|max:80', 'address' => 'nullable|string|max:500', 'requestId' => 'nullable|uuid']);
+        $data = $r->validate(['id' => 'nullable|integer|min:1', 'name' => 'required|string|max:150', 'categoryId' => 'required|integer|exists:categories,id', 'province' => 'required|string|max:80', 'city' => 'required|string|max:80', 'address' => 'nullable|string|max:500', 'latitude' => 'nullable|numeric|between:-90,90', 'longitude' => 'nullable|numeric|between:-180,180', 'requestId' => 'nullable|uuid']);
         abort_unless(DB::table('categories')->where('id', $data['categoryId'])->where('active', true)->exists(), 422);
         $values = ['name' => $data['name'], 'category_id' => (int) $data['categoryId'], 'province' => $data['province'], 'city' => $data['city'], 'address' => $data['address'] ?? '', 'updated_at' => now()];
+        // An omitted coordinate pair preserves an existing location for older clients.
+        // Explicit null/null clears it; a partial pair must never become persisted.
+        $hasLatitude = array_key_exists('latitude', $data);
+        $hasLongitude = array_key_exists('longitude', $data);
+        abort_if($hasLatitude !== $hasLongitude || (($data['latitude'] ?? null) === null) !== (($data['longitude'] ?? null) === null), 422);
+        if ($hasLatitude) {
+            $values += [
+                'latitude' => $data['latitude'] === null ? null : round((float) $data['latitude'], 6),
+                'longitude' => $data['longitude'] === null ? null : round((float) $data['longitude'], 6),
+            ];
+        }
         $id = DB::transaction(function () use ($r, $data, $values) {
             if ($id = $data['id'] ?? null) {
                 Actor::business($r, $id, true);
@@ -61,7 +73,12 @@ final class CatalogController
             $actor = Actor::id($r);
             abort_unless(DB::table('accounts')->where('id', $actor)->where('active', true)->lockForUpdate()->first(), 404);
             $key = $data['requestId'] ?? null;
-            $digest = hash('sha256', json_encode(array_intersect_key($values, array_flip(['name', 'category_id', 'province', 'city', 'address'])), JSON_THROW_ON_ERROR));
+            $payload = array_intersect_key($values, array_flip(['name', 'category_id', 'province', 'city', 'address']));
+            // Legacy requests without a location keep their original idempotency digest.
+            if (($values['latitude'] ?? null) !== null) {
+                $payload += ['latitude' => $values['latitude'], 'longitude' => $values['longitude']];
+            }
+            $digest = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
             if ($key) {
                 $existing = DB::table('business_creation_requests')->where('owner_id', $actor)->where('request_id', $key)->first();
                 if ($existing) {
@@ -113,16 +130,25 @@ final class CatalogController
     public function saveService(Request $r, int $businessId, ?int $serviceId = null)
     {
         $business = Actor::business($r, $businessId);
-        $data = $r->validate(['name' => ['required', 'string', 'max:150', Rule::unique('services', 'name')->where('business_id', $businessId)->ignore($serviceId)], 'intervalDays' => 'required|integer|between:1,3650', 'categoryId' => 'nullable|integer']);
+        $data = $r->validate(['name' => ['required', 'string', 'max:150', Rule::unique('services', 'name')->where('business_id', $businessId)->ignore($serviceId)], 'intervalDays' => 'required|integer|between:1,3650', 'recurrenceUnit' => 'sometimes|in:hour,day,month,year', 'durationMinutes' => 'sometimes|nullable|integer|between:0,240', 'categoryId' => 'nullable|integer']);
         abort_if(isset($data['categoryId']) && (int) $data['categoryId'] !== (int) $business->category_id, 422);
-        $values = ['name' => $data['name'], 'recurrence_days' => $data['intervalDays'], 'updated_at' => now()];
-        if ($serviceId) {
-            abort_unless(DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->update($values), 404);
-        } else {
-            $serviceId = DB::table('services')->insertGetId($values + ['business_id' => $businessId, 'created_at' => now()]);
-        }
 
-        return ['id' => (string) $serviceId];
+        return DB::transaction(function () use ($r, $businessId, $serviceId, $data) {
+            Actor::business($r, $businessId, true);
+            $previous = $serviceId ? DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->lockForUpdate()->first() ?? abort(404) : null;
+            $unit = $data['recurrenceUnit'] ?? $previous?->recurrence_unit ?? 'day';
+            abort_unless(ServiceRecurrence::valid((int) $data['intervalDays'], $unit), 422);
+            $duration = array_key_exists('durationMinutes', $data) ? ($data['durationMinutes'] ?: null) : $previous?->duration_minutes;
+            abort_if($duration !== null && $duration < 5, 422);
+            $values = ['name' => $data['name'], 'recurrence_days' => $data['intervalDays'], 'recurrence_unit' => $unit, 'duration_minutes' => $duration, 'updated_at' => now()];
+            if ($serviceId) {
+                DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->update($values);
+            } else {
+                $serviceId = DB::table('services')->insertGetId($values + ['business_id' => $businessId, 'created_at' => now()]);
+            }
+
+            return ['id' => (string) $serviceId];
+        }, 3);
     }
 
     public function serviceActive(Request $r, int $businessId, int $serviceId)
@@ -148,34 +174,27 @@ final class CatalogController
         $b = Actor::business($r, $businessId);
         abort_unless($b->photo_path && Storage::disk('local')->exists($b->photo_path), 404);
 
-        return Storage::disk('local')->response($b->photo_path, null, ['Cache-Control' => 'no-store']);
+        return Storage::disk('local')->response($b->photo_path, null, [
+            'Content-Type' => 'image/jpeg', 'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff', 'Cross-Origin-Resource-Policy' => 'same-origin',
+        ]);
     }
 
     public function uploadPhoto(Request $r, int $businessId)
     {
         Actor::business($r, $businessId);
-        $bytes = $r->getContent();
-        abort_if(strlen($bytes) > 2 * 1024 * 1024, 413);
-        $meta = @getimagesizefromstring($bytes);
-        abort_unless($meta && in_array($meta[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) && $meta[0] <= 2048 && $meta[1] <= 2048, 422);
-        $image = @imagecreatefromstring($bytes);
-        abort_unless($image, 422);
-        // Re-encode rather than retaining untrusted metadata or file names.
-        ob_start();
-        imagejpeg($image, null, 85);
-        $safe = ob_get_clean();
-        imagedestroy($image);
-        $path = 'business-photos/'.bin2hex(random_bytes(16)).'.jpg';
-        abort_unless(Storage::disk('local')->put($path, $safe), 503);
-        $old = DB::transaction(function () use ($r, $businessId, $path) {
-            $b = Actor::business($r, $businessId, true);
-            DB::table('businesses')->where('id', $businessId)->update(['photo_path' => $path]);
+        $length = $r->header('Content-Length');
+        abort_if(is_numeric($length) && (int) $length > BusinessPhotoService::MaxInputBytes, 413);
+        $bytes = stream_get_contents($r->getContent(true), BusinessPhotoService::MaxInputBytes + 1);
+        abort_unless(is_string($bytes), 422);
+        $this->photos->replace(Actor::id($r), $businessId, $bytes, (string) $r->header('Content-Type'));
 
-            return $b->photo_path;
-        });
-        if ($old) {
-            Storage::disk('local')->delete($old);
-        }
+        return response()->noContent();
+    }
+
+    public function removePhoto(Request $r, int $businessId)
+    {
+        $this->photos->remove(Actor::id($r), $businessId);
 
         return response()->noContent();
     }

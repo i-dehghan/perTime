@@ -5,6 +5,7 @@ import { ArrowRight, Building2, ShieldCheck, UserRound } from "lucide-react";
 import {
   identity,
   type Identity,
+  type AccessMode,
   type OtpChallenge,
   type Role,
 } from "../../lib/api";
@@ -47,6 +48,11 @@ export function Entry() {
     </main>
   );
 }
+export function fixtureOtp(allowed: boolean, value: unknown): string {
+  return allowed && typeof value === "string" && /^[0-9]{4}$/.test(value)
+    ? value
+    : "";
+}
 export function Login() {
   const p = useParams();
   const role: Role =
@@ -58,7 +64,8 @@ function LoginPanel({ role }: { role: Role }) {
     navigate = useNavigate(),
     loc = useLocation(),
     existing = useIdentity(role);
-  const [phone, setPhone] = useState(""),
+  const [fixture, setFixture] = useState(false),
+    [phone, setPhone] = useState(""),
     [name, setName] = useState(""),
     [register, setRegister] = useState(false),
     [username, setUsername] = useState(""),
@@ -89,6 +96,7 @@ function LoginPanel({ role }: { role: Role }) {
     setBusy(true);
     setError(null);
     try {
+      const mode = await identity.get<AccessMode>(role, "/access-mode");
       const result = await identity.post<OtpChallenge>(role, "/otp/request", {
         mobile: mobile(phone),
         role,
@@ -98,7 +106,12 @@ function LoginPanel({ role }: { role: Role }) {
         resendSeconds: result.resendSeconds,
         expiresSeconds: result.expiresSeconds,
       });
-      setOtp("");
+      const code = fixtureOtp(
+        mode.testAuthentication === true,
+        result.testCode,
+      );
+      setFixture(code !== "");
+      setOtp(code);
       setResendAt(Date.now() + result.resendSeconds * 1000);
     } catch (e) {
       setError(e);
@@ -146,14 +159,18 @@ function LoginPanel({ role }: { role: Role }) {
   }
   return (
     <main className={"login-page " + role}>
-      <Link to="/" className="back-link">
-        <ArrowRight size={18} /> انتخاب پنل
-      </Link>
+      {!document.documentElement.dataset.panel && (
+        <Link to="/" className="back-link">
+          <ArrowRight size={18} /> انتخاب پنل
+        </Link>
+      )}
       <Brand />
       <h1>{challenge ? "تأیید شماره موبایل" : `ورود ${labels[role]}`}</h1>
       <p className="muted">
         {challenge
-          ? `کد چهار رقمی ارسال شده به ${fa(mobile(phone))} را وارد کنید.`
+          ? fixture
+            ? "کد چهار رقمی ورود آماده است؛ برای ورود تأیید کنید."
+            : `کد چهار رقمی ارسال شده به ${fa(mobile(phone))} را وارد کنید.`
           : role === "admin"
             ? "نام کاربری و گذرواژه خود را وارد کنید."
             : "برای ادامه، شماره موبایل خود را وارد کنید."}
@@ -256,8 +273,7 @@ function LoginPanel({ role }: { role: Role }) {
               ? !username || !password
               : challenge
                 ? otp.length !== 4
-                : !validMobile(phone) ||
-                  (register && name.trim().length < 2)
+                : !validMobile(phone) || (register && name.trim().length < 2)
           }
         >
           {challenge

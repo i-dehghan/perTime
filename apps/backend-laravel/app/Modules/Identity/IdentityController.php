@@ -27,12 +27,15 @@ final class IdentityController
     {
         $data = $r->validate(['mobile' => 'required|string|max:32', 'role' => 'required|in:customer,provider']);
 
+        abort_if($r->header('X-PerTime-Panel') && $r->header('X-PerTime-Panel') !== $data['role'], 403);
+
         return $this->service->issue($r, Mobile::normalize($data['mobile']), $data['role']);
     }
 
     public function verify(Request $r, ?string $registerRole = null)
     {
         $data = $r->validate(['mobile' => 'required|string|max:32', 'role' => 'required|in:customer,provider', 'challengeId' => 'required|uuid', 'code' => 'required|string|regex:/^[0-9]{4}$/D', 'displayName' => $registerRole ? 'required|string|max:100' : 'nullable|string|max:100']);
+        abort_if($r->header('X-PerTime-Panel') && $r->header('X-PerTime-Panel') !== $data['role'], 403);
         abort_if($registerRole && $data['role'] !== $registerRole, 403);
         $data['mobile'] = Mobile::normalize($data['mobile']);
         $account = $this->service->verify($r, $data, $registerRole !== null);
@@ -54,6 +57,7 @@ final class IdentityController
     public function admin(Request $r)
     {
         $data = $r->validate(['username' => 'required|string|max:120', 'password' => 'required|string|max:128']);
+        abort_if($r->header('X-PerTime-Panel') && $r->header('X-PerTime-Panel') !== 'admin', 403);
         $account = $this->service->admin($data['username'], $data['password']);
         abort_unless($account, 401, 'نام کاربری یا رمز عبور معتبر نیست.');
 

@@ -7,7 +7,7 @@ React is the API consumer. This directory has no bundled frontend.
 
 ## Local development (Windows, Linux, macOS)
 
-Required: PHP 8.3+ with PDO SQLite, Mbstring, XML, Curl, OpenSSL, GD; Composer
+Required: PHP 8.4 with PDO SQLite/PGSQL, Intl, Mbstring, XML, Curl, OpenSSL, GD; Composer
 2; Node.js is needed only for the separate React app. Dependencies are locked
 in `composer.lock`. From this directory:
 
@@ -17,7 +17,7 @@ php artisan pertime:admin iman
 php artisan serve --host=127.0.0.1 --port=8080
 ```
 
-The optional fixture seeder requires explicit `PERTIME_LOCAL_TEST_AUTH=true` on a disposable environment without any real OTP credentials. Never enter fixture numbers in the live SMS flow. It creates fictional, valid-format test identities on a
+The optional `php artisan db:seed --class=DevelopmentSeeder` fixture seeder requires `PERTIME_LOCAL_TEST_AUTH=true` on a disposable environment without any real OTP credentials. Never enter fixture numbers in the live SMS flow. It creates fictional, valid-format test identities on a
 **new isolated SQLite database** only; it never sends SMS, overwrites an
 existing account, or creates customer consent for real data. Customer
 `09000004001` and provider `09000005001` are example fixture identities.
@@ -69,10 +69,12 @@ Database files and secret .env files are ignored by Git.
 OTP is four decimal digits including leading zeros, HMAC-protected, expires
 in five minutes, permits five attempts, and is one-use with a 60-second
 resend cooldown. Live OTP never returns the code, including on local SQLite, and
-React never auto-populates it. Users manually type the four digits received
-via SMS. A disposable loopback test fixture may expose a code only when
-explicitly enabled and real OTP is disabled; the browser acceptance test
-captures it privately and types it without displaying or logging it.
+React never auto-populates a live code. Users manually type the four digits
+received via SMS. In explicitly enabled disposable loopback fixture mode with
+real OTP disabled, the backend generates a code and React prefills the
+verification field; confirm is still required. The fixture code is never
+returned in live or non-loopback environments. Existing ignored `.env` files
+may need the local-only flags changed; fresh setup has the local fixture enabled.
 Live login does not infer a new role from a requested login. Verified explicit
 customer/provider registration cannot grant admin.
 
@@ -80,7 +82,7 @@ For local real OTP place the privately supplied, ignored
 `.pertime-sms.local.json` in the repository root (beside AGENTS.md).
 The same configuration is used by both framework variants. File schema:
 `{"otp":{"enabled":true,"apiKey":"<private>","mode":"send","template":"","sender":"","signingKey":"<64+ random characters>"}}`.
-The file is read only in APP_ENV local. Restart the API after changing it;
+The file is read only in APP_ENV local **and** with `PERTIME_KAVENEGAR_OTP_ENABLED=true`. Restart the API after changing it;
 if configuration was cached, run `php artisan config:clear` before restarting.
 Real OTP wins over any old local fixture flag and restores normal throttles
 and cooldown. A malformed private file fails closed.

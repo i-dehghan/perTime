@@ -54,3 +54,54 @@ or a production release.
 The original .NET/Angular reference remains available on its independent
 branch and Git history. Do not mark the variant fully production-ready before
 these gates are resolved.
+
+## Stage 61-LR matrix against `be9cf56a1ce9fe823634dd9238a85861cb62f081`
+
+This milestone is intentionally not an automatic claim of full application or
+wire-contract parity. It preserves the approved Laravel/React architecture,
+separate schema, original branch, payment sandbox and fixture-only local OTP.
+
+| Requirement | Implementation / remaining limit |
+|---|---|
+| Local OTP and independent role access | Generated four-digit fixture prefill requires both authorized local access-mode and valid private response; real OTP stays manual, no external messages. Identity endpoint enforces panel header before challenge consumption. |
+| Independent three panels | Dedicated React entrypoints, route allowlists, manifests, caches, separate host edge templates, same-origin API and independent HttpOnly sessions. Actual production IP/domain and container deployment require release setup. |
+| Real-time booking | Durable account/role revision in same transaction as creation/status/reschedule; authenticated origin/role/session websocket gateway sends content-free invalidation; both participants re-fetch the protected API. |
+| Customer home | Dedicated bounded Tehran seven-calendar-day query, customer-owned and currently granted businesses only; pagination. |
+| Calendar and capacity | Future booking date/grid, occupied disabled, interval/holiday and customer-overlap validation; database transaction locks. Mixed service duration vs grid spacing supported. |
+| Recurring visit | Hour/day/Persian month/year; new snapshots retain original recurrence amount/unit and precise UTC due time, dates for legacy visits. Historical visits preserved. |
+| Appointment reminders | Preferred hours/days lead, in-app notice, shared durable SMS ledger with existing verified funding and tariff/hold/status reconciliation, account-owned encrypted device subscriptions and one-shot push dispatch. Real provider/SMS/push delivery remains disabled until configured and approved; physical mobile push not tested. |
+| Business photo/location | Square profile action sheet with upload/replace/remove, private validated image pipeline, map-only coordinates, `provider/edit`. No paid map service. |
+| Provider category and visual detail | Existing Laravel single-category semantics remain; changing categories with a previously defined service catalog is blocked to protect snapshots. The reference's multi-activity catalog and complete pixel/interaction acceptance of customer/provider and updated admin design require further work. Native select-based recurrence pickers are functional, not a claim of exact visual wheel parity. |
+| Additional production gates | Actual Docker deployment, separate IP/TLS, data import, key rotation, payment provider, SMS/VAPID sender credentials, physical install/camera, load/security review remain pending. No production changes. |
+
+New schema is additive with nullable legacy-compatible fields; appointment
+reminder tables and shared ledger preserve existing SMS history. An explicitly
+destructive rollback is blocked. No external provider sends occurred.
+
+### Verified integrated milestone
+
+- PHP 8.4.29: 32 tests, 620 assertions; full Laravel Pint passed.
+- PostgreSQL 17.12: 7 real concurrent HTTP/migration scenarios passed after
+  the transactional revision integration. Includes capacity, cross-business
+  collision, QR consent/check-in, sandbox payment settlement, private
+  support ticket and recurring reminder deduplication.
+- React 21 tests in 6 files, strict TypeScript/Vite combined production build
+  and all three separate panel builds passed; WebSocket gateway 2 tests passed.
+- Actual Chromium against a fresh synthetic SQLite API: combined portal
+  login, local prefill, guide, member-first explore, configured booking,
+  provider approval, recurrence preference, invitation/check-in QR, admin
+  catalog/dashboard and independent logout passed. Focused media browser
+  passed square hidden chooser, replace/cancel/remove/reload, map-only
+  save/clear, no onboarding redirect and 320/400px. Map tiles intercepted.
+- Actual independent built portals: fixed role routes/manifest/API isolation;
+  native WebSocket create/accept/cancel invalidation for customer and provider,
+  outsider/role/Origin denial, idempotency, revocation and role-scoped logout.
+- PWA compiled public root shell offline 200, static assets cached, no API
+  caching. Physical device push delivery remains unverified.
+- Composer and npm audits zero advisories. Frozen dependency changes include
+  minishlink/web-push 11.0.1 and advisory fixes Carbon 3.17.0/CommonMark 2.12.0.
+- In-browser synthetic OTP setup/HTTP acceptance, fake SMS verification and
+  encrypted account/device ownership, push dispatch dedup and appointment SMS
+  funding/unknown hold/exact acknowledgement verified with no real provider.
+- Docker image/edge deployment and hosted workflow verification are not
+  claimed locally; the branch-specific workflows exercise these separately.

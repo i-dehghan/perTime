@@ -2,6 +2,7 @@
 
 namespace App\Modules\Commercial;
 
+use App\Modules\Visits\Domain\ServiceRecurrence;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -28,8 +29,8 @@ final class ReminderSmsOutbox
             ->where('b.active', true)->where('s.active', true)->where('a.active', true)->where('rel.state', 'granted')->where('rel.is_muted', false)
             ->where('p.enabled', true)->where('p.sms_enabled', true)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('visits as newer')->whereColumn('newer.business_id', 'v.business_id')->whereColumn('newer.customer_id', 'v.customer_id')->whereColumn('newer.service_id', 'v.service_id')
-                ->where(fn ($w) => $w->whereColumn('newer.visited_on', '>', 'v.visited_on')->orWhere(fn ($x) => $x->whereColumn('newer.visited_on', 'v.visited_on')->whereColumn('newer.id', '>', 'v.id'))))
-            ->select('rd.id', 'rd.effective_due', 'v.business_id', 'v.customer_id', 'v.customer_override', 'v.provider_due', 'p.weekdays', 'a.mobile', 's.name as service', 'b.name as business');
+                ->where(fn ($w) => $w->whereColumn('newer.visited_on', '>', 'v.visited_on')->orWhere(fn ($x) => $x->whereColumn('newer.visited_on', 'v.visited_on')->whereRaw('(COALESCE(newer.visited_at_utc, newer.created_at) > COALESCE(v.visited_at_utc, v.created_at) OR (COALESCE(newer.visited_at_utc, newer.created_at) = COALESCE(v.visited_at_utc, v.created_at) AND newer.id > v.id))'))))
+            ->select('rd.id', 'rd.effective_due', 'v.business_id', 'v.customer_id', 'v.customer_override', 'v.provider_due', 'v.provider_due_at_utc', 'p.weekdays', 'a.mobile', 's.name as service', 'b.name as business');
     }
 
     private function claim(int $reminderId): ?object
@@ -44,15 +45,8 @@ final class ReminderSmsOutbox
             if (! $row || ! preg_match('/^09[0-9]{9}$/D', (string) $row->mobile) || DB::table('sms_deliveries')->where('reminder_id', $reminderId)->exists()) {
                 return null;
             }
-            $due = CarbonImmutable::parse($row->customer_override ?? $row->provider_due, 'Asia/Tehran');
-            if (! $row->customer_override && ($mask = (int) $row->weekdays)) {
-                for ($i = 0; $i < 7; $i++) {
-                    if ($mask & (1 << $due->dayOfWeek)) {
-                        break;
-                    }$due = $due->addDay();
-                }
-            }
-            if ($due->toDateString() !== $row->effective_due) {
+            $due = ServiceRecurrence::effectiveDate($row);
+            if ($due->format('Y-m-d') !== $row->effective_due) {
                 return null;
             }
             $tariff = DB::table('sms_tariff_revisions')->orderByDesc('id')->first();
@@ -74,7 +68,7 @@ final class ReminderSmsOutbox
         }, 3);
     }
 
-    private function accept(int $id, int $providerId): void
+    public function accept(int $id, int $providerId): void
     {
         DB::transaction(function () use ($id, $providerId) {
             $original = DB::table('sms_deliveries')->where('id', $id)->first();

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Notifications\AppointmentReminders;
+use App\Modules\Notifications\PushTransport;
 use App\Modules\Scheduling\CapacityService;
 use Database\Seeders\DevelopmentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,7 +25,7 @@ final class PerTimeCoreTest extends TestCase
 
     private function identity(string $mobile, string $role): array
     {
-        $headers = ['X-PerTime-Identity' => '1'];
+        $headers = ['X-PerTime-Identity' => '1', 'X-PerTime-Panel' => $role];
         $challenge = $this->postJson('/api/v1/identity/otp/request', ['mobile' => $mobile, 'role' => $role], $headers)->assertOk()->json();
         $response = $this->postJson('/api/v1/identity/otp/verify', ['mobile' => $mobile, 'role' => $role, 'challengeId' => $challenge['challengeId'], 'code' => $challenge['testCode']], $headers)->assertOk();
         $cookie = collect($response->headers->getCookies())->first(fn ($c) => $c->getName() === 'pertime_'.$role);
@@ -129,6 +131,82 @@ final class PerTimeCoreTest extends TestCase
         $this->assertDatabaseHas('bookings', ['id' => $booking, 'status' => 'accepted']);
         [$foreign,$other] = $this->identity('09000005002', 'provider');
         $this->panel('provider', $other)->getJson("/api/v1/operations/provider/businesses/$bid/bookings")->assertNotFound();
+    }
+
+    public function test_service_specific_duration_recent_booking_and_appointment_reminder(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $bid = DB::table('businesses')->where('owner_id', $owner)->value('id');
+        [$customer,$ct] = $this->identity('09000004001', 'customer');
+        $service = DB::table('services')->where('business_id', $bid)->first();
+        $this->panel('provider', $pt)->postJson("/api/v1/operations/provider/businesses/$bid/services/{$service->id}", ['name' => $service->name, 'intervalDays' => 3, 'recurrenceUnit' => 'month', 'durationMinutes' => 45])->assertOk();
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'recurrence_unit' => 'month', 'duration_minutes' => 45]);
+        $date = now('Asia/Tehran')->addDays(8)->next('Monday')->toDateString();
+        $this->panel('customer', $ct);
+        $base = "/api/v1/operations/customer/businesses/$bid";
+        $slots = $this->getJson("$base/booking-availability?date=$date&slots=true&serviceId={$service->id}")->assertOk()->json();
+        $this->assertSame(['start' => '09:00', 'end' => '09:45'], $slots[0]);
+        $this->assertSame(['start' => '09:30', 'end' => '10:15'], $slots[1]);
+        $this->postJson("$base/bookings", ['date' => $date, 'serviceId' => $service->id, 'start' => '09:00', 'end' => '09:30'])->assertConflict();
+        $booking = $this->postJson("$base/bookings", ['date' => $date, 'serviceId' => $service->id] + $slots[0])->assertOk()->json('id');
+        $this->postJson("$base/bookings", ['date' => $date, 'serviceId' => $service->id] + $slots[1])->assertConflict();
+        $this->getJson("$base/bookings/$booking/reminder")->assertOk()->assertJsonPath('enabled', false);
+        $this->postJson("$base/bookings/$booking/reminder", ['enabled' => true, 'amount' => 30, 'unit' => 'days', 'smsEnabled' => true, 'pushEnabled' => true])->assertNoContent();
+        $this->artisan('pertime:appointment-reminders')->assertSuccessful();
+        $this->assertDatabaseCount('appointment_reminder_dispatches', 0);
+        $this->panel('provider', $pt)->postJson("/api/v1/operations/provider/businesses/$bid/bookings/$booking/status", ['status' => 'accepted'])->assertOk();
+        $this->artisan('pertime:appointment-reminders')->assertSuccessful();
+        $this->artisan('pertime:appointment-reminders')->assertSuccessful();
+        $this->assertDatabaseCount('appointment_reminder_dispatches', 1);
+        $this->assertDatabaseHas('notifications', ['account_id' => $customer, 'kind' => 'appointment_due']);
+        $this->artisan('pertime:appointment-sms-dispatch')->assertSuccessful();
+        $this->artisan('pertime:appointment-push')->assertSuccessful();
+        $this->assertDatabaseCount('sms_deliveries', 0);
+        $this->assertDatabaseCount('appointment_push_deliveries', 0);
+        $fakePush = new class implements PushTransport
+        {
+            public int $calls = 0;
+
+            public function publicKey(): ?string
+            {
+                return 'isolated-test-key';
+            }
+
+            public function send(array $destination): string
+            {
+                $this->calls++;
+
+                return 'accepted';
+            }
+        };
+        $this->app->instance(PushTransport::class, $fakePush);
+        $details = openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']))['ec'];
+        $encode = fn ($s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+        $destination = ['endpoint' => 'https://fcm.googleapis.com/fcm/send/isolated-test', 'publicKey' => $encode("\x04".str_pad($details['x'], 32, "\0", STR_PAD_LEFT).str_pad($details['y'], 32, "\0", STR_PAD_LEFT)), 'authSecret' => $encode(random_bytes(16))];
+        $this->panel('customer', $ct)->postJson('/api/v1/operations/customer/push/subscribe', $destination)->assertNoContent();
+        $savedDestination = DB::table('appointment_push_subscriptions')->value('destination');
+        $this->assertStringNotContainsString($destination['endpoint'], $savedDestination);
+        [$other, $otherToken] = $this->identity('09000004002', 'customer');
+        $this->panel('customer', $otherToken)->postJson('/api/v1/operations/customer/push/subscribe', $destination)->assertConflict();
+        $this->postJson('/api/v1/operations/customer/push/unsubscribe', ['endpoint' => $destination['endpoint']])->assertNoContent();
+        $this->assertSame($savedDestination, DB::table('appointment_push_subscriptions')->value('destination'));
+        $this->artisan('pertime:appointment-push')->assertSuccessful();
+        $this->artisan('pertime:appointment-push')->assertSuccessful();
+        $this->assertSame(1, $fakePush->calls);
+        $this->assertDatabaseCount('appointment_push_deliveries', 1);
+        $this->assertDatabaseHas('appointment_push_deliveries', ['state' => 'accepted']);
+        [$customer, $ct] = $this->identity('09000004001', 'customer');
+        $this->panel('customer', $ct)->postJson('/api/v1/operations/customer/push/unsubscribe', ['endpoint' => $destination['endpoint']])->assertNoContent();
+        $this->assertSame('', DB::table('appointment_push_subscriptions')->value('destination'));
+        $this->panel('customer', $ct)->postJson("$base/bookings/$booking/cancel", [])->assertOk();
+        $dispatch = DB::table('appointment_reminder_dispatches')->value('id');
+        $this->assertNull(app(AppointmentReminders::class)->current($dispatch, 'sms'));
+        $this->assertNull(app(AppointmentReminders::class)->current($dispatch, 'push'));
+        $today = now('Asia/Tehran')->startOfDay();
+        foreach ([0, 6, 7, -1] as $days) {
+            DB::table('bookings')->insert(['business_id' => $bid, 'customer_id' => $customer, 'service_id' => $service->id, 'date' => $today->copy()->subDays($days)->toDateString(), 'start_time' => '12:00', 'end_time' => '12:45', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->getJson('/api/v1/operations/customer/bookings/recent')->assertOk()->assertJsonPath('from', $today->copy()->subDays(6)->toDateString())->assertJsonCount(2, 'items');
     }
 
     public function test_live_otp_adapter_contract_and_missing_role_no_implicit_registration(): void

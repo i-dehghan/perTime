@@ -34,7 +34,7 @@ final class OperationsModulesTest extends TestCase
 
     private function login(string $role, string $mobile = ''): void
     {
-        $h = ['X-PerTime-Identity' => '1'];
+        $h = ['X-PerTime-Identity' => '1', 'X-PerTime-Panel' => $role];
         if ($role === 'admin') {
             $id = DB::table('accounts')->insertGetId(['username' => 'test-admin', 'password' => Hash::make('only-a-test-password'), 'display_name' => 'Test Administrator', 'created_at' => now(), 'updated_at' => now()]);
             DB::table('account_roles')->insert(['account_id' => $id, 'role' => 'admin']);

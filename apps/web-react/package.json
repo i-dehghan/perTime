@@ -10,7 +10,17 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "node e2e/acceptance.mjs",
     "format": "prettier --write src e2e",
-    "test:pwa": "node e2e/pwa.mjs"
+    "test:pwa": "node e2e/pwa.mjs",
+    "dev:customer": "vite --mode customer",
+    "build:customer": "tsc --noEmit && vite build --mode customer",
+    "preview:customer": "vite preview --mode customer",
+    "dev:provider": "vite --mode provider",
+    "build:provider": "tsc --noEmit && vite build --mode provider",
+    "preview:provider": "vite preview --mode provider",
+    "dev:admin": "vite --mode admin",
+    "build:admin": "tsc --noEmit && vite build --mode admin",
+    "preview:admin": "vite preview --mode admin",
+    "build:panels": "npm run build:customer && npm run build:provider && npm run build:admin"
   },
   "keywords": [],
   "type": "module",

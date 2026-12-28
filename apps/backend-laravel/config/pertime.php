@@ -19,4 +19,10 @@ return array_replace([
     'otp_expires_seconds' => 300,
     'session_hours' => 24,
     'timezone' => 'Asia/Tehran',
-], LocalOtpConfiguration::read(dirname(__DIR__, 3).'/.pertime-sms.local.json', (string) env('APP_ENV', 'production')));
+    'push_enabled' => env('PERTIME_WEB_PUSH_ENABLED', false),
+    'push_subject' => env('PERTIME_WEB_PUSH_SUBJECT'),
+    'push_public_key' => env('PERTIME_WEB_PUSH_PUBLIC_KEY'),
+    'push_private_key' => env('PERTIME_WEB_PUSH_PRIVATE_KEY'),
+], env('PERTIME_KAVENEGAR_OTP_ENABLED', false) === true
+    ? LocalOtpConfiguration::read(dirname(__DIR__, 3).'/.pertime-sms.local.json', (string) env('APP_ENV', 'production'))
+    : []);

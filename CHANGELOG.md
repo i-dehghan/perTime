@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-28 — Laravel/React parity milestone
+
+- Local loopback generated OTP autofill (manual SMS in real mode); strict role-bound identity API.
+- Independent customer, provider and admin React builds/hosts, authenticated WebSocket invalidation committed with booking mutations.
+- Separate service duration/start grid and hour/day/Persian month/year visit recurrence; recent seven-day customer bookings.
+- Appointment-specific reminder lead settings, in-app generation, shared SMS ledger/outbox, encrypted device Web Push subscription/deduplication (external channels disabled by default).
+- Square business photo editor with replace/remove, location selection on OSM map, dedicated editing route. Additive migrations preserve existing records.
+- Pinned safety updates for Carbon and CommonMark. No live SMS, Web Push, real payment, live data or production deployment.
+- Advanced category activities (single-category restriction retained), visual acceptance, physical devices and production release remain separate gates.
+
 ## Unreleased — real four-digit login OTP (Laravel/React)
 
 - Added privately configured standard Kavenegar SMS delivery, optional explicit VerifyLookup mode, fail-closed provider acknowledgement, independent real-vs-fixture OTP digests and normal live cooldown/throttling. No OTP code is returned in real mode.

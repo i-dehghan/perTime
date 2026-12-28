@@ -370,6 +370,16 @@
   },
   {
     "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/bookings/recent",
+    "handler": "App\\Modules\\Scheduling\\BookingController@recent",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
     "path": "/api/v1/operations/customer/businesses",
     "handler": "App\\Modules\\Catalog\\CatalogController@businesses",
     "middleware": [
@@ -412,6 +422,26 @@
     "method": "POST",
     "path": "/api/v1/operations/customer/businesses/{businessId}/bookings",
     "handler": "App\\Modules\\Scheduling\\BookingController@create",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/bookings/{bookingId}/reminder",
+    "handler": "App\\Modules\\Notifications\\AppointmentReminderController@read",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/businesses/{businessId}/bookings/{bookingId}/reminder",
+    "handler": "App\\Modules\\Notifications\\AppointmentReminderController@save",
     "middleware": [
       "api",
       "api.security",
@@ -607,6 +637,38 @@
       "api",
       "api.security",
       "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/push/configuration",
+    "handler": "App\\Modules\\Notifications\\PushController@configuration",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/push/subscribe",
+    "handler": "App\\Modules\\Notifications\\PushController@subscribe",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer",
+      "throttle:10,1"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/push/unsubscribe",
+    "handler": "App\\Modules\\Notifications\\PushController@unsubscribe",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer",
+      "throttle:20,1"
     ]
   },
   {
@@ -815,6 +877,16 @@
     "method": "POST",
     "path": "/api/v1/operations/provider/businesses/{businessId}/photo",
     "handler": "App\\Modules\\Catalog\\CatalogController@uploadPhoto",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/photo",
+    "handler": "App\\Modules\\Catalog\\CatalogController@removePhoto",
     "middleware": [
       "api",
       "api.security",
@@ -1167,6 +1239,26 @@
     "method": "POST",
     "path": "/api/v1/operations/provider/support/{id}/status",
     "handler": "App\\Modules\\Support\\TicketController@status",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/realtime/customer/revision",
+    "handler": "App\\Modules\\Notifications\\Realtime\\BookingRevisionController",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
+    "path": "/api/v1/realtime/provider/revision",
+    "handler": "App\\Modules\\Notifications\\Realtime\\BookingRevisionController",
     "middleware": [
       "api",
       "api.security",

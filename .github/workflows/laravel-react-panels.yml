@@ -1,0 +1,43 @@
+name: Laravel React independent panels
+on:
+  push:
+    branches: [feature/laravel-react-integration]
+  pull_request:
+    branches: [feature/laravel-react-integration]
+permissions:
+  contents: read
+jobs:
+  realtime-panel-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, mbstring, intl, curl, gd, dom
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            apps/web-react/package-lock.json
+            apps/realtime-laravel/package-lock.json
+      - run: cd apps/backend-laravel && composer install --prefer-dist --no-interaction --no-progress
+      - run: cd apps/realtime-laravel && npm ci --ignore-scripts && npm test && npm audit --audit-level=high
+      - run: cd apps/web-react && npm ci && npm run build:panels && npx playwright install --with-deps chromium
+      - run: bash apps/realtime-laravel/run-acceptance.sh
+  independent-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash infrastructure/check-laravel-panel-containers.sh
+  realtime-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --file infrastructure/Dockerfile.laravel-realtime --tag pertime-laravel-realtime:ci .
+      - run: docker run --rm --entrypoint sh pertime-laravel-realtime:ci -c 'test "$(id -u)" -ne 0 && node --check gateway.mjs'

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation } from "react-router-dom";
 import { identity, ApiError, type Identity, type Role } from "../../lib/api";
 import { ErrorBox, Loading } from "../shared/ui";
+import { BookingRealtime } from "./BookingRealtime";
 const RoleContext = createContext<{
   role: Role;
   account: Identity;
@@ -69,6 +70,7 @@ export function RoleGuard({
         },
       }}
     >
+      <BookingRealtime role={role} accountId={session.data.accountId} />
       {children}
     </RoleContext.Provider>
   );

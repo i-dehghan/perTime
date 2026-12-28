@@ -18,14 +18,16 @@ const ctx = await browser.newContext({
   locale: "fa-IR",
   timezoneId: "Asia/Tehran",
 });
+await ctx.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mP8/x8AAusB9Wl6rYkAAAAASUVORK5CYII=", "base64") }));
 const page = await ctx.newPage();
+page.setDefaultTimeout(45000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const output =
   process.env.PERTIME_TEST_ARTIFACTS || "/tmp/pertime-react-browser";
 await mkdir(output, { recursive: true });
 const assertVisible = async (locator) => {
-  await locator.waitFor({ state: "visible", timeout: 15000 });
+  await locator.waitFor({ state: "visible", timeout: 45000 });
 };
 async function go(path) {
   await page.goto(base + "/#" + path);
@@ -33,16 +35,27 @@ async function go(path) {
 async function phoneLogin(role, phone) {
   await go("/login/" + role);
   await page.getByLabel("شماره موبایل").fill(phone);
-  const response = page.waitForResponse((response) =>
-    response.url().endsWith("/api/v1/identity/otp/request") && response.request().method() === "POST",
+  const response = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/identity/otp/request") &&
+      response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "دریافت کد ورود" }).click();
   const challenge = await (await response).json();
-  assert.ok(/^\d{4}$/.test(challenge.testCode), "Disposable fixture OTP missing");
+  assert.ok(
+    /^\d{4}$/.test(challenge.testCode),
+    "Disposable fixture OTP missing",
+  );
   const code = page.getByLabel("کد چهار رقمی");
   await assertVisible(code);
-  assert.equal(await code.inputValue(), "", "OTP must not be autofilled");
-  await code.pressSequentially(challenge.testCode);
+  assert.equal(
+    await code.inputValue(),
+    challenge.testCode,
+    "Fixture OTP guarded autofill",
+  );
+  await code.fill("00000".slice(0, 3));
+  assert.equal(await code.inputValue(), "000");
+  await code.fill(challenge.testCode);
   await page.getByRole("button", { name: "تأیید و ورود" }).click();
   await page.waitForURL("**/#/" + role);
   await assertVisible(page.locator(".bottom-nav"));
@@ -129,8 +142,9 @@ try {
     `/customer/businesses/${business.id}/preferences`,
   );
   await page.getByRole("button", { name: "شنبه", exact: true }).click();
+  const savedPrefs = page.waitForResponse(r => r.url().endsWith(`/customer/businesses/${business.id}/preferences`) && r.request().method() === "POST");
   await page.getByRole("button", { name: "ذخیره تنظیمات" }).click();
-  await page.waitForTimeout(500);
+  assert.equal((await savedPrefs).status(), 204);
   const changed = await api(
     "customer",
     `/customer/businesses/${business.id}/preferences`,
@@ -216,10 +230,13 @@ try {
   await go("/provider/setup");
   await assertVisible(page.getByLabel("انتخاب کسب‌وکار"));
   await page.getByLabel("انتخاب کسب‌وکار").selectOption(String(business.id));
+  await page.getByRole("button", { name: "مدیریت تصویر کسب‌وکار" }).click();
+  const photoChooser = page.waitForEvent("filechooser");
   await page
-    .getByLabel("انتخاب عکس")
-    .setInputFiles("public/icons/pertime-192.png");
-  await page.getByRole("button", { name: "ذخیره عکس" }).click();
+    .getByRole("dialog")
+    .getByRole("button", { name: /انتخاب تصویر|ویرایش تصویر/ })
+    .click();
+  await (await photoChooser).setFiles("public/icons/pertime-192.png");
   await assertVisible(
     page.getByRole("status").filter({ hasText: "عکس کسب‌وکار ذخیره شد" }),
   );
@@ -231,8 +248,9 @@ try {
   );
   const target = page.locator(`[data-booking-id="${booked.id}"]`);
   await assertVisible(target);
+  const acceptedBooking = page.waitForResponse(r => r.url().endsWith(`/bookings/${booked.id}/status`) && r.request().method() === "POST");
   await target.getByRole("button", { name: "تأیید", exact: true }).click();
-  await page.waitForTimeout(500);
+  assert.equal((await acceptedBooking).status(), 200);
   const after = await api(
     "provider",
     `/provider/businesses/${business.id}/bookings`,

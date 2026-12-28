@@ -106,3 +106,18 @@ self.addEventListener("fetch", (event) => {
     })(),
   );
 });
+
+// Generic reminder only; no appointment details or identity are exposed on a lock screen.
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    self.registration.showNotification("پرتایم", {
+      body: "زمان یکی از نوبت‌های شما نزدیک است. برای جزئیات وارد حساب شوید.",
+      icon: "/icons/pertime-192.png",
+      tag: "pertime-appointment-reminder",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/#/customer/appointments"));
+});

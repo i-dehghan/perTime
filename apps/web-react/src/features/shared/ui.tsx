@@ -264,11 +264,13 @@ export function PersianDatePicker({
   value,
   onChange,
   min = today(),
+  max,
   label = "تاریخ شمسی",
 }: {
   value: string;
   onChange: (v: string) => void;
   min?: string;
+  max?: string;
   label?: string;
 }) {
   const minDate = persianDate(min);
@@ -290,7 +292,7 @@ export function PersianDatePicker({
     setMonth(m);
     setDay(nd);
     const date = gregorian(y, m, nd);
-    onChange(date < min ? min : date);
+    onChange(date < min ? min : max && date > max ? max : date);
   }
   return (
     <fieldset className="date-picker">
@@ -306,7 +308,10 @@ export function PersianDatePicker({
             {Array.from({ length: monthDays(year, month) }, (_, i) => (
               <option
                 key={i}
-                disabled={gregorian(year, month, i + 1) < min}
+                disabled={
+                  gregorian(year, month, i + 1) < min ||
+                  (!!max && gregorian(year, month, i + 1) > max)
+                }
                 value={i + 1}
               >
                 {fa(i + 1)}
@@ -322,7 +327,14 @@ export function PersianDatePicker({
             onChange={(e) => choose(year, +e.target.value, day)}
           >
             {months.map((m, i) => (
-              <option key={m} value={i + 1}>
+              <option
+                key={m}
+                disabled={
+                  gregorian(year, i + 1, monthDays(year, i + 1)) < min ||
+                  (!!max && gregorian(year, i + 1, 1) > max)
+                }
+                value={i + 1}
+              >
                 {m}
               </option>
             ))}
@@ -338,7 +350,11 @@ export function PersianDatePicker({
             {Array.from(
               { length: Math.max(3, year - minDate.jy + 3) },
               (_, i) => (
-                <option key={i} value={minDate.jy + i}>
+                <option
+                  key={i}
+                  disabled={!!max && gregorian(minDate.jy + i, 1, 1) > max}
+                  value={minDate.jy + i}
+                >
                   {fa(minDate.jy + i)}
                 </option>
               ),

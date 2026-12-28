@@ -18,6 +18,22 @@ describe("booking slots", () => {
       { start: "13:00", end: "13:30" },
       { start: "13:30", end: "14:00" },
     ]));
+  it("keeps the start grid separate from a 45-minute service duration", () => {
+    expect(
+      scheduledSlots(
+        {
+          ...config,
+          services: [{ id: "1", name: "Service", durationMinutes: 45 }],
+        },
+        "2026-03-21",
+        "1",
+      ),
+    ).toEqual([
+      { start: "10:00", end: "10:45" },
+      { start: "10:30", end: "11:15" },
+      { start: "13:00", end: "13:45" },
+    ]);
+  });
   it("displays no holiday slots", () =>
     expect(
       scheduledSlots({ ...config, holidays: ["2026-03-21"] }, "2026-03-21"),

@@ -1,0 +1,56 @@
+# Explicit independent assigned IPs; not a public deployment command.
+name: pertime-laravel-panels
+x-panel: &panel
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,nosuid,nodev"]
+  environment: &upstreams
+    PERTIME_API_UPSTREAM: ${CENTRAL_LARAVEL_API_AUTHORITY:?required}
+    PERTIME_API_TLS_NAME: ${CENTRAL_LARAVEL_API_TLS_NAME:?required}
+    PERTIME_REALTIME_UPSTREAM: ${CENTRAL_REALTIME_AUTHORITY:?required}
+    PERTIME_REALTIME_TLS_NAME: ${CENTRAL_REALTIME_TLS_NAME:?required}
+services:
+  customer:
+    <<: *panel
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.laravel-panels
+      args: { PERTIME_PANEL: customer }
+    ports: ["${CUSTOMER_ASSIGNED_IP:?required}:443:8443"]
+    environment:
+      <<: *upstreams
+      PERTIME_PUBLIC_HOST: ${CUSTOMER_PUBLIC_HOST:?required}
+    volumes:
+      - ${CUSTOMER_TLS_CERT:?required}:/run/pertime/web.crt:ro
+      - ${CUSTOMER_TLS_KEY:?required}:/run/pertime/web.key:ro
+      - ${CENTRAL_LARAVEL_API_CA:?required}:/run/pertime/api-ca.crt:ro
+      - ${CENTRAL_REALTIME_CA:?required}:/run/pertime/realtime-ca.crt:ro
+  provider:
+    <<: *panel
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.laravel-panels
+      args: { PERTIME_PANEL: provider }
+    ports: ["${PROVIDER_ASSIGNED_IP:?required}:443:8443"]
+    environment:
+      <<: *upstreams
+      PERTIME_PUBLIC_HOST: ${PROVIDER_PUBLIC_HOST:?required}
+    volumes:
+      - ${PROVIDER_TLS_CERT:?required}:/run/pertime/web.crt:ro
+      - ${PROVIDER_TLS_KEY:?required}:/run/pertime/web.key:ro
+      - ${CENTRAL_LARAVEL_API_CA:?required}:/run/pertime/api-ca.crt:ro
+      - ${CENTRAL_REALTIME_CA:?required}:/run/pertime/realtime-ca.crt:ro
+  admin:
+    <<: *panel
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.laravel-panels
+      args: { PERTIME_PANEL: admin }
+    ports: ["${ADMIN_ASSIGNED_IP:?required}:443:8443"]
+    environment:
+      <<: *upstreams
+      PERTIME_PUBLIC_HOST: ${ADMIN_PUBLIC_HOST:?required}
+    volumes:
+      - ${ADMIN_TLS_CERT:?required}:/run/pertime/web.crt:ro
+      - ${ADMIN_TLS_KEY:?required}:/run/pertime/web.key:ro
+      - ${CENTRAL_LARAVEL_API_CA:?required}:/run/pertime/api-ca.crt:ro
+      - ${CENTRAL_REALTIME_CA:?required}:/run/pertime/realtime-ca.crt:ro

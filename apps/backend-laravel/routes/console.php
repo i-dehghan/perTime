@@ -1,6 +1,9 @@
 <?php
 
+use App\Modules\Commercial\AppointmentSmsOutbox;
 use App\Modules\Commercial\ReminderSmsOutbox;
+use App\Modules\Notifications\AppointmentPush;
+use App\Modules\Notifications\AppointmentReminders;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -39,7 +42,7 @@ Artisan::command('pertime:admin {username}', function () {
 })->purpose('Create a separate administrator using a hidden password prompt');
 require __DIR__.'/capacity-console.php';
 
-Schedule::command('pertime:reminders')->hourly()->withoutOverlapping();
+Schedule::command('pertime:reminders')->everyMinute()->withoutOverlapping();
 
 Artisan::command('pertime:sms-dispatch', function () {
     $this->info('SMS claims: '.app(ReminderSmsOutbox::class)->dispatch());
@@ -49,3 +52,20 @@ Artisan::command('pertime:sms-reconcile', function () {
 });
 Schedule::command('pertime:sms-dispatch')->everyMinute()->withoutOverlapping();
 Schedule::command('pertime:sms-reconcile')->everyTwoMinutes()->withoutOverlapping();
+
+Artisan::command('pertime:appointment-reminders', function () {
+    $this->info('Appointment notices: '.app(AppointmentReminders::class)->generate());
+});
+
+Artisan::command('pertime:appointment-sms-dispatch', function () {
+    $this->info('Appointment SMS claims: '.app(AppointmentSmsOutbox::class)->dispatch());
+});
+
+Schedule::command('pertime:appointment-reminders')->everyMinute()->withoutOverlapping();
+Schedule::command('pertime:appointment-sms-dispatch')->everyMinute()->withoutOverlapping();
+
+Artisan::command('pertime:appointment-push', function () {
+    $this->info('Appointment push claims: '.app(AppointmentPush::class)->generate());
+});
+
+Schedule::command('pertime:appointment-push')->everyMinute()->withoutOverlapping();

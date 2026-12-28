@@ -1,0 +1,13 @@
+{
+  "name": "@pertime/realtime-laravel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Authenticated booking invalidation WebSocket gateway for PerTime Laravel",
+  "scripts": {
+    "start": "node gateway.mjs",
+    "test": "node --test gateway.test.mjs"
+  },
+  "engines": { "node": ">=24" },
+  "dependencies": { "ws": "8.23.4" }
+}

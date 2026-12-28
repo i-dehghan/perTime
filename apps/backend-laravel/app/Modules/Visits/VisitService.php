@@ -2,6 +2,7 @@
 
 namespace App\Modules\Visits;
 
+use App\Modules\Visits\Domain\ServiceRecurrence;
 use App\Support\Actor;
 use App\Support\Pagination;
 use Carbon\CarbonImmutable;
@@ -40,7 +41,9 @@ final class VisitService
             'serviceId' => (string) $v->service_id, 'businessServiceId' => (string) $v->service_id,
             'serviceName' => $v->service_name ?? $v->service_name_live, 'visitedOn' => $v->visited_on,
             'baseDue' => $v->base_due, 'providerDue' => $v->provider_due, 'customerOverride' => $v->customer_override ?? null,
-            'customFields' => $fields];
+            'customFields' => $fields, 'recurrenceUnit' => $v->recurrence_unit ?? null, 'recurrenceCount' => $v->recurrence_count === null ? null : (int) $v->recurrence_count,
+            'visitedAtUtc' => $v->visited_at_utc ? CarbonImmutable::parse($v->visited_at_utc, 'UTC')->toISOString() : null, 'baseDueAtUtc' => $v->base_due_at_utc ? CarbonImmutable::parse($v->base_due_at_utc, 'UTC')->toISOString() : null,
+            'providerDueAtUtc' => $v->provider_due_at_utc ? CarbonImmutable::parse($v->provider_due_at_utc, 'UTC')->toISOString() : null];
         if ($provider) {
             $result += ['customerId' => (string) $v->customer_id, 'customerName' => $v->customer_name ?? '', 'note' => $v->private_note ?? ''];
         }
@@ -102,24 +105,28 @@ final class VisitService
                 $existing = DB::table('visits')->where(['business_id' => $businessId, 'request_id' => $data['requestId']])->first();
                 if ($existing) {
                     abort_unless((int) $existing->customer_id === $customer && (int) $existing->service_id === $serviceId && $existing->visited_on === $data['visitedOn'], 409);
+                    if ($existing->visited_at_utc) {
+                        $sameInstant = isset($data['visitTime']) ? ServiceRecurrence::localInstant($data['visitedOn'], $data['visitTime']) : null;
+                        abort_unless($sameInstant && $sameInstant->getTimestamp() === strtotime($existing->visited_at_utc.' UTC'), 409);
+                    } else {
+                        abort_if(isset($data['visitTime']), 409);
+                    }
 
                     return (string) $existing->id;
                 }
             }
-            $date = CarbonImmutable::parse($data['visitedOn'], 'Asia/Tehran')->startOfDay();
-            $today = CarbonImmutable::now('Asia/Tehran')->startOfDay();
-            abort_if($date->gt($today), 422, 'Visit must not be in the future.');
-            $base = $date->addDays((int) $service->recurrence_days)->toDateString();
-            $due = $data['providerDue'] ?? $base;
-            abort_if($due <= $date->toDateString(), 422, 'Due date must follow visit date.');
+            $unit = $service->recurrence_unit ?? 'day';
+            $count = (int) $service->recurrence_days;
+            $occurrence = ServiceRecurrence::calculate($data['visitedOn'], $data['visitTime'] ?? null, $count, $unit, $data['providerDue'] ?? null, CarbonImmutable::now('Asia/Tehran'));
+            abort_unless($occurrence !== null, 422, 'Invalid visit date, time or recurrence.');
             $fields = $this->fieldSnapshots((int) $business->category_id, $serviceId, $data['customFields'] ?? []);
 
             return (string) DB::table('visits')->insertGetId([
                 'business_id' => $businessId, 'customer_id' => $customer, 'service_id' => $serviceId, 'service_name' => $service->name,
-                'visited_on' => $date->toDateString(), 'base_due' => $base, 'provider_due' => $due,
+                'visited_on' => $data['visitedOn'], 'recurrence_unit' => $unit, 'recurrence_count' => $count,
                 'private_note' => $data['note'] ?? null, 'custom_fields' => json_encode($fields, JSON_UNESCAPED_UNICODE),
                 'request_id' => $data['requestId'] ?? null, 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            ] + $occurrence);
         }, 3);
     }
 
@@ -150,12 +157,12 @@ final class VisitService
         if ($businessId !== null) {
             Actor::business($request, $businessId);
         }
-        // Select latest visit per customer/business/service, using date then ID.
+        // Select latest visit per customer/business/service, using date, timestamp, then ID.
         $query = $this->scope($request)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('visits as n')
                 ->whereColumn('n.business_id', 'v.business_id')->whereColumn('n.customer_id', 'v.customer_id')
                 ->whereColumn('n.service_id', 'v.service_id')
-                ->where(fn ($w) => $w->whereColumn('n.visited_on', '>', 'v.visited_on')->orWhere(fn ($x) => $x->whereColumn('n.visited_on', 'v.visited_on')->whereColumn('n.id', '>', 'v.id'))))
+                ->where(fn ($w) => $w->whereColumn('n.visited_on', '>', 'v.visited_on')->orWhere(fn ($x) => $x->whereColumn('n.visited_on', 'v.visited_on')->whereRaw('(COALESCE(n.visited_at_utc, n.created_at) > COALESCE(v.visited_at_utc, v.created_at) OR (COALESCE(n.visited_at_utc, n.created_at) = COALESCE(v.visited_at_utc, v.created_at) AND n.id > v.id))'))))
             ->join('relationships as r', function ($join) {
                 $join->on('r.business_id', '=', 'v.business_id')->on('r.customer_id', '=', 'v.customer_id')->where('r.state', 'granted');
             })
@@ -172,18 +179,12 @@ final class VisitService
         $defaultLead = (int) (DB::table('platform_settings')->where('key', 'reminder_default')->value('value') ?? 3);
 
         return Pagination::apply($query, $request)->get()->map(function ($v) use ($defaultLead) {
-            $suggested = CarbonImmutable::parse($v->provider_due, 'Asia/Tehran');
             $days = (int) ($v->weekdays ?? 0);
-            if ($days) {
-                for ($i = 0; $i < 7; $i++) {
-                    if ($days & (1 << $suggested->dayOfWeek)) {
-                        break;
-                    } $suggested = $suggested->addDay();
-                }
-            }
+            $suggested = ServiceRecurrence::effectiveDate((object) array_replace((array) $v, ['customer_override' => null]));
+            $effective = ServiceRecurrence::effectiveDate($v);
 
-            return $this->mapped($v) + ['visitId' => (string) $v->id, 'suggestedDue' => $suggested->toDateString(),
-                'effectiveDue' => $v->customer_override ?? $suggested->toDateString(), 'remindersEnabled' => ! (bool) $v->is_muted && (bool) ($v->preference_enabled ?? true),
+            return $this->mapped($v) + ['visitId' => (string) $v->id, 'suggestedDue' => $suggested->format('Y-m-d'),
+                'effectiveDue' => $effective->format('Y-m-d'), 'effectiveDueAtUtc' => $v->provider_due_at_utc ? $effective->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM) : null, 'remindersEnabled' => ! (bool) $v->is_muted && (bool) ($v->preference_enabled ?? true),
                 'weekdays' => $days, 'leadDays' => (int) ($v->lead_days ?? $defaultLead)];
         })->all();
     }

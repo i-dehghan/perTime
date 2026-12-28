@@ -3,7 +3,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Calendar, Store, Clock } from "lucide-react";
 import { useApi, useWrite } from "../../lib/query";
 import { type Business, id } from "../../lib/api";
-import { fa, jalali, today } from "../../lib/locale";
+import {
+  fa,
+  jalali,
+  today,
+  time,
+  statusLabel,
+  localTime,
+} from "../../lib/locale";
 import {
   Avatar,
   Badge,
@@ -23,6 +30,7 @@ interface Recurring {
   serviceId: string;
   serviceName: string;
   visitedOn: string;
+  effectiveDueAtUtc?: string | null;
   effectiveDue: string;
   providerDue: string;
   customerOverride: string | null;
@@ -35,6 +43,8 @@ interface Visit {
   serviceName: string;
   visitedOn: string;
   providerDue: string;
+  providerDueAtUtc?: string | null;
+  visitedAtUtc?: string | null;
   customFields?: { id: string; label: string; value: string }[];
 }
 export function CustomerHome() {
@@ -66,8 +76,9 @@ export function CustomerHome() {
           );
         }}
       </QueryState>
+      <RecentBookings />
       <div className="row spread">
-        <h2>وقت‌های من</h2>
+        <h2>موعدهای دوره‌ای</h2>
         <Link to="/customer/appointments">همه نوبت‌ها</Link>
       </div>
       <SearchField value={search} onChange={setSearch} />
@@ -84,7 +95,10 @@ export function CustomerHome() {
                 <Avatar name={r.serviceName} kind="business" />
                 <div>
                   <strong>{r.serviceName}</strong>
-                  <p className="muted">موعد بعدی: {jalali(r.effectiveDue)}</p>
+                  <p className="muted">
+                    موعد بعدی: {jalali(r.effectiveDue)}{" "}
+                    {r.effectiveDueAtUtc && localTime(r.effectiveDueAtUtc)}
+                  </p>
                   <Badge>
                     {r.remindersEnabled ? "یادآوری فعال" : "بدون یادآوری"}
                   </Badge>
@@ -119,6 +133,81 @@ export function CustomerHome() {
         }
       </QueryState>
     </>
+  );
+}
+interface RecentBookingPage {
+  from: string;
+  through: string;
+  hasMore: boolean;
+  items: {
+    id: string;
+    businessId: string;
+    businessName: string;
+    serviceName: string;
+    date: string;
+    start: string;
+    end: string;
+    status: string;
+  }[];
+}
+function RecentBookings() {
+  const [page, setPage] = useState(1);
+  const recent = useApi<RecentBookingPage>(
+    "customer",
+    "/customer/bookings/recent?page=" + page,
+  );
+  return (
+    <section className="card form-stack" aria-labelledby="recent-booking-title">
+      <div className="row spread">
+        <h2 id="recent-booking-title">نوبت‌های هفت روز اخیر</h2>
+        <Link to="/customer/appointments">همه نوبت‌ها</Link>
+      </div>
+      <QueryState query={recent}>
+        {(data) => (
+          <>
+            <p className="muted">
+              {jalali(data.from)} تا {jalali(data.through)}
+            </p>
+            {data.items.length ? (
+              data.items.map((item) => (
+                <article className="row spread" key={item.id}>
+                  <Link
+                    to={`/customer/appointments?businessId=${id(item.businessId)}`}
+                  >
+                    <strong>{item.serviceName}</strong>
+                    <p>{item.businessName}</p>
+                    <small>
+                      {jalali(item.date)} • {time(item.start)} تا{" "}
+                      {time(item.end)}
+                    </small>
+                  </Link>
+                  <Badge>{statusLabel(item.status)}</Badge>
+                </article>
+              ))
+            ) : (
+              <Empty>در این بازه نوبتی ثبت نشده است.</Empty>
+            )}
+            <div className="row spread">
+              <Button
+                className="secondary small"
+                disabled={page === 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                قبلی
+              </Button>
+              <span>{fa(page)}</span>
+              <Button
+                className="secondary small"
+                disabled={!data.hasMore}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                بعدی
+              </Button>
+            </div>
+          </>
+        )}
+      </QueryState>
+    </section>
   );
 }
 export function CustomerDetails() {
@@ -160,8 +249,14 @@ export function CustomerDetails() {
             rows.map((v) => (
               <article className="card" key={v.id}>
                 <h3>{v.serviceName}</h3>
-                <p>تاریخ مراجعه: {jalali(v.visitedOn)}</p>
-                <p className="muted">موعد بعد: {jalali(v.providerDue)}</p>
+                <p>
+                  تاریخ مراجعه: {jalali(v.visitedOn)}{" "}
+                  {v.visitedAtUtc && localTime(v.visitedAtUtc)}
+                </p>
+                <p className="muted">
+                  موعد بعد: {jalali(v.providerDue)}{" "}
+                  {v.providerDueAtUtc && localTime(v.providerDueAtUtc)}
+                </p>
                 {v.customFields?.map((f) => (
                   <Badge key={f.id}>
                     {f.label}: {f.value}

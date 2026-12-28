@@ -41,16 +41,24 @@ npm run dev
 
 Open [http://localhost:4200](http://localhost:4200). The Vite proxy forwards
 `/api` to localhost:8080. Customer, business and admin routes are linked from
-the portal; each has its own server-side session. For normal local login,
-put the privately supplied, ignored `.pertime-sms.local.json` in the
-repository root and restart Laravel. Enter your own mobile number and
-manually type the four-digit SMS code; register explicitly if your account
-does not yet exist. No code is autofilled.
+the portal; each has its own server-side session. For normal local login, the fresh `.env.example` uses generated four-digit
+fixture OTP (loopback only); the backend returns the synthetic code so the
+React verification field can prefill it. Click confirm to complete the
+challenge. For existing ignored local `.env` files created before this change,
+ensure `PERTIME_LOCAL_TEST_AUTH=true` and `PERTIME_KAVENEGAR_OTP_ENABLED=false`
+for the isolated SQLite acceptance environment. Never use these settings in
+production. No SMS is sent in fixture mode. Live mode must be explicitly
+enabled and always requires manual SMS code entry.
 
-The isolated development seeder remains available only with explicit
-`PERTIME_LOCAL_TEST_AUTH=true` and no real OTP configuration. It creates
-fictional accounts and 14 businesses; those identifiers must never be used
-for real message delivery. See the backend README for fixture and live mode.
+To populate a **new disposable SQLite database** only:
+
+```sh
+php artisan db:seed --class=DevelopmentSeeder
+```
+
+Synthetic accounts and 14 businesses are fictional; never send real messages
+to the fixture identifiers. See the backend README for local/live mode and
+[three independent panel deployment](docs/deployment/LARAVEL_INDEPENDENT_PANELS.md).
 
 For admin, use a unique local password and this command (hidden prompts):
 
@@ -81,9 +89,9 @@ PostgreSQL is the production-facing target; use a new dedicated database
 configured in the protected backend `.env`. Never reuse the .NET database or
 load development fixtures into a shared database. Keep APP_KEY and real OTP
 credentials out of Git. Local sandbox payments cannot be used outside local
-acceptance. The owner-authorized local OTP transport is configured through
-the private file; other external reminder SMS and real gateway services
-remain disabled until explicitly authorized and configured.
+acceptance. The private OTP configuration file is used only when live OTP is explicitly
+enabled. Reminder SMS, Web Push and real gateway services remain disabled
+until explicitly authorized and configured.
 
 ## Delivery policy
 

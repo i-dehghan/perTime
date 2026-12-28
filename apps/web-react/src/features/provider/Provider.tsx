@@ -1,16 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { useApi, useWrite } from "../../lib/query";
-import {
-  operations,
-  uploadBusinessPhoto,
-  id,
-  type Business,
-  type Category,
-  type Service,
-} from "../../lib/api";
-import { fa, jalali, today } from "../../lib/locale";
+import { id, type Business, type Category, type Service } from "../../lib/api";
+import { fa, jalali, localTime, today } from "../../lib/locale";
 import {
   Avatar,
   Badge,
@@ -34,6 +26,8 @@ interface Visit {
   serviceName: string;
   customerName?: string;
   visitedOn: string;
+  visitedAtUtc?: string | null;
+  providerDueAtUtc?: string | null;
   providerDue: string;
 }
 export function ProviderHome() {
@@ -108,138 +102,7 @@ export function ProviderHome() {
     </>
   );
 }
-export function ProviderSetup() {
-  const [business, setBusiness] = useState(""),
-    [category, setCategory] = useState(""),
-    [name, setName] = useState(""),
-    [city, setCity] = useState(""),
-    [province, setProvince] = useState(""),
-    [address, setAddress] = useState(""),
-    [created, setCreated] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState<unknown>(null);
-  const rows = useApi<Business[]>("provider", "/provider/businesses"),
-    categories = useApi<Category[]>("provider", "/provider/categories");
-  function select(v: string) {
-    setBusiness(v);
-    const b = rows.data?.find((x) => String(x.id) === v);
-    setName(b?.name || "");
-    setCategory(b?.categoryId || "");
-    setCity(b?.city || "");
-    setProvince(b?.province || "");
-    setAddress(b?.address || "");
-  }
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await operations.post<{ id: string }>(
-        "provider",
-        "/provider/businesses/profile",
-        {
-          id: business || null,
-          name,
-          categoryId: category,
-          province,
-          city,
-          address,
-          requestId: crypto.randomUUID(),
-        },
-      );
-      setCreated(result.id);
-      setBusiness(result.id);
-      void rows.refetch();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <Heading
-        title="ثبت و اطلاعات کسب‌وکار"
-        description="کسب‌وکار به حساب فعلی شما تعلق دارد. مشخصات و محل کسب‌وکار را وارد کنید."
-      />
-      <QueryState query={rows}>
-        {(items) => (
-          <Field label="انتخاب کسب‌وکار">
-            <select value={business} onChange={(e) => select(e.target.value)}>
-              <option value="">ثبت کسب‌وکار جدید</option>
-              {items.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-      </QueryState>
-      <form className="card form-stack" onSubmit={save}>
-        {(
-          [
-            ["نام کسب‌وکار", name, setName],
-            ["استان", province, setProvince],
-            ["شهر", city, setCity],
-            ["آدرس", address, setAddress],
-          ] as const
-        ).map(([label, v, set]) => (
-          <Field key={label} label={label}>
-            <input
-              value={v}
-              maxLength={200}
-              required
-              onChange={(e) => set(e.target.value)}
-            />
-          </Field>
-        ))}
-        <QueryState query={categories}>
-          {(items) => (
-            <Field label="دسته‌بندی کسب‌وکار">
-              <select
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                <option value="">انتخاب دسته‌بندی</option>
-                {items.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-        </QueryState>
-        <Button type="submit" busy={busy} disabled={!category}>
-          ذخیره اطلاعات
-        </Button>
-      </form>
-      {error !== null && <ErrorBox error={error} />}{" "}
-      {business && (
-        <BusinessPhoto
-          key={business}
-          business={business}
-          hasPhoto={
-            !!rows.data?.find((b) => String(b.id) === business)?.hasPhoto
-          }
-        />
-      )}
-      {created && (
-        <div className="card">
-          <p className="success">اطلاعات کسب‌وکار ذخیره شد.</p>
-          <Link
-            className="primary"
-            to={`/provider/category?businessId=${id(created)}`}
-          >
-            انتخاب دسته‌بندی و خدمات
-          </Link>
-        </div>
-      )}
-    </>
-  );
-}
+export { ProviderSetup } from "./profile/ProviderSetup";
 export function ProviderCategory() {
   const [params] = useSearchParams();
   const [business, setBusiness] = useState(params.get("businessId") || ""),
@@ -293,12 +156,22 @@ export function ProviderCategory() {
     </>
   );
 }
+const recurrenceLabels = {
+  hour: "ساعت",
+  day: "روز",
+  month: "ماه",
+  year: "سال",
+};
+const recurrenceMax = (unit: keyof typeof recurrenceLabels) =>
+  unit === "year" ? 10 : unit === "month" ? 120 : 3650;
 export function ProviderServices() {
   const [params] = useSearchParams();
   const [business, setBusiness] = useState(params.get("businessId") || ""),
     [name, setName] = useState(""),
     [category, setCategory] = useState(""),
     [interval, setInterval] = useState(30),
+    [unit, setUnit] = useState<"hour" | "day" | "month" | "year">("day"),
+    [duration, setDuration] = useState(0),
     [editing, setEditing] = useState(""),
     [fieldService, setFieldService] = useState("");
   const base = `/provider/businesses/${id(business)}`,
@@ -325,6 +198,8 @@ export function ProviderServices() {
           name: name.trim(),
           categoryId: category || selectedBusiness?.categoryId,
           intervalDays: interval,
+          recurrenceUnit: unit,
+          durationMinutes: duration,
         },
       },
       {
@@ -377,20 +252,53 @@ export function ProviderServices() {
                 </select>
               </Field>
             )}
-            <Field label="فاصله مراجعه (روز)">
-              <input
-                type="number"
-                min={1}
-                max={3650}
-                required
+            <Field label="واحد دوره مراجعه">
+              <select
+                value={unit}
+                onChange={(e) => {
+                  const next = e.target.value as typeof unit;
+                  setUnit(next);
+                  setInterval(Math.min(interval, recurrenceMax(next)));
+                }}
+              >
+                {Object.entries(recurrenceLabels).map(([v, text]) => (
+                  <option value={v} key={v}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="فاصله مراجعه">
+              <select
                 value={interval}
                 onChange={(e) => setInterval(+e.target.value)}
-              />
+              >
+                {Array.from({ length: recurrenceMax(unit) }, (_, i) => (
+                  <option value={i + 1} key={i}>
+                    {fa(i + 1)} {recurrenceLabels[unit]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="مدت انجام خدمت (مستقل از دوره مراجعه)">
+              <select
+                value={duration}
+                onChange={(e) => setDuration(+e.target.value)}
+              >
+                <option value={0}>مطابق فاصله شروع نوبت کسب‌وکار</option>
+                {Array.from({ length: 236 }, (_, i) => (
+                  <option value={i + 5} key={i}>
+                    {fa(i + 5)} دقیقه
+                  </option>
+                ))}
+              </select>
             </Field>
             <Button
               busy={write.isPending}
               type="submit"
-              disabled={!name.trim() || interval < 1 || interval > 3650}
+              disabled={
+                !name.trim() || interval < 1 || interval > recurrenceMax(unit)
+              }
             >
               {editing ? "ذخیره ویرایش" : "افزودن خدمت"}
             </Button>
@@ -419,7 +327,10 @@ export function ProviderServices() {
                         {s.isActive ? "فعال" : "غیرفعال"}
                       </Badge>
                     </div>
-                    <p className="muted">دوره: {fa(s.intervalDays ?? 0)} روز</p>
+                    <p className="muted">
+                      دوره: {fa(s.intervalDays ?? 0)}{" "}
+                      {recurrenceLabels[s.recurrenceUnit ?? "day"]}
+                    </p>
                     <div className="row">
                       <button
                         className="secondary"
@@ -427,6 +338,8 @@ export function ProviderServices() {
                           setEditing(s.id);
                           setName(s.name);
                           setInterval(s.intervalDays ?? 30);
+                          setUnit(s.recurrenceUnit ?? "day");
+                          setDuration(s.durationMinutes ?? 0);
                           window.scrollTo({ top: 0, behavior: "smooth" });
                         }}
                       >
@@ -717,6 +630,7 @@ export function ProviderVisit() {
     [customer, setCustomer] = useState(params.get("customerId") || ""),
     [service, setService] = useState(""),
     [visited, setVisited] = useState(today()),
+    [visitedTime, setVisitedTime] = useState(""),
     [custom, setCustom] = useState<Record<string, string>>({});
   const base = `/provider/businesses/${id(business)}`,
     clients = useApi<Client[]>("provider", base + "/customers", !!business),
@@ -767,6 +681,10 @@ export function ProviderVisit() {
                     customerId: customer,
                     serviceId: service,
                     visitedOn: visited,
+                    visitTime:
+                      selected?.recurrenceUnit === "hour"
+                        ? visitedTime
+                        : undefined,
                     customFields: Object.entries(custom).map(([id, value]) => ({
                       id,
                       value,
@@ -808,6 +726,7 @@ export function ProviderVisit() {
                     value={service}
                     onChange={(e) => {
                       setService(e.target.value);
+                      setVisitedTime("");
                       setCustom({});
                     }}
                   >
@@ -828,7 +747,18 @@ export function ProviderVisit() {
               min="2020-01-01"
               value={visited}
               onChange={setVisited}
+              max={today()}
             />
+            {selected?.recurrenceUnit === "hour" && (
+              <Field label="ساعت دقیق مراجعه">
+                <input
+                  type="time"
+                  value={visitedTime}
+                  required
+                  onChange={(e) => setVisitedTime(e.target.value)}
+                />
+              </Field>
+            )}
             {selected?.categoryId && (
               <QueryState query={fields}>
                 {(rows) =>
@@ -898,7 +828,11 @@ export function ProviderVisit() {
             <Button
               type="submit"
               busy={write.isPending}
-              disabled={!customer || !service}
+              disabled={
+                !customer ||
+                !service ||
+                (selected?.recurrenceUnit === "hour" && !visitedTime)
+              }
             >
               ثبت مراجعه
             </Button>
@@ -913,7 +847,16 @@ export function ProviderVisit() {
                   <article className="card" key={v.id}>
                     <h3>{v.serviceName}</h3>
                     <p>{v.customerName}</p>
-                    <p className="muted">{jalali(v.visitedOn)}</p>
+                    <p className="muted">
+                      {jalali(v.visitedOn)}{" "}
+                      {v.visitedAtUtc ? localTime(v.visitedAtUtc) : ""}
+                    </p>
+                    {v.providerDueAtUtc && (
+                      <p>
+                        موعد: {jalali(v.providerDueAtUtc)}{" "}
+                        {localTime(v.providerDueAtUtc)}
+                      </p>
+                    )}
                   </article>
                 ))
               ) : (
@@ -1030,74 +973,6 @@ function ServiceFields({
         ذخیره فیلد
       </Button>
       {write.isError && <ErrorBox error={write.error} />}
-    </section>
-  );
-}
-
-function BusinessPhoto({
-  business,
-  hasPhoto,
-}: {
-  business: string;
-  hasPhoto: boolean;
-}) {
-  const qc = useQueryClient();
-  const [file, setFile] = useState<File | null>(null),
-    [busy, setBusy] = useState(false),
-    [version, setVersion] = useState(0),
-    [error, setError] = useState<unknown>(null),
-    [saved, setSaved] = useState(false);
-  const submit = async () => {
-    if (!file || busy) return;
-    setBusy(true);
-    setError(null);
-    setSaved(false);
-    try {
-      await uploadBusinessPhoto(business, file);
-      setVersion(Date.now());
-      setFile(null);
-      setSaved(true);
-      await qc.invalidateQueries({
-        queryKey: ["provider", "/provider/businesses"],
-      });
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="card form-stack">
-      <h2>عکس کسب‌وکار</h2>
-      {(hasPhoto || saved) && (
-        <img
-          className="business-photo-preview"
-          src={`/api/v1/operations/provider/businesses/${id(business)}/photo?v=${version}`}
-          alt="عکس کسب‌وکار"
-        />
-      )}
-      <Field label="انتخاب عکس">
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            setError(null);
-          }}
-        />
-      </Field>
-      <p className="muted">
-        تصویر JPEG، PNG یا WebP تا ۲ مگابایت و ابعاد حداکثر ۲۰۴۸ در ۲۰۴۸ پیکسل
-      </p>
-      <Button busy={busy} disabled={!file} onClick={() => void submit()}>
-        ذخیره عکس
-      </Button>
-      {saved && (
-        <p className="success" role="status">
-          عکس کسب‌وکار ذخیره شد.
-        </p>
-      )}
-      {error !== null && <ErrorBox error={error} />}
     </section>
   );
 }

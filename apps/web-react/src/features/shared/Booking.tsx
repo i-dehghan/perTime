@@ -7,6 +7,7 @@ import {
   type Service,
   type Slot,
 } from "../../lib/api";
+import { AppointmentReminder } from "./AppointmentReminder";
 import { useSession } from "../auth/Session";
 import {
   Badge,
@@ -44,12 +45,21 @@ interface CapacityWatch extends BookingRow {
   isActive: boolean;
   fulfilledUtc: string | null;
 }
-export function scheduledSlots(options: Options, date: string): Slot[] {
+export function scheduledSlots(
+  options: Options,
+  date: string,
+  service?: string,
+): Slot[] {
+  const duration =
+    options.services.find((s) => String(s.id) === service)?.durationMinutes ??
+    options.slotMinutes;
   if (
     options.holidays.includes(date) ||
     !Number.isInteger(options.slotMinutes) ||
     options.slotMinutes < 5 ||
-    options.slotMinutes > 240
+    options.slotMinutes > 240 ||
+    duration < 5 ||
+    duration > 240
   )
     return [];
   const day = (new Date(date + "T12:00:00Z").getUTCDay() + 1) % 7;
@@ -66,12 +76,8 @@ export function scheduledSlots(options: Options, date: string): Slot[] {
     const start = minutes(interval.start),
       end = minutes(interval.end);
     if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
-    for (
-      let m = start;
-      m + options.slotMinutes <= end;
-      m += options.slotMinutes
-    )
-      rows.push({ start: clock(m), end: clock(m + options.slotMinutes) });
+    for (let m = start; m + duration <= end; m += options.slotMinutes)
+      rows.push({ start: clock(m), end: clock(m + duration) });
   }
   return rows;
 }
@@ -93,7 +99,7 @@ function CapacityWatches({
     write = useWrite("customer"),
     q = useApi<CapacityWatch[]>("customer", base + "/capacity-watches");
   useEffect(() => setSelected(null), [date, service, base]);
-  const slots = scheduledSlots(options, date).filter(
+  const slots = scheduledSlots(options, date, service).filter(
     (s) => !availability.some((a) => a.start === s.start && a.end === s.end),
   );
   return (
@@ -198,8 +204,8 @@ export function Booking() {
     availability = useApi<Slot[]>(
       "customer",
       base +
-        `/booking-availability?date=${date}&slots=true${editing ? "&exclude=" + id(editing) : ""}`,
-      panel === "customer" && !!business && !!date,
+        `/booking-availability?date=${date}&slots=true${editing ? "&exclude=" + id(editing) : ""}${service ? "&serviceId=" + id(service) : ""}`,
+      panel === "customer" && !!business && !!date && !!service,
     ),
     bookings = useApi<BookingRow[]>(panel, base + "/bookings", !!business),
     write = useWrite(panel);
@@ -211,7 +217,7 @@ export function Booking() {
   }, [business]);
   useEffect(() => {
     setSlot(null);
-  }, [date]);
+  }, [date, service]);
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!slot || !service) return;
@@ -262,6 +268,7 @@ export function Booking() {
                     <select
                       value={service}
                       onChange={(e) => setService(e.target.value)}
+                      disabled={!!editing}
                       required
                     >
                       <option value="">انتخاب خدمت</option>
@@ -274,42 +281,51 @@ export function Booking() {
                   </Field>
                   <PersianDatePicker value={date} onChange={setDate} />
                   <p className="muted">
-                    مدت هر نوبت: {fa(opt.slotMinutes || 60)} دقیقه
+                    مدت خدمت:{" "}
+                    {fa(
+                      opt.services.find((s) => String(s.id) === service)
+                        ?.durationMinutes ?? opt.slotMinutes,
+                    )}{" "}
+                    دقیقه
                   </p>
                   <h3>انتخاب ساعت</h3>
-                  <QueryState query={availability}>
-                    {(slots) => {
-                      const configured = scheduledSlots(opt, date);
-                      const visible = configured.length ? configured : slots;
-                      return visible.length ? (
-                        <div className="slot-grid">
-                          {visible.map((s) => {
-                            const available = slots.some(
-                              (a) => a.start === s.start && a.end === s.end,
-                            );
-                            return (
-                              <button
-                                type="button"
-                                disabled={!available}
-                                className={
-                                  slot?.start === s.start ? "selected" : ""
-                                }
-                                aria-pressed={slot?.start === s.start}
-                                aria-label={`${time(s.start)} ${available ? "آزاد" : "پر"}`}
-                                key={s.start}
-                                onClick={() => setSlot(s)}
-                              >
-                                <strong>{time(s.start)}</strong>
-                                <small>{dayPart(s.start)}</small>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <Empty>در روز انتخاب‌شده زمان آزاد وجود ندارد.</Empty>
-                      );
-                    }}
-                  </QueryState>
+                  {service ? (
+                    <QueryState query={availability}>
+                      {(slots) => {
+                        const configured = scheduledSlots(opt, date, service);
+                        const visible = configured.length ? configured : slots;
+                        return visible.length ? (
+                          <div className="slot-grid">
+                            {visible.map((s) => {
+                              const available = slots.some(
+                                (a) => a.start === s.start && a.end === s.end,
+                              );
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={!available}
+                                  className={
+                                    slot?.start === s.start ? "selected" : ""
+                                  }
+                                  aria-pressed={slot?.start === s.start}
+                                  aria-label={`${time(s.start)} ${available ? "آزاد" : "پر"}`}
+                                  key={s.start}
+                                  onClick={() => setSlot(s)}
+                                >
+                                  <strong>{time(s.start)}</strong>
+                                  <small>{dayPart(s.start)}</small>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <Empty>در روز انتخاب‌شده زمان آزاد وجود ندارد.</Empty>
+                        );
+                      }}
+                    </QueryState>
+                  ) : (
+                    <Empty>ابتدا خدمت را انتخاب کنید.</Empty>
+                  )}
                   <Button
                     type="submit"
                     busy={write.isPending}
@@ -457,6 +473,13 @@ export function Booking() {
                       </Button>
                     </div>
                   )}
+                  {panel === "customer" &&
+                    ["pending", "accepted"].includes(b.status) &&
+                    b.date >= today() && (
+                      <AppointmentReminder
+                        path={base + `/bookings/${id(b.id)}/reminder`}
+                      />
+                    )}
                 </article>
               ))
             ) : (

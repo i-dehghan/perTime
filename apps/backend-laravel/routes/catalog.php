@@ -24,5 +24,6 @@ Route::prefix('v1/operations/provider')->middleware(['api.security', 'panel:prov
         Route::get('customers', 'customers');
         Route::get('photo', 'photo');
         Route::post('photo', 'uploadPhoto');
+        Route::delete('photo', 'removePhoto');
     });
 });

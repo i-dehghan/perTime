@@ -17,7 +17,7 @@ final class VisitController
     public function create(Request $request, int $businessId)
     {
         $data = $request->validate(['customerId' => 'required|integer|min:1', 'serviceId' => 'required|integer|min:1',
-            'visitedOn' => 'required|date_format:Y-m-d', 'providerDue' => 'nullable|date_format:Y-m-d',
+            'visitedOn' => 'required|date_format:Y-m-d', 'visitTime' => 'nullable|date_format:H:i', 'providerDue' => 'nullable|date_format:Y-m-d',
             'note' => 'nullable|string|max:1000', 'requestId' => 'nullable|string|max:100', 'customFields' => 'nullable|array|max:100',
             'customFields.*.id' => 'required|integer|min:1', 'customFields.*.value' => 'nullable|string|max:200']);
 

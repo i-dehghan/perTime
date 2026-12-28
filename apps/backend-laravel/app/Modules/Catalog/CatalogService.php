@@ -26,7 +26,8 @@ final class CatalogService
             'mainCategoryId' => (string) ($b->parent_id ?? $b->category_id), 'mainCategoryName' => $b->main_category_name ?? $b->category_name,
             'isSaved' => $member && (bool) ($b->is_saved ?? false), 'isMember' => $member, 'hasPhoto' => ($private || $member) && $b->photo_path !== null, 'isMuted' => $member && (bool) ($b->is_muted ?? false)];
         if ($private || $member) {
-            $result += ['province' => $b->province, 'address' => $b->address, 'bookingCapacity' => (int) $b->booking_capacity];
+            $result += ['province' => $b->province, 'address' => $b->address, 'bookingCapacity' => (int) $b->booking_capacity,
+                'latitude' => $b->latitude === null ? null : (float) $b->latitude, 'longitude' => $b->longitude === null ? null : (float) $b->longitude];
         }
 
         return $result;
@@ -82,6 +83,6 @@ final class CatalogService
             $q->where('active', true);
         }
 
-        return $q->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'categoryId' => (string) $b->category_id, 'intervalDays' => (int) $s->recurrence_days, 'isActive' => (bool) $s->active])->all();
+        return $q->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'categoryId' => (string) $b->category_id, 'intervalDays' => (int) $s->recurrence_days, 'recurrenceUnit' => $s->recurrence_unit, 'durationMinutes' => $s->duration_minutes !== null ? (int) $s->duration_minutes : null, 'isActive' => (bool) $s->active])->all();
     }
 }

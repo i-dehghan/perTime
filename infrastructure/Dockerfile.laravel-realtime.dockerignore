@@ -1,0 +1,10 @@
+**
+!apps/
+!apps/realtime-laravel/
+!apps/realtime-laravel/package.json
+!apps/realtime-laravel/package-lock.json
+!apps/realtime-laravel/gateway.mjs
+**/.env*
+**/*.pem
+**/*.key
+**/*.pfx

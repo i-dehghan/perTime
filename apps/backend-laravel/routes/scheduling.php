@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Notifications\AppointmentReminderController;
+use App\Modules\Notifications\PushController;
 use App\Modules\Scheduling\BookingController as C;
 use Illuminate\Support\Facades\Route;
 
@@ -21,3 +23,19 @@ Route::prefix('v1/operations/provider/businesses/{businessId}')->whereNumber('bu
     Route::post('work-schedule', 'saveSchedule');
     Route::post('booking-capacity', 'capacity');
 });
+
+Route::get('v1/operations/customer/bookings/recent', [C::class, 'recent'])->middleware(['api.security', 'panel:customer']);
+
+Route::prefix('v1/operations/customer/businesses/{businessId}/bookings/{bookingId}/reminder')
+    ->whereNumber(['businessId', 'bookingId'])->middleware(['api.security', 'panel:customer'])
+    ->controller(AppointmentReminderController::class)->group(function () {
+        Route::get('', 'read');
+        Route::post('', 'save');
+    });
+
+Route::prefix('v1/operations/customer/push')->middleware(['api.security', 'panel:customer'])
+    ->controller(PushController::class)->group(function () {
+        Route::get('configuration', 'configuration');
+        Route::post('subscribe', 'subscribe')->middleware('throttle:10,1');
+        Route::post('unsubscribe', 'unsubscribe')->middleware('throttle:20,1');
+    });

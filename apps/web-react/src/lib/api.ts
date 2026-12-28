@@ -36,6 +36,8 @@ export interface Service {
   name: string;
   categoryId?: string;
   intervalDays?: number;
+  durationMinutes?: number | null;
+  recurrenceUnit?: "hour" | "day" | "month" | "year";
   isActive?: boolean;
 }
 export interface Notice {
@@ -63,6 +65,7 @@ export interface OtpChallenge {
   challengeId: string;
   resendSeconds: number;
   expiresSeconds: number;
+  testCode?: string;
 }
 export interface AccessMode {
   testAuthentication: boolean;
@@ -162,9 +165,9 @@ export async function uploadBusinessPhoto(
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size === 0 ||
-    file.size > 2 * 1024 * 1024
+    file.size > 4 * 1024 * 1024
   )
-    throw new Error("عکس باید JPEG، PNG یا WebP و حداکثر ۲ مگابایت باشد.");
+    throw new Error("عکس باید JPEG، PNG یا WebP و حداکثر ۴ مگابایت باشد.");
   const result = await fetch(
     `/api/v1/operations/provider/businesses/${id(businessId)}/photo`,
     {
@@ -180,5 +183,31 @@ export async function uploadBusinessPhoto(
       body: file,
     },
   );
-  if (!result.ok) throw new ApiError(result.status, explanation(result.status));
+  if (result.status !== 204)
+    throw new ApiError(
+      result.ok ? 502 : result.status,
+      explanation(result.ok ? 502 : result.status),
+    );
+}
+
+// Only the provider's role cookie and the existing CSRF guard may remove a photo.
+export async function removeBusinessPhoto(businessId: string): Promise<void> {
+  const result = await fetch(
+    `/api/v1/operations/provider/businesses/${id(businessId)}/photo`,
+    {
+      method: "DELETE",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "X-PerTime-Panel": "provider",
+        "X-PerTime-Identity": "1",
+        Accept: "application/json",
+      },
+    },
+  );
+  if (result.status !== 204)
+    throw new ApiError(
+      result.ok ? 502 : result.status,
+      explanation(result.ok ? 502 : result.status),
+    );
 }

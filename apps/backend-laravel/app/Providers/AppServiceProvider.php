@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Modules\Commercial\KavenegarReminderTransport;
 use App\Modules\Commercial\ReminderTransport;
+use App\Modules\Notifications\PushTransport;
+use App\Modules\Notifications\WebPushTransport;
 use App\Support\LocalRequest;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ReminderTransport::class, KavenegarReminderTransport::class);
+        $this->app->bind(PushTransport::class, WebPushTransport::class);
     }
 
     /**

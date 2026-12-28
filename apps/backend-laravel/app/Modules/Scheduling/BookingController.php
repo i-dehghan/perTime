@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling;
 
+use App\Support\Actor;
 use Illuminate\Http\Request;
 
 final class BookingController
@@ -22,9 +23,16 @@ final class BookingController
 
     public function availability(Request $r, int $businessId)
     {
-        $data = $r->validate(['date' => 'required|date_format:Y-m-d', 'exclude' => 'nullable|integer|min:1']);
+        $data = $r->validate(['date' => 'required|date_format:Y-m-d', 'exclude' => 'nullable|integer|min:1', 'serviceId' => 'nullable|integer|min:1']);
 
-        return $this->service->availability($r, $businessId, $data['date'], $data['exclude'] ?? null);
+        return $this->service->availability($r, $businessId, $data['date'], $data['exclude'] ?? null, $data['serviceId'] ?? null);
+    }
+
+    public function recent(Request $r, RecentBookingQuery $query): array
+    {
+        $data = $r->validate(['page' => 'sometimes|integer|between:1,10000']);
+
+        return $query->read(Actor::id($r), (int) ($data['page'] ?? 1));
     }
 
     public function listing(Request $r, int $businessId)
