@@ -43,6 +43,7 @@ public sealed class MembershipInvitationTokens(OperationsDbContext db,TenantScop
         var relationship=rows.SingleOrDefault();
         if(relationship is not null&&(relationship.ConsentState!="pending"||relationship.CustomerAccountId is Guid existing&&existing!=customer))
             return new(ConsentOutcome.Conflict);
+        var created=relationship is null;
         if(relationship is null)
         {
             relationship=new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=candidate.BusinessId,Mobile=account.Mobile,
@@ -61,7 +62,7 @@ public sealed class MembershipInvitationTokens(OperationsDbContext db,TenantScop
             .ExecuteUpdateAsync(set=>set.SetProperty(r=>r.RedeemedUtc,now).SetProperty(r=>r.RedeemedByAccountId,customer)
                 .SetProperty(r=>r.RedeemedRelationshipId,relationship.Id),ct);
         if(changed!=1)return new(ConsentOutcome.NotFound);
-        await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,relationship.Id);
+        await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,relationship.Id,created?new(customer,candidate.ProviderAccountId):null);
     }
 
     private async Task<bool> LockBusiness(Guid id,CancellationToken ct)=>

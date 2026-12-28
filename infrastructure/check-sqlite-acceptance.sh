@@ -96,7 +96,11 @@ python3 - "$scratch/sqlite/pertime.db" <<'PYTEST'
 import sqlite3,sys
 c=sqlite3.connect(sys.argv[1])
 assert c.execute("SELECT COUNT(*) FROM DemoClientVisits WHERE Note='Synthetic consent history'").fetchone()[0]==1
-assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL").fetchone()[0]==1
+# Both consent directions preserve history and the former customer record.
+assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL AND Direction='provider' AND Mobile='09000001977' AND CustomerActor IS NULL").fetchone()[0]==1
+assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL AND Direction='customer' AND Mobile='09000001974' AND CustomerActor IS NOT NULL").fetchone()[0]==1
+assert c.execute("SELECT COUNT(*) FROM LocalBusinessRelationships WHERE State='revoked' AND ClientId IS NOT NULL").fetchone()[0]==2
+assert c.execute("SELECT e.State FROM LocalMembershipEvents e JOIN LocalBusinessRelationships r ON r.Id=e.RelationshipId WHERE r.Mobile='09000001974' AND e.Direction='customer' ORDER BY e.Id").fetchall()==[('pending',),('granted',),('revoked',)]
 assert c.execute("SELECT Name FROM DemoClients c JOIN DemoClientMobiles m ON m.ClientId=c.Id WHERE m.Mobile='09000001977'").fetchone()[0]=="Existing local client"
 PYTEST
 if [[ -n "${PERTIME_CHROMIUM:-}" && "${PERTIME_TEST_SCENARIO_BROWSER_ONLY:-0}" != 1 ]]; then
@@ -119,6 +123,9 @@ if [[ -n "${PERTIME_CHROMIUM:-}" && "${PERTIME_TEST_SCENARIO_BROWSER_ONLY:-0}" !
   args=(--sqlite --chromium "$PERTIME_CHROMIUM" --base "$front_url")
   if [[ -z "${PERTIME_TEST_ADMIN_USERNAME:-}" || -z "${PERTIME_TEST_ADMIN_PASSWORD:-}" ]]; then args+=(--skip-admin); fi
   python3 "$repo/apps/backend/tests/sandbox-auth-browser.py" "${args[@]}"
+  # The separate dev server has completed its own browser acceptance; release
+  # its watchers/resources before the remaining direct-API browser scenarios.
+  kill "$front_pid"; wait "$front_pid" 2>/dev/null || true; front_pid=
   fi
 fi
 # Import a private local scenario using only synthetic account values, on an existing database.
@@ -168,5 +175,9 @@ start
 python3 "$expanded_test" restart "$scratch/sqlite/pertime.db" "$expanded_snapshot"
 if [[ -n "${PERTIME_CHROMIUM:-}" ]]; then
   python3 "$(dirname "$0")/../apps/backend/tests/sqlite-expanded-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM" --output "${PERTIME_TEST_ARTIFACTS:-$scratch}/figma-mobile/customer-expanded-explore-390.png"
+  # This scenario changes membership state, so run after all legacy fixture and
+  # expanded snapshot/count assertions. The same real API/DB and role-isolated
+  # browser sessions exercise automatic public-profile/Explore/inbox refresh.
+  python3 "$(dirname "$0")/../apps/backend/tests/sqlite-public-membership-browser.py" --base "$url" --chromium "$PERTIME_CHROMIUM"
 fi
 echo 'SQLite default local acceptance: unique accounts, scoped seed, no legacy bypass, challenge, admin guard and persistence on restart passed.'

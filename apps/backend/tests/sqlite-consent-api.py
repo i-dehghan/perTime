@@ -40,6 +40,14 @@ if verify_only:
     assert len(by_hint(provider,'relationship_granted',new))==1 and by_hint(provider,'relationship_granted',new)[0]['isRead']
     assert len(by_hint(provider,'relationship_revoked',new))==1
     assert len(by_hint(provider,'relationship_rejected',rejected))==1
+    other_provider=Client('provider','09000002002')
+    other_bid=other_provider.call('/workspace/businesses')[0]['id']
+    self_customer=Client('customer','09000001974')
+    profile=self_customer.call(f'/workspace/customer/explore/{other_bid}')
+    assert profile['membershipState']=='revoked' and profile['direction']=='customer' and not profile['isMember']
+    assert len(by_hint(other_provider,'relationship_request','09000001974'))==1
+    assert len(membership_notices(self_customer,'relationship_customer_granted'))==1
+    assert len(membership_notices(self_customer,'relationship_customer_revoked'))==1
     print('SQLite consent survived restart; revoked/rejected access remains blocked and role-scoped notices persist.')
     raise SystemExit(0)
 assert len(provider.call(records))==2
@@ -65,12 +73,15 @@ while page['hasMore']:
     page=customer.call(explore+f"?size=1&afterId={row['id']}&afterMember={str(row['isMember']).lower()}")
     all_rows.extend(page['items'])
 assert len(all_rows)>1 and len({r['id'] for r in all_rows})==len(all_rows)
-assert all(set(r)=={'id','name','city','categoryId','categoryName','mainCategoryId','mainCategoryName','isMember','isSaved','hasPhoto','isMuted'} and not r['isMember'] for r in all_rows)
+assert all(set(r)=={'id','name','city','categoryId','categoryName','mainCategoryId','mainCategoryName','isMember','isSaved','hasPhoto','isMuted','membershipState','direction'} and not r['isMember'] for r in all_rows)
 provider.call(explore,status=403)
 customer.call(explore+'?size=51',status=400)
 customer.call(explore+'?afterId=1',status=400)
 assert any(r['relationshipId']==rid and r['state']=='pending' for r in customer.call('/workspace/customer/relationships'))
 assert len(membership_notices(customer,'relationship_invite'))==1
+assert customer.call('/workspace/customer/relationships/request',{'businessId':bid})=={'id':rid}
+assert customer.call(f'/workspace/customer/explore/{bid}')['direction']=='provider'
+provider.call(f'{invite}/{rid}/decision',{'state':'granted'},409)
 assert not membership_notices(other_provider,'relationship_granted')
 decision='/workspace/customer/relationships/'+rid+'/decision'
 customer.call(decision,{'state':'granted'},204)
@@ -124,3 +135,43 @@ assert len(by_hint(provider,'relationship_rejected',rejected))==1
 assert len(membership_notices(rejecting,'relationship_customer_rejected'))==1
 provider.call(invite,{'mobile':rejected},409)
 print('SQLite consent API: pending private; cross-tenant denied; grant activates membership; revoke/reject block access; no provider bypass.')
+
+# Customer-origin request must not activate membership before a scoped provider decision.
+self_customer=Client('customer','09000001974')
+other_bid=other_provider.call('/workspace/businesses')[0]['id']
+self_explore=f'/workspace/customer/explore/{other_bid}'
+profile=self_customer.call(self_explore)
+assert not profile['isMember'] and not profile['hasPhoto'] and profile['membershipState'] is None
+assert set(profile)=={'id','name','city','categoryId','categoryName','mainCategoryId','mainCategoryName','isMember','isSaved','hasPhoto','isMuted','membershipState','direction'}
+other_provider.call(self_explore,status=403)
+self_customer.call('/workspace/customer/explore/999999',status=404)
+self_path='/workspace/customer/relationships/request'
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(max_workers=4) as pool:
+    results=list(pool.map(lambda _:self_customer.call(self_path,{'businessId':other_bid}),range(4)))
+first=results[0]
+assert all(r==first for r in results)
+rid=first['id']; assert self_customer.call(self_explore)['direction']=='customer'
+assert not customer_businesses(self_customer)
+assert len(by_hint(other_provider,'relationship_request','09000001974'))==1
+assert not membership_notices(self_customer,'relationship_invite')
+self_customer.call('/workspace/customer/relationships/'+rid+'/decision',{'state':'granted'},409)
+self_customer.call(f'/workspace/customer/businesses/{other_bid}/booking-options',status=404)
+decision=f'/workspace/businesses/{other_bid}/relationships/{rid}/decision'
+provider.call(decision,{'state':'granted'},404)
+other_provider.call(decision,{'state':'granted'},204)
+other_provider.call(decision,{'state':'granted'},204)
+assert self_customer.call(self_explore)['isMember']
+assert len(membership_notices(self_customer,'relationship_customer_granted'))==1
+assert any(b['id']==other_bid for b in customer_businesses(self_customer))
+self_customer.call('/workspace/customer/relationships/'+rid+'/decision',{'state':'revoked'},204)
+assert not self_customer.call(self_explore)['isMember']
+self_customer.call(self_path,{'businessId':other_bid},409)
+other_provider.call(decision,{'state':'granted'},409)
+refused=Client('customer','09000001975')
+rr=refused.call(self_path,{'businessId':other_bid})['id']
+other_provider.call(f'/workspace/businesses/{other_bid}/relationships/{rr}/decision',{'state':'rejected'},204)
+assert not refused.call(self_explore)['isMember']
+assert len(membership_notices(refused,'relationship_customer_rejected'))==1
+refused.call(self_path,{'businessId':other_bid},409)
+print('SQLite customer-origin consent: private public-profile, replay, scoped provider decision, own approval denied, grant/reject/revoke and inbox verified.')

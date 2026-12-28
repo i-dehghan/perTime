@@ -1,5 +1,6 @@
-import { Component, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, signal, ViewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { BookingRealtime } from '../../bookings/infrastructure/booking-realtime';
 import { RELATIONSHIP_PORT } from '../infrastructure/http-relationship-port';
 import { RelationshipUseCases } from '../application/relationship-use-cases';
 import type { InviteGrant,CustomerRequest,ProviderRequest } from '../domain/relationships';
@@ -42,7 +43,23 @@ export class ConsentPanel {
   readonly date=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'});
   requestDate(value:string){const d=new Date(value);return Number.isNaN(d.getTime())?'—':this.date.format(d);}
   readonly states:Record<string,string>={pending:'در انتظار تأیید',granted:'تأیید شده',rejected:'رد شده',revoked:'رضایت لغو شد'};
-  constructor(){this.destroy.onDestroy(()=>{this.destroyed=true;this.stopInviteScan();this.clearInvite();});void this.load();}
+  private readonly realtimePending=signal(false);
+  constructor(){
+    const unsubscribe=inject(BookingRealtime).subscribe(this.role,event=>{if(event==='membership.changed'||event==='sync')this.realtimePending.set(true);});
+    this.destroy.onDestroy(()=>{this.destroyed=true;unsubscribe();this.stopInviteScan();this.clearInvite();});
+    effect(()=>{if(this.realtimePending()&&this.ready()&&!this.busy())queueMicrotask(()=>void this.refreshRealtime());});
+    void this.load();
+  }
+  private async refreshRealtime(){
+    if(this.destroyed||this.busy()||!this.ready()||!this.realtimePending())return;
+    this.realtimePending.set(false);this.busy.set(true);
+    try{
+      if(this.role==='customer'){const rows=await this.port.customerRequests(this.local());if(!this.destroyed)this.customers.set(rows);}
+      else{const business=this.business();const rows=business?await this.port.providerRequests(this.local(),business):[];
+        if(!this.destroyed&&this.business()===business)this.providerRequests.set(rows);}
+    }catch{/* Explicit refresh remains available; keep QR/scanner and current list intact. */}
+    finally{if(!this.destroyed)this.busy.set(false);}
+  }
   async load(){
     if(this.busy())return;this.busy.set(true);this.error.set('');this.ready.set(false);this.stopInviteScan();this.clearInvite();
     try{
@@ -52,13 +69,13 @@ export class ConsentPanel {
       this.ready.set(true);
     }catch{this.error.set('دریافت درخواست‌ها ناموفق بود.');}finally{this.busy.set(false);}
   }
-  async select(value:string){if(this.busy())return;this.clearInvite();this.business.set(value);this.busy.set(true);this.error.set('');try{await this.refreshProvider();}catch{this.error.set('دریافت درخواست‌ها ناموفق بود.');}finally{this.busy.set(false);}}
+  async select(value:string){if(this.busy())return;this.confirming.set(null);this.clearInvite();this.business.set(value);this.busy.set(true);this.error.set('');try{await this.refreshProvider();}catch{this.error.set('دریافت درخواست‌ها ناموفق بود.');}finally{this.busy.set(false);}}
   private async refreshProvider(){this.providerRequests.set(this.business()?await this.port.providerRequests(this.local(),this.business()):[]);}
   async request(){
     const mobile=canonicalMobile(this.mobile().trim());
     if(this.busy()||!this.ready()||!this.business()||!this.mobileValid()||!mobile)return;
     this.busy.set(true);this.error.set('');this.notice.set('');
-    try{await this.port.requestRelationship(this.local(),this.business(),mobile);this.mobile.set('');await this.refreshProvider();this.notice.set('درخواست برای تأیید مشتری ثبت شد. پیامک ارسال نشده است.');}
+    try{await this.port.requestRelationship(this.local(),this.business(),mobile);this.mobile.set('');await this.refreshProvider();this.notice.set('درخواست ارتباط ثبت شد. وضعیت و جهت درخواست در فهرست مشخص است. پیامک ارسال نشده است.');}
     catch{this.error.set('ثبت درخواست ناموفق بود. شماره را بررسی کنید؛ ارتباط ردشده یا لغوشده دوباره فعال نمی‌شود.');}finally{this.busy.set(false);}
   }
   async issueInvite(){
@@ -108,7 +125,7 @@ export class ConsentPanel {
     try{
       await this.useCases.redeemInvitation(this.local(),code);
       this.inviteToken.set('');
-      this.notice.set('درخواست ارتباط ثبت شد. برای عضویت، درخواست کسب‌وکار را در فهرست زیر بررسی و تأیید کنید.');
+      this.notice.set('درخواست ارتباط ثبت شد. جهت و وضعیت درخواست را در فهرست زیر بررسی کنید.');
       this.customers.set(await this.port.customerRequests(this.local()));
     }catch{this.inviteToken.set('');this.error.set('کد دعوت نامعتبر، منقضی یا استفاده‌شده است؛ یا قبلاً درباره این عضویت تصمیم گرفته‌اید.');}
     finally{this.busy.set(false);}
@@ -116,7 +133,7 @@ export class ConsentPanel {
   async decide(){
     const value=this.confirming();if(!value||this.busy())return;
     this.busy.set(true);this.error.set('');this.notice.set('');
-    try{await this.port.decide(this.local(),value.id,value.state);this.customers.set(await this.port.customerRequests(this.local()));this.confirming.set(null);this.notice.set('انتخاب شما ذخیره شد.');}
+    try{await this.useCases.decide(this.local(),this.role,value.id,value.state,this.business());if(this.role==='provider')await this.refreshProvider();else this.customers.set(await this.port.customerRequests(this.local()));this.confirming.set(null);this.notice.set('انتخاب شما ذخیره شد.');}
     catch{this.error.set('ذخیره رضایت ناموفق بود. وضعیت درخواست را بررسی کنید.');}finally{this.busy.set(false);}
   }
 }

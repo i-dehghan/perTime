@@ -20,8 +20,10 @@ class HttpRelationshipPort implements RelationshipPort {
  private providerPath(local:boolean,id:string){return (local?'/businesses/':'/provider/businesses/')+key(id)+'/relationships';}
  providerRequests(local:boolean,id:string){return this.transport(local).get<ProviderRequest[]>(this.providerPath(local,id));}
  async requestRelationship(local:boolean,id:string,mobile:string){await this.transport(local).post(this.providerPath(local,id),{mobile});}
+ async requestByCustomer(local:boolean,id:string){await this.transport(local).post('/customer/relationships/request',{businessId:local?Number(id):id});}
  async issueInvitation(local:boolean,id:string){return await this.transport(local).post(this.providerPath(local,id)+'/qr/issue',{}) as InviteGrant;}
  async redeemInvitation(local:boolean,code:string){await this.transport(local).post('/customer/relationships/qr/redeem',{code});}
+ async providerDecide(local:boolean,business:string,id:string,state:RelationshipDecision){await this.transport(local).post(this.providerPath(local,business)+'/'+key(id)+'/decision',{state});}
  async decide(local:boolean,id:string,state:RelationshipDecision){await this.transport(local).post('/customer/relationships/'+key(id)+'/decision',{state});}
  private async post<T>(local:boolean,path:string,body:object):Promise<T>{return local?this.workspace.post(path,body) as Promise<T>:this.operations.post<T>(path,body);}
  issueCheckIn(local:boolean,id:string){return this.post<InviteGrant>(local,'/customer/businesses/'+key(id)+'/check-in/issue',{});}

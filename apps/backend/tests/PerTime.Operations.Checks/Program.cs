@@ -378,6 +378,48 @@ var newlyRegistered=await new CustomerAccounts(db,clock).RegisterVerifiedAsync(f
 if((await consent.CustomerRequestsAsync(newlyRegistered,default)).All(r=>r.RelationshipId!=unknownRequest.RelationshipId))throw new Exception("Pre-registration consent request lost.");
 Console.WriteLine("Consent pending privacy, duplicate requests, account ownership, grant, reject, revoke and pre-registration request checks passed.");
 
+var publicStore=new Business{Id=Guid.NewGuid(),OwnerAccountId=owner.Id,CategoryId=cat.Id,Name="Synthetic public store",CreatedUtc=now};
+db.Businesses.Add(publicStore);await db.SaveChangesAsync();
+var discovery=new BusinessDiscoveryQueries(scope);
+var publicProfile=await discovery.ProfileAsync(customer.Id,publicStore.Id,default);
+if(publicProfile is not {IsMember:false,HasPhoto:false,MembershipState:null})throw new Exception("Public profile privacy failed.");
+if((await consent.RequestByCustomerAsync(owner.Id,publicStore.Id,default)).Outcome!=ConsentOutcome.Conflict)throw new Exception("Owner self membership accepted.");
+var selfRequests=await Task.WhenAll(Enumerable.Range(0,5).Select(async _=>{
+    await using var separate=new OperationsDbContext(OperationsDbContext.Configure(new(),connection).Options);
+    return await new CustomerConsent(separate,new TenantScope(separate),clock).RequestByCustomerAsync(customer.Id,publicStore.Id,default);
+}));
+if(selfRequests.Any(r=>r.Outcome!=ConsentOutcome.Saved)||selfRequests.Select(r=>r.RelationshipId).Distinct().Count()!=1||
+   selfRequests.Count(r=>r.Change==new ConsentChange(customer.Id,owner.Id))!=1||selfRequests.Count(r=>r.Change is null)!=4)
+    throw new Exception("Duplicate customer membership or invalid committed recipient pair.");
+var selfId=selfRequests[0].RelationshipId!.Value;
+if((await discovery.ProfileAsync(customer.Id,publicStore.Id,default)) is not {IsMember:false,MembershipState:"pending",Direction:"customer"}||
+   (await discovery.ProfileAsync(registered.Id,publicStore.Id,default)) is not {MembershipState:null}||
+   await scope.ProviderCustomers(owner.Id,publicStore.Id).AnyAsync())throw new Exception("Pending customer-origin request leaked membership.");
+if((await consent.DecideAsync(customer.Id,selfId,"granted",default)).Outcome!=ConsentOutcome.Conflict||
+   (await consent.DecideByProviderAsync(registered.Id,publicStore.Id,selfId,"granted",default)).Outcome!=ConsentOutcome.NotFound||
+   (await consent.DecideByProviderAsync(owner.Id,b1.Id,selfId,"granted",default)).Outcome!=ConsentOutcome.NotFound)
+    throw new Exception("Wrong actor or business approved customer membership.");
+if(await db.Notifications.CountAsync(n=>n.SourceKey==$"relationship:{selfId:N}:provider:request")!=1)throw new Exception("Provider request notice absent or duplicated.");
+var providerGrant=await consent.DecideByProviderAsync(owner.Id,publicStore.Id,selfId,"granted",default);
+var providerReplay=await consent.DecideByProviderAsync(owner.Id,publicStore.Id,selfId,"granted",default);
+if(providerGrant.Outcome!=ConsentOutcome.Saved||providerGrant.Change!=new ConsentChange(customer.Id,owner.Id)||
+   providerReplay.Outcome!=ConsentOutcome.Saved||providerReplay.Change is not null||
+   !await scope.ProviderCustomers(owner.Id,publicStore.Id).AnyAsync())throw new Exception("Owner grant did not activate membership or replay emitted an event.");
+if(await db.Notifications.CountAsync(n=>n.SourceKey==$"relationship:{selfId:N}:customer:granted")!=1)throw new Exception("Customer decision notice absent or duplicated.");
+if((await consent.DecideAsync(customer.Id,selfId,"revoked",default)).Outcome!=ConsentOutcome.Saved||
+   (await consent.RequestByCustomerAsync(customer.Id,publicStore.Id,default)).Outcome!=ConsentOutcome.Conflict||
+   (await consent.DecideByProviderAsync(owner.Id,publicStore.Id,selfId,"granted",default)).Outcome!=ConsentOutcome.Conflict||
+   await scope.ProviderCustomers(owner.Id,publicStore.Id).AnyAsync())throw new Exception("Revoked membership re-enabled.");
+var providerInitiated=await consent.RequestAsync(owner.Id,publicStore.Id,registered.Mobile,default);
+if((await consent.RequestByCustomerAsync(registered.Id,publicStore.Id,default)).RelationshipId!=providerInitiated.RelationshipId||
+   (await consent.DecideByProviderAsync(owner.Id,publicStore.Id,providerInitiated.RelationshipId!.Value,"granted",default)).Outcome!=ConsentOutcome.Conflict)
+    throw new Exception("Repeated customer request changed provider invitation direction.");
+// Use a different verified customer to exercise the customer-request rejection path.
+var selfReject=await consent.RequestByCustomerAsync(newlyRegistered,publicStore.Id,default);
+if((await consent.DecideByProviderAsync(owner.Id,publicStore.Id,selfReject.RelationshipId!.Value,"rejected",default)).Outcome!=ConsentOutcome.Saved||
+   (await consent.RequestByCustomerAsync(newlyRegistered,publicStore.Id,default)).Outcome!=ConsentOutcome.Conflict)throw new Exception("Rejected membership re-enabled.");
+if(await db.ConsentEvents.CountAsync(e=>e.CustomerRelationshipId==selfId)!=3)throw new Exception("Customer-origin audit missing.");
+Console.WriteLine("Public profile, customer request concurrency, exact provider decision scope, notice deduplication and revocation passed.");
 var membershipQr=new MembershipInvitationTokens(db,scope,clock);
 if(await membershipQr.IssueAsync(customer.Id,consentBusiness.Id,default) is not null)throw new Exception("Foreign provider issued membership QR.");
 var expiredInvite=await membershipQr.IssueAsync(owner.Id,consentBusiness.Id,default)??throw new Exception("Membership QR not issued.");

@@ -20,7 +20,7 @@
           <a class="business-card-copy" routerLink="/customer/details" [attr.aria-label]="b.name" [queryParams]="{business:b.id}"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span>@if(!local()&&nextDueByBusiness()!==null){<small class="next-visit-label">موعد بعدی: {{nextDue(b)}}</small>}</a>
           <button class="mute-business card-reminder" type="button" [disabled]="mutating()" [attr.aria-label]="(b.isMuted?'فعال کردن یادآوری ':'بی‌صدا کردن ')+b.name" [attr.aria-pressed]="b.isMuted" (click)="toggleReminder(b)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4"/>@if(b.isMuted){<path d="m4 4 16 16"/>}</svg></button>
         }@else{
-          <div class="business-card-copy public-business-copy"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span><small class="membership-note">هنوز عضو نیستید</small></div>
+          <a class="business-card-copy public-business-copy" routerLink="/customer/business-profile" [queryParams]="{business:b.id}" [attr.aria-label]="'پروفایل '+b.name"><strong>{{b.name}}</strong>@if(b.city){<small>{{b.city}}</small>}<span>{{b.categoryName||'بدون دسته‌بندی'}}</span><small class="membership-note">{{membershipStatus(b)}}</small></a>
         }
       </article></div>
     }
@@ -32,7 +32,7 @@
   @if(pageError()){<div class="explore-retry"><p role="alert">{{pageError()}}</p><button class="reload-link" type="button" (click)="retry()">تلاش مجدد</button></div>}
   @if(hasMore()&&!loading()&&!pageError()){<div #sentinel class="explore-more"><button class="reload-link" type="button" (click)="loadMore()">مشاهده کسب‌وکارهای بیشتر</button></div>}
   @if(!hasMore()&&rows().length){<p class="explore-status" role="status">{{number.format(rows().length)}} کسب‌وکار • پایان فهرست</p>}
-  <p class="hint">برای عضویت در کسب‌وکار جدید، درخواست ارتباط را از کسب‌وکار دریافت و سپس تأیید کنید.</p>
+  <p class="hint">برای عضویت در کسب‌وکار جدید، پروفایل آن را باز و درخواست ارتباط ثبت کنید. دعوت کسب‌وکار نیز از بخش درخواست‌ها قابل تأیید است.</p>
   <a class="relationship-link" routerLink="/customer/relationships">درخواست‌های عضویت و ارتباط</a>
   <button class="reload-link" type="button" (click)="reset()" [disabled]="loading()||!initialized()">به‌روزرسانی</button>
 </section>

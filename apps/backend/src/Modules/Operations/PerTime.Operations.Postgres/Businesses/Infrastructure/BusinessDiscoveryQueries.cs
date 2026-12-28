@@ -5,6 +5,22 @@ namespace PerTime.Operations.Postgres;
 
 public sealed class BusinessDiscoveryQueries(TenantScope scope) : IBusinessDiscoveryQueries
 {
+    public async Task<ExploreBusinessItem?> ProfileAsync(Guid account,Guid business,CancellationToken ct)
+    {
+        var memberships=scope.CustomerBusinesses(account);
+        var own=scope.OwnConsentRequests(account);
+        return await scope.ExploreBusinesses(account).Where(b=>b.Id==business).Select(b=>new ExploreBusinessItem(
+            b.Id,b.Name,b.City,b.CategoryId,
+            scope.Categories.Where(c=>c.Id==b.CategoryId).Select(c=>c.Name).FirstOrDefault(),
+            scope.Categories.Where(c=>c.Id==b.CategoryId).Select(c=>(Guid?)(c.ParentId??c.Id)).FirstOrDefault(),
+            scope.Categories.Where(c=>c.Id==b.CategoryId).Select(c=>scope.Categories.Where(p=>p.Id==c.ParentId).Select(p=>p.Name).FirstOrDefault()??c.Name).FirstOrDefault(),
+            memberships.Any(m=>m.Id==b.Id),
+            scope.SavedBusinesses(account).Any(s=>s.BusinessId==b.Id),
+            memberships.Any(m=>m.Id==b.Id)&&scope.BusinessPhotoIds.Contains(b.Id),
+            scope.MutedBusinesses(account).Contains(b.Id),
+            own.Where(r=>r.BusinessId==b.Id).Select(r=>r.ConsentState).FirstOrDefault(),
+            own.Where(r=>r.BusinessId==b.Id).Select(r=>r.Direction).FirstOrDefault())).SingleOrDefaultAsync(ct);
+    }
     public async Task<ExplorePage> ReadAsync(Guid account,ExploreCriteria criteria,CancellationToken ct)
     {
         var memberships = scope.CustomerBusinesses(account);
@@ -17,7 +33,9 @@ public sealed class BusinessDiscoveryQueries(TenantScope scope) : IBusinessDisco
             IsMember=memberships.Any(m=>m.Id==b.Id),
             IsSaved=scope.SavedBusinesses(account).Any(s=>s.BusinessId==b.Id),
             HasPhoto=memberships.Any(m=>m.Id==b.Id)&&scope.BusinessPhotoIds.Contains(b.Id),
-            IsMuted=scope.MutedBusinesses(account).Contains(b.Id)
+            IsMuted=scope.MutedBusinesses(account).Contains(b.Id),
+            MembershipState=scope.OwnConsentRequests(account).Where(r=>r.BusinessId==b.Id).Select(r=>r.ConsentState).FirstOrDefault(),
+            Direction=scope.OwnConsentRequests(account).Where(r=>r.BusinessId==b.Id).Select(r=>r.Direction).FirstOrDefault()
         });
         // The entire eligible category list (not just the first page) powers the filter.
         var categories = await rows.Where(r=>r.MainCategoryId!=null)
@@ -34,7 +52,7 @@ public sealed class BusinessDiscoveryQueries(TenantScope scope) : IBusinessDisco
                 : rows.Where(r=>!r.IsMember&&r.Id.CompareTo(id)>0);
         var batch = await rows.OrderByDescending(r=>r.IsMember).ThenBy(r=>r.Id).Take(criteria.Take+1).ToListAsync(ct);
         return new(batch.Take(criteria.Take).Select(r=>new ExploreBusinessItem(r.Id,r.Name,r.City,r.CategoryId,r.CategoryName,
-            r.MainCategoryId,r.MainCategoryName,r.IsMember,r.IsSaved,r.HasPhoto,r.IsMuted)).ToList(),
+            r.MainCategoryId,r.MainCategoryName,r.IsMember,r.IsSaved,r.HasPhoto,r.IsMuted,r.MembershipState,r.Direction)).ToList(),
             batch.Count>criteria.Take,categories.Select(r=>new ExploreCategory(r.Id,r.Name)).ToList());
     }
 }

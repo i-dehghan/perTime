@@ -28,6 +28,13 @@ internal static class ContextAggregateChecks
         var rejected=CustomerRelationship.Request(Guid.NewGuid(),business,account.Mobile,now);
         Check(rejected.Decide(actor,"Synthetic","rejected",now)&&rejected.CustomerAccountId is null&&rejected.DisplayName=="","Rejection never reveals actor/profile");
 
+        var customerRequest=CustomerRelationship.RequestByCustomer(Guid.NewGuid(),business,actor,account.Mobile,now);
+        Check(customerRequest.Direction=="customer"&&customerRequest.CustomerAccountId==actor&&customerRequest.ConsentState=="pending"&&customerRequest.DisplayName=="","Verified customer consent request is private and pending");
+        Check(!customerRequest.Decide(actor,"Synthetic","granted",now)&&!customerRequest.Decide(actor,"Synthetic","rejected",now)&&!customerRequest.DecideByProvider(other,"Other","granted",now),"Customer may not approve own request and wrong customer cannot be bound");
+        Check(customerRequest.DecideByProvider(actor,"Synthetic","granted",now)&&customerRequest.DecideByProvider(actor,"Synthetic","granted",now)&&customerRequest.ConsentedUtc==now,"Provider approval grants consent once");
+        Check(customerRequest.Decide(actor,"Synthetic","revoked",now)&&!customerRequest.DecideByProvider(actor,"Synthetic","granted",now),"Revocation prevents reopening");
+        var customerReject=CustomerRelationship.RequestByCustomer(Guid.NewGuid(),business,actor,account.Mobile,now);
+        Check(customerReject.DecideByProvider(actor,"Synthetic","rejected",now)&&customerReject.DisplayName==""&&!customerReject.DecideByProvider(actor,"Synthetic","granted",now),"Provider rejection keeps private display and remains final");
         var ticket=SupportTicket.Open(Guid.NewGuid(),actor,"customer",null,Guid.NewGuid()," question ",now);
         Check(ticket.Subject=="question"&&ticket.Reply(Guid.NewGuid(),actor,"customer",Guid.NewGuid()," text ",now)?.Body=="text","Ticket opens with canonical message");
         Check(ticket.Reply(Guid.NewGuid(),other,"admin",Guid.NewGuid(),"reply",now)!=null&&ticket.Status=="in_progress","Admin reply progresses ticket");
@@ -66,6 +73,10 @@ internal static class ContextAggregateChecks
         Check((await useCase.DecideAsync(actor,relationship.Id,"pending",default)).Outcome==ConsentOutcome.Invalid&&fake.Writes==0,"Invalid consent rejected before port");
         Check((await useCase.RequestAsync(actor,business,"invalid",default)).Outcome==ConsentOutcome.Invalid&&fake.Writes==0,"Invalid mobile rejected before port");
         Check((await useCase.DecideAsync(actor,relationship.Id,"granted",default)).Outcome==ConsentOutcome.Saved&&fake.Writes==1&&fake.Actor==actor,"Valid consent delegates exact actor and intent");
+        Check((await useCase.RequestByCustomerAsync(actor,Guid.Empty,default)).Outcome==ConsentOutcome.Invalid&&fake.Writes==1,"Invalid discovery target rejected before consent port");
+        Check((await useCase.DecideByProviderAsync(other,business,customerRequest.Id,"revoked",default)).Outcome==ConsentOutcome.Invalid&&fake.Writes==1,"Provider cannot revoke customer consent");
+        Check((await useCase.RequestByCustomerAsync(actor,business,default)).Outcome==ConsentOutcome.Saved&&fake.Writes==2&&fake.Actor==actor,"Customer request delegates verified actor and business");
+        Check((await useCase.DecideByProviderAsync(other,business,customerRequest.Id,"granted",default)).Outcome==ConsentOutcome.Saved&&fake.Writes==3&&fake.Actor==other,"Provider decision delegates scoped actor and intent");
         var reminders=new ReminderFake();var reminderUseCase=new AppointmentReminderUseCases(reminders);
         Check(await reminderUseCase.SaveAsync(actor,business,booking.Id,new(false,3,"days",true,false),default)==BookingOutcome.Invalid&&reminders.Writes==0,"Disabled reminder cannot enable SMS");
         Check(await reminderUseCase.SaveAsync(actor,business,booking.Id,new(true,3,"days",false,false),default)==BookingOutcome.Saved&&reminders.Writes==1,"Valid reminder delegates scoped preference");
@@ -78,6 +89,8 @@ internal static class ContextAggregateChecks
         public int Writes;public Guid Actor;
         public Task<ConsentResult> RequestAsync(Guid actor,Guid business,string mobile,CancellationToken ct){Writes++;Actor=actor;return Task.FromResult(new ConsentResult(ConsentOutcome.Saved));}
         public Task<ConsentResult> DecideAsync(Guid actor,Guid relationship,string decision,CancellationToken ct){Writes++;Actor=actor;return Task.FromResult(new ConsentResult(ConsentOutcome.Saved));}
+        public Task<ConsentResult> RequestByCustomerAsync(Guid actor,Guid business,CancellationToken ct){Writes++;Actor=actor;return Task.FromResult(new ConsentResult(ConsentOutcome.Saved));}
+        public Task<ConsentResult> DecideByProviderAsync(Guid actor,Guid business,Guid relationship,string decision,CancellationToken ct){Writes++;Actor=actor;return Task.FromResult(new ConsentResult(ConsentOutcome.Saved));}
         public Task<List<CustomerConsentView>> CustomerRequestsAsync(Guid customer,CancellationToken ct)=>throw new NotSupportedException();
         public Task<List<ProviderConsentView>?> ProviderRequestsAsync(Guid provider,Guid business,CancellationToken ct)=>throw new NotSupportedException();
     }

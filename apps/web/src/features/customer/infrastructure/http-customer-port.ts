@@ -4,7 +4,7 @@ import { OperationsApi,type CustomerRecurring,type OperationBusiness,type Operat
 import { WorkspaceApi } from '../../shared/infrastructure/workspace-api';
 import type { CustomerPort } from '../application/customer-use-cases';
 import type { Business,CustomerBusinessDetails,CustomerData,History,Preferences,RowId,BusinessSchedule } from '../domain/connected-customer';
-import type { ExploreCursor,ExplorePage } from '../domain/explore-model';
+import type { ExploreCursor,ExplorePage,ExploreBusiness } from '../domain/explore-model';
 import { explorePath } from './explore-path';
 const key=(id:RowId)=>encodeURIComponent(String(id));
 @Injectable({providedIn:'root'})
@@ -36,6 +36,7 @@ class HttpCustomerPort implements CustomerPort{
    return {preferences,schedule,services:schedule.services,history:history.map(v=>({id:v.id,businessId:id,serviceId:'',service:v.serviceName,date:v.visitedOn,baseDue:v.baseDue,nextDate:v.providerDue,suggestedDue:v.providerDue,effectiveDue:v.providerDue,customerOverride:null,customFields:v.customFields??[],visitedAtUtc:v.visitedAtUtc,baseDueAtUtc:v.baseDueAtUtc,providerDueAtUtc:v.providerDueAtUtc,suggestedDueAtUtc:v.providerDueAtUtc,effectiveDueAtUtc:v.providerDueAtUtc}))};
  }
  explore(local:boolean,query:string,category:string,savedOnly:boolean,cursor:ExploreCursor|null){return (local?this.workspace:this.operations).get<ExplorePage>(explorePath(query,category,savedOnly,cursor));}
+ publicProfile(local:boolean,id:string){return (local?this.workspace:this.operations).get<ExploreBusiness>('/customer/explore/'+key(id));}
  recurring(){return this.operations.list<CustomerRecurring>('/customer/recurring');}
  async setReminder(local:boolean,id:RowId,enabled:boolean){await (local?this.workspace:this.operations).post('/customer/businesses/'+key(id)+(local?'/enabled':'/reminder-enabled'),{enabled});}
  async setSaved(id:RowId,saved:boolean){await this.operations.post('/customer/businesses/'+key(id)+'/saved',{saved});}

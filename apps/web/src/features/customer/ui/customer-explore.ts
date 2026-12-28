@@ -1,10 +1,12 @@
 import {recurrenceClock,isRecurrenceUpcoming} from '../../recurrence/domain/service-recurrence';
 import { Component, DestroyRef, ElementRef, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BookingRealtime } from '../../bookings/infrastructure/booking-realtime';
+import { RELATIONSHIP_PORT } from '../../relationships/infrastructure/http-relationship-port';
 import { CUSTOMER_PORT } from '../infrastructure/http-customer-port';
 import { CustomerUseCases } from '../application/customer-use-cases';
 import { isoDay, jalaliFormat, parseDay } from '../../shared/domain/jalali-date';
-import { ExploreBusiness, ExploreCategory, ExploreCursor, ExploreId, mergeExploreBusinesses } from '../domain/explore-model';
+import { ExploreBusiness, ExploreCategory, ExploreCursor, ExploreId, mergeExploreBusinesses,membershipStatus } from '../domain/explore-model';
 
 @Component({
  selector:'pertime-customer-explore',imports:[RouterLink],templateUrl:'./customer-explore.html',
@@ -13,6 +15,7 @@ import { ExploreBusiness, ExploreCategory, ExploreCursor, ExploreId, mergeExplor
 export class CustomerExplore {
  readonly savedInitially=input(false);
  private readonly api=inject(CUSTOMER_PORT);
+ private readonly relationships=inject(RELATIONSHIP_PORT);
  private readonly useCases=new CustomerUseCases(this.api);
  private readonly destroy=inject(DestroyRef);
  private readonly sentinel=viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -30,15 +33,25 @@ export class CustomerExplore {
  readonly mutating=signal(false);
  readonly failedPhotos=signal<ReadonlySet<ExploreId>>(new Set());
  readonly nextDueByBusiness=signal<ReadonlyMap<string,{date:string;utc?:string|null}>|null>(null);
+ readonly membershipStatus=membershipStatus;
  readonly skeletons=[0,1,2,3,4,5];
  readonly number=new Intl.NumberFormat('fa-IR');
  private active=true;
+ private readonly membershipPending=signal(false);
+ private membershipForce=false;
+ private membershipRefreshing=false;
+ private membershipSignature:string|null=null;
  private generation=0;
  private cursor:ExploreCursor|null=null;
  private searchTimer:ReturnType<typeof setTimeout>|undefined;
 
  constructor(){
-   this.destroy.onDestroy(()=>{this.active=false;this.generation++;clearTimeout(this.searchTimer);});
+   const unsubscribe=inject(BookingRealtime).subscribe('customer',event=>{
+     if(event==='membership.changed')this.membershipForce=true;
+     if(event==='membership.changed'||event==='sync')this.membershipPending.set(true);
+   });
+   this.destroy.onDestroy(()=>{this.active=false;this.generation++;clearTimeout(this.searchTimer);unsubscribe();});
+   effect(()=>{if(this.membershipPending()&&this.initialized()&&!this.loading()&&!this.mutating())queueMicrotask(()=>void this.refreshMembership());});
    effect(onCleanup=>{
      const node=this.sentinel()?.nativeElement;
      if(!node||!this.hasMore()||this.loading()||this.pageError()||!this.initialized()||typeof IntersectionObserver==='undefined')return;
@@ -49,6 +62,26 @@ export class CustomerExplore {
      onCleanup(()=>observer.disconnect());
    });
    void this.initialize();
+ }
+ private async refreshMembership(){
+   if(!this.active||!this.initialized()||this.loading()||this.mutating()||this.membershipRefreshing||!this.membershipPending())return;
+   this.membershipRefreshing=true;this.membershipPending.set(false);
+   const force=this.membershipForce;this.membershipForce=false;
+   try{
+     const rows=await this.relationships.customerRequests(this.local());
+     if(!this.active)return;
+     const states=new Map(rows.map(r=>[String(r.businessId),r]));
+     const signature=JSON.stringify(rows.map(r=>[String(r.businessId),r.state,r.direction]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+     const changed=this.membershipSignature!==null&&this.membershipSignature!==signature;
+     const visibleChanged=this.rows().some(b=>{
+       const request=states.get(String(b.id));
+       return (b.membershipState??null)!==(request?.state??null)||(b.direction??null)!==(request?.direction??null);
+     });
+     this.membershipSignature=signature;
+     // Periodic sync does not reset pagination unless a membership changed.
+     if(force||changed||visibleChanged){if(!this.local())void this.loadDue();this.reset();}
+   }catch{/* A failed read does not replace the authorized directory. */}
+   finally{this.membershipRefreshing=false;if(this.active&&this.membershipPending())queueMicrotask(()=>void this.refreshMembership());}
  }
  async initialize(){
    this.loading.set(true);this.pageError.set('');

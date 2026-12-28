@@ -6,7 +6,7 @@ namespace PerTime.Operations.Postgres;
 public sealed class NotificationInbox(OperationsDbContext db,TimeProvider clock) : INotificationInbox
 {
     private static readonly string[] CustomerKinds=["appointment_due","recurring_due","capacity_open","relationship_invite","relationship_customer_granted","relationship_customer_rejected","relationship_customer_revoked",..BookingNotification.Kinds("customer")];
-    private static readonly string[] ProviderKinds=["relationship_granted","relationship_rejected","relationship_revoked",..BookingNotification.Kinds("provider")];
+    private static readonly string[] ProviderKinds=["relationship_request","relationship_granted","relationship_rejected","relationship_revoked",..BookingNotification.Kinds("provider")];
     public async Task<List<NotificationView>> ReadAsync(Guid account,bool customer,int skip,int take,CancellationToken ct)
     {
         // The customer may have registered after an invitation was sent. Materialize
@@ -19,7 +19,7 @@ public sealed class NotificationInbox(OperationsDbContext db,TimeProvider clock)
                        'درخواست عضویت جدید از '||b."Name",r."CreatedUtc"
                   FROM pertime.accounts a JOIN pertime.customer_relationships r ON r."Mobile"=a."Mobile"
                   JOIN pertime.businesses b ON b."Id"=r."BusinessId"
-                 WHERE a."Id"={account} AND r."ConsentState"='pending'
+                 WHERE a."Id"={account} AND r."ConsentState"='pending' AND r."Direction"='provider'
                    AND (r."CustomerAccountId" IS NULL OR r."CustomerAccountId"=a."Id")
                 ON CONFLICT ("RecipientAccountId","SourceKey") DO NOTHING
                 """,ct);

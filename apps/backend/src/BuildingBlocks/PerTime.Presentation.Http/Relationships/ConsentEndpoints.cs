@@ -19,7 +19,17 @@ public static class ConsentEndpoints
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Resolve(http,out var actor,out var consent))return Results.StatusCode(503);
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile))return Results.BadRequest();
-            return Result(await consent!.RequestAsync(actor,businessId,mobile.CanonicalValue,ct));
+            return Result(await consent!.RequestAsync(actor,businessId,mobile.CanonicalValue,ct),http);
+        });
+        customer.MapPost("/request",async (CustomerRequestInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var actor,out var consent))return Results.StatusCode(503);
+            return Result(await consent!.RequestByCustomerAsync(actor,input.BusinessId,ct),http);
+        });
+        provider.MapPost("/{id:guid}/decision",async (Guid businessId,Guid id,DecisionInput input,HttpContext http,CancellationToken ct)=>{
+            if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
+            if(!Resolve(http,out var actor,out var consent))return Results.StatusCode(503);
+            return Result(await consent!.DecideByProviderAsync(actor,businessId,id,input.State??"",ct),http);
         });
         provider.MapPost("/qr/issue",async (Guid businessId,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
@@ -31,7 +41,7 @@ public static class ConsentEndpoints
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)||http.RequestServices.GetService<IMembershipInvitationTokens>() is not { } tokens)
                 return Results.StatusCode(503);
-            return Result(await tokens.RedeemAsync(actor,input.Code,ct));
+            return Result(await tokens.RedeemAsync(actor,input.Code,ct),http);
         }).RequireRateLimiting("membership-invite");
         customer.MapGet("",async (HttpContext http,CancellationToken ct)=>{
             if(!Resolve(http,out var actor,out var consent))return Results.StatusCode(503);
@@ -40,7 +50,7 @@ public static class ConsentEndpoints
         customer.MapPost("/{id:guid}/decision",async (Guid id,DecisionInput input,HttpContext http,CancellationToken ct)=>{
             if(!AccountAuthentication.IsWriteRequest(http))return Results.StatusCode(403);
             if(!Resolve(http,out var actor,out var consent))return Results.StatusCode(503);
-            return Result(await consent!.DecideAsync(actor,id,input.State??"",ct));
+            return Result(await consent!.DecideAsync(actor,id,input.State??"",ct),http);
         });
     }
     private static bool Resolve(HttpContext http,out Guid actor,out ConsentUseCases? consent)
@@ -48,13 +58,19 @@ public static class ConsentEndpoints
         consent=http.RequestServices.GetService<ConsentUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&consent is not null;
     }
-    private static IResult Result(ConsentResult r)=>r.Outcome switch
+    private static IResult Result(ConsentResult r,HttpContext http)
     {
+        if(r.Outcome==ConsentOutcome.Saved&&r.Change is { } change)
+            http.RequestServices.GetService<BookingRealtimeBus>()?.PublishMembership(change.Customer.ToString(),change.Provider.ToString());
+        return r.Outcome switch
+        {
         ConsentOutcome.Saved=>Results.Ok(new{id=r.RelationshipId}),
         ConsentOutcome.NotFound=>Results.NotFound(),
         ConsentOutcome.Conflict=>Results.Conflict(),
         _=>Results.BadRequest()
-    };
+        };
+    }
+    private sealed record CustomerRequestInput(Guid BusinessId);
     private sealed record RequestInput(string? Mobile);
     private sealed record DecisionInput(string? State);
     private sealed record QrInput(string? Code);

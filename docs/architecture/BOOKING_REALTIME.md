@@ -21,6 +21,30 @@ is introduced by this feature.
   reloads the authorized read model on reconnect. Booking list, notifications, customer
   dashboard and header can share it. No client mutation is performed by the socket.
 
+## Where users can verify the socket
+
+- Customer `/#/customer/appointments`: booking list status, including approve,
+  reject, cancel and reschedule by the owning provider.
+- Provider `/#/provider/requests`: incoming requests and state changes
+  including customer cancellation and rescheduling.
+- Customer `/#/customer/home`: recent seven-day appointment list.
+- Customer and Provider `/#/{role}/notifications`: durable role-specific inbox.
+- Branded page header: unread dot is reloaded on socket invalidation.
+
+Keep the customer and provider panels signed in simultaneously and open the
+browser DevTools Network → WS tab. The respective same-origin `/api/v1/realtime/customer`
+and `/api/v1/realtime/provider` requests upgrade; after committing a real booking
+change, the socket carries a literal `booking.changed` followed by ordinary
+authorized HTTP reads. The socket payload is deliberately not the booking object.
+No admin socket or unrestricted broadcast is enabled. Customer-origin membership
+requests and decisions, including active consent revocation, publish
+`membership.changed` only after a changed transaction commits. The same role-
+and account-specific channel updates the customer public profile/Explore,
+provider/customer relationship lists and both notification inboxes/header dots
+without a manual reload. The socket carries no identifying data; ordinary scoped
+API reads remain authoritative. Replayed decisions don't emit another hint.
+Periodic sync reconciles missed hints without clearing unchanged Explore pages.
+
 ## Security / deployment contract
 
 The fixed `wss://<panel-host>/api/v1/realtime/customer` or `.../provider` path selects
@@ -28,7 +52,7 @@ that role's host-only HttpOnly/Secure cookie. The validated account and role mus
 an anonymous or wrong-role request never upgrades. The exact HTTPS Origin must match
 the browser-facing Host, no CORS or wildcard origin. There are no join-group methods, no
 client-supplied recipient/business IDs, no URL token and no notification/user data in
-socket frames: only literal `booking.changed` and periodic `sync` invalidations.
+socket frames: only literal `booking.changed`, `membership.changed` and periodic `sync` invalidations.
 Both ordinary API reads and writes keep their existing authorization/tenant scopes.
 The server revalidates the live PostgreSQL session/role immediately before sending,
 and at least every 25 seconds while idle. SQLite acceptance closes the exact signed-out

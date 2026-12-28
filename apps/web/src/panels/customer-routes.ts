@@ -10,6 +10,7 @@ export const customerRoutes: Routes = [
   { path: 'customer/notifications', data: { role: 'customer' }, loadComponent: () => import('../features/notifications/ui/notifications-panel').then(m => m.NotificationsPanel) },
   { path: 'customer/profile', data: { role: 'customer', screen: 'profile' }, loadComponent: () => import('../features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/requests', redirectTo: 'customer/appointments', pathMatch: 'full' },
+  { path: 'customer/business-profile', data: { role: 'customer' }, title: 'پروفایل کسب‌وکار پرتایم', loadComponent: () => import('../features/customer/ui/customer-public-profile').then(m=>m.CustomerPublicProfile) },
   { path: 'customer/details', data: { role: 'customer', screen: 'details' }, loadComponent: () => import('../features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/appointments', data: { role: 'customer', screen: 'appointments' }, loadComponent: () => import('../features/design-preview/design-preview').then(m => m.DesignPreview) },
   { path: 'customer/booking', data: { role: 'customer', screen: 'booking' }, loadComponent: () => import('../features/design-preview/design-preview').then(m => m.DesignPreview) },

@@ -232,6 +232,10 @@ try
     Check(publicJson.Contains(pendingBusiness.ToString())&&!publicJson.Contains(allowedBusiness.ToString())&&
           !publicJson.Contains("Private business address")&&!publicJson.Contains("Private owner name")&&!publicJson.Contains("ownerAccountId")&&!publicJson.Contains("mobile")&&!publicJson.Contains("latitude")&&!publicJson.Contains("longitude"),
         "Normalized Persian discovery search and minimal public projection");
+    var profileJson=await client.GetStringAsync(explore+"/"+pendingBusiness);
+    Check(profileJson.Contains(pendingBusiness.ToString())&&!profileJson.Contains("Private business address")&&!profileJson.Contains("Private owner name")&&
+          !profileJson.Contains("ownerAccountId")&&!profileJson.Contains("mobile")&&!profileJson.Contains("latitude")&&!profileJson.Contains("longitude"),
+        "Direct public profile preserves discovery privacy");
     Check((await client.GetFromJsonAsync<ExploreResult>(explore+"?category="+firstExplore!.Categories.Single().Id))?.Items.Length==2,
         "Root category filter covers both member and public rows");
     Check((await client.GetAsync(explore+"?size=51")).StatusCode==HttpStatusCode.BadRequest&&
@@ -630,6 +634,32 @@ try
     Check((await client.PostAsJsonAsync(ownFieldPath+"/"+ownField.Id+"/active",new{isActive=true})).IsSuccessStatusCode,"Owner reactivates optional field");
 
     Check((await client.GetAsync(operationsRoot+$"/provider/businesses/{allowedBusiness}/profile")).StatusCode==HttpStatusCode.NotFound,"Other provider profile hidden");
+    var customerRequestStoreResponse=await PanelRequest(client,HttpMethod.Post,businessCreate,"provider",new{requestId=Guid.NewGuid(),firstName="Synthetic",lastName="Provider",name="Synthetic public profile",province="Tehran",city="Tehran",address="Private profile address"});
+    var customerRequestStore=await customerRequestStoreResponse.Content.ReadFromJsonAsync<BusinessResult>()??throw new Exception("Customer-request fixture business missing.");
+    Check(customerRequestStoreResponse.IsSuccessStatusCode,"Separate business created for customer-origin consent");
+    var customerRequestBusinessRoot=operationsRoot+$"/provider/businesses/{customerRequestStore.Id}";
+    Check((await PanelRequest(client,HttpMethod.Post,customerRequestBusinessRoot+"/category","provider",new{categoryId=newCategory.Id})).IsSuccessStatusCode,"Public fixture registered category");
+    var publicProfileRequest=await PanelRequest(client,HttpMethod.Get,explore+"/"+customerRequestStore.Id,"customer");
+    Check(publicProfileRequest.IsSuccessStatusCode&&!(await publicProfileRequest.Content.ReadAsStringAsync()).Contains("Private profile address"),"HTTP public profile denies private address");
+    var customerRequestPath=customerConsentPath+"/request";
+    Check((await PanelRequest(client,HttpMethod.Post,customerRequestPath,"provider",new{businessId=customerRequestStore.Id})).StatusCode==HttpStatusCode.Forbidden,"Provider cannot create customer-origin request");
+    var selfRequestResponse=await PanelRequest(client,HttpMethod.Post,customerRequestPath,"customer",new{businessId=customerRequestStore.Id});
+    var selfRequestId=(await selfRequestResponse.Content.ReadFromJsonAsync<BusinessResult>())?.Id??throw new Exception("Customer-origin request ID missing.");
+    Check(selfRequestResponse.IsSuccessStatusCode,"Customer explicitly requests pending membership");
+    using(var requestJson=System.Text.Json.JsonDocument.Parse(await selfRequestResponse.Content.ReadAsStringAsync()))
+        Check(requestJson.RootElement.EnumerateObject().Select(p=>p.Name).SequenceEqual(new[]{"id"}),"HTTP response never exposes internal realtime recipient pair");
+    var duplicateSelfRequest=await PanelRequest(client,HttpMethod.Post,customerRequestPath,"customer",new{businessId=customerRequestStore.Id});
+    Check((await duplicateSelfRequest.Content.ReadFromJsonAsync<BusinessResult>())?.Id==selfRequestId,"HTTP retry returns same pending membership");
+    Check(!(await (await PanelRequest(client,HttpMethod.Get,operationsRoot+"/customer/businesses","customer")).Content.ReadAsStringAsync()).Contains(customerRequestStore.Id.ToString()),"Customer request does not activate membership");
+    Check((await PanelRequest(client,HttpMethod.Post,customerConsentPath+$"/{selfRequestId}/decision","customer",new{state="granted"})).StatusCode==HttpStatusCode.Conflict,"Customer cannot approve own request");
+    var providerDecision=customerRequestBusinessRoot+$"/relationships/{selfRequestId}/decision";
+    Check((await PanelRequest(client,HttpMethod.Post,providerDecision,"customer",new{state="granted"})).StatusCode==HttpStatusCode.Forbidden,"Wrong role cannot approve requested membership");
+    Check((await (await PanelRequest(client,HttpMethod.Get,operationsRoot+"/provider/notifications","provider")).Content.ReadAsStringAsync()).Contains("relationship_request"),"Provider receives durable request notice");
+    Check((await PanelRequest(client,HttpMethod.Post,providerDecision,"provider",new{state="granted"})).IsSuccessStatusCode,"Scoped owner approves customer request");
+    Check((await (await PanelRequest(client,HttpMethod.Get,operationsRoot+"/customer/businesses","customer")).Content.ReadAsStringAsync()).Contains(customerRequestStore.Id.ToString()),"Approved request activates member scope");
+    Check((await (await PanelRequest(client,HttpMethod.Get,notesPath,"customer")).Content.ReadAsStringAsync()).Contains("relationship_customer_granted"),"Customer receives durable decision notice");
+    Check((await PanelRequest(client,HttpMethod.Post,customerConsentPath+$"/{selfRequestId}/decision","customer",new{state="revoked"})).IsSuccessStatusCode&&
+         (await PanelRequest(client,HttpMethod.Post,customerRequestPath,"customer",new{businessId=customerRequestStore.Id})).StatusCode==HttpStatusCode.Conflict,"Revoked customer membership never reopens");
     Check(app.Services.GetService<ISmsStatusLookup>() is null,"Live SMS status transport disabled by default");
     var deliveryId=Guid.NewGuid();long localId;
     await using(var seeded=app.Services.CreateAsyncScope())

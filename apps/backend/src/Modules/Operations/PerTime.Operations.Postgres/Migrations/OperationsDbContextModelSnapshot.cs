@@ -587,6 +587,13 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.Property<Guid?>("CustomerAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("provider");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -611,6 +618,8 @@ namespace PerTime.Operations.Postgres.Migrations
                     b.ToTable("customer_relationships", "pertime", t =>
                         {
                             t.HasCheckConstraint("ck_relationship_consent", "\"ConsentState\" IN ('pending','granted','revoked','rejected') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
+
+                            t.HasCheckConstraint("ck_relationship_direction", "\"Direction\" IN ('provider','customer') AND (\"Direction\" <> 'customer' OR \"CustomerAccountId\" IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_relationship_mobile", "\"Mobile\" ~ '^[+]989[0-9]{9}$'");
                         });

@@ -1,13 +1,14 @@
 namespace PerTime.Operations;
 
 public sealed record ExploreBusinessItem(Guid Id,string Name,string City,Guid? CategoryId,string? CategoryName,
-    Guid? MainCategoryId,string? MainCategoryName,bool IsMember,bool IsSaved,bool HasPhoto,bool IsMuted);
+    Guid? MainCategoryId,string? MainCategoryName,bool IsMember,bool IsSaved,bool HasPhoto,bool IsMuted,string? MembershipState=null,string? Direction=null);
 public sealed record ExploreCategory(Guid? Id,string? Name);
 public sealed record ExplorePage(IReadOnlyList<ExploreBusinessItem> Items,bool HasMore,IReadOnlyList<ExploreCategory> Categories);
 public sealed record ExploreCriteria(int Take,Guid? AfterId,bool? AfterMember,string Phrase,Guid? Category,bool SavedOnly);
 
 public interface IBusinessDiscoveryQueries
 {
+    Task<ExploreBusinessItem?> ProfileAsync(Guid account,Guid business,CancellationToken ct);
     Task<ExplorePage> ReadAsync(Guid account,ExploreCriteria criteria,CancellationToken ct);
 }
 

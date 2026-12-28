@@ -1,0 +1,36 @@
+<main dir="rtl" class="public-profile">
+ <pertime-mobile-page-header role="customer" title="پروفایل کسب‌وکار" back="/customer/businesses"/>
+ @if(error()){<p role="alert" class="feedback">{{error()}}</p>}
+ @if(notice()){<p role="status" class="feedback success">{{notice()}}</p>}
+ @if(business();as b){
+  <section class="hero" aria-label="مشخصات عمومی کسب‌وکار">
+    <span class="mark" aria-hidden="true">{{b.name.slice(0,1)}}</span>
+    <h1>{{b.name}}</h1>
+    <p>{{b.categoryName||'بدون دسته‌بندی'}} @if(b.city){<span>• {{b.city}}</span>}</p>
+    <span class="status" [attr.data-pt-status]="b.membershipState||'neutral'">{{membershipStatus(b)}}</span>
+  </section>
+  <section class="info-card">
+    <h2>عضویت در کسب‌وکار</h2>
+    @if(b.isMember){
+      <p>شما عضو این کسب‌وکار هستید و می‌توانید خدمات و اطلاعات مجاز آن را مشاهده کنید.</p>
+      <a class="primary" data-pt-action="primary" routerLink="/customer/details" [queryParams]="{business:b.id}">مشاهده جزئیات عضویت</a>
+    }@else if(b.membershipState==='pending'){
+      <p>{{b.direction==='customer'?'درخواست شما برای تأیید به کسب‌وکار ارسال شده است.':'کسب‌وکار برای شما درخواست ارتباط ارسال کرده است.'}}</p>
+      <a class="secondary" routerLink="/customer/relationships">پیگیری درخواست‌های عضویت</a>
+    }@else if(b.membershipState){
+      <p>این درخواست در وضعیت {{membershipStatus(b)}} قرار دارد. ارتباط فعال نیست.</p>
+      <a class="secondary" routerLink="/customer/relationships">مشاهده درخواست‌ها</a>
+    }@else if(confirming()){
+      <p>با ثبت درخواست، در صورت تأیید کسب‌وکار اجازه می‌دهید اطلاعات مجاز مرتبط با خدمات شما در دسترس آن قرار گیرد. هر زمان پس از عضویت می‌توانید رضایت خود را لغو کنید.</p>
+      <button class="primary" type="button" [disabled]="busy()" data-pt-action="positive" (click)="request()">تأیید و ارسال درخواست</button>
+      <button class="secondary" type="button" [disabled]="busy()" data-pt-action="neutral" (click)="confirming.set(false)">انصراف</button>
+    }@else{
+      <p>برای استفاده از خدمات و رزرو نوبت ابتدا درخواست عضویت ارسال کنید. عضویت فقط پس از تأیید کسب‌وکار فعال می‌شود.</p>
+      <button class="primary" type="button" [disabled]="busy()" data-pt-action="primary" (click)="confirming.set(true)">درخواست عضویت</button>
+    }
+  </section>
+ }@else if(busy()){
+    <section class="hero skeleton" aria-busy="true"><span class="mark"></span><i></i><i></i><span role="status">در حال دریافت اطلاعات…</span></section>
+ }
+ <button type="button" class="secondary refresh" data-pt-action="neutral" [disabled]="busy()" (click)="load()">به‌روزرسانی وضعیت</button>
+</main>

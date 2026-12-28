@@ -60,7 +60,11 @@ with sync_playwright() as playwright:
     assert len(ids)==len(set(ids))
     assert cards.first.get_attribute('data-member')=='true'
     public=page.locator('.directory-card-wrap[data-member="false"]').first
-    expect(public.locator('a,button,.business-card-photo')).to_have_count(0)
+    # A nonmember may open the one allowed public profile, never private details,
+    # member-only actions or an uploaded photo.
+    expect(public.locator('a')).to_have_count(1)
+    expect(public.locator('a[href*="#/customer/business-profile?business="]')).to_have_count(1)
+    expect(public.locator('button,.business-card-photo,a[href*="/customer/details"]')).to_have_count(0)
     # Changing search after multiple pages must reset the cursor and filter
     # on the server, including rows not yet downloaded.
     page.get_by_role('searchbox',name='جستجوی کسب‌وکار').fill('مرکز تعویض روغن راه روشن')

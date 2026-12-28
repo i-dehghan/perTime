@@ -194,7 +194,10 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+2")
         mobile_input.fill(new_mobile)
         page.get_by_role("button",name="ثبت درخواست ارتباط").click()
-        expect(page.get_by_text("درخواست برای تأیید مشتری ثبت شد. پیامک ارسال نشده است.")).to_be_visible()
+        expect(page.get_by_text("درخواست ارتباط ثبت شد. وضعیت و جهت درخواست در فهرست مشخص است. پیامک ارسال نشده است.")).to_be_visible()
+        invitation=page.locator(".request-card").filter(has_text="••••"+new_mobile[-4:])
+        expect(invitation.get_by_text("دعوت کسب‌وکار",exact=False)).to_be_visible()
+        expect(invitation.get_by_text("در انتظار تأیید",exact=True)).to_be_visible()
         page.goto(args.base+"/#/customer/businesses")
         page.get_by_role("link",name="درخواست‌های عضویت و ارتباط",exact=True).click()
         pending=page.locator("article").filter(has_text="تعمیرگاه خودرو آفتاب")
@@ -215,8 +218,12 @@ with sync_playwright() as pw:
         page.goto(args.base+"/#/customer/businesses")
         public_card=page.locator('.directory-card-wrap[data-member="false"]').filter(has_text="تعمیرگاه خودرو آفتاب")
         expect(public_card).to_be_visible(timeout=30000)
-        expect(public_card.get_by_text("هنوز عضو نیستید")).to_be_visible()
-        expect(public_card.locator("a, button, .business-card-photo")).to_have_count(0)
+        expect(public_card.get_by_text("عضویت لغو شده")).to_be_visible()
+        # The sole public link opens only the discovery projection; private member
+        # details/actions and photos remain unavailable after revocation.
+        expect(public_card.get_by_role("link",name="پروفایل تعمیرگاه خودرو آفتاب")).to_have_attribute("href",f"#/customer/business-profile?business={business_id}")
+        expect(public_card.locator("a")).to_have_count(1)
+        expect(public_card.locator("button, .business-card-photo, a[href*='/customer/details']")).to_have_count(0)
         assert not read(args.base+"/api/v1/workspace/customer/businesses",headers={"X-PerTime-Panel":"customer"}).json()["businesses"]
     if args.sqlite:
         # The two light panels use the same compact, accessible logout control.

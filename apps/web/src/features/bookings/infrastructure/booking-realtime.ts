@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 
 type BookingRole = 'customer'|'provider';
-type Listener = () => void;
+export type RealtimeEvent = 'booking.changed'|'membership.changed'|'sync';
+type Listener = (event:RealtimeEvent) => void;
 interface RoleSocket {
   listeners: Set<Listener>;
   socket: WebSocket|null;
@@ -9,7 +10,7 @@ interface RoleSocket {
   delay: number;
 }
 
-/** Booking read-model invalidation. The same-origin host supplies the role's
+/** Booking and membership read-model invalidation. The same-origin host supplies the role's
  * HttpOnly cookie; no credentials or business/customer IDs are passed in a URL
  * or websocket message. Every consumer reloads its normal authorized API. */
 @Injectable({providedIn:'root'})
@@ -28,7 +29,7 @@ export class BookingRealtime {
     }
     channel.listeners.add(listener);
     if(channel.socket?.readyState===WebSocket.OPEN){
-      queueMicrotask(()=>{if(channel.listeners.has(listener))listener();});
+      queueMicrotask(()=>{if(channel.listeners.has(listener))listener('sync');});
     }else if(!channel.socket&&channel.retry===null)this.connect(role,channel);
     return ()=>{
       channel.listeners.delete(listener);
@@ -42,10 +43,10 @@ export class BookingRealtime {
     };
   }
 
-  private notify(channel:RoleSocket){
+  private notify(channel:RoleSocket,event:RealtimeEvent){
     for(const listener of [...channel.listeners]){
       // One component callback must not disrupt delivery to other subscribers.
-      try{listener();}catch{}
+      try{listener(event);}catch{}
     }
   }
 
@@ -66,11 +67,11 @@ export class BookingRealtime {
       if(channel.socket!==socket)return;
       channel.delay=500;
       // Reconnect may have missed any number of changes.
-      this.notify(channel);
+      this.notify(channel,'sync');
     };
     socket.onmessage=event=>{
       if(channel.socket!==socket)return;
-      if(event.data==='booking.changed'||event.data==='sync')this.notify(channel);
+      if(event.data==='booking.changed'||event.data==='membership.changed'||event.data==='sync')this.notify(channel,event.data);
     };
     socket.onerror=()=>{if(channel.socket===socket)socket.close();};
     socket.onclose=()=>{

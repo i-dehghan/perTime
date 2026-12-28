@@ -54,9 +54,16 @@
         <article class="request-card">
           <div class="request-row">
             <span class="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-2a8 8 0 0 1 16 0v2"/></svg></span>
-            <div class="request-copy"><strong dir="ltr">{{r.mobileHint}}</strong><span>ثبت در {{requestDate(r.requestedUtc)}}</span></div>
+            <div class="request-copy"><strong dir="ltr">{{r.mobileHint}}</strong><span>{{r.direction==='customer'?'درخواست مشتری':'دعوت کسب‌وکار'}} • {{requestDate(r.requestedUtc)}}</span></div>
             <span class="status-badge" [attr.data-state]="r.state" [attr.data-pt-status]="r.state">{{states[r.state]}}</span>
           </div>
+          @if(confirming()?.id===r.id){
+            <div class="confirm-card"><p>{{confirming()?.state==='granted'?'عضویت مشتری تأیید شود؟':'درخواست عضویت رد شود؟'}}</p>
+              <div class="request-actions"><button class="primary" [disabled]="busy()" type="button" (click)="decide()" [attr.data-pt-action]="confirming()?.state==='granted'?'positive':'danger'">تأیید انتخاب</button><button class="secondary" type="button" (click)="confirming.set(null)" data-pt-action="neutral">انصراف</button></div>
+            </div>
+          }@else if(r.state==='pending'&&r.direction==='customer'){
+            <div class="request-actions"><button class="primary" type="button" [disabled]="busy()" (click)="confirming.set({id:r.id,state:'granted'})" data-pt-action="positive">پذیرش درخواست</button><button class="secondary danger" type="button" [disabled]="busy()" (click)="confirming.set({id:r.id,state:'rejected'})" data-pt-action="danger">رد درخواست</button></div>
+          }
         </article>
       }@empty {
         <div class="empty-state"><strong>درخواستی ثبت نشده است.</strong><p>برای شروع، شماره مشتری را در فرم بالا وارد کنید.</p></div>
@@ -86,7 +93,7 @@
         <article class="request-card">
           <div class="request-row">
             <span class="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-2-5H5L3 9z M5 9v11h14V9 M10 20v-6h4v6"/></svg></span>
-            <div class="request-copy"><strong>{{r.businessName}}</strong><span>ثبت در {{requestDate(r.requestedUtc)}}</span></div>
+            <div class="request-copy"><strong>{{r.businessName}}</strong><span>{{r.direction==='customer'?'درخواست مشتری':'دعوت کسب‌وکار'}} • {{requestDate(r.requestedUtc)}}</span></div>
             <span class="status-badge" [attr.data-state]="r.state" [attr.data-pt-status]="r.state">{{states[r.state]}}</span>
           </div>
           @if(confirming()?.id===r.relationshipId){
@@ -94,11 +101,12 @@
               <p>{{confirming()?.state==='granted'?'به این کسب‌وکار اجازه دسترسی به اطلاعات مجاز مرتبط با خدمات خود را می‌دهید؟':confirming()?.state==='revoked'?'با لغو رضایت، اطلاعات خصوصی در دسترس کسب‌وکار نخواهد بود. اطمینان دارید؟':'درخواست ارتباط رد شود؟'}}</p>
               <div class="request-actions"><button class="primary" [disabled]="busy()" type="button" (click)="decide()" [attr.data-pt-action]="confirming()?.state==='granted'?'positive':'danger'">تأیید انتخاب</button><button class="secondary" type="button" (click)="confirming.set(null)" data-pt-action="neutral">انصراف</button></div>
             </div>
-          }@else if(r.state==='pending'){
+          }@else if(r.state==='pending'&&r.direction!=='customer'){
             <div class="request-actions">
               <button class="primary" type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'granted'})" data-pt-action="positive">پذیرش درخواست</button>
               <button class="secondary danger" type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'rejected'})" data-pt-action="danger">رد درخواست</button>
             </div>
+          }@else if(r.state==='pending'&&r.direction==='customer'){<p>منتظر تأیید کسب‌وکار</p>
           }@else if(r.state==='granted'){
             <button class="secondary danger" type="button" [disabled]="busy()" (click)="confirming.set({id:r.relationshipId,state:'revoked'})" data-pt-action="danger">لغو رضایت</button>
           }

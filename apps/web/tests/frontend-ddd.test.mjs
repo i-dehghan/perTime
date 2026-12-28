@@ -159,3 +159,21 @@ test('relationship invitation validation is independent of QR rendering and no s
  assert.throws(()=>use.redeemInvitation(true,'invalid'),/Invalid invitation/);
  await use.redeemInvitation(true,code);assert.deepEqual(calls,[[true,code]]);
 });
+
+import {membershipStatus} from '../src/features/customer/domain/explore-model.ts';
+test('membership state distinguishes customer requests and provider invitations',()=>{
+ assert.equal(membershipStatus({isMember:false,membershipState:'pending',direction:'customer'}),'در انتظار تأیید کسب‌وکار');
+ assert.equal(membershipStatus({isMember:false,membershipState:'pending',direction:'provider'}),'در انتظار تأیید شما');
+ assert.equal(membershipStatus({isMember:true,membershipState:'granted'}),'عضو هستید');
+});
+
+test('membership use case validates identifier and dispatches exact role-specific relationship intent',async()=>{
+ const requests=[];
+ const use=new RelationshipUseCases({requestByCustomer:async(...a)=>requests.push(['request',...a]),providerDecide:async(...a)=>requests.push(['provider',...a]),decide:async(...a)=>requests.push(['customer',...a])});
+ assert.throws(()=>use.requestMembership(true,'0'),/Invalid business/);
+ assert.throws(()=>use.decide(true,'provider','1','revoked','2'),/Invalid provider/);
+ await use.requestMembership(true,'12');
+ await use.decide(true,'provider','1','granted','12');
+ await use.decide(true,'customer','1','revoked','');
+ assert.deepEqual(requests,[['request',true,'12'],['provider',true,'12','1','granted'],['customer',true,'1','revoked']]);
+});

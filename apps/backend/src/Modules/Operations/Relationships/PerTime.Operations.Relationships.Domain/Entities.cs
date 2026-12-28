@@ -9,7 +9,15 @@ public sealed class CustomerRelationship
         if(!ValidCanonicalMobile(mobile))throw new ArgumentException("Canonical mobile required.",nameof(mobile));
         return new(){Id=id,BusinessId=business,Mobile=mobile,ConsentState="pending",CreatedUtc=now};
     }
+    public static CustomerRelationship RequestByCustomer(Guid id,Guid business,Guid customer,string mobile,DateTimeOffset now)
+    {
+        if(customer==Guid.Empty)throw new ArgumentException("Verified customer required.",nameof(customer));
+        var row=Request(id,business,mobile,now);
+        row.Direction="customer";row.CustomerAccountId=customer;
+        return row;
+    }
     public bool CanDecide(Guid customer,string decision)=>ValidDecision(decision)&&
+        (Direction=="provider"||decision=="revoked")&&
         (CustomerAccountId is null||CustomerAccountId==customer)&&
         (ConsentState==decision||(decision=="revoked"?ConsentState=="granted":ConsentState=="pending"));
     public bool Decide(Guid customer,string displayName,string decision,DateTimeOffset now)
@@ -23,6 +31,18 @@ public sealed class CustomerRelationship
     }
 
 
+    public bool DecideByProvider(Guid customer,string displayName,string decision,DateTimeOffset now)
+    {
+        if(Direction!="customer"||CustomerAccountId!=customer||decision is not ("granted" or "rejected"))
+            return false;
+        if(ConsentState==decision)return true;
+        if(ConsentState!="pending")return false;
+        ConsentState=decision;
+        if(decision=="granted"){DisplayName=displayName;ConsentedUtc=now;}
+        return true;
+    }
+
+    public string Direction { get; internal set; } = "provider";
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public Guid? CustomerAccountId { get; internal set; }

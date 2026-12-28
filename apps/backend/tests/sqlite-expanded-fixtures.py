@@ -7,7 +7,7 @@ database=Path(sys.argv[2]).resolve()
 assert database.is_file() and database.name=='pertime.db' and database.parent.name=='sqlite'
 assert database.is_relative_to(Path(tempfile.gettempdir()).resolve()) and database.parent.parent.name.startswith('tmp.')
 snapshot=Path(sys.argv[3])
-tables=['LocalAcceptanceAccounts','DemoBusinesses','DemoBusinessProfiles','DemoServices','DemoClients','DemoClientMobiles','DemoClientVisits','DemoVisitFields','DemoBookings','DemoWorkSchedules','LocalGrantedClients','LocalBusinessRelationships','DemoCustomerDueOverrides','DemoCustomerBusinessSettings','DemoCustomerWeekdays','DemoNotifications','LocalScenarioImports']
+tables=['LocalAcceptanceAccounts','DemoBusinesses','DemoBusinessProfiles','DemoServices','DemoClients','DemoClientMobiles','DemoClientVisits','DemoVisitFields','DemoBookings','DemoWorkSchedules','LocalGrantedClients','LocalBusinessRelationships','LocalMembershipEvents','DemoCustomerDueOverrides','DemoCustomerBusinessSettings','DemoCustomerWeekdays','DemoNotifications','LocalScenarioImports']
 db=sqlite3.connect(database)
 def rows(table):
     # Test data is synthetic, but values are never printed; only compare rows.

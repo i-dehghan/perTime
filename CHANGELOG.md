@@ -1,5 +1,10 @@
 # Changelog
 
+## Stage 62 — Customer business profile and membership
+
+- Discovery cards open registered public business profiles; customer requests membership explicitly and the owner approves or rejects. Existing provider invitation and QR consent stay separate.
+- Additive membership direction and scoped durable notifications and role-scoped postcommit membership WebSocket invalidation; nonmember details remain minimal, pending/rejected/revoked access stays blocked.
+
 ## Stage 61 — Context-owned DDD boundaries
 
 - Ten independently compiled operational Domain/Application pairs and pure recurrence/duration shared kernel; existing Identity boundary and API host retained.

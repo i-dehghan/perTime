@@ -10,6 +10,7 @@ export interface CustomerPort {
   connectedData(local:boolean):Promise<CustomerData>;
   details(local:boolean,id:string):Promise<CustomerBusinessDetails&{history?:History[]}>;
   explore(local:boolean,query:string,category:string,savedOnly:boolean,cursor:ExploreCursor|null):Promise<ExplorePage>;
+  publicProfile(local:boolean,id:string):Promise<ExploreBusiness>;
   recurring():Promise<RecurringDate[]>;
   setReminder(local:boolean,businessId:RowId,enabled:boolean):Promise<void>;
   setSaved(businessId:RowId,saved:boolean):Promise<void>;
@@ -22,6 +23,7 @@ export class CustomerUseCases {
   private readonly port:CustomerPort;
   constructor(port:CustomerPort){this.port=port;}
   status(){return this.port.status();}
+  publicProfile(local:boolean,id:string){return this.port.publicProfile(local,id);}
   async load(local:boolean,detailId:string|null){
     const data=await this.port.connectedData(local);
     if(!detailId||!data.businesses.some(b=>String(b.id)===detailId))return {data,details:null};

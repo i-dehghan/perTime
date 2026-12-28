@@ -223,10 +223,11 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         });
         m.Entity<CustomerRelationship>(b=>{
             b.ToTable("customer_relationships",t=>{
+                t.HasCheckConstraint("ck_relationship_direction","\"Direction\" IN ('provider','customer') AND (\"Direction\" <> 'customer' OR \"CustomerAccountId\" IS NOT NULL)");
                 t.HasCheckConstraint("ck_relationship_mobile","\"Mobile\" ~ '^[+]989[0-9]{9}$'");
                 t.HasCheckConstraint("ck_relationship_consent","\"ConsentState\" IN ('pending','granted','revoked','rejected') AND (\"ConsentState\" <> 'granted' OR (\"CustomerAccountId\" IS NOT NULL AND \"ConsentedUtc\" IS NOT NULL))");
             });
-            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Mobile).HasMaxLength(13);b.Property(x=>x.DisplayName).HasMaxLength(120);b.Property(x=>x.ConsentState).HasMaxLength(16);
+            b.HasKey(x=>x.Id);b.HasAlternateKey(x=>new{x.BusinessId,x.Id});b.Property(x=>x.Mobile).HasMaxLength(13);b.Property(x=>x.DisplayName).HasMaxLength(120);b.Property(x=>x.ConsentState).HasMaxLength(16);b.Property(x=>x.Direction).HasMaxLength(8).HasDefaultValue("provider");
             b.HasIndex(x=>new{x.BusinessId,x.Mobile}).IsUnique();b.HasIndex(x=>new{x.BusinessId,x.CustomerAccountId}).IsUnique().HasFilter("\"CustomerAccountId\" IS NOT NULL");b.HasOne<Business>().WithMany().HasForeignKey(x=>x.BusinessId).OnDelete(DeleteBehavior.Restrict);b.HasOne<Account>().WithMany().HasForeignKey(x=>x.CustomerAccountId).OnDelete(DeleteBehavior.Restrict);
         });
         m.Entity<ConsentEvent>(b=>{

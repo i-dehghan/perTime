@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using PerTime.Operations;
+using PerTime.Api;
 
 // Local acceptance only. Membership invitation tokens are distinct from check-in.
 internal static class WorkspaceMembershipInvitations
@@ -61,7 +62,7 @@ internal static class WorkspaceMembershipInvitations
         await tx.CommitAsync(ct);return Results.Ok(new{code,expiresUtc=DateTimeOffset.FromUnixTimeMilliseconds(expires)});
     }
 
-    private static async Task<IResult> Redeem(QrInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)
+    private static async Task<IResult> Redeem(QrInput input,ClaimsPrincipal user,WorkspaceDb db,BookingRealtimeBus realtime,CancellationToken ct)
     {
         if(!MembershipInviteCode.Valid(input.Code)||WorkspaceIdentity.IsLegacy(user))return Results.NotFound();
         var actor=WorkspaceIdentity.Owner(user);var mobile=WorkspaceIdentity.Mobile(user);
@@ -82,6 +83,7 @@ internal static class WorkspaceMembershipInvitations
             SELECT Id,State FROM LocalBusinessRelationships WHERE BusinessId={candidate.BusinessId} AND Mobile={mobile}
             """).SingleOrDefaultAsync(ct);
         if(existing is not null&&existing.State!="pending")return Results.Conflict();
+        var created=existing is null;
         int relationshipId;
         if(existing is null)
         {
@@ -91,6 +93,7 @@ internal static class WorkspaceMembershipInvitations
                 VALUES ({candidate.BusinessId},{mobile},'pending',{requested})
                 """,ct);
             relationshipId=await db.Database.SqlQueryRaw<int>("SELECT last_insert_rowid() AS Value").SingleAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO LocalMembershipEvents(RelationshipId,Actor,Direction,State,CreatedUtc) VALUES({relationshipId},{actor},'provider','pending',{requested})",ct);
         }
         else relationshipId=existing.Id;
         await WorkspaceNotifications.RecordMembershipInvite(db,candidate.BusinessId,mobile,ct);
@@ -100,6 +103,6 @@ internal static class WorkspaceMembershipInvitations
             WHERE Id={candidate.Id} AND TokenDigest={hash} AND RedeemedUnixMs IS NULL AND RevokedUnixMs IS NULL AND ExpiresUnixMs>{now}
             """,ct);
         if(changed!=1)return Results.NotFound();
-        await tx.CommitAsync(ct);return Results.Ok(new{id=relationshipId.ToString(CultureInfo.InvariantCulture)});
+        await tx.CommitAsync(ct);if(created)realtime.PublishMembership(actor,candidate.ProviderAccountId);return Results.Ok(new{id=relationshipId.ToString(CultureInfo.InvariantCulture)});
     }
 }

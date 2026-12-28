@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 
 namespace PerTime.Api;
 
-/// <summary>Ephemeral, bounded invalidation fanout. Durable booking rows and notices are
+/// <summary>Ephemeral, bounded invalidation fanout. Durable booking/membership rows and notices are
 /// the source of truth; clients fetch them over their ordinary authorized endpoints.</summary>
 public sealed class BookingRealtimeBus : IBookingChangePublisher
 {
@@ -21,6 +21,7 @@ public sealed class BookingRealtimeBus : IBookingChangePublisher
         internal string Account { get; }=account;
         internal string? LocalSession { get; }=localSession;
         internal volatile bool Closed;
+        internal int PendingKinds;
         internal Channel<byte> Signals { get; }=Channel.CreateBounded<byte>(new BoundedChannelOptions(1){
             FullMode=BoundedChannelFullMode.DropWrite,SingleReader=true,SingleWriter=false});
         public void Dispose()=>owner.Remove(this);
@@ -48,16 +49,24 @@ public sealed class BookingRealtimeBus : IBookingChangePublisher
         }
     }
 
-    // Only the authoritative booking mutation may call this, after its database commit.
+    // Only an authoritative booking or membership mutation may call this, after its database commit.
     // The channel carries no booking, tenant, account, phone, name or other data.
     public void Publish(BookingChange change) => Publish(change.Customer.ToString(),change.Provider.ToString());
 
-    public void Publish(string customer,string? provider)
+    public void Publish(string customer,string? provider)=>Signal(customer,provider,1);
+    public void PublishMembership(string customer,string? provider)=>Signal(customer,provider,2);
+
+    private void Signal(string customer,string? provider,byte eventKind)
     {
         lock(gate)
             foreach(var s in subscriptions.Values)
                 if(s.Role=="customer"&&s.Account==customer||s.Role=="provider"&&s.Account==provider)
+                {
+                    // Preserve both kinds when a bounded wake is already queued.
+                    // A mixed batch becomes sync, which reloads all authorized read models.
+                    Interlocked.Or(ref s.PendingKinds,eventKind);
                     s.Signals.Writer.TryWrite(1);
+                }
     }
 
     internal static string? LocalSessionKey(string? cookie) => string.IsNullOrEmpty(cookie)?null:
@@ -76,6 +85,7 @@ public sealed class BookingRealtimeBus : IBookingChangePublisher
 public static class BookingRealtimeEndpoints
 {
     private static readonly byte[] Changed="booking.changed"u8.ToArray();
+    private static readonly byte[] MembershipChanged="membership.changed"u8.ToArray();
     private static readonly byte[] Sync="sync"u8.ToArray();
 
     public static void MapBookingRealtime(this WebApplication app, bool localAcceptance=false)
@@ -138,11 +148,12 @@ public static class BookingRealtimeEndpoints
             {
                 using var wait=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 wait.CancelAfter(TimeSpan.FromSeconds(25));
-                bool changed=false;
+                var changed=0;
                 try
                 {
                     if(!await sub.Signals.Reader.WaitToReadAsync(wait.Token))break;
-                    while(sub.Signals.Reader.TryRead(out _))changed=true;
+                    while(sub.Signals.Reader.TryRead(out _)){}
+                    changed=Interlocked.Exchange(ref sub.PendingKinds,0);
                 }
                 catch(OperationCanceledException) when(!stop.IsCancellationRequested){ }
                 if(stop.IsCancellationRequested||sub.Closed||!await IsValid()||sub.Closed)break;
@@ -150,7 +161,7 @@ public static class BookingRealtimeEndpoints
                 // different backend instance; it is not an authoritative event.
                 using var sending=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 sending.CancelAfter(TimeSpan.FromSeconds(5));
-                await socket.SendAsync((changed?Changed:Sync).AsMemory(),WebSocketMessageType.Text,true,sending.Token);
+                await socket.SendAsync((changed==1?Changed:changed==2?MembershipChanged:Sync).AsMemory(),WebSocketMessageType.Text,true,sending.Token);
             }
         }
         catch(OperationCanceledException){ }

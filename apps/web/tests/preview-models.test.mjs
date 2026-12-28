@@ -255,7 +255,7 @@ test('explore skeleton, accessible fallback, and member-only controls are presen
  const template=source('customer/ui/customer-explore.html');
  assert.match(template,/@if\(loading\(\)\)/);assert.match(template,/explore-skeleton/);
  assert.match(template,/#sentinel/);assert.match(template,/\(click\)="loadMore\(\)"/);
- assert.match(template,/@if\(b\.isMember\)/);assert.match(template,/هنوز عضو نیستید/);
+ assert.match(template,/@if\(b\.isMember\)/);assert.match(template,/membershipStatus\(b\)/);assert.match(template,/customer\/business-profile/);
  const component=source('customer/ui/customer-explore.ts');
  assert.match(component,/IntersectionObserver/);assert.match(component,/generation!==this\.generation/);
 });

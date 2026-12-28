@@ -67,7 +67,7 @@ internal static class WorkspaceNotifications
             INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
             SELECT 'membership:provider:'||b.Owner,'relationship:'||r.Id||':'||{state},'relationship','relationship_'||{state},
                    b.Name,'••••'||substr(r.Mobile,-4),substr({decidedUtc},1,10),{decidedUtc}
-              FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId WHERE r.Id={id}
+              FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId WHERE r.Id={id} AND (r.Direction='provider' OR {state}='revoked')
             ON CONFLICT(Recipient,SourceKey) DO NOTHING
             """,ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -78,6 +78,14 @@ internal static class WorkspaceNotifications
             ON CONFLICT(Recipient,SourceKey) DO NOTHING
             """,ct);
     }
+    internal static Task RecordCustomerMembershipRequest(WorkspaceDb db,int id,CancellationToken ct)=>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
+            SELECT 'membership:provider:'||b.Owner,'relationship:'||r.Id||':request','relationship','relationship_request',
+                   b.Name,'••••'||substr(r.Mobile,-4),substr(r.RequestedUtc,1,10),r.RequestedUtc
+              FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId WHERE r.Id={id} AND r.Direction='customer'
+            ON CONFLICT(Recipient,SourceKey) DO NOTHING
+            """,ct);
     internal static Task RecordMembershipInvite(WorkspaceDb db,int businessId,string nationalMobile,CancellationToken ct)=>
         db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO DemoNotifications(Recipient,SourceKey,Kind,Action,BusinessName,Service,Date,CreatedUtc)
@@ -85,7 +93,7 @@ internal static class WorkspaceNotifications
                    b.Name,'',substr(r.RequestedUtc,1,10),r.RequestedUtc
               FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
               JOIN LocalAcceptanceAccounts a ON a.Mobile='+98'||substr(r.Mobile,2)
-             WHERE r.BusinessId={businessId} AND r.Mobile={nationalMobile} AND r.State='pending'
+             WHERE r.BusinessId={businessId} AND r.Mobile={nationalMobile} AND r.State='pending' AND r.Direction='provider'
             ON CONFLICT(Recipient,SourceKey) DO NOTHING
             """,ct);
     private static async Task RecoverMembership(WorkspaceDb db,ClaimsPrincipal user,CancellationToken ct)
@@ -103,7 +111,7 @@ internal static class WorkspaceNotifications
                 SELECT {recipient},'relationship:'||r.Id||':invite','relationship','relationship_invite',
                        b.Name,'',substr(r.RequestedUtc,1,10),r.RequestedUtc
                   FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
-                 WHERE r.Mobile={mobile} AND r.State='pending'
+                 WHERE r.Mobile={mobile} AND r.State='pending' AND r.Direction='provider'
                 ON CONFLICT(Recipient,SourceKey) DO NOTHING
                 """,ct);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -122,7 +130,7 @@ internal static class WorkspaceNotifications
                 SELECT {recipient},'relationship:'||r.Id||':'||r.State,'relationship','relationship_'||r.State,
                        b.Name,'••••'||substr(r.Mobile,-4),substr(r.DecidedUtc,1,10),r.DecidedUtc
                   FROM LocalBusinessRelationships r JOIN DemoBusinesses b ON b.Id=r.BusinessId
-                 WHERE b.Owner={Owner(user)} AND r.State<>'pending' AND r.DecidedUtc<>r.RequestedUtc
+                 WHERE b.Owner={Owner(user)} AND r.State<>'pending' AND r.DecidedUtc<>r.RequestedUtc AND (r.Direction='provider' OR r.State='revoked')
                 ON CONFLICT(Recipient,SourceKey) DO NOTHING
                 """,ct);
         }
