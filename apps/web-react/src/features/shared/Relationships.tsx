@@ -1,6 +1,15 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { operations, id } from "../../lib/api";
+import { Link } from "react-router-dom";
+import {
+  customerActions,
+  providerActions,
+  membershipStatusText,
+  type MembershipState,
+  type MembershipDirection,
+} from "../membership/contracts";
+import { businessProfileUrl } from "../membership/useCases";
 import { useApi, useWrite } from "../../lib/query";
 import { jalali, mobile, statusLabel, validMobile } from "../../lib/locale";
 import {
@@ -19,12 +28,14 @@ interface CustomerRequest {
   relationshipId: string;
   businessId: string;
   businessName: string;
-  state: string;
+  state: MembershipState;
+  direction: MembershipDirection;
   requestedUtc: string;
 }
 interface ProviderRequest {
   id: string;
-  state: string;
+  state: MembershipState;
+  direction: MembershipDirection;
   mobileHint: string;
   requestedUtc: string;
   displayName?: string;
@@ -54,7 +65,7 @@ function ProviderRelationships() {
     <>
       <Heading
         title="درخواست‌های ارتباط"
-        description="دعوت مشتری فقط پس از رضایت صریح مشتری به عضویت تبدیل می‌شود."
+        description="دعوت شما نیاز به رضایت مشتری دارد؛ درخواست مشتری نیز باید توسط شما تأیید شود."
       />
       <SelectBusiness role="provider" value={business} onChange={setBusiness} />
       {business && (
@@ -115,12 +126,54 @@ function ProviderRelationships() {
             {(items) =>
               items.length ? (
                 items.map((r) => (
-                  <article className="card" key={r.id}>
+                  <article
+                    className="card"
+                    key={r.id}
+                    data-relationship-id={r.id}
+                  >
                     <div className="row spread">
                       <strong>{r.displayName || r.mobileHint}</strong>
                       <Badge>{statusLabel(r.state)}</Badge>
                     </div>
-                    <p className="muted">{jalali(r.requestedUtc)}</p>
+                    <p className="muted">
+                      {r.direction === "customer"
+                        ? "درخواست مشتری"
+                        : "دعوت کسب‌وکار"}{" "}
+                      • {jalali(r.requestedUtc)}
+                    </p>
+                    {r.state === "pending" && r.direction === "provider" && (
+                      <p className="muted">در انتظار رضایت مشتری</p>
+                    )}
+                    {providerActions(r.state, r.direction).length > 0 && (
+                      <div className="row wrap">
+                        {providerActions(r.state, r.direction).map((state) => (
+                          <Button
+                            key={state}
+                            className={
+                              state === "granted" ? "primary" : "secondary"
+                            }
+                            busy={write.isPending}
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  state === "granted"
+                                    ? "درخواست مشتری را تأیید می‌کنید؟"
+                                    : "درخواست مشتری رد شود؟",
+                                )
+                              )
+                                write.mutate({
+                                  path: base + `/${id(r.id)}/decision`,
+                                  body: { state },
+                                });
+                            }}
+                          >
+                            {state === "granted"
+                              ? "تأیید عضویت مشتری"
+                              : "رد درخواست مشتری"}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
                   </article>
                 ))
               ) : (
@@ -142,7 +195,7 @@ function CustomerRelationships() {
     <>
       <Heading
         title="عضویت و رضایت"
-        description="پیش از عضویت، درخواست کسب‌وکار را بررسی کنید."
+        description="درخواست‌های عضویت شما و دعوت‌های کسب‌وکارها"
       />
       <section className="card form-stack">
         <h2>دعوت با QR</h2>
@@ -168,7 +221,7 @@ function CustomerRelationships() {
                 onSuccess: () => {
                   setToken("");
                   setMessage(
-                    "درخواست ارتباط ثبت شد؛ اکنون آن را بررسی و تأیید کنید.",
+                    "درخواست ارتباط ثبت شد؛ وضعیت و طرف تأییدکننده را در فهرست بررسی کنید.",
                   );
                 },
               },
@@ -188,20 +241,36 @@ function CustomerRelationships() {
         {(items) =>
           items.length ? (
             items.map((r) => (
-              <article className="card" key={r.relationshipId}>
+              <article
+                className="card"
+                key={r.relationshipId}
+                data-relationship-id={r.relationshipId}
+              >
                 <div className="row spread">
-                  <h3>{r.businessName}</h3>
+                  <h3>
+                    <Link to={businessProfileUrl(r.businessId)}>
+                      {r.businessName}
+                    </Link>
+                  </h3>
                   <Badge tone={r.state === "granted" ? "good" : "neutral"}>
                     {statusLabel(r.state)}
                   </Badge>
                 </div>
-                <p className="muted">{jalali(r.requestedUtc)}</p>
-                {["pending", "granted"].includes(r.state) && (
+                <p className="muted">
+                  {r.direction === "customer" ? "درخواست شما" : "دعوت کسب‌وکار"}{" "}
+                  • {jalali(r.requestedUtc)}
+                </p>
+                {r.state === "pending" && (
+                  <p className="muted">
+                    {membershipStatusText({
+                      membershipState: r.state,
+                      direction: r.direction,
+                    })}
+                  </p>
+                )}
+                {customerActions(r.state, r.direction).length > 0 && (
                   <div className="row wrap">
-                    {(r.state === "pending"
-                      ? ["granted", "rejected"]
-                      : ["revoked"]
-                    ).map((state) => (
+                    {customerActions(r.state, r.direction).map((state) => (
                       <Button
                         className={
                           state === "granted" ? "primary" : "secondary"

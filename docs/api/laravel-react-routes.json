@@ -611,6 +611,16 @@
   },
   {
     "method": "GET|HEAD",
+    "path": "/api/v1/operations/customer/explore/{businessId}",
+    "handler": "App\\Modules\\Catalog\\CatalogController@publicProfile",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer"
+    ]
+  },
+  {
+    "method": "GET|HEAD",
     "path": "/api/v1/operations/customer/notifications",
     "handler": "App\\Modules\\Notifications\\NotificationController@index",
     "middleware": [
@@ -695,6 +705,17 @@
     "method": "POST",
     "path": "/api/v1/operations/customer/relationships/qr/redeem",
     "handler": "App\\Modules\\Membership\\MembershipController@redeemInvite",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:customer",
+      "throttle:30,1"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/customer/relationships/request",
+    "handler": "App\\Modules\\Membership\\MembershipController@customerRequest",
     "middleware": [
       "api",
       "api.security",
@@ -943,6 +964,16 @@
       "api.security",
       "panel:provider",
       "throttle:30,1"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/operations/provider/businesses/{businessId}/relationships/{id}/decision",
+    "handler": "App\\Modules\\Membership\\MembershipController@providerDecide",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:provider"
     ]
   },
   {

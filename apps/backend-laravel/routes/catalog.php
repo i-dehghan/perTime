@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/operations/customer')->middleware(['api.security', 'panel:customer'])->controller(C::class)->group(function () {
     Route::get('explore', 'explore');
+    Route::get('explore/{businessId}', 'publicProfile')->whereNumber('businessId');
     Route::get('businesses', 'businesses');
     Route::post('businesses/{businessId}/saved', 'saved')->whereNumber('businessId');
     Route::get('businesses/{businessId}/photo', 'photo')->whereNumber('businessId');

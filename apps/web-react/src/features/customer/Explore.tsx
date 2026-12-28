@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import "./customer-parity.css";
+import "./business-public-profile.css";
+import { businessProfileUrl } from "../membership/useCases";
+import { membershipStatusText } from "../membership/contracts";
 import { operations, id, type Business, type Category } from "../../lib/api";
 import {
   Badge,
@@ -201,8 +204,7 @@ export function Explore() {
         </p>
       )}
       <p className="muted home-hint">
-        برای عضویت در کسب‌وکار جدید، درخواست ارتباط را از کسب‌وکار دریافت و سپس
-        تأیید کنید.
+        برای عضویت، پروفایل کسب‌وکار را باز کنید و درخواست عضویت بفرستید.
       </p>
       <Link className="secondary" to="/customer/relationships">
         درخواست‌های عضویت و ارتباط
@@ -252,6 +254,11 @@ function ExploreEntry({
         data-member={!!b.isMember}
       >
         <div className="explore-cover">
+          <Link
+            className="explore-cover-link"
+            to={businessProfileUrl(String(b.id))}
+            aria-label={`مشاهده پروفایل ${b.name}`}
+          />
           <span className="explore-mark" aria-hidden="true">
             {b.name.slice(0, 1)}
           </span>
@@ -279,15 +286,7 @@ function ExploreEntry({
             </button>
           )}
           <div className="explore-card-copy">
-            <h3>
-              {b.isMember ? (
-                <Link to={`/customer/details?business=${id(b.id)}`}>
-                  {b.name}
-                </Link>
-              ) : (
-                b.name
-              )}
-            </h3>
+            <h3>{b.name}</h3>
             {b.city && (
               <small>
                 <MapPin size={13} />
@@ -303,7 +302,7 @@ function ExploreEntry({
                   <CheckCircle2 size={12} /> عضو هستید
                 </>
               ) : (
-                "هنوز عضو نیستید"
+                membershipStatusText(b)
               )}
             </small>
           </div>
@@ -328,8 +327,11 @@ function ExploreEntry({
             </button>
           </div>
         ) : (
-          <Link className="explore-book" to="/customer/relationships">
-            راهنمای عضویت <ChevronLeft size={14} />
+          <Link className="explore-book" to={businessProfileUrl(String(b.id))}>
+            {b.membershipState === "pending"
+              ? "مشاهده وضعیت درخواست"
+              : "مشاهده پروفایل"}{" "}
+            <ChevronLeft size={14} />
           </Link>
         )}
       </article>

@@ -290,6 +290,42 @@ try:
     assert sql(f"SELECT count(*) FROM visits WHERE id={visit_id} AND service_id={sa};") == "1"
     print("PASS: real PostgreSQL category transition/service creation serialization, historical category and visit retained")
 
+    # Customer-initiated affiliation is never an auto-grant, even under overlapping writes.
+    membership_path = f"/operations/provider/businesses/{b}/relationships"
+    profile_path = f"/operations/customer/explore/{b}"
+    public = request(profile_path, role="customer", cookie=cookie3)
+    assert public[0] == 200 and public[1]["membershipState"] is None and not public[1]["hasPhoto"]
+    assert all(key not in public[1] for key in ("address", "latitude", "longitude", "owner_id", "services", "bookingCapacity"))
+    def self_request(cookie):
+        return request("/operations/customer/relationships/request", "POST", {"businessId": b}, "customer", cookie)
+    results = race(*[lambda: self_request(cookie3) for _ in range(4)])
+    assert_statuses(results, [200] * 4)
+    relationship = results[0][1]["id"]
+    assert all(x[1]["id"] == relationship and x[1]["direction"] == "customer" and x[1]["state"] == "pending" for x in results)
+    assert sql(f"SELECT count(*) FROM consent_events WHERE relationship_id={relationship};") == "1"
+    assert sql(f"SELECT count(*) FROM notifications WHERE account_id={owner} AND kind='relationship_customer_pending';") == "1"
+    assert request(f"/operations/customer/businesses/{b}/booking-options", role="customer", cookie=cookie3)[0] == 404
+    assert request(f"/operations/customer/relationships/{relationship}/decision", "POST", {"state":"granted"}, "customer", cookie3)[0] == 409
+    def owner_decide(state):
+        return request(membership_path + f"/{relationship}/decision", "POST", {"state":state}, "provider", provider_cookie)
+    decisions = race(lambda: owner_decide("granted"), lambda: owner_decide("rejected"))
+    assert_statuses(decisions, [200, 409])
+    state = sql(f"SELECT state FROM relationships WHERE id={relationship};")
+    assert state in ("granted", "rejected")
+    assert sql(f"SELECT count(*) FROM consent_events WHERE relationship_id={relationship};") == "2"
+    assert request(profile_path, role="customer", cookie=cookie3)[1]["membershipState"] == state
+    assert request(f"/operations/customer/businesses/{b}/booking-options", role="customer", cookie=cookie3)[0] == (200 if state == "granted" else 404)
+    assert self_request(cookie3)[0] == 409
+    print("PASS: real PostgreSQL parallel customer request idempotency, directional owner decision race, public projection and private-access gating")
+    # A provider invitation racing a self-request returns one row/direction and does not grant.
+    overlap = race(lambda: self_request(cookie4), lambda: request(membership_path,"POST",{"mobile":"09000004004"},"provider",provider_cookie))
+    assert_statuses(overlap,[200,200])
+    second = overlap[0][1]["id"]
+    assert all(result[1]["id"] == second and result[1]["state"] == "pending" and result[1]["direction"] == overlap[0][1]["direction"] for result in overlap)
+    assert sql(f"SELECT count(*) FROM consent_events WHERE relationship_id={second};") == "1"
+    assert request(f"/operations/customer/businesses/{b}/booking-options", role="customer",cookie=cookie4)[0] == 404
+    print("PASS: real PostgreSQL cross-direction invitation/request race preserves one pending consent")
+
 finally:
     os.killpg(server.pid, signal.SIGTERM)
     server.wait(timeout=10)

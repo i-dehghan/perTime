@@ -17,6 +17,8 @@ export interface Business {
   address?: string;
   bookingCapacity?: number;
   isMember?: boolean;
+  membershipState?: "pending" | "granted" | "rejected" | "revoked" | null;
+  direction?: "provider" | "customer" | null;
   isSaved?: boolean;
   hasPhoto?: boolean;
   isMuted?: boolean;

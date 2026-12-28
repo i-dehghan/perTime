@@ -1,5 +1,13 @@
 # Project state
 
+## Stage 62-LR — Public business profile and directional customer membership
+
+- Base `5468dbcc01694924d3fbaa29898d5dea1ec359fd` (previous all eight hosted quality gates green). Matching the .NET Stage 62 direction and route contract on Laravel/React. Explore card cover opens authenticated discovery profile, fixed public metadata projection plus own membership status/direction. No nonmember photo, address, precise location, service catalog, booking, visit or preference exposure. Existing member detail and reservation routes remain independently consent-gated.
+- Explicit customer-requested membership, provider owner approval/rejection; previous provider invitation and QR customer consent unchanged. Verified phone/account binding, stable pending replay without direction conversion, terminal rejected/revoked block, provider self-approval and cross-business denial; durable consent events and account/role-specific internal notifications. Content-free panel invalidation uses existing authorized WebSocket transport without protocol changes.
+- Additive migration `2026_12_28_000500_relationship_request_origin`, `direction` default provider preserves legacy state/consent. Previous populated SQLite rows unchanged (56 relationships including all four states; 44 consent events, 42 bookings, 84 visits); previous populated PostgreSQL history digest unchanged, non-null direction and repeat migration verified.
+- Native PHP 35 tests / 840 assertions, PostgreSQL 17.12 ten real concurrency cases (duplicate self requests, opposite request/invitation, owner accept/reject race), React 29 tests; actual two-role Chromium public profile/approval/member-order/revocation with live native socket and 320/400px passed. No live SMS, external push/payment or production deployment.
+- [API and security contract](docs/api/laravel-public-membership.md).
+
 ## Stage 61-LR3 — Customer and admin visual alignment (2026-12-28)
 
 - Integrated independent visual slice with the current category feature and deployment hotfix. Customer home uses authorized weekly ring and date markers, actual Tehran week/recurrence, compact upcoming and recent booking cards, directory grouped by membership with real bookmark/mute and cursor skeletons. Admin dark dashboard linked KPI cards, actual chart series, status and city distributions, recent rows, loading/empty/error.

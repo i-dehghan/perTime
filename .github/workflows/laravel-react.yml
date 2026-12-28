@@ -120,6 +120,7 @@ jobs:
           npm run test:e2e
           node e2e/visual-parity.mjs
           node e2e/profile-media.mjs
+          node e2e/public-membership.mjs
           node e2e/activity-catalog.mjs
         env:
           PERTIME_TEST_ARTIFACTS: /tmp/pertime-react-browser

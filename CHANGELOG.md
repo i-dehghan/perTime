@@ -1,5 +1,11 @@
 # Changelog
 
+## Stage 62-LR — Public business profiles and customer membership
+
+- Discoverable authenticated business profile with current viewer's membership state only; no private data exposures. Customer opens entire card and explicitly requests consent; company owner may accept/reject their incoming request.
+- Additive direction metadata and immutable consent states, idempotent races, preserved provider invitations/QR and guarded member-only booking, photo, service and history. Internal notifications refresh both participants through the existing content-free native socket.
+- Populated legacy SQLite/PostgreSQL migration, real concurrency and two-role browser verification; no real messages, payment or deployment.
+
 ## 2026-12-28 — Laravel/React customer/admin visual alignment
 
 - Customer weekly ring and actual Tehran calendar, recent appointments, member-first directory with real state controls and accessible loading. Dark responsive administrator dashboard using real data/charts.

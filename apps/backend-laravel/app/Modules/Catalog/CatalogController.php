@@ -24,6 +24,11 @@ final class CatalogController
         return $this->service->explore($r, $r->validate(['size' => 'nullable|integer|between:1,100', 'query' => 'nullable|string|max:100', 'category' => 'nullable|integer|min:1', 'afterId' => 'nullable|required_with:afterMember|integer|min:1', 'afterMember' => 'nullable|required_with:afterId|boolean', 'savedOnly' => 'nullable|boolean']));
     }
 
+    public function publicProfile(Request $r, int $businessId)
+    {
+        return $this->service->publicProfile($r, $businessId);
+    }
+
     public function saved(Request $r, int $businessId)
     {
         $data = $r->validate(['saved' => 'required|boolean']);

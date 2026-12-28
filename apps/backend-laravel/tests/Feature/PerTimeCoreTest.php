@@ -110,6 +110,103 @@ final class PerTimeCoreTest extends TestCase
         $this->postJson("/api/v1/operations/provider/businesses/$bid/check-in/redeem", ['code' => $code])->assertNotFound();
     }
 
+    public function test_public_profile_and_directional_customer_membership_lifecycle(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $bid = (int) DB::table('businesses')->where('owner_id', $owner)->value('id');
+        [$foreignOwner,$foreignToken] = $this->identity('09000005002', 'provider');
+        $foreignBusiness = (int) DB::table('businesses')->where('owner_id', $foreignOwner)->value('id');
+        [$customer,$ct] = $this->identity('09000004012', 'customer');
+        $this->panel('customer', $ct);
+        $public = "/api/v1/operations/customer/explore/$bid";
+        $request = '/api/v1/operations/customer/relationships/request';
+        $profile = $this->getJson($public)->assertOk()->assertJsonPath('isMember', false)->assertJsonPath('membershipState', null)->assertJsonPath('direction', null)->json();
+        $this->assertSame(['id', 'name', 'city', 'categoryId', 'categoryName', 'mainCategoryId', 'mainCategoryName', 'isSaved', 'isMember', 'hasPhoto', 'isMuted', 'membershipState', 'direction'], array_keys($profile));
+        $this->assertFalse($profile['hasPhoto']);
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/photo")->assertNotFound();
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/visit-history")->assertNotFound();
+        $this->getJson('/api/v1/operations/customer/explore/999999')->assertNotFound();
+        $this->postJson($request, ['businessId' => 999999])->assertNotFound();
+        DB::table('businesses')->where('id', $foreignBusiness)->update(['listed' => false]);
+        $this->getJson("/api/v1/operations/customer/explore/$foreignBusiness")->assertNotFound();
+        $this->postJson($request, ['businessId' => $foreignBusiness])->assertNotFound();
+        DB::table('businesses')->where('id', $foreignBusiness)->update(['listed' => true]);
+        $result = $this->postJson($request, ['businessId' => $bid, 'customerId' => 999999, 'direction' => 'provider', 'state' => 'granted'])->assertOk()->assertJsonPath('direction', 'customer')->assertJsonPath('state', 'pending')->json();
+        $rid = $result['id'];
+        $this->assertDatabaseHas('relationships', ['id' => $rid, 'business_id' => $bid, 'customer_id' => $customer, 'state' => 'pending', 'direction' => 'customer', 'consented_at' => null]);
+        $this->postJson($request, ['businessId' => $bid])->assertOk()->assertJsonPath('id', $rid)->assertJsonPath('direction', 'customer');
+        $this->assertSame(1, DB::table('consent_events')->where('relationship_id', $rid)->count());
+        $this->assertSame(1, DB::table('notifications')->where(['account_id' => $owner, 'kind' => 'relationship_customer_pending'])->count());
+        $this->assertDatabaseHas('booking_realtime_revisions', ['account_id' => $owner, 'role' => 'provider', 'revision' => 1]);
+        $this->getJson($public)->assertOk()->assertJsonPath('membershipState', 'pending')->assertJsonPath('direction', 'customer')->assertJsonPath('isMember', false);
+        $this->getJson('/api/v1/operations/customer/explore')->assertOk()->assertJsonFragment(['id' => (string) $bid, 'membershipState' => 'pending', 'direction' => 'customer']);
+        $this->getJson('/api/v1/operations/customer/relationships')->assertOk()->assertJsonFragment(['relationshipId' => $rid, 'direction' => 'customer', 'state' => 'pending']);
+        $customerDecision = "/api/v1/operations/customer/relationships/$rid/decision";
+        foreach (['granted', 'rejected', 'revoked'] as $state) {
+            $this->postJson($customerDecision, ['state' => $state])->assertConflict();
+        }
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/booking-options")->assertNotFound();
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/preferences")->assertNotFound();
+        $this->postJson("/api/v1/operations/customer/businesses/$bid/check-in/issue")->assertNotFound();
+        // A provider cannot make a decision for a foreign business or by changing the path ID.
+        $this->panel('provider', $foreignToken)->postJson("/api/v1/operations/provider/businesses/$bid/relationships/$rid/decision", ['state' => 'granted'])->assertNotFound();
+        $this->postJson("/api/v1/operations/provider/businesses/$foreignBusiness/relationships/$rid/decision", ['state' => 'granted'])->assertNotFound();
+        $provider = "/api/v1/operations/provider/businesses/$bid/relationships";
+        $this->panel('provider', $pt)->postJson($provider, ['mobile' => '09000004012'])->assertOk()->assertJsonPath('id', $rid)->assertJsonPath('direction', 'customer');
+        $rows = $this->getJson($provider)->assertOk()->json();
+        $pending = collect($rows)->firstWhere('id', $rid);
+        $this->assertSame('customer', $pending['direction']);
+        $this->assertSame('••••4012', $pending['mobileHint']);
+        $this->assertArrayNotHasKey('mobile', $pending);
+        $this->getJson("/api/v1/operations/provider/businesses/$bid/customers")->assertOk()->assertJsonMissing(['id' => (string) $customer]);
+        $decision = "$provider/$rid/decision";
+        $this->postJson($decision, ['state' => 'granted'])->assertOk()->assertJsonPath('state', 'granted');
+        $this->postJson($decision, ['state' => 'granted'])->assertOk();
+        $this->postJson($decision, ['state' => 'rejected'])->assertConflict();
+        $this->assertSame(2, DB::table('consent_events')->where('relationship_id', $rid)->count());
+        $this->assertSame(1, DB::table('notifications')->where(['account_id' => $customer, 'kind' => 'relationship_customer_granted'])->count());
+        $this->assertDatabaseHas('consent_events', ['relationship_id' => $rid, 'actor_id' => $owner, 'state' => 'granted']);
+        $this->panel('customer', $ct)->getJson($public)->assertOk()->assertJsonPath('isMember', true)->assertJsonPath('membershipState', 'granted');
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/booking-options")->assertOk();
+        $this->postJson($request, ['businessId' => $bid])->assertConflict();
+        $this->postJson($customerDecision, ['state' => 'revoked'])->assertOk();
+        $this->getJson($public)->assertOk()->assertJsonPath('isMember', false)->assertJsonPath('membershipState', 'revoked');
+        $this->postJson($request, ['businessId' => $bid])->assertConflict();
+        $this->getJson("/api/v1/operations/customer/businesses/$bid/booking-options")->assertNotFound();
+        $this->panel('provider', $pt)->postJson($decision, ['state' => 'granted'])->assertConflict();
+    }
+
+    public function test_provider_invitation_direction_replay_and_customer_request_rejection(): void
+    {
+        [$owner,$pt] = $this->identity('09000005001', 'provider');
+        $bid = (int) DB::table('businesses')->where('owner_id', $owner)->value('id');
+        $provider = "/api/v1/operations/provider/businesses/$bid/relationships";
+        $rid = $this->panel('provider', $pt)->postJson($provider, ['mobile' => '09000004012'])->assertOk()->assertJsonPath('direction', 'provider')->json('id');
+        $this->postJson("$provider/$rid/decision", ['state' => 'granted'])->assertConflict();
+        [$customer,$ct] = $this->identity('09000004012', 'customer');
+        $request = '/api/v1/operations/customer/relationships/request';
+        $this->panel('customer', $ct)->postJson($request, ['businessId' => $bid])->assertOk()->assertJsonPath('direction', 'provider')->assertJsonPath('id', $rid);
+        $this->assertDatabaseHas('relationships', ['id' => $rid, 'customer_id' => null, 'direction' => 'provider', 'state' => 'pending']);
+        $this->postJson("/api/v1/operations/customer/relationships/$rid/decision", ['state' => 'rejected'])->assertOk();
+        $this->postJson($request, ['businessId' => $bid])->assertConflict();
+        $this->panel('provider', $pt)->postJson($provider, ['mobile' => '09000004012'])->assertConflict();
+        [$other,$ot] = $this->identity('09000004011', 'customer');
+        $otherRid = $this->panel('customer', $ot)->postJson($request, ['businessId' => $bid])->assertOk()->json('id');
+        $this->assertSame(1, DB::table('consent_events')->where('relationship_id', $otherRid)->count());
+        $this->panel('provider', $pt)->postJson("$provider/$otherRid/decision", ['state' => 'rejected'])->assertOk();
+        $this->postJson("$provider/$otherRid/decision", ['state' => 'rejected'])->assertOk();
+        $this->postJson("$provider/$otherRid/decision", ['state' => 'granted'])->assertConflict();
+        $this->assertSame(2, DB::table('consent_events')->where('relationship_id', $otherRid)->count());
+        $this->assertSame(1, DB::table('notifications')->where(['account_id' => $other, 'kind' => 'relationship_customer_rejected'])->count());
+        $this->panel('customer', $ot)->getJson("/api/v1/operations/customer/explore/$bid")->assertOk()->assertJsonPath('membershipState', 'rejected')->assertJsonPath('isMember', false);
+        $this->postJson($request, ['businessId' => $bid])->assertConflict();
+        // Prevent approval by the very same account even if it has both product roles.
+        DB::table('account_roles')->insert(['account_id' => $owner, 'role' => 'customer']);
+        [$same,$sameToken] = $this->identity('09000005001', 'customer');
+        $this->assertSame($owner, $same);
+        $this->panel('customer', $sameToken)->postJson($request, ['businessId' => $bid])->assertConflict();
+    }
+
     public function test_exact_slots_capacity_ownership_and_booking_status(): void
     {
         [$owner,$pt] = $this->identity('09000005001', 'provider');

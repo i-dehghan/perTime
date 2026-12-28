@@ -148,3 +148,14 @@ actual production deployment remain separate gates.
   scope and idempotency passed; compiled PWA public shell offline 200, no
   private API cache. The existing pinned gateway HTTPS edge hotfix is
   preserved; deployment and hosted workflow results remain independently tracked.
+
+## Stage 62-LR — Public profile and customer-initiated membership
+
+The customer business card opens a public discovery profile and offers a
+customer-initiated membership request. This is a separate consent direction
+from the existing provider invitation/QR: the provider must approve an incoming
+customer request, whereas a provider invitation requires customer approval.
+Existing closed relations cannot be reopened by a new request. Safe public
+metadata only; existing member-only endpoints remain independently guarded.
+Real native database concurrency, populated legacy migrations, two-role browser
+and actual WebSocket invalidation verified; see [detailed contract](../api/laravel-public-membership.md).

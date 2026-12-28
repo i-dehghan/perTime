@@ -36,29 +36,38 @@ const CustomerDetails = lazy(() =>
 const Explore = lazy(() =>
   import("../features/customer/Explore").then((m) => ({ default: m.Explore })),
 );
+const PublicBusinessProfile = lazy(() =>
+  import("../features/customer/PublicBusinessProfile").then((m) => ({
+    default: m.PublicBusinessProfile,
+  })),
+);
 export function customerRoutes() {
   return (
+    <Route
+      path="/customer"
+      element={
+        <RoleGuard role="customer">
+          <Layout />
+        </RoleGuard>
+      }
+    >
+      <Route index element={<CustomerHome />} />
+      <Route path="home" element={<Navigate to="/customer" replace />} />
+      <Route path="businesses" element={<Explore />} />
       <Route
-        path="/customer"
-        element={
-          <RoleGuard role="customer">
-            <Layout />
-          </RoleGuard>
-        }
-      >
-        <Route index element={<CustomerHome />} />
-        <Route path="home" element={<Navigate to="/customer" replace />} />
-        <Route path="businesses" element={<Explore />} />
-        <Route path="explore" element={<Explore />} />
-        <Route path="details" element={<CustomerDetails />} />
-        <Route path="appointments" element={<Booking />} />
-        <Route path="booking" element={<Booking />} />
-        <Route path="relationships" element={<Relationships />} />
-        <Route path="check-in" element={<CheckIn />} />
-        <Route path="notifications" element={<Notifications />} />
-        <Route path="profile" element={<Profile />} />
-        <Route path="guide" element={<Guide />} />
-        <Route path="support" element={<Support />} />
-      </Route>
+        path="businesses/:businessId"
+        element={<PublicBusinessProfile />}
+      />
+      <Route path="explore" element={<Explore />} />
+      <Route path="details" element={<CustomerDetails />} />
+      <Route path="appointments" element={<Booking />} />
+      <Route path="booking" element={<Booking />} />
+      <Route path="relationships" element={<Relationships />} />
+      <Route path="check-in" element={<CheckIn />} />
+      <Route path="notifications" element={<Notifications />} />
+      <Route path="profile" element={<Profile />} />
+      <Route path="guide" element={<Guide />} />
+      <Route path="support" element={<Support />} />
+    </Route>
   );
 }
