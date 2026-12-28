@@ -68,8 +68,8 @@ INSERT INTO businesses(owner_id,category_id,name,province,city,address,booking_c
  SELECT a.id,c.id,v.name,'تهران','تهران','نشانی ساختگی',1,30,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
  FROM accounts a CROSS JOIN categories c CROSS JOIN (VALUES ('مرکز خدمات آفتاب'),('مرکز خدمات باران')) v(name)
  WHERE a.mobile='09000005001';
-INSERT INTO services(business_id,name,active,recurrence_days,created_at,updated_at)
- SELECT id,'بازدید دوره‌ای',true,90,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM businesses;
+INSERT INTO services(business_id,category_id,name,active,recurrence_days,created_at,updated_at)
+ SELECT id,category_id,'بازدید دوره‌ای',true,90,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM businesses;
 INSERT INTO work_intervals(business_id,weekday,ordinal,start_time,end_time)
  SELECT id, d, 1, '09:00','13:00' FROM businesses CROSS JOIN generate_series(0,6) d;
 INSERT INTO relationships(business_id,customer_id,mobile,state,requested_at,consented_at,created_at,updated_at)
@@ -275,6 +275,21 @@ try:
     notification = request("/operations/customer/notifications", role="customer", cookie=cookie1)
     assert notification[0] == 200
     print("PASS: real PostgreSQL visits, recurrence preferences, four concurrent internal reminder workers and one notification")
+    old_category = sql(f"SELECT category_id FROM businesses WHERE id={a};")
+    new_category = sql("INSERT INTO categories(name,active,created_at,updated_at) VALUES ('فعالیت بعدی',true,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING id;")
+    path = f"/operations/provider/businesses/{a}"
+    assert request(path + f"/services/{sa}/active", "POST", {"isActive": False}, "provider", provider_cookie)[0] == 204
+    results = race(
+        lambda: request(path + "/services", "POST", {"categoryId": old_category, "name": "خدمت رقابتی", "intervalDays": 20}, "provider", provider_cookie),
+        lambda: request(path + "/category", "POST", {"categoryId": new_category}, "provider", provider_cookie),
+    )
+    statuses = tuple(r[0] for r in results)
+    assert statuses in ((200, 409), (422, 204)), f"Unexpected transition/create race: {statuses}"
+    assert sql(f"SELECT count(*) FROM services s JOIN businesses b ON b.id=s.business_id WHERE s.business_id={a} AND s.active AND s.category_id<>b.category_id;") == "0"
+    assert sql(f"SELECT category_id FROM services WHERE id={sa};") == old_category
+    assert sql(f"SELECT count(*) FROM visits WHERE id={visit_id} AND service_id={sa};") == "1"
+    print("PASS: real PostgreSQL category transition/service creation serialization, historical category and visit retained")
+
 finally:
     os.killpg(server.pid, signal.SIGTERM)
     server.wait(timeout=10)

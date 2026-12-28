@@ -257,28 +257,42 @@ function ProfileForm({
             )}
           </Field>
         ))}
-        <QueryState query={categories}>
-          {(items) => (
-            <Field label="دسته‌بندی کسب‌وکار">
-              <select
-                required
-                value={category}
-                disabled={busy}
-                onChange={(event) => {
-                  setCategory(event.target.value);
-                  onEdit();
-                }}
-              >
-                <option value="">انتخاب دسته‌بندی</option>
-                {items.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-        </QueryState>
+        {initial ? (
+          <div className="form-stack">
+            <span>
+              فعالیت فعلی: <strong>{initial.categoryName}</strong>
+            </span>
+            <Link
+              className="secondary"
+              to={`/provider/category?businessId=${id(initial.id)}`}
+            >
+              تغییر نوع فعالیت
+            </Link>
+          </div>
+        ) : (
+          <QueryState query={categories}>
+            {(items) => (
+              <Field label="دسته‌بندی کسب‌وکار">
+                <select
+                  required
+                  value={category}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setCategory(event.target.value);
+                    onEdit();
+                  }}
+                >
+                  <option value="">انتخاب دسته‌بندی</option>
+                  {items.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </QueryState>
+        )}
         <h2>موقعیت محل کار</h2>
         <LocationPicker
           value={point}

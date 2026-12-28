@@ -105,3 +105,46 @@ destructive rollback is blocked. No external provider sends occurred.
   funding/unknown hold/exact acknowledgement verified with no real provider.
 - Docker image/edge deployment and hosted workflow verification are not
   claimed locally; the branch-specific workflows exercise these separately.
+
+## Stage 61-LR2 activity parity closed
+
+The former single-category *restriction* (change blocked if any historic service
+exists) is resolved. The original .NET behavior is one current activity plus
+immutable per-service historical category; no simultaneous active-category
+model. Provider, profile and administrator share the transition guard. Explicit
+retirement preserves old visits, appointments and consent history, and allows
+existing appointments to be handled without new offerings of retired services.
+See [activity catalog](../api/laravel-activity-catalog.md) for precise API, migration
+and actual old-database/real-browser/PG concurrency verification. Single-field
+scrollable selection replaces the previous flat numeric controls for recurrence
+and duration. Complete visual acceptance across all pages and production/physical
+provider gates remain distinct.
+
+## Stage 61-LR3 targeted visual alignment
+
+Customer home, member-first directory, and administrator dashboard aligned to
+reference PDF/Angular assets and approved dark admin direction. Actual responsive
+browser and API state checks are in [visual mapping](../../design/figma-mapping/LARAVEL-REACT-DASHBOARD-DIRECTORY.md).
+This closes those major screens, not pixel-perfect parity across every page.
+Remaining visual states, grouped administration/navigation search, physical
+PWA/camera/push, real sender/payment providers, release security/load and
+actual production deployment remain separate gates.
+
+### Integrated verification against current deployment hotfix parent
+
+- PHP 33 tests / 712 assertions, full Pint; native PostgreSQL 17.12 eight
+  real concurrency and migration scenarios; populated previous-version
+  SQLite and PostgreSQL migration history preserved.
+- React 26 tests / 8 files, strict TypeScript combined and independent
+  customer/provider/admin Vite builds; WebSocket gateway 2 tests. Composer
+  and npm audits zero advisories.
+- Actual combined browser role authentication, customer/provider booking,
+  OTP, QR/check-in, role-specific logout, administrator dashboard/catalog
+  passed with integrated visual and activity code. Focused visual browser
+  passed all 320/390/1280 width cases, populated recent booking, truthful
+  chart values, bookmark/mute and member-first directory. Focused activity
+  browser passed against upgraded legacy SQLite including 320/400 widths.
+- Native realtime API create/accept/cancel, unauthorized/outside/revoked
+  scope and idempotency passed; compiled PWA public shell offline 200, no
+  private API cache. The existing pinned gateway HTTPS edge hotfix is
+  preserved; deployment and hosted workflow results remain independently tracked.

@@ -7,7 +7,6 @@ use App\Support\Actor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 final class CatalogController
 {
@@ -65,7 +64,8 @@ final class CatalogController
         }
         $id = DB::transaction(function () use ($r, $data, $values) {
             if ($id = $data['id'] ?? null) {
-                Actor::business($r, $id, true);
+                $business = Actor::business($r, $id, true);
+                ActivityCatalog::checkTransition($business, (int) $values['category_id']);
                 DB::table('businesses')->where('id', $id)->update($values);
 
                 return $id;
@@ -106,7 +106,7 @@ final class CatalogController
         // Existing services and historical records retain original category semantics: do not reclassify active catalog.
         DB::transaction(function () use ($r, $businessId, $data) {
             $b = Actor::business($r, $businessId, true);
-            abort_if((int) $b->category_id !== (int) $data['categoryId'] && DB::table('services')->where('business_id', $businessId)->exists(), 409, 'Remove or migrate the existing service catalog first.');
+            ActivityCatalog::checkTransition($b, (int) $data['categoryId']);
             DB::table('businesses')->where('id', $businessId)->update(['category_id' => $data['categoryId'], 'updated_at' => now()]);
         }, 3);
 
@@ -129,22 +129,30 @@ final class CatalogController
 
     public function saveService(Request $r, int $businessId, ?int $serviceId = null)
     {
-        $business = Actor::business($r, $businessId);
-        $data = $r->validate(['name' => ['required', 'string', 'max:150', Rule::unique('services', 'name')->where('business_id', $businessId)->ignore($serviceId)], 'intervalDays' => 'required|integer|between:1,3650', 'recurrenceUnit' => 'sometimes|in:hour,day,month,year', 'durationMinutes' => 'sometimes|nullable|integer|between:0,240', 'categoryId' => 'nullable|integer']);
-        abort_if(isset($data['categoryId']) && (int) $data['categoryId'] !== (int) $business->category_id, 422);
+        Actor::business($r, $businessId);
+        $data = $r->validate(['name' => 'required|string|max:120', 'intervalDays' => 'required|integer|between:1,3650', 'recurrenceUnit' => 'sometimes|in:hour,day,month,year', 'durationMinutes' => 'sometimes|nullable|integer|between:0,240', 'categoryId' => 'nullable|integer']);
 
         return DB::transaction(function () use ($r, $businessId, $serviceId, $data) {
-            Actor::business($r, $businessId, true);
+            $business = Actor::business($r, $businessId, true);
+            $activity = (int) $business->category_id;
+            abort_if(isset($data['categoryId']) && (int) $data['categoryId'] !== $activity, 422);
+            abort_unless(DB::table('categories')->where('id', $activity)->where('active', true)->exists(), 409);
             $previous = $serviceId ? DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->lockForUpdate()->first() ?? abort(404) : null;
+            abort_if($previous && ! ActivityCatalog::canOffer($business, $previous), 409, 'The service is not offered in the current activity.');
+            $name = trim($data['name']);
+            abort_if($name === '', 422);
+            abort_if($previous && $name !== $previous->name && DB::table('bookings')->where('business_id', $businessId)->where('service_id', $serviceId)->exists(), 409, 'Booking history prevents renaming the service.');
+            abort_if(DB::table('services')->where(['business_id' => $businessId, 'category_id' => $activity, 'name' => $name])->when($serviceId, fn ($q) => $q->where('id', '<>', $serviceId))->exists(), 409, 'Duplicate service name in this activity.');
+            abort_if($previous && ! isset($data['recurrenceUnit']) && $previous->recurrence_unit !== 'day' && (int) $previous->recurrence_days !== (int) $data['intervalDays'], 422);
             $unit = $data['recurrenceUnit'] ?? $previous?->recurrence_unit ?? 'day';
             abort_unless(ServiceRecurrence::valid((int) $data['intervalDays'], $unit), 422);
             $duration = array_key_exists('durationMinutes', $data) ? ($data['durationMinutes'] ?: null) : $previous?->duration_minutes;
             abort_if($duration !== null && $duration < 5, 422);
-            $values = ['name' => $data['name'], 'recurrence_days' => $data['intervalDays'], 'recurrence_unit' => $unit, 'duration_minutes' => $duration, 'updated_at' => now()];
+            $values = ['name' => $name, 'recurrence_days' => $data['intervalDays'], 'recurrence_unit' => $unit, 'duration_minutes' => $duration, 'updated_at' => now()];
             if ($serviceId) {
                 DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->update($values);
             } else {
-                $serviceId = DB::table('services')->insertGetId($values + ['business_id' => $businessId, 'created_at' => now()]);
+                $serviceId = DB::table('services')->insertGetId($values + ['business_id' => $businessId, 'category_id' => $activity, 'created_at' => now()]);
             }
 
             return ['id' => (string) $serviceId];
@@ -155,7 +163,14 @@ final class CatalogController
     {
         Actor::business($r, $businessId);
         $data = $r->validate(['active' => 'required_without:isActive|boolean', 'isActive' => 'required_without:active|boolean']);
-        abort_unless(DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->update(['active' => $data['active'] ?? $data['isActive'], 'updated_at' => now()]), 404);
+        abort_if(isset($data['active'], $data['isActive']) && (bool) $data['active'] !== (bool) $data['isActive'], 422);
+        DB::transaction(function () use ($r, $businessId, $serviceId, $data) {
+            $business = Actor::business($r, $businessId, true);
+            $service = DB::table('services')->where('business_id', $businessId)->where('id', $serviceId)->lockForUpdate()->first() ?? abort(404);
+            $active = (bool) ($data['active'] ?? $data['isActive']);
+            abort_if($active && ! ActivityCatalog::canActivate($business, $service), 409, 'Only services in the current activity can be activated.');
+            DB::table('services')->where('id', $serviceId)->update(['active' => $active, 'updated_at' => now()]);
+        }, 3);
 
         return response()->noContent();
     }

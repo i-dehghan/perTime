@@ -118,9 +118,13 @@ jobs:
           curl -fsS http://127.0.0.1:4200/api/v1/status
           cd apps/web-react
           npm run test:e2e
+          node e2e/visual-parity.mjs
+          node e2e/profile-media.mjs
+          node e2e/activity-catalog.mjs
         env:
           PERTIME_TEST_ARTIFACTS: /tmp/pertime-react-browser
           PERTIME_LOCAL_TEST_AUTH: 'true'
+          PERTIME_LOCAL_OTP_RESEND_SECONDS: '0'
           PERTIME_KAVENEGAR_OTP_ENABLED: 'false'
       - run: |
           cd apps/web-react

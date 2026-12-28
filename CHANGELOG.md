@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-28 — Laravel/React customer/admin visual alignment
+
+- Customer weekly ring and actual Tehran calendar, recent appointments, member-first directory with real state controls and accessible loading. Dark responsive administrator dashboard using real data/charts.
+- Preserves permissions and customer-specific API data. Visual reference mapping and remaining differences documented; no pixel-perfect or production claim.
+
+## 2026-12-28 — Laravel/React activity transition and catalog history
+
+- Immutable original service category, non-destructive backfill, category-scoped service names and locked category transition for provider, profile and administrator routes.
+- Existing bookings/visits and consent retained on retirement; only current offered services eligible for new booking/visit/reschedule/fields/recurrence reminders.
+- Current activity cards, searchable category dialog with explicit old service toggles, historical catalog and consistent activation/deactivation sheet; single-field Persian scroll duration/recurrence picker.
+- Actual old SQLite data upgrade, PostgreSQL transition race, full PHP/React and focused real Chromium verification. No external SMS/push/payment or production deployment.
+
 ## 2026-12-28 — Laravel/React parity milestone
 
 - Local loopback generated OTP autofill (manual SMS in real mode); strict role-bound identity API.

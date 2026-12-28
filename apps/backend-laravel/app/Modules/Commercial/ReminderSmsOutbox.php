@@ -26,7 +26,7 @@ final class ReminderSmsOutbox
             ->join('relationships as rel', fn ($j) => $j->on('rel.business_id', '=', 'v.business_id')->on('rel.customer_id', '=', 'v.customer_id'))
             ->join('reminder_preferences as p', fn ($j) => $j->on('p.business_id', '=', 'v.business_id')->on('p.customer_id', '=', 'v.customer_id'))
             ->where('rd.channel', 'internal')->where('rd.created_at', '>=', CarbonImmutable::parse(config('pertime.sms_cutover_utc')))
-            ->where('b.active', true)->where('s.active', true)->where('a.active', true)->where('rel.state', 'granted')->where('rel.is_muted', false)
+            ->where('b.active', true)->where('s.active', true)->whereColumn('s.category_id', 'b.category_id')->whereExists(fn ($q) => $q->selectRaw('1')->from('categories as c')->whereColumn('c.id', 's.category_id')->where('c.active', true))->where('a.active', true)->where('rel.state', 'granted')->where('rel.is_muted', false)
             ->where('p.enabled', true)->where('p.sms_enabled', true)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('visits as newer')->whereColumn('newer.business_id', 'v.business_id')->whereColumn('newer.customer_id', 'v.customer_id')->whereColumn('newer.service_id', 'v.service_id')
                 ->where(fn ($w) => $w->whereColumn('newer.visited_on', '>', 'v.visited_on')->orWhere(fn ($x) => $x->whereColumn('newer.visited_on', 'v.visited_on')->whereRaw('(COALESCE(newer.visited_at_utc, newer.created_at) > COALESCE(v.visited_at_utc, v.created_at) OR (COALESCE(newer.visited_at_utc, newer.created_at) = COALESCE(v.visited_at_utc, v.created_at) AND newer.id > v.id))'))))

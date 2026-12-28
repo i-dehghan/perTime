@@ -97,10 +97,10 @@ try {
     fullPage: true,
   });
   await go("/customer/businesses");
-  await assertVisible(page.locator(".business-card").first());
+  await assertVisible(page.locator(".explore-entry").first());
   assert.ok(
     await page
-      .locator(".business-card")
+      .locator(".explore-entry")
       .first()
       .innerText()
       .then((x) => x.includes("عضو")),
@@ -323,7 +323,7 @@ try {
       .fill(process.env.PERTIME_TEST_ADMIN_PASSWORD);
     await page.getByRole("button", { name: "ورود به پنل" }).click();
     await page.waitForURL("**/#/admin");
-    await assertVisible(page.locator(".metric").first());
+    await assertVisible(page.locator(".dashboard-metric").first());
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.screenshot({
       path: output + "/admin-dashboard.png",

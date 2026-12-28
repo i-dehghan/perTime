@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Calendar, Store, Clock } from "lucide-react";
+import { CalendarDays, Clock, ChevronLeft, Filter, Store } from "lucide-react";
+import { upcomingDue, currentWeek, searchDue, bookingTone } from "./home-model";
+import "./customer-parity.css";
 import { useApi, useWrite } from "../../lib/query";
 import { type Business, id } from "../../lib/api";
 import {
@@ -50,67 +52,171 @@ interface Visit {
 export function CustomerHome() {
   const recurring = useApi<Recurring[]>("customer", "/customer/recurring"),
     businesses = useApi<Business[]>("customer", "/customer/businesses");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(""),
+    [todayOnly, setTodayOnly] = useState(false),
+    [filters, setFilters] = useState(false);
+  const now = new Date(),
+    day = today();
+  const dateLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Tehran",
+  }).format(now);
+  const name = (businessId: string) =>
+    businesses.data?.find((b) => String(b.id) === String(businessId))?.name ??
+    "";
   return (
-    <>
-      <QueryState query={recurring}>
-        {(rows) => {
-          const upcoming = rows
-            .filter((r) => r.effectiveDue >= today())
-            .sort((a, b) => a.effectiveDue.localeCompare(b.effectiveDue));
-          return (
-            <section className="due-ring">
-              <div>
-                <strong>موعد مراجعه‌های این هفته</strong>
-                <h2>
-                  {upcoming[0]
-                    ? jalali(upcoming[0].effectiveDue)
-                    : "موعدی ثبت نشده"}
-                </h2>
-                <Link className="secondary" to="/customer/appointments">
-                  مشاهده نوبت‌ها
-                </Link>
-              </div>
-              <span className="ring-badge">{fa(rows.length)} خدمت</span>
-            </section>
-          );
-        }}
-      </QueryState>
+    <div className="customer-home-parity">
       <RecentBookings />
-      <div className="row spread">
-        <h2>موعدهای دوره‌ای</h2>
-        <Link to="/customer/appointments">همه نوبت‌ها</Link>
-      </div>
-      <SearchField value={search} onChange={setSearch} />
       <QueryState query={recurring}>
         {(rows) => {
-          const filtered = rows.filter((r) => r.serviceName.includes(search));
-          return filtered.length ? (
-            filtered.map((r) => (
-              <Link
-                className="card visit-card"
-                key={r.visitId}
-                to={`/customer/details?business=${id(r.businessId)}`}
-              >
-                <Avatar name={r.serviceName} kind="business" />
-                <div>
-                  <strong>{r.serviceName}</strong>
-                  <p className="muted">
-                    موعد بعدی: {jalali(r.effectiveDue)}{" "}
-                    {r.effectiveDueAtUtc && localTime(r.effectiveDueAtUtc)}
-                  </p>
-                  <Badge>
-                    {r.remindersEnabled ? "یادآوری فعال" : "بدون یادآوری"}
-                  </Badge>
+          const upcoming = upcomingDue(rows, day, +now),
+            week = currentWeek(upcoming, day),
+            services = [...new Set(week.map((r) => r.serviceName))];
+          const shown = searchDue(upcoming, day, todayOnly, search, name);
+          return (
+            <>
+              <section className="weekly-due" aria-label="موعدهای این هفته">
+                <div className="weekly-ring">
+                  <img
+                    className="week-art"
+                    src="/figma/customer-week-ring.svg"
+                    width="334"
+                    height="331"
+                    alt=""
+                  />
+                  {[
+                    [17, 18],
+                    [82, 18],
+                    [5, 50],
+                    [94, 50],
+                    [17, 79],
+                    [82, 79],
+                    [50, 94],
+                  ].map(([x, y]) => (
+                    <img
+                      key={`${x}-${y}`}
+                      className="week-marker"
+                      src="/figma/weekday-marker.svg"
+                      alt=""
+                      style={{ left: x + "%", top: y + "%" }}
+                    />
+                  ))}
+                  <div className="week-ring-content">
+                    <strong>موعد مراجعه‌های این هفته</strong>
+                    <span>{dateLabel}</span>
+                    <small>{fa(week.length)} موعد فعال</small>
+                    <button
+                      className="secondary"
+                      aria-pressed={todayOnly}
+                      onClick={() => setTodayOnly(!todayOnly)}
+                    >
+                      {todayOnly ? "مشاهده همه موعدها" : "مشاهده موعد امروز"}
+                    </button>
+                  </div>
+                  <span className="week-count">
+                    {fa(services.length)} سرویس
+                  </span>
                 </div>
-              </Link>
-            ))
-          ) : (
-            <Empty>هنوز موعد دوره‌ای ندارید.</Empty>
+                {!!services.length && (
+                  <div className="chips wrap week-chips">
+                    {services.map((service) => (
+                      <button
+                        key={service}
+                        aria-pressed={search === service}
+                        className={search === service ? "selected" : ""}
+                        onClick={() =>
+                          setSearch(search === service ? "" : service)
+                        }
+                      >
+                        {service}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+              <div className="row spread home-section-heading">
+                <h2>وقت‌های من</h2>
+                <span>{fa(shown.length)} موعد</span>
+              </div>
+              <div className="due-search-row">
+                <SearchField
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="جستجوی موعدها"
+                />
+                <button
+                  className="secondary due-filter"
+                  aria-label="فیلتر موعدها"
+                  aria-expanded={filters}
+                  onClick={() => setFilters(!filters)}
+                >
+                  <Filter size={20} />
+                </button>
+              </div>
+              {filters && (
+                <div className="chips wrap">
+                  <button
+                    aria-pressed={!todayOnly}
+                    className={!todayOnly ? "selected" : ""}
+                    onClick={() => setTodayOnly(false)}
+                  >
+                    همه موعدها
+                  </button>
+                  <button
+                    aria-pressed={todayOnly}
+                    className={todayOnly ? "selected" : ""}
+                    onClick={() => setTodayOnly(true)}
+                  >
+                    امروز
+                  </button>
+                </div>
+              )}
+              {shown.length ? (
+                shown.map((r) => {
+                  const b = businesses.data?.find(
+                    (b) => String(b.id) === String(r.businessId),
+                  );
+                  return (
+                    <article className="card home-due-card" key={r.visitId}>
+                      <BusinessAvatar business={b} />
+                      <div className="home-due-copy">
+                        <Link
+                          to={`/customer/details?business=${id(r.businessId)}`}
+                        >
+                          <strong>{b?.name || r.serviceName}</strong>
+                        </Link>
+                        {b?.categoryName && <small>{b.categoryName}</small>}
+                        <p>
+                          موعد مراجعه: {jalali(r.effectiveDue)}{" "}
+                          {r.effectiveDueAtUtc &&
+                            localTime(r.effectiveDueAtUtc)}
+                        </p>
+                        <Badge>{r.serviceName}</Badge>
+                      </div>
+                      <Link
+                        className="due-detail"
+                        aria-label={`مشاهده جزئیات ${b?.name ?? r.serviceName}`}
+                        to={`/customer/details?business=${id(r.businessId)}`}
+                      >
+                        <ChevronLeft size={20} />
+                      </Link>
+                    </article>
+                  );
+                })
+              ) : (
+                <Empty>موعد فعالی وجود ندارد.</Empty>
+              )}
+              <p className="muted home-hint">
+                موعدهای مراجعه آینده از تاریخچه خدمات محاسبه می‌شوند؛ این‌ها
+                نوبت رزروشده نیستند.
+              </p>
+            </>
           );
         }}
       </QueryState>
-      <div className="row spread">
+      <div className="row spread home-section-heading">
         <h2>کسب‌وکارهای من</h2>
         <Link to="/customer/businesses">همه</Link>
       </div>
@@ -132,7 +238,29 @@ export function CustomerHome() {
           )
         }
       </QueryState>
-    </>
+      <nav className="home-shortcuts" aria-label="دسترسی سریع">
+        <Link to="/customer/relationships">درخواست‌های عضویت و ارتباط</Link>
+        <Link to="/customer/appointments">نوبت‌های من</Link>
+        <Link to="/customer/notifications">اعلان‌ها و یادآوری</Link>
+      </nav>
+    </div>
+  );
+}
+function BusinessAvatar({ business }: { business?: Business }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="home-business-avatar" aria-hidden="true">
+      {business?.hasPhoto && !failed ? (
+        <img
+          src={`/api/v1/operations/customer/businesses/${id(business.id)}/photo`}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Store size={24} />
+      )}
+    </span>
   );
 }
 interface RecentBookingPage {
@@ -157,53 +285,72 @@ function RecentBookings() {
     "/customer/bookings/recent?page=" + page,
   );
   return (
-    <section className="card form-stack" aria-labelledby="recent-booking-title">
-      <div className="row spread">
-        <h2 id="recent-booking-title">نوبت‌های هفت روز اخیر</h2>
-        <Link to="/customer/appointments">همه نوبت‌ها</Link>
+    <section
+      className="card recent-bookings-parity"
+      aria-labelledby="recent-booking-title"
+    >
+      <div className="row spread recent-heading">
+        <div className="recent-icon">
+          <CalendarDays size={21} />
+        </div>
+        <div>
+          <h2 id="recent-booking-title">نوبت‌های هفت روز اخیر</h2>
+          <small>سوابق نوبت‌های شما</small>
+        </div>
+        <Link to="/customer/appointments">
+          همه نوبت‌ها <ChevronLeft size={15} />
+        </Link>
       </div>
       <QueryState query={recent}>
         {(data) => (
           <>
-            <p className="muted">
+            <p className="recent-range">
               {jalali(data.from)} تا {jalali(data.through)}
             </p>
             {data.items.length ? (
-              data.items.map((item) => (
-                <article className="row spread" key={item.id}>
+              <div className="recent-list">
+                {data.items.map((item) => (
                   <Link
+                    className="recent-item"
+                    key={item.id}
                     to={`/customer/appointments?businessId=${id(item.businessId)}`}
                   >
-                    <strong>{item.serviceName}</strong>
-                    <p>{item.businessName}</p>
-                    <small>
-                      {jalali(item.date)} • {time(item.start)} تا{" "}
-                      {time(item.end)}
-                    </small>
+                    <div>
+                      <strong>{item.serviceName}</strong>
+                      <p>{item.businessName}</p>
+                      <small>
+                        <Clock size={13} /> {jalali(item.date)} •{" "}
+                        {time(item.start)} تا {time(item.end)}
+                      </small>
+                    </div>
+                    <Badge tone={bookingTone(item.status)}>
+                      {statusLabel(item.status)}
+                    </Badge>
                   </Link>
-                  <Badge>{statusLabel(item.status)}</Badge>
-                </article>
-              ))
+                ))}
+              </div>
             ) : (
               <Empty>در این بازه نوبتی ثبت نشده است.</Empty>
             )}
-            <div className="row spread">
-              <Button
-                className="secondary small"
-                disabled={page === 1}
-                onClick={() => setPage((p) => p - 1)}
-              >
-                قبلی
-              </Button>
-              <span>{fa(page)}</span>
-              <Button
-                className="secondary small"
-                disabled={!data.hasMore}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                بعدی
-              </Button>
-            </div>
+            {(page > 1 || data.hasMore) && (
+              <div className="row spread recent-pager">
+                <Button
+                  className="secondary small"
+                  disabled={page === 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  قبلی
+                </Button>
+                <span>صفحه {fa(page)}</span>
+                <Button
+                  className="secondary small"
+                  disabled={!data.hasMore}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  بعدی
+                </Button>
+              </div>
+            )}
           </>
         )}
       </QueryState>

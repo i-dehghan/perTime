@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin;
 
+use App\Modules\Catalog\ActivityCatalog;
 use App\Modules\Identity\Mobile;
 use App\Support\Actor;
 use App\Support\Pagination;
@@ -112,7 +113,7 @@ final class CatalogAdministration
     {
         $q = DB::table('businesses as b')->join('accounts as a', 'a.id', '=', 'b.owner_id')->join('categories as c', 'c.id', '=', 'b.category_id')
             ->select('b.*', 'a.display_name as owner_name', 'a.mobile', 'c.name as category_name')
-            ->selectSub(DB::table('services as s')->selectRaw('count(*)')->whereColumn('s.business_id', 'b.id')->where('s.active', true), 'active_services')
+            ->selectSub(DB::table('services as s')->selectRaw('count(*)')->whereColumn('s.business_id', 'b.id')->whereColumn('s.category_id', 'b.category_id')->where('s.active', true), 'active_services')
             ->orderBy('b.id');
 
         return Pagination::apply($q, $request)->get()->map(fn ($b) => [
@@ -136,9 +137,7 @@ final class CatalogAdministration
                 if (! empty($data['ownerMobile'])) {
                     abort_unless(DB::table('accounts')->where('id', $owner)->where('mobile', Mobile::normalize($data['ownerMobile']))->exists(), 409);
                 }
-                if ((int) $existing->category_id !== $category && DB::table('services')->where(['business_id' => $id, 'active' => true])->exists()) {
-                    abort(409, 'Deactivate incompatible services first.');
-                }
+                ActivityCatalog::checkTransition($existing, $category);
             } else {
                 if (empty($data['ownerMobile'])) {
                     throw ValidationException::withMessages(['ownerMobile' => 'Verified provider mobile required.']);
@@ -159,9 +158,9 @@ final class CatalogAdministration
 
     public function providerFields(Request $request, int $businessId, int $serviceId): array
     {
-        $business = Actor::business($request, $businessId);
-        abort_unless(DB::table('services')->where(['id' => $serviceId, 'business_id' => $businessId])->exists(), 404);
+        Actor::business($request, $businessId);
+        $service = DB::table('services')->where(['id' => $serviceId, 'business_id' => $businessId])->first() ?? abort(404);
 
-        return $this->fields((int) $business->category_id, $serviceId);
+        return $this->fields((int) $service->category_id, $serviceId);
     }
 }

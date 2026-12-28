@@ -2,6 +2,11 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi, useWrite } from "../../lib/query";
 import { id, type Business, type Category, type Service } from "../../lib/api";
+import {
+  ScrollNumber,
+  numericOptions,
+  ProviderSheet,
+} from "./ActivityControls";
 import { fa, jalali, localTime, today } from "../../lib/locale";
 import {
   Avatar,
@@ -103,59 +108,7 @@ export function ProviderHome() {
   );
 }
 export { ProviderSetup } from "./profile/ProviderSetup";
-export function ProviderCategory() {
-  const [params] = useSearchParams();
-  const [business, setBusiness] = useState(params.get("businessId") || ""),
-    [cat, setCat] = useState("");
-  const categories = useApi<Category[]>("provider", "/provider/categories"),
-    write = useWrite("provider");
-  return (
-    <>
-      <Heading
-        title="تنظیمات دسته‌بندی"
-        description="دسته‌بندی متناسب با فعالیت خود را انتخاب کنید."
-      />
-      <SelectBusiness role="provider" value={business} onChange={setBusiness} />
-      <QueryState query={categories}>
-        {(rows) => (
-          <div className="choice-list">
-            {rows.map((c) => (
-              <button
-                key={c.id}
-                aria-pressed={cat === String(c.id)}
-                className={cat === String(c.id) ? "choice selected" : "choice"}
-                onClick={() => setCat(String(c.id))}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </QueryState>
-      {write.isError && <ErrorBox error={write.error} />}
-      <Button
-        busy={write.isPending}
-        disabled={!business || !cat}
-        onClick={() =>
-          write.mutate({
-            path: `/provider/businesses/${id(business)}/category`,
-            body: { categoryId: cat },
-          })
-        }
-      >
-        ذخیره دسته‌بندی
-      </Button>
-      {write.isSuccess && (
-        <Link
-          className="secondary"
-          to={`/provider/services?businessId=${id(business)}`}
-        >
-          ادامه به تنظیم خدمات
-        </Link>
-      )}
-    </>
-  );
-}
+export { ProviderCategory } from "./ActivityControls";
 const recurrenceLabels = {
   hour: "ساعت",
   day: "روز",
@@ -168,12 +121,12 @@ export function ProviderServices() {
   const [params] = useSearchParams();
   const [business, setBusiness] = useState(params.get("businessId") || ""),
     [name, setName] = useState(""),
-    [category, setCategory] = useState(""),
     [interval, setInterval] = useState(30),
     [unit, setUnit] = useState<"hour" | "day" | "month" | "year">("day"),
     [duration, setDuration] = useState(0),
     [editing, setEditing] = useState(""),
-    [fieldService, setFieldService] = useState("");
+    [fieldService, setFieldService] = useState(""),
+    [toggleService, setToggleService] = useState<Service | null>(null);
   const base = `/provider/businesses/${id(business)}`,
     catalog = useApi<Service[]>(
       "provider",
@@ -186,7 +139,7 @@ export function ProviderServices() {
   const selectedBusiness = businesses.data?.find(
       (b) => String(b.id) === business,
     ),
-    allowed = (cats.data ?? []).filter(
+    currentCategory = (cats.data ?? []).find(
       (c) => String(c.id) === String(selectedBusiness?.categoryId),
     );
   function submit(e: FormEvent) {
@@ -196,7 +149,7 @@ export function ProviderServices() {
         path: base + "/services" + (editing ? "/" + id(editing) : ""),
         body: {
           name: name.trim(),
-          categoryId: category || selectedBusiness?.categoryId,
+          categoryId: selectedBusiness?.categoryId,
           intervalDays: interval,
           recurrenceUnit: unit,
           durationMinutes: duration,
@@ -215,6 +168,11 @@ export function ProviderServices() {
       <Heading
         title="مدیریت خدمات"
         description="خدمات، دوره مراجعه و وضعیت فعال بودن آن‌ها"
+        back={
+          params.get("from") === "category"
+            ? `/provider/category?businessId=${id(business)}`
+            : "/provider"
+        }
       />
       <SelectBusiness
         role="provider"
@@ -222,7 +180,9 @@ export function ProviderServices() {
         onChange={(v) => {
           setBusiness(v);
           setEditing("");
-          setCategory("");
+          setFieldService("");
+          setToggleService(null);
+          setName("");
         }}
       />
       {business && (
@@ -237,20 +197,10 @@ export function ProviderServices() {
                 onChange={(e) => setName(e.target.value)}
               />
             </Field>
-            {!editing && allowed.length > 1 && (
-              <Field label="دسته‌بندی خدمت">
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                >
-                  <option value="">دسته‌بندی اصلی</option>
-                  {allowed.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+            {selectedBusiness && (
+              <p className="provider-card-context">
+                فعالیت فعلی: <strong>{selectedBusiness.categoryName}</strong>
+              </p>
             )}
             <Field label="واحد دوره مراجعه">
               <select
@@ -268,36 +218,30 @@ export function ProviderServices() {
                 ))}
               </select>
             </Field>
-            <Field label="فاصله مراجعه">
-              <select
-                value={interval}
-                onChange={(e) => setInterval(+e.target.value)}
-              >
-                {Array.from({ length: recurrenceMax(unit) }, (_, i) => (
-                  <option value={i + 1} key={i}>
-                    {fa(i + 1)} {recurrenceLabels[unit]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="مدت انجام خدمت (مستقل از دوره مراجعه)">
-              <select
-                value={duration}
-                onChange={(e) => setDuration(+e.target.value)}
-              >
-                <option value={0}>مطابق فاصله شروع نوبت کسب‌وکار</option>
-                {Array.from({ length: 236 }, (_, i) => (
-                  <option value={i + 5} key={i}>
-                    {fa(i + 5)} دقیقه
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <ScrollNumber
+              label="فاصله مراجعه"
+              value={interval}
+              options={numericOptions(1, recurrenceMax(unit))}
+              onChange={setInterval}
+              display={(n) => `${fa(n)} ${recurrenceLabels[unit]}`}
+            />
+            <ScrollNumber
+              label="مدت انجام خدمت (مستقل از دوره مراجعه)"
+              value={duration}
+              options={[0, ...numericOptions(5, 240)]}
+              onChange={setDuration}
+              display={(n) =>
+                n === 0 ? "مطابق فاصله شروع نوبت کسب‌وکار" : `${fa(n)} دقیقه`
+              }
+            />
             <Button
               busy={write.isPending}
               type="submit"
               disabled={
-                !name.trim() || interval < 1 || interval > recurrenceMax(unit)
+                !currentCategory ||
+                !name.trim() ||
+                interval < 1 ||
+                interval > recurrenceMax(unit)
               }
             >
               {editing ? "ذخیره ویرایش" : "افزودن خدمت"}
@@ -320,20 +264,34 @@ export function ProviderServices() {
             {(rows) =>
               rows.length ? (
                 rows.map((s) => (
-                  <article className="card" key={s.id}>
+                  <article className="card" key={s.id} data-service-id={s.id}>
                     <div className="row spread">
                       <h3>{s.name}</h3>
                       <Badge tone={s.isActive ? "good" : "neutral"}>
                         {s.isActive ? "فعال" : "غیرفعال"}
                       </Badge>
                     </div>
+                    <p className="provider-card-context">
+                      {(cats.data ?? []).find(
+                        (c) => String(c.id) === String(s.categoryId),
+                      )?.name ?? "دسته‌بندی قبلی"}
+                      {String(s.categoryId) !==
+                        String(selectedBusiness?.categoryId) && (
+                        <Badge tone="neutral">سابقه فعالیت قبلی</Badge>
+                      )}
+                    </p>
                     <p className="muted">
                       دوره: {fa(s.intervalDays ?? 0)}{" "}
                       {recurrenceLabels[s.recurrenceUnit ?? "day"]}
                     </p>
-                    <div className="row">
+                    <div className="provider-activity-actions">
                       <button
                         className="secondary"
+                        disabled={
+                          !s.isActive ||
+                          String(s.categoryId) !==
+                            String(selectedBusiness?.categoryId)
+                        }
                         onClick={() => {
                           setEditing(s.id);
                           setName(s.name);
@@ -346,19 +304,27 @@ export function ProviderServices() {
                         ویرایش
                       </button>
                       <Button
-                        className="secondary"
+                        className={s.isActive ? "danger" : "secondary"}
                         busy={write.isPending}
-                        onClick={() =>
-                          write.mutate({
-                            path: base + `/services/${id(s.id)}/active`,
-                            body: { isActive: !s.isActive },
-                          })
+                        disabled={
+                          !s.isActive &&
+                          String(s.categoryId) !==
+                            String(selectedBusiness?.categoryId)
                         }
+                        onClick={() => {
+                          write.reset();
+                          setToggleService(s);
+                        }}
                       >
                         {s.isActive ? "غیرفعال کردن" : "فعال کردن"}
                       </Button>
                       <button
                         className="secondary"
+                        disabled={
+                          !s.isActive ||
+                          String(s.categoryId) !==
+                            String(selectedBusiness?.categoryId)
+                        }
                         onClick={() =>
                           setFieldService(fieldService === s.id ? "" : s.id)
                         }
@@ -376,6 +342,55 @@ export function ProviderServices() {
               )
             }
           </QueryState>
+          {toggleService && (
+            <ProviderSheet
+              title={
+                toggleService.isActive ? "غیرفعال‌سازی خدمت" : "فعال‌سازی خدمت"
+              }
+              busy={write.isPending}
+              onClose={() => setToggleService(null)}
+            >
+              <p>{toggleService.name}</p>
+              <p className="muted">
+                {toggleService.isActive
+                  ? "خدمت برای رزروهای جدید در دسترس نخواهد بود. نوبت‌ها و سابقه قبلی محفوظ است."
+                  : "خدمت دوباره برای رزرو و مراجعه در دسترس خواهد بود."}
+              </p>
+              {write.isError && <ErrorBox error={write.error} />}
+              <div className="provider-sheet-actions">
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => setToggleService(null)}
+                >
+                  انصراف
+                </button>
+                <Button
+                  busy={write.isPending}
+                  type="button"
+                  className={toggleService.isActive ? "danger" : "primary"}
+                  onClick={() =>
+                    write.mutate(
+                      {
+                        path: base + `/services/${id(toggleService.id)}/active`,
+                        body: { isActive: !toggleService.isActive },
+                      },
+                      {
+                        onSuccess: () => {
+                          setToggleService(null);
+                          setEditing("");
+                          setFieldService("");
+                          setName("");
+                        },
+                      },
+                    )
+                  }
+                >
+                  تأیید {toggleService.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
+                </Button>
+              </div>
+            </ProviderSheet>
+          )}
         </>
       )}
     </>
@@ -558,18 +573,13 @@ function ScheduleForm({
         </section>
       ))}
       <section className="card form-stack">
-        <Field label="مدت هر نوبت (دقیقه)">
-          <input
-            type="number"
-            min="5"
-            max="240"
-            required
-            value={state.slotMinutes}
-            onChange={(e) =>
-              setState({ ...state, slotMinutes: +e.target.value })
-            }
-          />
-        </Field>
+        <ScrollNumber
+          label="مدت هر نوبت (دقیقه)"
+          value={state.slotMinutes}
+          options={numericOptions(5, 240)}
+          onChange={(slotMinutes) => setState({ ...state, slotMinutes })}
+          display={(n) => `${fa(n)} دقیقه`}
+        />
         <PersianDatePicker
           label="افزودن تعطیلی"
           value={holiday}

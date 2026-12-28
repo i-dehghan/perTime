@@ -4,8 +4,16 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Bookmark, MapPin, Store, Search, CheckCircle2 } from "lucide-react";
+import {
+  Bookmark,
+  MapPin,
+  Bell,
+  BellOff,
+  ChevronLeft,
+  CheckCircle2,
+} from "lucide-react";
 import { Link } from "react-router-dom";
+import "./customer-parity.css";
 import { operations, id, type Business, type Category } from "../../lib/api";
 import {
   Badge,
@@ -13,7 +21,6 @@ import {
   Empty,
   ErrorBox,
   Heading,
-  Loading,
   SearchField,
 } from "../shared/ui";
 interface ExploreResponse {
@@ -60,10 +67,24 @@ export function Explore() {
     },
   });
   const save = useMutation({
-    mutationFn: (b: Business) =>
-      operations.post("customer", `/customer/businesses/${id(b.id)}/saved`, {
-        saved: !b.isSaved,
-      }),
+    mutationFn: ({
+      business: b,
+      action,
+    }: {
+      business: Business;
+      action: "save" | "mute";
+    }) =>
+      action === "save"
+        ? operations.post(
+            "customer",
+            `/customer/businesses/${id(b.id)}/saved`,
+            { saved: !b.isSaved },
+          )
+        : operations.post(
+            "customer",
+            `/customer/businesses/${id(b.id)}/reminder-enabled`,
+            { enabled: !!b.isMuted },
+          ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["customer"] }),
   });
   useEffect(() => {
@@ -96,10 +117,10 @@ export function Explore() {
   ];
   const cats = page.data?.pages[0]?.categories ?? [];
   return (
-    <>
+    <div className="explore-parity">
       <Heading
         title="کسب‌وکارها"
-        description="کسب‌وکارهای عضو شده و کشف خدمات جدید"
+        description="ابتدا عضویت‌های شما، سپس سایر کسب‌وکارها"
       />
       <SearchField
         value={input}
@@ -108,6 +129,7 @@ export function Explore() {
       />
       <div className="chips">
         <button
+          aria-pressed={!category && !saved}
           className={!category && !saved ? "selected" : ""}
           onClick={() => {
             setCategory("");
@@ -117,6 +139,7 @@ export function Explore() {
           همه
         </button>
         <button
+          aria-pressed={saved}
           className={saved ? "selected" : ""}
           onClick={() => setSaved(!saved)}
         >
@@ -126,6 +149,7 @@ export function Explore() {
         {cats.map((c) => (
           <button
             key={c.id}
+            aria-pressed={category === String(c.id)}
             className={category === String(c.id) ? "selected" : ""}
             onClick={() => setCategory(String(c.id))}
           >
@@ -134,93 +158,181 @@ export function Explore() {
         ))}
       </div>
       {page.isPending ? (
-        <Loading count={6} />
+        <ExploreSkeleton count={6} />
       ) : page.isError && !page.data ? (
         <ErrorBox error={page.error} retry={() => void page.refetch()} />
       ) : !rows.length ? (
-        <Empty>کسب‌وکاری یافت نشد.</Empty>
+        <Empty>
+          {saved ? "کسب‌وکار نشان‌شده‌ای وجود ندارد." : "کسب‌وکاری یافت نشد."}
+        </Empty>
       ) : (
-        <div className="explore-grid">
-          {rows.map((b) => (
-            <article className="business-card" key={b.id}>
-              {b.hasPhoto && b.isMember ? (
-                <img
-                  loading="lazy"
-                  src={`/api/v1/operations/customer/businesses/${id(b.id)}/photo`}
-                  alt=""
-                  onError={(e) => (e.currentTarget.hidden = true)}
-                />
-              ) : (
-                <div className="business-fallback">
-                  <Store size={42} />
-                </div>
-              )}
-              {b.isMember && (
-                <button
-                  className={"save-icon " + (b.isSaved ? "saved" : "")}
-                  aria-label={b.isSaved ? "حذف نشان" : "نشان کردن"}
-                  disabled={save.isPending}
-                  onClick={() => save.mutate(b)}
-                >
-                  <Bookmark
-                    size={20}
-                    fill={b.isSaved ? "currentColor" : "none"}
-                  />
-                </button>
-              )}
-              <div className="business-info">
-                <h2>
-                  {b.isMember ? (
-                    <Link to={`/customer/details?business=${id(b.id)}`}>
-                      {b.name}
-                    </Link>
-                  ) : (
-                    b.name
-                  )}
-                </h2>
-                <span>
-                  <MapPin size={13} />
-                  {b.city || "—"}
-                </span>
-                <div className="row wrap">
-                  <Badge>
-                    {b.categoryName || b.mainCategoryName || "خدمات"}
-                  </Badge>
-                  {b.isMember && (
-                    <Badge tone="good">
-                      <CheckCircle2 size={12} />
-                      عضو
-                    </Badge>
-                  )}
-                </div>
-                {b.isMember ? (
-                  <Link
-                    className="card-action"
-                    to={`/customer/appointments?businessId=${id(b.id)}`}
-                  >
-                    گرفتن نوبت
-                  </Link>
-                ) : (
-                  <Link className="card-action" to="/customer/relationships">
-                    راهنمای عضویت
-                  </Link>
-                )}
-              </div>
-            </article>
+        <div className="explore-grid" aria-busy={page.isFetchingNextPage}>
+          {rows.map((b, index) => (
+            <ExploreEntry
+              key={b.id}
+              business={b}
+              section={index === 0 || rows[index - 1].isMember !== b.isMember}
+              busy={save.isPending}
+              onChange={(action) => save.mutate({ business: b, action })}
+            />
           ))}
         </div>
       )}
       {save.isError && <ErrorBox error={save.error} />}
       <div ref={marker} />
-      {page.isFetchingNextPage && <Loading count={2} />}{" "}
-      {page.hasNextPage && !page.isFetchingNextPage && (
-        <Button className="secondary" onClick={() => void page.fetchNextPage()}>
-          نمایش بیشتر
-        </Button>
-      )}
+      {page.isFetchingNextPage && <ExploreSkeleton count={2} />}{" "}
+      {page.hasNextPage &&
+        !page.isFetchingNextPage &&
+        !page.isFetchNextPageError && (
+          <Button
+            className="secondary"
+            onClick={() => void page.fetchNextPage()}
+          >
+            نمایش بیشتر
+          </Button>
+        )}
       {page.isFetchNextPageError && (
         <ErrorBox error={page.error} retry={() => void page.fetchNextPage()} />
       )}
+      {!page.hasNextPage && rows.length > 0 && (
+        <p className="explore-end" role="status">
+          {new Intl.NumberFormat("fa-IR").format(rows.length)} کسب‌وکار • پایان
+          فهرست
+        </p>
+      )}
+      <p className="muted home-hint">
+        برای عضویت در کسب‌وکار جدید، درخواست ارتباط را از کسب‌وکار دریافت و سپس
+        تأیید کنید.
+      </p>
+      <Link className="secondary" to="/customer/relationships">
+        درخواست‌های عضویت و ارتباط
+      </Link>
+    </div>
+  );
+}
+function ExploreSkeleton({ count }: { count: number }) {
+  return (
+    <div
+      className="explore-grid explore-skeleton-grid"
+      role="status"
+      aria-label="در حال بارگذاری کسب‌وکارها"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <div className="explore-skeleton" key={i} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+      ))}
+    </div>
+  );
+}
+function ExploreEntry({
+  business: b,
+  section,
+  busy,
+  onChange,
+}: {
+  business: Business;
+  section: boolean;
+  busy: boolean;
+  onChange: (action: "save" | "mute") => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      {section && (
+        <h2 className="explore-section-title">
+          {b.isMember ? "عضویت‌های من" : "سایر کسب‌وکارها"}
+        </h2>
+      )}
+      <article
+        className={`explore-entry ${b.isMember ? "member" : "discovery"}`}
+        data-business-id={b.id}
+        data-member={!!b.isMember}
+      >
+        <div className="explore-cover">
+          <span className="explore-mark" aria-hidden="true">
+            {b.name.slice(0, 1)}
+          </span>
+          {b.isMember && b.hasPhoto && !failed && (
+            <>
+              <img
+                className="explore-photo"
+                src={`/api/v1/operations/customer/businesses/${id(b.id)}/photo`}
+                loading="lazy"
+                alt=""
+                onError={() => setFailed(true)}
+              />
+              <span className="explore-photo-shade" aria-hidden="true" />
+            </>
+          )}
+          {b.isMember && (
+            <button
+              className="explore-bookmark"
+              aria-label={`${b.isSaved ? "حذف نشان" : "نشان کردن"} ${b.name}`}
+              aria-pressed={!!b.isSaved}
+              disabled={busy}
+              onClick={() => onChange("save")}
+            >
+              <Bookmark size={20} fill={b.isSaved ? "currentColor" : "none"} />
+            </button>
+          )}
+          <div className="explore-card-copy">
+            <h3>
+              {b.isMember ? (
+                <Link to={`/customer/details?business=${id(b.id)}`}>
+                  {b.name}
+                </Link>
+              ) : (
+                b.name
+              )}
+            </h3>
+            {b.city && (
+              <small>
+                <MapPin size={13} />
+                {b.city}
+              </small>
+            )}
+            <span className="explore-category">
+              {b.categoryName || b.mainCategoryName || "بدون دسته‌بندی"}
+            </span>
+            <small>
+              {b.isMember ? (
+                <>
+                  <CheckCircle2 size={12} /> عضو هستید
+                </>
+              ) : (
+                "هنوز عضو نیستید"
+              )}
+            </small>
+          </div>
+        </div>
+        {b.isMember ? (
+          <div className="explore-actions">
+            <Link
+              className="explore-book"
+              to={`/customer/appointments?businessId=${id(b.id)}`}
+            >
+              گرفتن نوبت <ChevronLeft size={14} />
+            </Link>
+            <button
+              className="explore-mute"
+              aria-pressed={!!b.isMuted}
+              aria-label={`${b.isMuted ? "فعال کردن یادآوری" : "بی‌صدا کردن"} ${b.name}`}
+              title={b.isMuted ? "فعال کردن یادآوری" : "بی‌صدا کردن"}
+              disabled={busy}
+              onClick={() => onChange("mute")}
+            >
+              {b.isMuted ? <BellOff size={17} /> : <Bell size={17} />}
+            </button>
+          </div>
+        ) : (
+          <Link className="explore-book" to="/customer/relationships">
+            راهنمای عضویت <ChevronLeft size={14} />
+          </Link>
+        )}
+      </article>
     </>
   );
 }

@@ -442,6 +442,7 @@ export function Booking() {
                       {panel === "customer" && (
                         <button
                           className="secondary"
+                          disabled={b.serviceOffered === false}
                           onClick={() => {
                             setEditing(b.id);
                             setService(b.businessServiceId);
@@ -473,6 +474,14 @@ export function Booking() {
                       </Button>
                     </div>
                   )}
+                  {panel === "customer" &&
+                    b.serviceOffered === false &&
+                    ["pending", "accepted"].includes(b.status) && (
+                      <p className="muted">
+                        این خدمت دیگر ارائه نمی‌شود. نوبت ثبت‌شده محفوظ است؛
+                        تغییر زمان امکان‌پذیر نیست.
+                      </p>
+                    )}
                   {panel === "customer" &&
                     ["pending", "accepted"].includes(b.status) &&
                     b.date >= today() && (

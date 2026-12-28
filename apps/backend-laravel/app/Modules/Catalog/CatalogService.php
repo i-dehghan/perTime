@@ -77,12 +77,8 @@ final class CatalogService
 
     public function services(int $bid, bool $activeOnly): array
     {
-        $b = DB::table('businesses')->find($bid);
-        $q = DB::table('services')->where('business_id', $bid);
-        if ($activeOnly) {
-            $q->where('active', true);
-        }
+        $q = $activeOnly ? ActivityCatalog::offered($bid) : DB::table('services')->where('business_id', $bid);
 
-        return $q->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'categoryId' => (string) $b->category_id, 'intervalDays' => (int) $s->recurrence_days, 'recurrenceUnit' => $s->recurrence_unit, 'durationMinutes' => $s->duration_minutes !== null ? (int) $s->duration_minutes : null, 'isActive' => (bool) $s->active])->all();
+        return $q->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'categoryId' => (string) $s->category_id, 'intervalDays' => (int) $s->recurrence_days, 'recurrenceUnit' => $s->recurrence_unit, 'durationMinutes' => $s->duration_minutes !== null ? (int) $s->duration_minutes : null, 'isActive' => (bool) $s->active])->all();
     }
 }

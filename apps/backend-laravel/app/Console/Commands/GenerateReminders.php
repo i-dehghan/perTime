@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Modules\Catalog\ActivityCatalog;
 use App\Modules\Visits\Domain\ServiceRecurrence;
 use App\Support\Actor;
 use Carbon\CarbonImmutable;
@@ -26,7 +27,7 @@ final class GenerateReminders extends Command
             ->leftJoin('reminder_preferences as p', function ($join) {
                 $join->on('p.business_id', '=', 'v.business_id')->on('p.customer_id', '=', 'v.customer_id');
             })
-            ->where('b.active', true)->where('s.active', true)->where('r.is_muted', false)
+            ->where('b.active', true)->where('s.active', true)->whereColumn('s.category_id', 'b.category_id')->whereExists(fn ($q) => $q->selectRaw('1')->from('categories as c')->whereColumn('c.id', 's.category_id')->where('c.active', true))->where('r.is_muted', false)
             ->where(fn ($q) => $q->whereNull('p.id')->orWhere('p.enabled', true))
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('visits as next')->whereColumn('next.business_id', 'v.business_id')->whereColumn('next.customer_id', 'v.customer_id')->whereColumn('next.service_id', 'v.service_id')->where(fn ($w) => $w->whereColumn('next.visited_on', '>', 'v.visited_on')->orWhere(fn ($x) => $x->whereColumn('next.visited_on', 'v.visited_on')->whereRaw('(COALESCE(next.visited_at_utc, next.created_at) > COALESCE(v.visited_at_utc, v.created_at) OR (COALESCE(next.visited_at_utc, next.created_at) = COALESCE(v.visited_at_utc, v.created_at) AND next.id > v.id))'))))
             ->select('v.*', 's.name as current_service', 'b.name as business_name', 'p.weekdays', 'p.lead_days');
@@ -40,6 +41,10 @@ final class GenerateReminders extends Command
                     continue;
                 }
                 DB::transaction(function () use ($v, $due, &$count) {
+                    DB::table('businesses')->where('id', $v->business_id)->lockForUpdate()->first();
+                    if (! ActivityCatalog::offered((int) $v->business_id)->where('id', $v->service_id)->exists()) {
+                        return;
+                    }
                     if (! DB::table('relationships')->where(['business_id' => $v->business_id, 'customer_id' => $v->customer_id, 'state' => 'granted', 'is_muted' => false])->lockForUpdate()->exists()) {
                         return;
                     }

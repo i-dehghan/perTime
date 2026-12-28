@@ -51,6 +51,8 @@ export interface Booking {
   id: string;
   businessServiceId: string;
   serviceName: string;
+  serviceOffered?: boolean;
+  categoryId?: string;
   customerName?: string;
   date: string;
   start: string;

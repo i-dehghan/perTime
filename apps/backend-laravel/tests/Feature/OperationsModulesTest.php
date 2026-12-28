@@ -36,8 +36,10 @@ final class OperationsModulesTest extends TestCase
     {
         $h = ['X-PerTime-Identity' => '1', 'X-PerTime-Panel' => $role];
         if ($role === 'admin') {
-            $id = DB::table('accounts')->insertGetId(['username' => 'test-admin', 'password' => Hash::make('only-a-test-password'), 'display_name' => 'Test Administrator', 'created_at' => now(), 'updated_at' => now()]);
-            DB::table('account_roles')->insert(['account_id' => $id, 'role' => 'admin']);
+            if (! DB::table('accounts')->where('username', 'test-admin')->exists()) {
+                $id = DB::table('accounts')->insertGetId(['username' => 'test-admin', 'password' => Hash::make('only-a-test-password'), 'display_name' => 'Test Administrator', 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('account_roles')->insert(['account_id' => $id, 'role' => 'admin']);
+            }
             $response = $this->postJson('/api/v1/identity/admin/login', ['username' => 'test-admin', 'password' => 'only-a-test-password'], $h)->assertOk();
         } else {
             $otp = $this->postJson('/api/v1/identity/otp/request', ['mobile' => $mobile, 'role' => $role], $h)->assertOk()->json();
@@ -85,6 +87,84 @@ final class OperationsModulesTest extends TestCase
         $this->artisan('pertime:reminders')->assertSuccessful();
         $this->assertDatabaseCount('reminder_dispatches', $count);
         $this->getJson($this->op('customer/notifications'))->assertOk();
+    }
+
+    public function test_activity_transition_preserves_original_catalog_history_and_existing_bookings(): void
+    {
+        $bid = $this->business;
+        $business = DB::table('businesses')->find($bid);
+        $old = (int) $business->category_id;
+        $new = (int) DB::table('categories')->where('id', '<>', $old)->value('id');
+        $service = DB::table('services')->find($this->service);
+        $provider = $this->op("provider/businesses/$bid");
+        $customer = $this->op("customer/businesses/$bid");
+        $other = DB::table('businesses')->where('owner_id', '<>', $this->owner)->value('id');
+        $this->login('provider', '09000005001');
+        $this->getJson("$provider/service-catalog")->assertOk()->assertJsonPath('0.categoryId', (string) $old);
+        $this->postJson("$provider/category", ['categoryId' => $new])->assertConflict();
+        $profile = ['id' => $bid, 'name' => $business->name, 'categoryId' => $new, 'province' => $business->province, 'city' => $business->city, 'address' => $business->address];
+        $this->postJson($this->op('provider/businesses/profile'), $profile)->assertConflict();
+        $this->postJson($this->op("provider/businesses/$other/category"), ['categoryId' => $new])->assertNotFound();
+        $this->getJson($this->op("provider/categories/$new/fields"))->assertNotFound();
+        $field = $this->postJson("$provider/services/{$service->id}/fields", ['label' => 'آزمون سابقه فعالیت', 'type' => 'text'])->assertOk()->json('id');
+        $visitInput = ['customerId' => $this->customer, 'serviceId' => $service->id, 'visitedOn' => now('Asia/Tehran')->subDays(20)->toDateString(), 'customFields' => [['id' => $field, 'value' => 'مقدار سابقه']], 'requestId' => (string) Str::uuid()];
+        $visit = $this->postJson("$provider/visits", $visitInput)->assertCreated()->json('id');
+        $savedVisit = (array) DB::table('visits')->find($visit);
+        $this->login('customer', '09000004001');
+        $day = now('Asia/Tehran')->addDays(50)->next('Monday')->toDateString();
+        $slot = $this->getJson("$customer/booking-availability?date=$day&serviceId={$service->id}")->assertOk()->json('0');
+        $input = ['serviceId' => $service->id, 'date' => $day] + $slot;
+        $booking = $this->postJson("$customer/bookings", $input)->assertOk()->json('id');
+        $this->login('admin');
+        $this->postJson($this->op("admin/businesses/$bid"), $profile)->assertConflict();
+        $this->login('provider', '09000005001');
+        $this->postJson("$provider/services/{$service->id}", ['name' => 'عنوان جدید سابقه‌دار', 'intervalDays' => 30])->assertConflict();
+        foreach (DB::table('services')->where('business_id', $bid)->pluck('id') as $sid) {
+            $this->postJson("$provider/services/$sid/active", ['isActive' => false])->assertNoContent();
+        }
+        $this->postJson("$provider/category", ['categoryId' => $new])->assertNoContent();
+        $this->assertDatabaseHas('businesses', ['id' => $bid, 'category_id' => $new]);
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'category_id' => $old, 'active' => false, 'name' => $service->name]);
+        $this->getJson("$provider/services")->assertOk()->assertExactJson([]);
+        $this->postJson("$provider/services/{$service->id}/active", ['isActive' => true])->assertConflict();
+        $this->postJson("$provider/services/{$service->id}", ['name' => $service->name, 'intervalDays' => 30, 'categoryId' => $new])->assertConflict();
+        $this->postJson("$provider/services/{$service->id}/fields/$field", ['label' => 'تغییر غیرمجاز', 'type' => 'text'])->assertConflict();
+        $this->getJson("$provider/services/{$service->id}/fields")->assertOk()->assertJsonFragment(['categoryId' => (string) $old, 'id' => (string) $field]);
+        $this->postJson("$provider/services", ['name' => $service->name, 'intervalDays' => 5, 'categoryId' => $old])->assertUnprocessable();
+        $replacement = $this->postJson("$provider/services", ['name' => $service->name, 'intervalDays' => 5, 'categoryId' => $new])->assertOk()->json('id');
+        $this->assertNotSame((string) $service->id, $replacement);
+        $this->assertDatabaseHas('services', ['id' => $replacement, 'category_id' => $new]);
+        $this->postJson("$provider/services", ['name' => $service->name, 'intervalDays' => 5, 'categoryId' => $new])->assertConflict();
+        $this->postJson("$provider/visits", $visitInput)->assertCreated()->assertJsonPath('id', $visit);
+        $this->postJson("$provider/visits", array_replace($visitInput, ['requestId' => (string) Str::uuid()]))->assertNotFound();
+        $this->assertSame($savedVisit, (array) DB::table('visits')->find($visit));
+        $this->getJson("$provider/visits")->assertOk()->assertJsonFragment(['id' => $visit, 'categoryId' => (string) $old]);
+        // Existing pending reservation can be accepted even though the old service is retired.
+        $this->postJson("$provider/bookings/$booking/status", ['status' => 'accepted'])->assertOk();
+        $this->login('customer', '09000004001');
+        $options = $this->getJson("$customer/booking-options")->assertOk()->json('services');
+        $this->assertSame([$replacement], array_column($options, 'id'));
+        $this->getJson("$customer/booking-availability?date=$day&serviceId={$service->id}")->assertNotFound();
+        $this->postJson("$customer/bookings", $input)->assertNotFound();
+        $this->postJson("$customer/capacity-watches", $input)->assertNotFound();
+        $this->postJson("$customer/bookings/$booking/reschedule", $input)->assertConflict();
+        // The new service cannot reuse an occupied old-service appointment interval.
+        $this->postJson("$customer/bookings", array_replace($input, ['serviceId' => $replacement]))->assertConflict();
+        $this->getJson("$customer/bookings")->assertOk()->assertJsonFragment(['id' => $booking, 'status' => 'accepted', 'serviceOffered' => false, 'categoryId' => (string) $old]);
+        $this->postJson("$customer/bookings/$booking/cancel", [])->assertOk();
+        $this->getJson("$customer/visit-history")->assertOk()->assertJsonFragment(['id' => $visit, 'categoryId' => (string) $old]);
+        $this->assertNotContains($visit, array_column($this->getJson("$customer/recurring")->assertOk()->json(), 'visitId'));
+        $this->login('provider', '09000005001');
+        $this->postJson("$provider/services/$replacement/active", ['isActive' => false])->assertNoContent();
+        // Admin can switch activities once all incompatible services have been retired.
+        $this->login('admin');
+        $this->postJson($this->op("admin/businesses/$bid"), array_replace($profile, ['categoryId' => $old]))->assertOk();
+        $this->login('provider', '09000005001');
+        $this->postJson("$provider/services/{$service->id}/active", ['isActive' => true])->assertNoContent();
+        $this->getJson("$provider/services")->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', (string) $service->id);
+        $this->assertDatabaseHas('services', ['id' => $replacement, 'category_id' => $new, 'active' => false]);
+        $this->assertDatabaseHas('bookings', ['id' => $booking, 'service_id' => $service->id, 'status' => 'cancelled']);
+        $this->assertSame($savedVisit, (array) DB::table('visits')->find($visit));
     }
 
     public function test_support_is_central_and_private(): void

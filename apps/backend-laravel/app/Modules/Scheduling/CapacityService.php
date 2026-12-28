@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling;
 
+use App\Modules\Catalog\ActivityCatalog;
 use App\Support\Actor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -29,7 +30,7 @@ final class CapacityService
             abort_unless(DB::table('accounts')->where('id', $actor)->where('active', true)->lockForUpdate()->first(), 404);
             $relation = DB::table('relationships')->where('business_id', $bid)->where('customer_id', $actor)->where('state', 'granted')->first() ?? abort(404);
             abort_if($relation->is_muted, 409);
-            $offer = DB::table('services')->where('business_id', $bid)->where('id', $data['serviceId'])->where('active', true)->first() ?? abort(404);
+            $offer = ActivityCatalog::offered($bid)->where('id', $data['serviceId'])->first() ?? abort(404);
             abort_unless(in_array(['start' => $data['start'], 'end' => $data['end']], $this->bookings->slots($b, $data['date'], $actor, null, true, $offer->duration_minutes === null ? null : (int) $offer->duration_minutes), true), 409);
             $values = ['business_id' => $bid, 'customer_id' => $actor, 'service_id' => $data['serviceId'], 'relationship_id' => $relation->id, 'date' => $data['date'], 'start_time' => $data['start'], 'end_time' => $data['end']];
             $id = DB::table('capacity_watches')->where($values)->where('active', true)->value('id');
@@ -71,7 +72,7 @@ final class CapacityService
                     if ($rel->is_muted) {
                         return 0;
                     }
-                    $service = DB::table('services')->where('id', $w->service_id)->where('business_id', $w->business_id)->where('active', true)->first();
+                    $service = ActivityCatalog::offered((int) $w->business_id)->where('id', $w->service_id)->first();
                     if (! $service || ! in_array(['start' => $w->start_time, 'end' => $w->end_time], $this->bookings->slots($b, $w->date, $w->customer_id, null, false, $service->duration_minutes === null ? null : (int) $service->duration_minutes), true)) {
                         return 0;
                     }

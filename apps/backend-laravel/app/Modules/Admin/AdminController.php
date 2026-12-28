@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin;
 
+use App\Modules\Catalog\ActivityCatalog;
 use App\Support\Actor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -74,6 +75,8 @@ final class AdminController
 
     public function categoryFields(Request $r, int $categoryId)
     {
+        abort_unless(DB::table('businesses as b')->join('categories as c', 'c.id', '=', 'b.category_id')->where('b.owner_id', Actor::id($r))->where('b.category_id', $categoryId)->where('b.active', true)->where('c.active', true)->exists(), 404);
+
         return $this->catalog->fields($categoryId);
     }
 
@@ -84,10 +87,13 @@ final class AdminController
 
     public function providerSaveField(Request $r, int $businessId, int $serviceId, ?int $id = null)
     {
-        $b = Actor::business($r, $businessId);
-        abort_unless(DB::table('services')->where(['id' => $serviceId, 'business_id' => $businessId])->exists(), 404);
-        $r->merge(['categoryId' => $b->category_id, 'required' => false]);
+        return DB::transaction(function () use ($r, $businessId, $serviceId, $id) {
+            $business = Actor::business($r, $businessId, true);
+            $service = DB::table('services')->where(['id' => $serviceId, 'business_id' => $businessId])->first() ?? abort(404);
+            abort_unless(ActivityCatalog::canOffer($business, $service), 409);
+            $r->merge(['categoryId' => $service->category_id, 'required' => false]);
 
-        return ['id' => $this->catalog->saveField($this->fieldInput($r), $id, $serviceId)];
+            return ['id' => $this->catalog->saveField($this->fieldInput($r), $id, $serviceId)];
+        }, 3);
     }
 }

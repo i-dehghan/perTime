@@ -83,7 +83,7 @@ final class DevelopmentSeeder extends Seeder
                 }
                 $services = [];
                 foreach ([[$s1, $d1], [$s2, $d2]] as [$s,$d]) {
-                    $services[] = [DB::table('services')->insertGetId(['business_id' => $bid, 'name' => $s, 'recurrence_days' => $d, 'created_at' => now(), 'updated_at' => now()]), $d];
+                    $services[] = [DB::table('services')->insertGetId(['business_id' => $bid, 'category_id' => $cid, 'name' => $s, 'recurrence_days' => $d, 'created_at' => now(), 'updated_at' => now()]), $d];
                 }
                 $start = $i % 2 === 0 ? '09:00' : '10:00';
                 for ($day = 0; $day < 7; $day++) {

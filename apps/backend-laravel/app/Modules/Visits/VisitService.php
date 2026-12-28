@@ -2,6 +2,7 @@
 
 namespace App\Modules\Visits;
 
+use App\Modules\Catalog\ActivityCatalog;
 use App\Modules\Visits\Domain\ServiceRecurrence;
 use App\Support\Actor;
 use App\Support\Pagination;
@@ -38,7 +39,7 @@ final class VisitService
     {
         $fields = json_decode($v->custom_fields ?? '[]', true) ?: [];
         $result = ['id' => (string) $v->id, 'businessId' => (string) $v->business_id,
-            'serviceId' => (string) $v->service_id, 'businessServiceId' => (string) $v->service_id,
+            'serviceId' => (string) $v->service_id, 'businessServiceId' => (string) $v->service_id, 'categoryId' => (string) $v->service_category_id,
             'serviceName' => $v->service_name ?? $v->service_name_live, 'visitedOn' => $v->visited_on,
             'baseDue' => $v->base_due, 'providerDue' => $v->provider_due, 'customerOverride' => $v->customer_override ?? null,
             'customFields' => $fields, 'recurrenceUnit' => $v->recurrence_unit ?? null, 'recurrenceCount' => $v->recurrence_count === null ? null : (int) $v->recurrence_count,
@@ -56,7 +57,7 @@ final class VisitService
         Actor::business($request, $businessId);
         $provider = Actor::role($request) === 'provider';
         $query = $this->scope($request)->where('v.business_id', $businessId)->join('accounts as a', 'a.id', '=', 'v.customer_id')
-            ->select('v.*', 's.name as service_name_live', 'a.display_name as customer_name')
+            ->select('v.*', 's.name as service_name_live', 's.category_id as service_category_id', 'a.display_name as customer_name')
             ->orderByDesc('v.visited_on')->orderByDesc('v.id');
 
         return Pagination::apply($query, $request)->get()->map(fn ($v) => $this->mapped($v, $provider))->all();
@@ -100,7 +101,7 @@ final class VisitService
             $customer = (int) $data['customerId'];
             $serviceId = (int) $data['serviceId'];
             abort_unless(DB::table('relationships')->where(['business_id' => $businessId, 'customer_id' => $customer, 'state' => 'granted'])->lockForUpdate()->exists(), 404);
-            $service = DB::table('services')->where(['id' => $serviceId, 'business_id' => $businessId, 'active' => true])->first() ?? abort(404);
+            $service = DB::table('services')->where(['id' => $serviceId, 'business_id' => $businessId])->first() ?? abort(404);
             if (! empty($data['requestId'])) {
                 $existing = DB::table('visits')->where(['business_id' => $businessId, 'request_id' => $data['requestId']])->first();
                 if ($existing) {
@@ -115,11 +116,12 @@ final class VisitService
                     return (string) $existing->id;
                 }
             }
+            abort_unless(ActivityCatalog::canOffer($business, $service), 404);
             $unit = $service->recurrence_unit ?? 'day';
             $count = (int) $service->recurrence_days;
             $occurrence = ServiceRecurrence::calculate($data['visitedOn'], $data['visitTime'] ?? null, $count, $unit, $data['providerDue'] ?? null, CarbonImmutable::now('Asia/Tehran'));
             abort_unless($occurrence !== null, 422, 'Invalid visit date, time or recurrence.');
-            $fields = $this->fieldSnapshots((int) $business->category_id, $serviceId, $data['customFields'] ?? []);
+            $fields = $this->fieldSnapshots((int) $service->category_id, $serviceId, $data['customFields'] ?? []);
 
             return (string) DB::table('visits')->insertGetId([
                 'business_id' => $businessId, 'customer_id' => $customer, 'service_id' => $serviceId, 'service_name' => $service->name,
@@ -169,8 +171,9 @@ final class VisitService
             ->leftJoin('reminder_preferences as p', function ($join) {
                 $join->on('p.business_id', '=', 'v.business_id')->on('p.customer_id', '=', 'v.customer_id');
             })
-            ->where('s.active', true)
-            ->select('v.*', 's.name as service_name_live', 'r.is_muted', 'p.weekdays', 'p.lead_days', 'p.enabled as preference_enabled')
+            ->where('s.active', true)->whereColumn('s.category_id', 'b.category_id')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('categories as c')->whereColumn('c.id', 's.category_id')->where('c.active', true))
+            ->select('v.*', 's.name as service_name_live', 's.category_id as service_category_id', 'r.is_muted', 'p.weekdays', 'p.lead_days', 'p.enabled as preference_enabled')
             ->orderBy('v.provider_due')->orderBy('v.id');
         if ($businessId !== null) {
             $query->where('v.business_id', $businessId);

@@ -1,5 +1,4 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Users, Store, Calendar, ClipboardList } from "lucide-react";
 import { useApi, useWrite } from "../../lib/query";
 import { id, type Category, type Business, type Role } from "../../lib/api";
 import { fa, jalali, statusLabel, validMobile, mobile } from "../../lib/locale";
@@ -19,16 +18,6 @@ interface Row {
   detail: string;
   status: string;
   date?: string;
-}
-interface Summary {
-  customers: number;
-  businesses: number;
-  visits: number;
-  bookings: number;
-  series: { date: string; visits: number; bookings: number }[];
-  statuses: { label: string; total: number }[];
-  cities: { label: string; total: number }[];
-  recent: Row[];
 }
 function Table({
   headers,
@@ -52,119 +41,7 @@ function Table({
     </div>
   );
 }
-export function AdminDashboard() {
-  const q = useApi<Summary>("admin", "/admin/summary");
-  return (
-    <>
-      <Heading
-        title="داشبورد مدیریت"
-        description="نمای کلی از فعالیت‌های پرتایم"
-      />
-      <QueryState query={q}>
-        {(s) => (
-          <>
-            <div className="metrics">
-              {(
-                [
-                  [Users, "مشتریان", s.customers],
-                  [Store, "کسب‌وکارها", s.businesses],
-                  [ClipboardList, "مراجعات", s.visits],
-                  [Calendar, "نوبت‌ها", s.bookings],
-                ] as const
-              ).map(([Icon, label, value]) => (
-                <article className="metric" key={label}>
-                  <Icon size={25} />
-                  <span>{label}</span>
-                  <strong>{fa(value ?? 0)}</strong>
-                </article>
-              ))}
-            </div>
-            <div className="admin-grid">
-              <section className="card">
-                <h2>روند مراجعات و نوبت‌ها</h2>
-                {s.series?.length ? (
-                  <div className="chart">
-                    {s.series.map((x) => (
-                      <div key={x.date} className="chart-column">
-                        <div className="bars">
-                          <span
-                            style={{
-                              height:
-                                Math.max(
-                                  3,
-                                  (x.visits /
-                                    Math.max(
-                                      1,
-                                      ...s.series.map((y) =>
-                                        Math.max(y.visits, y.bookings),
-                                      ),
-                                    )) *
-                                    100,
-                                ) + "%",
-                            }}
-                            title={`${fa(x.visits)} مراجعه`}
-                          />
-                          <span
-                            style={{
-                              height:
-                                Math.max(
-                                  3,
-                                  (x.bookings /
-                                    Math.max(
-                                      1,
-                                      ...s.series.map((y) =>
-                                        Math.max(y.visits, y.bookings),
-                                      ),
-                                    )) *
-                                    100,
-                                ) + "%",
-                            }}
-                            title={`${fa(x.bookings)} نوبت`}
-                          />
-                        </div>
-                        <small>{jalali(x.date)}</small>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <Empty />
-                )}
-                <p className="muted">
-                  ● مراجعات　<span className="teal">● نوبت‌ها</span>
-                </p>
-              </section>
-              <section className="card">
-                <h2>وضعیت نوبت‌ها</h2>
-                {s.statuses?.length ? (
-                  s.statuses.map((x) => (
-                    <p className="row spread" key={x.label}>
-                      <span>{statusLabel(x.label)}</span>
-                      <Badge>{fa(x.total)}</Badge>
-                    </p>
-                  ))
-                ) : (
-                  <Empty />
-                )}
-              </section>
-            </div>
-            <section className="card">
-              <h2>فعالیت‌های اخیر</h2>
-              <Table headers={["عنوان", "جزئیات", "وضعیت"]}>
-                {s.recent?.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.name}</td>
-                    <td>{r.detail}</td>
-                    <td>{statusLabel(r.status)}</td>
-                  </tr>
-                ))}
-              </Table>
-            </section>
-          </>
-        )}
-      </QueryState>
-    </>
-  );
-}
+export { AdminDashboard } from "./AdminDashboard";
 export function AdminCategories() {
   const q = useApi<Category[]>("admin", "/admin/categories"),
     write = useWrite("admin"),

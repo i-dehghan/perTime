@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling;
 
+use App\Modules\Catalog\ActivityCatalog;
 use App\Modules\Notifications\BookingRevision;
 use App\Support\Actor;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ final class BookingService
         $b = Actor::business($r, $bid);
         $relation = DB::table('relationships')->where('business_id', $bid)->where('customer_id', Actor::id($r))->where('state', 'granted')->first();
 
-        return ['services' => DB::table('services')->where('business_id', $bid)->where('active', true)->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'durationMinutes' => $s->duration_minutes === null ? null : (int) $s->duration_minutes]),
+        return ['services' => ActivityCatalog::offered($bid)->orderBy('name')->get()->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name, 'durationMinutes' => $s->duration_minutes === null ? null : (int) $s->duration_minutes]),
             'workIntervals' => $this->intervals($bid), 'holidays' => $this->holidays($bid), 'isMuted' => (bool) $relation->is_muted, 'slotMinutes' => (int) $b->slot_minutes];
     }
 
@@ -129,7 +130,7 @@ final class BookingService
 
     private function activeService(int $businessId, int $serviceId): object
     {
-        return DB::table('services')->where('id', $serviceId)->where('business_id', $businessId)->where('active', true)->first() ?? abort(404);
+        return ActivityCatalog::offered($businessId)->where('id', $serviceId)->first() ?? abort(404);
     }
 
     private function lockCustomer(int $customerId): void
@@ -181,7 +182,7 @@ final class BookingService
             }
             $update = ['updated_at' => now(), 'status' => $status];
             if ($status === 'rescheduled') {
-                $offer = $this->activeService($bid, (int) $current->service_id);
+                $offer = ActivityCatalog::offered($bid)->where('id', $current->service_id)->first() ?? abort(409, 'The previous service is no longer offered.');
                 abort_if(isset($input['serviceId']) && (int) $input['serviceId'] !== (int) $current->service_id, 422);
                 $this->validateSlot($b, $current->customer_id, $input, $id, $offer->duration_minutes === null ? null : (int) $offer->duration_minutes);
                 $update += ['date' => $input['date'], 'start_time' => $input['start'], 'end_time' => $input['end']];
@@ -199,7 +200,8 @@ final class BookingService
 
     public function listing(Request $r, int $bid): array
     {
-        Actor::business($r, $bid);
+        $business = Actor::business($r, $bid);
+        $availableCategories = DB::table('categories')->where('id', $business->category_id)->where('active', true)->exists();
         $query = DB::table('bookings as bk')->join('services as s', 's.id', '=', 'bk.service_id')->join('accounts as a', 'a.id', '=', 'bk.customer_id')
             ->where('bk.business_id', $bid)->whereExists(fn ($q) => $q->selectRaw('1')->from('relationships as rel')->whereColumn('rel.business_id', 'bk.business_id')->whereColumn('rel.customer_id', 'bk.customer_id')->where('rel.state', 'granted'));
         if (Actor::role($r) === 'customer') {
@@ -208,7 +210,7 @@ final class BookingService
         $size = max(1, min(100, (int) $r->query('size', 100)));
         $page = max(1, (int) $r->query('page', 1));
 
-        return $query->orderByDesc('bk.date')->orderBy('bk.start_time')->orderBy('bk.id')->forPage($page, $size)->get(['bk.*', 's.name as service_name', 'a.display_name'])->map(fn ($x) => ['id' => (string) $x->id, 'businessServiceId' => (string) $x->service_id, 'serviceName' => $x->service_name, 'customerName' => $x->display_name, 'date' => $x->date, 'start' => $x->start_time, 'end' => $x->end_time, 'status' => $x->status])->all();
+        return $query->orderByDesc('bk.date')->orderBy('bk.start_time')->orderBy('bk.id')->forPage($page, $size)->get(['bk.*', 's.name as service_name', 's.category_id as service_category_id', 's.active as service_active', 'a.display_name'])->map(fn ($x) => ['id' => (string) $x->id, 'businessServiceId' => (string) $x->service_id, 'serviceName' => $x->service_name, 'serviceOffered' => $availableCategories && (bool) $x->service_active && (int) $x->service_category_id === (int) $business->category_id, 'categoryId' => (string) $x->service_category_id, 'customerName' => $x->display_name, 'date' => $x->date, 'start' => $x->start_time, 'end' => $x->end_time, 'status' => $x->status])->all();
     }
 
     public function schedule(Request $r, int $bid): array

@@ -1,5 +1,19 @@
 # Project state
 
+## Stage 61-LR3 — Customer and admin visual alignment (2026-12-28)
+
+- Integrated independent visual slice with the current category feature and deployment hotfix. Customer home uses authorized weekly ring and date markers, actual Tehran week/recurrence, compact upcoming and recent booking cards, directory grouped by membership with real bookmark/mute and cursor skeletons. Admin dark dashboard linked KPI cards, actual chart series, status and city distributions, recent rows, loading/empty/error.
+- Reference comparison and explicit differences: [visual mapping](design/figma-mapping/LARAVEL-REACT-DASHBOARD-DIRECTORY.md). No pixel-perfect claim, no invented ratings/data, no private non-member imagery. Remaining admin nav grouping/search, all other visual states, physical device and owner sign-off gates.
+- Actual focused Chromium 320/390/1280 width capture and API-derived metrics/recent booking/role/state verified; no external traffic or real data. Integrated exact-tree PHP 33/712, PostgreSQL 8 scenarios, React 26/26, full Pint, combined and three independent role builds, native WebSocket API + gateway 2 tests, actual combined Chromium and focused visual Chromium (320/390/1280) passed, PWA offline public shell and no private API cache, Composer/npm audit clean. Reproducible legacy SQLite and additional populated previous-version PostgreSQL row digest comparison verified. No hosted/production deployment claim.
+
+## Stage 61-LR2 — Activity transition and catalog history (2026-12-28)
+
+- Compared actual .NET reference `0d6fc3906a767bb9bf7bb4898843bc666e167c77`: one current business category, immutable historical per-service category. Added category FK/non-null backfill and scoped uniqueness; preserved all original records. No .NET schema import or destructive rollback.
+- Provider/profile/admin share locked category transition guard: retire incompatible live services explicitly, then select new activity. Retired catalog, existing booking attendance/approval/cancellation and history remain; new booking/visit/reschedule/field and recurring reminder checks require offered service. Historical service names with booking history immutable.
+- Provider active/current category cards, search, explicit transition sheet, historical service badges and modal activation, single-click Persian scroll picker for interval/duration and schedule duration; back to current landing/category, not onboarding.
+- Exact old SQLite seeded database upgrade passed (14 businesses, 28 services, 84 visits, 42 bookings, 6 field defs + versions, 56 relationships, 42 consent events unchanged; category FK/non-null and repeat migration verified). Laravel 33 tests/712 assertions; native PostgreSQL 8 scenarios incl real category-change/create race; React 21 tests and combined build; actual old-DB 320/400px Chromium activity transition and scrolling passed.
+- See [activity contract/verification](docs/api/laravel-activity-catalog.md); all external SMS/push/payment and production deployments remain disabled/not used. Exact visual acceptance, physical devices, release security/load checks and real providers remain gates.
+
 ## Stage 61-LR — Laravel/React parity milestone (2026-12-28)
 
 - Target `feature/laravel-react-integration`, original baseline `bee0dd6e30e0baa6b455803312fc2b65f4058474`; compared against exact .NET/Angular reference `be9cf56a1ce9fe823634dd9238a85861cb62f081`. Original branch untouched.
