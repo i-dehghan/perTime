@@ -11,6 +11,15 @@ public sealed class ReminderPreference
 
 public sealed class Notification
 {
+    public static Notification Raise(Guid recipient,Guid? business,string source,string kind,string message,DateTimeOffset now)
+    {
+        if(recipient==Guid.Empty||business==Guid.Empty||string.IsNullOrWhiteSpace(source)||
+            string.IsNullOrWhiteSpace(kind)||string.IsNullOrWhiteSpace(message))
+            throw new ArgumentException("A recipient and durable source are required.");
+        return new(){Id=Guid.NewGuid(),RecipientAccountId=recipient,BusinessId=business,
+            SourceKey=source,Kind=kind,Message=message,CreatedUtc=now};
+    }
+
     public Guid Id { get; internal set; }
     public Guid RecipientAccountId { get; internal set; }
     public Guid? BusinessId { get; internal set; }

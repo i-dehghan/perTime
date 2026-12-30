@@ -14,12 +14,12 @@ public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,Boo
         var offer=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==service&&s.BusinessId==businessId&&s.IsActive,ct);
         if(business is null||relation is null||offer is null)return new(BookingOutcome.NotFound);
         if(await db.ReminderPreferences.AsNoTracking().AnyAsync(p=>p.CustomerRelationshipId==relation.Id&&!p.Enabled,ct))return new(BookingOutcome.Conflict);
+        var createdAt=clock.GetUtcNow();
         if(!await engine.ValidScheduleSlot(business,slot,ct,true,offer.DurationMinutes))return new(BookingOutcome.Conflict);
         var active=await db.CapacityWatches.AsNoTracking().SingleOrDefaultAsync(w=>w.IsActive&&w.CustomerAccountId==customer&&w.BusinessId==businessId&&
             w.BusinessServiceId==service&&w.Date==slot.Date&&w.Start==slot.Start&&w.End==slot.End,ct);
         if(active!=null)return new(BookingOutcome.Saved,active.Id);
-        var row=new CapacityWatch{Id=Guid.NewGuid(),CustomerAccountId=customer,BusinessId=businessId,CustomerRelationshipId=relation.Id,BusinessServiceId=service,
-            Date=slot.Date,Start=slot.Start,End=slot.End,CreatedUtc=clock.GetUtcNow()};
+        var row=CapacityWatch.StartWatching(customer,businessId,relation.Id,service,slot.Date,slot.Start,slot.End,createdAt);
         db.CapacityWatches.Add(row);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(BookingOutcome.Saved,row.Id);
     }
 
@@ -39,7 +39,7 @@ public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,Boo
         if(await engine.LockBusiness(business,ct) is null||await engine.LockRelationship(customer,business,ct) is null)return BookingOutcome.NotFound;
         var row=await db.CapacityWatches.SingleOrDefaultAsync(w=>w.Id==id&&w.CustomerAccountId==customer&&w.BusinessId==business,ct);
         if(row is null)return BookingOutcome.NotFound;
-        row.IsActive=false;await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return BookingOutcome.Saved;
+        row.Stop();await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return BookingOutcome.Saved;
     }
 
     public async Task<int> GenerateAsync(CancellationToken ct)
@@ -63,19 +63,18 @@ public sealed class CapacityAlerts(OperationsDbContext db,TenantScope tenant,Boo
         var business=await engine.LockBusiness(candidate.BusinessId,ct);var relation=await engine.LockRelationship(candidate.CustomerAccountId,candidate.BusinessId,ct);
         var watch=await db.CapacityWatches.SingleOrDefaultAsync(w=>w.Id==candidate.Id&&w.IsActive,ct);
         if(watch is null)return 0;
-        var now=TimeZoneInfo.ConvertTime(clock.GetUtcNow(),TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
-        var today=DateOnly.FromDateTime(now.DateTime);
-        if(business is null||relation?.Id!=watch.CustomerRelationshipId||watch.Date<today||watch.Date==today&&watch.Start<=TimeOnly.FromDateTime(now.DateTime))
+        if(watch.RetireIfIneligible(business is not null&&relation?.Id==watch.CustomerRelationshipId,clock.GetUtcNow()))
         {
-            watch.IsActive=false;await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return 0;
+            await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return 0;
         }
         if(await db.ReminderPreferences.AsNoTracking().AnyAsync(p=>p.CustomerRelationshipId==watch.CustomerRelationshipId&&!p.Enabled,ct))return 0;
         var service=await db.BusinessServices.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==watch.BusinessServiceId&&s.BusinessId==watch.BusinessId&&s.IsActive,ct);
-        if(service is null||!await engine.Available(business,watch.CustomerAccountId,new(watch.Date,watch.Start,watch.End),null,ct,true,service.DurationMinutes))return 0;
+        if(business is null||service is null||!await engine.Available(business,watch.CustomerAccountId,new(watch.Date,watch.Start,watch.End),null,ct,true,service.DurationMinutes))return 0;
         // The alert does not book or hold the slot and is a one-shot opt-in.
         var message=$"ظرفیت خدمت {service.Name} در {watch.Date.ToString("yyyy/MM/dd",CultureInfo.GetCultureInfo("fa-IR"))} ساعت {watch.Start.ToString("HH:mm",CultureInfo.InvariantCulture)} باز شد.";
-        db.Notifications.Add(new Notification{Id=Guid.NewGuid(),RecipientAccountId=watch.CustomerAccountId,BusinessId=watch.BusinessId,SourceKey="capacity:"+watch.Id.ToString("N"),
-            Kind="capacity_open",Message=message,CreatedUtc=clock.GetUtcNow()});
-        watch.IsActive=false;watch.FulfilledUtc=clock.GetUtcNow();await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return 1;
+        var fulfilledAt=clock.GetUtcNow();
+        if(watch.RetireIfIneligible(true,fulfilledAt)){await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return 0;}
+        if(!watch.Fulfill(fulfilledAt))return 0;
+        db.Notifications.Add(Notification.Raise(watch.CustomerAccountId,watch.BusinessId,"capacity:"+watch.Id.ToString("N"),"capacity_open",message,fulfilledAt));await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return 1;
     }
 }

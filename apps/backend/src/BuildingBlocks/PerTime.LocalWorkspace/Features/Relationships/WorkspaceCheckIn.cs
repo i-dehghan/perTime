@@ -1,12 +1,10 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
+using PerTime.Operations;
 using Microsoft.EntityFrameworkCore;
 
 // Acceptance-only check-in. Never mapped by the PostgreSQL host or legacy workspace.
 internal static class WorkspaceCheckIn
 {
-    private const string Prefix="pertime:v1:";
     private sealed record RedeemInput(string? Code);
     private sealed record ReceiptRow(string Id,int RelationshipId,string DisplayName);
 
@@ -56,18 +54,18 @@ internal static class WorkspaceCheckIn
             """).SingleOrDefaultAsync(ct);
         if(relationshipId==0)return Results.NotFound();
         var now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var expires=now+120000;
+        var expires=now+(long)RelationshipQrCode.Lifetime.TotalMilliseconds;
         // A newly issued code revokes the previous outstanding code for this relationship.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE LocalCheckIns SET RevokedUnixMs={now}
             WHERE BusinessId={businessId} AND RelationshipId={relationshipId} AND CustomerAccountId={actor}
             AND RedeemedUnixMs IS NULL AND RevokedUnixMs IS NULL AND ExpiresUnixMs>{now}
             """,ct);
-        var code=Prefix+Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_');
+        var code=CheckInCode.Create();
         var id=Guid.NewGuid().ToString();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO LocalCheckIns(Id,BusinessId,RelationshipId,CustomerAccountId,TokenDigest,IssuedUnixMs,ExpiresUnixMs)
-            VALUES({id},{businessId},{relationshipId},{actor},{Digest(code)},{now},{expires})
+            VALUES({id},{businessId},{relationshipId},{actor},{CheckInCode.Digest(code)},{now},{expires})
             """,ct);
         await tx.CommitAsync(ct);
         return Results.Ok(new{code,expiresUtc=DateTimeOffset.FromUnixTimeMilliseconds(expires)});
@@ -76,11 +74,11 @@ internal static class WorkspaceCheckIn
     private static async Task<IResult> Redeem(int businessId,RedeemInput input,ClaimsPrincipal user,WorkspaceDb db,CancellationToken ct)
     {
         var code=input.Code;
-        if(!Valid(code))return Results.NotFound();
+        if(!CheckInCode.Valid(code))return Results.NotFound();
         var actor=WorkspaceIdentity.Owner(user);
         if(string.IsNullOrEmpty(actor)||WorkspaceConsent.IsLegacyProvider(user))
             return Results.NotFound();
-        var digest=Digest(code!);
+        var digest=CheckInCode.Digest(code!);
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         var now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         // Keep authorization, consent, expiry and one-time consumption in the same
@@ -112,7 +110,4 @@ internal static class WorkspaceCheckIn
             receipt.DisplayName,redeemedUtc=DateTimeOffset.FromUnixTimeMilliseconds(now)});
     }
 
-    private static bool Valid(string? code)=>code is not null&&code.Length==Prefix.Length+43
-        &&code.StartsWith(Prefix,StringComparison.Ordinal)&&code[Prefix.Length..].All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_');
-    private static string Digest(string code)=>Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(code)));
 }

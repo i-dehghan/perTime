@@ -115,3 +115,12 @@ assert "BusinessSubscription.Record" in (pg / "Commerce/Infrastructure/PaymentSe
 assert "gateway.Decide" in (pg / "Commerce/Infrastructure/SandboxPayments.cs").read_text()
 assert "WorkInterval.Create" in (pg / "Bookings/Infrastructure/BusinessSchedule.cs").read_text()
 print("Stage 63: actual Commerce and Schedule use cases and domain writes verified.")
+
+for feature,name in (("Relationships","RelationshipQrUseCases"),("Notifications","NotificationInboxUseCases")):
+    assert any(name in p.read_text() for p in source_files(http/feature)), (feature,name)
+assert "CapacityWatch.StartWatching" in (pg / "Bookings/Infrastructure/CapacityAlerts.cs").read_text()
+assert "watch.Fulfill" in (pg / "Bookings/Infrastructure/CapacityAlerts.cs").read_text()
+assert "CustomerCheckIn.Issue" in (pg / "Relationships/Infrastructure/CheckInTokens.cs").read_text()
+assert "MembershipInvitation.Issue" in (pg / "Relationships/Infrastructure/MembershipInvitationTokens.cs").read_text()
+assert "Notification.Raise" in (pg / "Bookings/Infrastructure/CapacityAlerts.cs").read_text()
+print("Stage 64: capacity lifecycle, QR purpose and bounded inbox use cases verified.")

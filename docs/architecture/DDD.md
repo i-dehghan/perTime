@@ -121,3 +121,12 @@ atomic SQL paths are not passed off as fully decomposed rich aggregates.
 ## Stage 63: domain-owned money and work schedule
 
 See [DDD Stage 63](DDD-STAGE63.md) for the actual wallet append, verified entitlement, sandbox terminal decision, SMS tariff and work-interval/holiday behavior now enforced through the existing transaction adapters and typed application use cases. No migration or cross-context coupling added.
+
+## Stage 64: capacity, relationship QR and notifications
+
+See [DDD Stage 64](DDD-STAGE64.md) for the actual capacity-watch lifecycle,
+purpose-specific QR issue/application policy, shared SQLite code format, durable
+notification construction and bounded inbox use cases. Atomic PostgreSQL and
+SQLite consumption, read marking, and scheduled outbox deduplication remain
+database-controlled. Existing authorization, contracts and migration history
+are unchanged.

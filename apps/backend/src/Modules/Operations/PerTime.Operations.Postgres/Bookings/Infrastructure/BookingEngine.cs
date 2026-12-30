@@ -160,10 +160,9 @@ public sealed class BookingEngine(OperationsDbContext db, TenantScope tenant, Ti
         var changed = new BookingEvent { Id=Guid.NewGuid(), BookingId=row.Id, ActorAccountId=actor,
             Action=action, Date=row.Date, Start=row.Start, End=row.End, CreatedUtc=clock.GetUtcNow() };
         db.BookingEvents.Add(changed);
-        void Notice(Guid account, string role) => db.Notifications.Add(new Notification {
-            Id=Guid.NewGuid(), RecipientAccountId=account, BusinessId=row.BusinessId,
-            SourceKey=$"booking:{changed.Id}:{role}", Kind=BookingNotification.Kind(role,action),
-            Message=BookingNotification.Message(business.Name,action), CreatedUtc=changed.CreatedUtc });
+        void Notice(Guid account, string role) => db.Notifications.Add(Notification.Raise(account,row.BusinessId,
+            $"booking:{changed.Id}:{role}",BookingNotification.Kind(role,action),
+            BookingNotification.Message(business.Name,action),changed.CreatedUtc));
         // The customer's own successful create response already confirms the request.
         // Status changes are durable for both roles even if neither socket is online.
         if(action!="created") Notice(customer,"customer");

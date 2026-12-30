@@ -15,8 +15,8 @@ public static class NotificationEndpoints
             {
                 if (!TryResolve(http, out var account, out var inbox)) return Results.StatusCode(503);
                 var number = page ?? 1; var limit = size ?? 50;
-                if (number is < 1 or > 10000 || limit is < 1 or > 100) return Results.BadRequest();
-                return Results.Ok(await inbox!.ReadAsync(account,isCustomer,(number-1)*limit,limit,ct));
+                var view=await inbox!.ReadAsync(account,isCustomer,number,limit,ct);
+                return view is null?Results.BadRequest():Results.Ok(view);
             });
             group.MapPost("/{id:guid}/read", async (Guid id, HttpContext http, CancellationToken ct) =>
             {
@@ -27,9 +27,9 @@ public static class NotificationEndpoints
         }
     }
 
-    private static bool TryResolve(HttpContext http, out Guid account, out INotificationInbox? inbox)
+    private static bool TryResolve(HttpContext http, out Guid account, out NotificationInboxUseCases? inbox)
     {
-        inbox = http.RequestServices.GetService<INotificationInbox>();
+        inbox = http.RequestServices.GetService<NotificationInboxUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out account) && inbox is not null;
     }
 }

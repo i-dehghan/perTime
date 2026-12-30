@@ -88,6 +88,38 @@ internal static class ContextAggregateChecks
         Check(!interval.Revise(new(10,0),new(9,0))&&interval.Start==new TimeOnly(9,0),"Interval bounds reject mutation");
         interval.Deactivate();Check(!interval.IsActive&&interval.Revise(new(11,0),new(12,0))&&interval.IsActive,"Schedule interval reactivation uses aggregate");
         var holiday=Holiday.Declare(business,date);holiday.SetObserved(false);Check(!holiday.IsActive,"Holiday preserves identity on deactivation");
+        var capacity=CapacityWatch.StartWatching(actor,business,relationship.Id,Guid.NewGuid(),date.AddDays(1),new(9,0),new(10,0),now);
+        Check(!capacity.RetireIfIneligible(true,now)&&capacity.IsActive,"Future permitted watch remains active");
+        Check(capacity.Fulfill(now)&&!capacity.IsActive&&capacity.FulfilledUtc==now&&!capacity.Fulfill(now.AddMinutes(1))&&capacity.FulfilledUtc==now,"Capacity fulfillment is one-shot and immutable");
+        var expired=CapacityWatch.StartWatching(actor,business,relationship.Id,Guid.NewGuid(),date,new(9,0),new(10,0),now.AddDays(-1));
+        Check(!expired.Fulfill(now)&&expired.RetireIfIneligible(true,now)&&!expired.IsActive&&expired.FulfilledUtc is null&&!expired.Fulfill(now),"Past Tehran slot retires without fulfillment");
+        var stopped=CapacityWatch.StartWatching(actor,business,relationship.Id,Guid.NewGuid(),date.AddDays(1),new(9,0),new(10,0),now);
+        stopped.Stop();stopped.Stop();
+        Check(!stopped.IsActive&&stopped.FulfilledUtc is null&&!stopped.Fulfill(now),"Stopped watch cannot fulfill");
+        var revokedWatch=CapacityWatch.StartWatching(actor,business,relationship.Id,Guid.NewGuid(),date.AddDays(1),new(9,0),new(10,0),now);
+        Check(revokedWatch.RetireIfIneligible(false,now)&&!revokedWatch.IsActive,"Revoked relationship permanently retires the watch");
+        Throws(()=>CapacityWatch.StartWatching(actor,business,relationship.Id,Guid.NewGuid(),date,new(10,0),new(9,0),now),"Invalid watch interval");
+
+        var checkCode=CheckInCode.Create();var inviteCode=MembershipInviteCode.Create();
+        Check(CheckInCode.Valid(checkCode)&&!MembershipInviteCode.Valid(checkCode)&&MembershipInviteCode.Valid(inviteCode)&&!CheckInCode.Valid(inviteCode),"QR purpose is disjoint");
+        Check(!CheckInCode.Valid(checkCode+"=")&&!CheckInCode.Valid(null)&&!MembershipInviteCode.Valid(inviteCode[..^1]+"!"),"Malformed QR rejected");
+        var checkIn=CustomerCheckIn.Issue(business,relationship.Id,actor,CheckInCode.Digest(checkCode),now);
+        var invite=MembershipInvitation.Issue(business,other,MembershipInviteCode.Digest(inviteCode),now);
+        Check(checkIn.ExpiresUtc==now.AddMinutes(2)&&invite.ExpiresUtc==now.AddMinutes(2)&&checkIn.TokenDigest.Length==64&&invite.TokenDigest.Length==64&&checkIn.RedeemedUtc is null&&invite.RedeemedUtc is null,"Both QR aggregates retain digest and exact lifetime only");
+        Throws(()=>CustomerCheckIn.Issue(business,relationship.Id,actor,checkCode,now),"Raw QR cannot be persisted in place of digest");
+        Throws(()=>MembershipInvitation.Issue(business,Guid.Empty,MembershipInviteCode.Digest(inviteCode),now),"An invitation requires provider identity");
+        var qrPort=new QrFake();var qr=new RelationshipQrUseCases(qrPort,qrPort);
+        Check(await qr.RedeemCheckInAsync(other,business,inviteCode,default) is null&&
+            (await qr.RedeemInvitationAsync(actor,checkCode,default)).Outcome==ConsentOutcome.NotFound&&qrPort.Redeems==0,"Cross-purpose QR is rejected before adapter");
+        await qr.RedeemCheckInAsync(other,business,checkCode,default);await qr.RedeemInvitationAsync(actor,inviteCode,default);
+        Check(qrPort.Redeems==2,"Correct purpose dispatches to authoritative adapter");
+
+        var notice=Notification.Raise(actor,business,"capacity:"+capacity.Id.ToString("N"),"capacity_open","Available",now);
+        Check(notice.RecipientAccountId==actor&&notice.ReadUtc is null&&notice.CreatedUtc==now&&notice.SourceKey.EndsWith(capacity.Id.ToString("N")),"Raised notice has immutable durable identity");
+        Throws(()=>Notification.Raise(actor,business,"","capacity_open","Available",now),"Notice requires durable source");
+        var inboxFake=new InboxFake();var inbox=new NotificationInboxUseCases(inboxFake);
+        Check(await inbox.ReadAsync(actor,true,0,50,default) is null&&await inbox.ReadAsync(actor,true,1,101,default) is null&&inboxFake.Reads==0,"Unbounded notification pages never reach persistence");
+        Check((await inbox.ReadAsync(actor,true,3,100,default))?.Count==0&&inboxFake.Reads==1&&inboxFake.Skip==200&&inboxFake.Size==100,"Valid page maps exact offset and limit");
         var scheduleFake=new ScheduleFake();var scheduleUseCase=new ScheduleUseCases(scheduleFake);
         var work=new WorkSchedule(Enumerable.Repeat(new ScheduleDay(true,"09:00","10:00",false,"",""),7).ToArray(),[]);
         Check(await scheduleUseCase.SaveAsync(actor,business,work with {SlotMinutes=241},default)==BookingOutcome.Invalid&&scheduleFake.Writes==0,"Invalid slot length does not call persistence");
@@ -116,6 +148,21 @@ internal static class ContextAggregateChecks
     }
     private static void Throws(Action action,string name){try{action();}catch(ArgumentException){return;}throw new Exception(name);}
     private static void Check(bool value,string name){if(!value)throw new Exception(name);}
+    private sealed class QrFake:ICheckInTokens,IMembershipInvitationTokens
+    {
+        public int Redeems;
+        Task<CheckInGrant?> ICheckInTokens.IssueAsync(Guid actor,Guid business,CancellationToken ct)=>throw new NotSupportedException();
+        Task<MembershipInviteGrant?> IMembershipInvitationTokens.IssueAsync(Guid actor,Guid business,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CheckInReceipt?> RedeemAsync(Guid actor,Guid business,string? code,CancellationToken ct){Redeems++;return Task.FromResult<CheckInReceipt?>(null);}
+        public Task<ConsentResult> RedeemAsync(Guid actor,string? code,CancellationToken ct){Redeems++;return Task.FromResult(new ConsentResult(ConsentOutcome.NotFound));}
+    }
+    private sealed class InboxFake:INotificationInbox
+    {
+        public int Reads,Skip,Size;
+        public Task<List<NotificationView>> ReadAsync(Guid account,bool customer,int skip,int take,CancellationToken ct)
+        {Reads++;Skip=skip;Size=take;return Task.FromResult(new List<NotificationView>());}
+        public Task<bool> MarkReadAsync(Guid account,bool customer,Guid id,CancellationToken ct)=>throw new NotSupportedException();
+    }
     private sealed class ScheduleFake:IBusinessSchedule
     {
         public int Writes;

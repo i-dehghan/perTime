@@ -9,14 +9,14 @@ public sealed class MembershipInvitationTokens(OperationsDbContext db,TenantScop
     {
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         if(!await LockBusiness(business,ct)||!await tenant.OwnedBusinesses(provider).AnyAsync(b=>b.Id==business,ct))return null;
-        var now=clock.GetUtcNow();var expires=now.AddMinutes(2);
+        var now=clock.GetUtcNow();
         // Renewing invalidates an outstanding invitation for the same business.
         await db.MembershipInvitations.Where(r=>r.BusinessId==business&&r.RedeemedUtc==null&&r.RevokedUtc==null&&r.ExpiresUtc>now)
             .ExecuteUpdateAsync(set=>set.SetProperty(r=>r.RevokedUtc,now),ct);
         var code=MembershipInviteCode.Create();
-        db.MembershipInvitations.Add(new MembershipInvitation{Id=Guid.NewGuid(),BusinessId=business,ProviderAccountId=provider,
-            TokenDigest=MembershipInviteCode.Digest(code),IssuedUtc=now,ExpiresUtc=expires});
-        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(code,expires);
+        var row=MembershipInvitation.Issue(business,provider,MembershipInviteCode.Digest(code),now);
+        db.MembershipInvitations.Add(row);
+        await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(code,row.ExpiresUtc);
     }
 
     /// <summary>Consumption creates only a pending request, with mobile resolved from the verified actor.</summary>
@@ -46,15 +46,13 @@ public sealed class MembershipInvitationTokens(OperationsDbContext db,TenantScop
         var created=relationship is null;
         if(relationship is null)
         {
-            relationship=new CustomerRelationship{Id=Guid.NewGuid(),BusinessId=candidate.BusinessId,Mobile=account.Mobile,
-                DisplayName="",ConsentState="pending",CreatedUtc=now};
+            relationship=CustomerRelationship.Request(Guid.NewGuid(),candidate.BusinessId,account.Mobile,now);
             db.CustomerRelationships.Add(relationship);
             db.ConsentEvents.Add(new ConsentEvent{Id=Guid.NewGuid(),BusinessId=candidate.BusinessId,
                 CustomerRelationshipId=relationship.Id,ActorAccountId=candidate.ProviderAccountId,State="pending",CreatedUtc=now});
             var name=await db.Businesses.AsNoTracking().Where(b=>b.Id==candidate.BusinessId).Select(b=>b.Name).SingleAsync(ct);
-            db.Notifications.Add(new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer,BusinessId=candidate.BusinessId,
-                SourceKey=$"relationship:{relationship.Id:D}:invite",Kind="relationship_invite",
-                Message=$"درخواست عضویت در {name} ثبت شد؛ تأیید شما لازم است.",CreatedUtc=now});
+            db.Notifications.Add(Notification.Raise(customer,candidate.BusinessId,$"relationship:{relationship.Id:D}:invite",
+                "relationship_invite",$"درخواست عضویت در {name} ثبت شد؛ تأیید شما لازم است.",now));
             await db.SaveChangesAsync(ct);
         }
         now=clock.GetUtcNow();

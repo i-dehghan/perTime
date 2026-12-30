@@ -91,7 +91,7 @@ internal static class ApplicationBoundaryChecks
             Check(scope.ServiceProvider.GetRequiredService<VerifiedAccountAccess>() is not null&&
                 scope.ServiceProvider.GetRequiredService<BookingCommands>() is not null&&
                 scope.ServiceProvider.GetRequiredService<RecentCustomerBookingQuery>() is not null,"Application use cases are composed");
-            var useCases=new[]{typeof(ConsentUseCases),typeof(SupportUseCases),typeof(VisitUseCases),typeof(BusinessProfileCommands),typeof(PlatformReminderUseCases),typeof(AdministrationQueries),typeof(CatalogCommands),typeof(SubscriptionUseCases),typeof(AppointmentReminderUseCases),typeof(WalletUseCases),typeof(ScheduleUseCases)};
+            var useCases=new[]{typeof(ConsentUseCases),typeof(SupportUseCases),typeof(VisitUseCases),typeof(BusinessProfileCommands),typeof(PlatformReminderUseCases),typeof(AdministrationQueries),typeof(CatalogCommands),typeof(SubscriptionUseCases),typeof(AppointmentReminderUseCases),typeof(WalletUseCases),typeof(ScheduleUseCases),typeof(RelationshipQrUseCases),typeof(NotificationInboxUseCases)};
             foreach(var useCase in useCases)Check(scope.ServiceProvider.GetRequiredService(useCase).GetType()==useCase&&useCase.Assembly.GetName().Name!.EndsWith(".Application"),"Actual use case registration: "+useCase.Name);
             Check(scope.ServiceProvider.GetService<ISandboxPayments>() is null&&scope.ServiceProvider.GetService<SandboxCheckoutUseCases>() is null,"Ordinary composition must not register synthetic payment port");
         }

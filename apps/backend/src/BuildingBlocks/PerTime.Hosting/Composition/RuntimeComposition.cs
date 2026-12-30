@@ -24,6 +24,8 @@ public static class RuntimeComposition
         services.AddOperationsAdapters();
         services.AddScoped<VerifiedAccountAccess>();
         services.AddScoped<ConsentUseCases>();
+        services.AddScoped<RelationshipQrUseCases>();
+        services.AddScoped<NotificationInboxUseCases>();
         services.AddScoped<SupportUseCases>();
         services.AddScoped<VisitUseCases>();
         services.AddScoped<BusinessProfileCommands>();

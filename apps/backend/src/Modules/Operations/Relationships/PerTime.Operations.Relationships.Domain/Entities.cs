@@ -55,6 +55,14 @@ public sealed class CustomerRelationship
 
 public sealed class CustomerCheckIn
 {
+    public static CustomerCheckIn Issue(Guid business,Guid relationship,Guid customer,string digest,DateTimeOffset now)
+    {
+        if(business==Guid.Empty||relationship==Guid.Empty||customer==Guid.Empty||!RelationshipQrCode.ValidDigest(digest))
+            throw new ArgumentException("Scoped check-in digest required.");
+        return new(){Id=Guid.NewGuid(),BusinessId=business,CustomerRelationshipId=relationship,CustomerAccountId=customer,
+            TokenDigest=digest,IssuedUtc=now,ExpiresUtc=now+RelationshipQrCode.Lifetime};
+    }
+
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public Guid CustomerRelationshipId { get; internal set; }
@@ -70,6 +78,14 @@ public sealed class CustomerCheckIn
 /// <summary>One-time business-issued membership invitation. Redemption only creates or identifies a pending consent request.</summary>
 public sealed class MembershipInvitation
 {
+    public static MembershipInvitation Issue(Guid business,Guid provider,string digest,DateTimeOffset now)
+    {
+        if(business==Guid.Empty||provider==Guid.Empty||!RelationshipQrCode.ValidDigest(digest))
+            throw new ArgumentException("Scoped invitation digest required.");
+        return new(){Id=Guid.NewGuid(),BusinessId=business,ProviderAccountId=provider,
+            TokenDigest=digest,IssuedUtc=now,ExpiresUtc=now+RelationshipQrCode.Lifetime};
+    }
+
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public Guid ProviderAccountId { get; internal set; }

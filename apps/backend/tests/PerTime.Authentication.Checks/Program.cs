@@ -286,12 +286,17 @@ try
     Check((await client.GetAsync(operationsRoot + "/provider/businesses")).StatusCode == HttpStatusCode.Forbidden, "Customer cannot use provider endpoints");
     Check((await client.GetAsync(operationsRoot + "/customer/businesses?size=101")).StatusCode == HttpStatusCode.BadRequest, "Pagination bounded");
     var notesPath=operationsRoot+"/customer/notifications";
+    Check((await client.GetAsync(notesPath+"?page=0")).StatusCode==HttpStatusCode.BadRequest&&
+        (await client.GetAsync(notesPath+"?size=101")).StatusCode==HttpStatusCode.BadRequest,"Inbox pagination invalid bounds rejected by application");
     var notices=await client.GetStringAsync(notesPath);
     Check(notices.Contains(ownNotification.ToString())&&!notices.Contains(foreignNotification.ToString()),"Only recipient notifications visible");
     Check((await client.PostAsJsonAsync(notesPath+$"/{foreignNotification}/read",new{})).StatusCode==HttpStatusCode.NotFound,"Other recipient notification not writable");
     Check((await client.PostAsJsonAsync(notesPath+$"/{ownNotification}/read",new{})).StatusCode==HttpStatusCode.NoContent,"Mark notification read");
     var noticeRows=await client.GetFromJsonAsync<NoticeResult[]>(notesPath);
     Check(noticeRows?.Single(n=>n.Id==ownNotification).ReadUtc is not null,"Read state persisted for the requested reminder");
+    var firstRead=noticeRows!.Single(n=>n.Id==ownNotification).ReadUtc;
+    Check((await client.PostAsJsonAsync(notesPath+$"/{ownNotification}/read",new{})).StatusCode==HttpStatusCode.NoContent&&
+        (await client.GetFromJsonAsync<NoticeResult[]>(notesPath))!.Single(n=>n.Id==ownNotification).ReadUtc==firstRead,"Idempotent mark-read preserves first timestamp");
     Check(noticeRows?.Length==2&&notices.Contains("relationship_invite")&&notices.Contains("Pending business"),"Pending invitation is now a separate own notification");
     var bookingPath=operationsRoot+$"/customer/businesses/{allowedBusiness}/bookings";
     Check((await client.GetAsync(operationsRoot+$"/customer/businesses/{allowedBusiness}/booking-options")).IsSuccessStatusCode,"Booking options authorized");
@@ -578,6 +583,8 @@ try
     var qrInviteResponse=await PanelRequest(client,HttpMethod.Post,qrInvitePath,"provider",new{});
     var inviteCode=await qrInviteResponse.Content.ReadFromJsonAsync<MembershipInviteGrant>()??throw new Exception("Missing invite grant.");
     Check(qrInviteResponse.IsSuccessStatusCode&&MembershipInviteCode.Valid(inviteCode.Code),"Provider issues opaque membership QR");
+    Check((await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"customer",new{code=qr.Code})).StatusCode==HttpStatusCode.NotFound,"Check-in code cannot redeem invitation");
+
     Check((await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"provider",new{code=inviteCode.Code})).StatusCode==HttpStatusCode.Forbidden,"Provider cannot scan customer invitation");
     Check((await PanelRequest(client,HttpMethod.Post,qrRedeemPath,"customer",new{code=inviteCode.Code})).StatusCode==HttpStatusCode.Conflict,"QR cannot reopen revoked relationship");
     Check((await client.GetAsync(operationsRoot+$"/customer/support/{ticket.Id}")).StatusCode==HttpStatusCode.NotFound,"Other customer cannot access provider ticket");

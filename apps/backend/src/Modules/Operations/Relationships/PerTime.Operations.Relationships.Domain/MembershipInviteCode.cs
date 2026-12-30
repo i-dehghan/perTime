@@ -3,12 +3,27 @@ using System.Text;
 
 namespace PerTime.Operations;
 
-/// <summary>Invite codes cannot be confused with the separate check-in QR format.</summary>
+/// <summary>One-time QR purpose and wire shape. Authorization and atomic redemption remain in the adapter.</summary>
+public static class RelationshipQrCode
+{
+    public static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(2);
+    internal const string CheckInPrefix="pertime:v1:";
+    internal const string InvitePrefix="pertime:invite:v1:";
+    internal static string Create(string prefix)=>prefix+Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_');
+    internal static bool Valid(string? code,string prefix)=>code is not null&&code.Length==prefix.Length+43&&
+        code.StartsWith(prefix,StringComparison.Ordinal)&&code[prefix.Length..].All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_');
+    public static string Digest(string code)=>Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(code)));
+    internal static bool ValidDigest(string digest)=>digest is {Length:64}&&digest.All(c=>c is >= '0' and <= '9' or >= 'A' and <= 'F');
+}
 public static class MembershipInviteCode
 {
-    private const string Prefix="pertime:invite:v1:";
-    public static string Create()=>Prefix+Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_');
-    public static bool Valid(string? code)=>code is not null&&code.Length==Prefix.Length+43&&
-        code.StartsWith(Prefix,StringComparison.Ordinal)&&code[Prefix.Length..].All(c=>char.IsAsciiLetterOrDigit(c)||c is '-' or '_');
-    public static string Digest(string code)=>Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(code)));
+    public static string Create()=>RelationshipQrCode.Create(RelationshipQrCode.InvitePrefix);
+    public static bool Valid(string? code)=>RelationshipQrCode.Valid(code,RelationshipQrCode.InvitePrefix);
+    public static string Digest(string code)=>RelationshipQrCode.Digest(code);
+}
+public static class CheckInCode
+{
+    public static string Create()=>RelationshipQrCode.Create(RelationshipQrCode.CheckInPrefix);
+    public static bool Valid(string? code)=>RelationshipQrCode.Valid(code,RelationshipQrCode.CheckInPrefix);
+    public static string Digest(string code)=>RelationshipQrCode.Digest(code);
 }

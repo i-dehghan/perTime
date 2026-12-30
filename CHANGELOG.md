@@ -1,5 +1,9 @@
 # Changelog
 
+## Stage 64 — capacity, relationship QR and notification domain boundaries
+
+- Capacity watches own creation, stop, expiry and one-shot fulfillment; no alert for a slot that has already started. QR issuance uses purpose-specific shared policies and domain factories; existing atomic redemption and consent protections remain. Notification construction and pagination now use context-owned domain/application logic, while read marking and outbox deduplication stay atomic. No migration or wire change.
+
 ## Stage 63 — QR detector reliability hotfix
 
 - Fixed actual ZXing finder-pattern failures: primary perspective-aware scan now retries its checksum-validated aligned QR decoder on the same frame after ordinary decoding failure. Both check-in and invitation preserve native capture and explicit server-side authorization/consent. The exact existing library resolution is explicit; deterministic frame and real camera rejection coverage added.

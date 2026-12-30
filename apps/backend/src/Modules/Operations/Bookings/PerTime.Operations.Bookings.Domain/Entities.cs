@@ -95,6 +95,41 @@ public sealed class BookingEvent
 
 public sealed class CapacityWatch
 {
+    public static CapacityWatch StartWatching(Guid customer,Guid business,Guid relationship,Guid service,
+        DateOnly date,TimeOnly start,TimeOnly end,DateTimeOffset now)
+    {
+        if(customer==Guid.Empty||business==Guid.Empty||relationship==Guid.Empty||service==Guid.Empty||
+            start>=end||date.Year>2100||!IsFuture(date,start,now))
+            throw new ArgumentException("A scoped future capacity interval is required.");
+        return new(){Id=Guid.NewGuid(),CustomerAccountId=customer,BusinessId=business,
+            CustomerRelationshipId=relationship,BusinessServiceId=service,Date=date,Start=start,End=end,CreatedUtc=now};
+    }
+
+    private static bool IsFuture(DateOnly date,TimeOnly start,DateTimeOffset now)
+    {
+        var local=TimeZoneInfo.ConvertTime(now,TimeZoneInfo.FindSystemTimeZoneById("Asia/Tehran"));
+        var today=DateOnly.FromDateTime(local.DateTime);
+        return date>today||date==today&&start>TimeOnly.FromDateTime(local.DateTime);
+    }
+
+    public void Stop()=>IsActive=false;
+
+    // The adapter supplies the live relationship fact under the existing lock.
+    public bool RetireIfIneligible(bool relationshipStillGranted,DateTimeOffset now)
+    {
+        if(!IsActive)return false;
+        if(relationshipStillGranted&&IsFuture(Date,Start,now))return false;
+        Stop();return true;
+    }
+
+    // Called only after schedule, consent, preferences and availability were checked
+    // under the transaction locks. No booking or capacity hold is created.
+    public bool Fulfill(DateTimeOffset now)
+    {
+        if(!IsActive||FulfilledUtc.HasValue||!IsFuture(Date,Start,now))return false;
+        Stop();FulfilledUtc=now;return true;
+    }
+
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public Guid CustomerRelationshipId { get; internal set; }

@@ -68,12 +68,10 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
         var state=decision switch{"granted"=>"پذیرفته شد","rejected"=>"رد شد",_=>"لغو شد"};
         var hint="••••"+account.Mobile[^4..];
         db.Notifications.AddRange(
-            new Notification{Id=Guid.NewGuid(),RecipientAccountId=business.OwnerAccountId,BusinessId=business.Id,
-                SourceKey=$"relationship:{row.Id:N}:provider:{decision}",Kind="relationship_"+decision,
-                Message=$"درخواست عضویت مشتری {hint} در {business.Name} {state}.",CreatedUtc=clock.GetUtcNow()},
-            new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer,BusinessId=business.Id,
-                SourceKey=$"relationship:{row.Id:N}:customer:{decision}",Kind="relationship_customer_"+decision,
-                Message=$"درخواست عضویت شما در {business.Name} {state}.",CreatedUtc=clock.GetUtcNow()});
+            Notification.Raise(business.OwnerAccountId,business.Id,$"relationship:{row.Id:N}:provider:{decision}","relationship_"+decision,
+                $"درخواست عضویت مشتری {hint} در {business.Name} {state}.",clock.GetUtcNow()),
+            Notification.Raise(customer,business.Id,$"relationship:{row.Id:N}:customer:{decision}","relationship_customer_"+decision,
+                $"درخواست عضویت شما در {business.Name} {state}.",clock.GetUtcNow()));
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,row.Id,new(customer,business.OwnerAccountId));
     }
 
@@ -90,9 +88,8 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
         if(await db.CustomerRelationships.AnyAsync(r=>r.BusinessId==business&&r.CustomerAccountId==customer,ct))return new(ConsentOutcome.Conflict);
         var row=CustomerRelationship.RequestByCustomer(Guid.NewGuid(),business,customer,account.Mobile,clock.GetUtcNow());
         db.CustomerRelationships.Add(row);Event(row,customer,"pending");
-        db.Notifications.Add(new Notification{Id=Guid.NewGuid(),RecipientAccountId=locked[0].OwnerAccountId,BusinessId=business,
-            SourceKey=$"relationship:{row.Id:N}:provider:request",Kind="relationship_request",
-            Message=$"درخواست جدید عضویت مشتری ••••{account.Mobile[^4..]} در {locked[0].Name}.",CreatedUtc=clock.GetUtcNow()});
+        db.Notifications.Add(Notification.Raise(locked[0].OwnerAccountId,business,$"relationship:{row.Id:N}:provider:request","relationship_request",
+            $"درخواست جدید عضویت مشتری ••••{account.Mobile[^4..]} در {locked[0].Name}.",clock.GetUtcNow()));
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,row.Id,new(customer,locked[0].OwnerAccountId));
     }
 
@@ -110,9 +107,8 @@ public sealed class CustomerConsent(OperationsDbContext db,TenantScope tenant,Ti
         if(!row.DecideByProvider(customer,account.DisplayName,decision,clock.GetUtcNow()))return new(ConsentOutcome.Conflict);
         Event(row,provider,decision);
         var businessName=await db.Businesses.AsNoTracking().Where(b=>b.Id==business).Select(b=>b.Name).SingleAsync(ct);
-        db.Notifications.Add(new Notification{Id=Guid.NewGuid(),RecipientAccountId=customer,BusinessId=business,
-            SourceKey=$"relationship:{row.Id:N}:customer:{decision}",Kind="relationship_customer_"+decision,
-            Message=$"درخواست عضویت شما در {businessName} {(decision=="granted"?"پذیرفته شد":"رد شد")}.",CreatedUtc=clock.GetUtcNow()});
+        db.Notifications.Add(Notification.Raise(customer,business,$"relationship:{row.Id:N}:customer:{decision}","relationship_customer_"+decision,
+            $"درخواست عضویت شما در {businessName} {(decision=="granted"?"پذیرفته شد":"رد شد")}.",clock.GetUtcNow()));
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(ConsentOutcome.Saved,row.Id,new(customer,provider));
     }
 
