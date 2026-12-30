@@ -81,10 +81,10 @@ export function CodeScanner({ onCode }: { onCode: (value: string) => void }) {
         el.srcObject.getTracks().forEach((t) => t.stop());
       el.srcObject = null;
     };
-    import("@zxing/browser")
-      .then(async ({ BrowserQRCodeReader }) => {
+    import("./relationship-qr-reader")
+      .then(async ({ RelationshipQrReader }) => {
         if (disposed) return;
-        const c = await new BrowserQRCodeReader().decodeFromVideoDevice(
+        const c = await new RelationshipQrReader().decodeFromVideoDevice(
           undefined,
           el,
           (result) => {

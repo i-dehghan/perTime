@@ -1,5 +1,9 @@
 # Changelog
 
+## Stage 63-LR — QR detector reliability parity
+
+- The shared ZXing camera reader retries the checksum-validated aligned QR path on ordinary finder/detection failure, preserving native capture, explicit submission and authorization. Actual 480-frame regression covers both purposes; existing pinned library version unchanged.
+
 ## Stage 63-LR — Admin service and navigation parity, camera acceptance
 
 - Update the locked email validator to patched 4.0.7 for newly reported Composer advisories; no unrelated dependency updates.

@@ -1,5 +1,10 @@
 # Project state
 
+## Stage 63-LR QR detector reliability parity follow-up
+
+- Exact base `707de06877b26bf74dd3bed55e36a327a208dc2f`, tree `85c3b7b0e5fc38bf58bef43c841cdb22b39bee6a`: all 8/8 hosted jobs verified green. After .NET hosted camera failure exposed a shared ZXing issue, independently reproduced 14 invitation and 15 check-in failures over 480 valid synthetic application-encoded frames, all 29 recovered by checksum-validated aligned QR decode with no wrong values; blank frame rejected. Primary perspective-aware native camera decoder remains authoritative and only retryable decode errors activate the bounded fallback. Existing pinned ZXing library resolution explicitly declared, no package version or backend/schema/security-policy change.
+- Real final React 35/35 tests / 11 files including the 480-frame corpus, combined and all three independent TypeScript/Vite builds succeeded. Fresh loopback native virtual camera suite passed actual issue+scan, no write on scan, explicit submit/consent, released tracks, successful receipts/replay denial for both purposes. Isolated PHP 8.4.29 + GD 36 tests / 864 assertions passed. Actual camera harness setup initially lacked PDO/GD in the restored environment, corrected before final zero-exit runs. No physical hardware or external provider traffic. [Independent evidence](docs/api/laravel-qr-camera-decoding.md). Final new hotfix hosted CI pending.
+
 ## Stage 63-LR security verification follow-up
 
 - Exact initial published Stage63-LR `cbe6d2c9dea91ce798a14a9d51ae76a6b111cae0` tree `b8b365dd69aa48826714f6f3430112265d41594a`: all three independent panel jobs and four of five Laravel workflow jobs (including complete actual browser/virtual camera, PostgreSQL, frontend and secret scan) passed. SQLite job stopped at Composer Audit on two newly reported high advisories affecting `egulias/email-validator<=4.0.5`: GHSA-gqww-hx7q-rvqm and GHSA-8fc8-4g95-gg3h.
