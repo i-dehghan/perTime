@@ -28,9 +28,9 @@ public static class SandboxPaymentEndpoints
             var view=await service.CheckoutAsync(actor,id,ct);return view is null?Results.NotFound():Results.Ok(view);
         });
     }
-    private static bool Resolve(HttpContext http,out Guid actor,out ISandboxPayments? service)
+    private static bool Resolve(HttpContext http,out Guid actor,out SandboxCheckoutUseCases? service)
     {
-        service=http.RequestServices.GetService<ISandboxPayments>();
+        service=http.RequestServices.GetService<SandboxCheckoutUseCases>();
         return Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier),out actor)&&service is not null;
     }
     private static IResult Error(PaymentOutcome outcome)=>outcome switch

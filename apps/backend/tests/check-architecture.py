@@ -106,3 +106,12 @@ print('Local and PostgreSQL booking adapters share domain state transitions; loc
 for feature, name in (("Identity","VerifiedAccountAccess"),("Bookings","BookingCommands"),("Businesses","BusinessProfileCommands"),("Catalog","CatalogCommands"),("Commerce","SubscriptionUseCases"),("Notifications","AppointmentReminderUseCases"),("Relationships","ConsentUseCases"),("Support","SupportUseCases"),("Visits","VisitUseCases"),("Administration","AdministrationQueries")):
     assert any(name in p.read_text() for p in source_files(http/feature)), (feature,name)
 print('Ten independent Operations context project graphs and endpoint-reachable Application use cases verified.')
+
+for feature,name in (("Commerce","WalletUseCases"),("Commerce","SandboxCheckoutUseCases"),("Bookings","ScheduleUseCases")):
+    assert any(name in p.read_text() for p in source_files(http/feature)), (feature,name)
+assert "WalletLedger.Append" in (pg / "Commerce/Infrastructure/SmsWallet.cs").read_text()
+assert "BusinessSubscription.Record" in (pg / "Commerce/Infrastructure/Subscriptions.cs").read_text()
+assert "BusinessSubscription.Record" in (pg / "Commerce/Infrastructure/PaymentSettlement.cs").read_text()
+assert "gateway.Decide" in (pg / "Commerce/Infrastructure/SandboxPayments.cs").read_text()
+assert "WorkInterval.Create" in (pg / "Bookings/Infrastructure/BusinessSchedule.cs").read_text()
+print("Stage 63: actual Commerce and Schedule use cases and domain writes verified.")

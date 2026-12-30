@@ -80,13 +80,11 @@ public sealed class PaymentSettlement(OperationsDbContext db,TenantScope tenant,
         {
             if(row.PlanId is not { } plan||row.DurationDays is not { } days||row.PlanName is null)return PaymentOutcome.Invalid;
             var latest=await db.BusinessSubscriptions.AsNoTracking().Where(s=>s.BusinessId==row.BusinessId&&s.EndsUtc>now).MaxAsync(s=>(DateTimeOffset?)s.EndsUtc,ct);
-            var starts=latest??now;
-            if(starts.Year>9989)return PaymentOutcome.Invalid;
-            // Payment intent is the audited source; purchaser is the initiating actor,
-            // not an administrator falsely recorded as granting the entitlement.
-            db.BusinessSubscriptions.Add(new BusinessSubscription{Id=Guid.NewGuid(),BusinessId=row.BusinessId,PlanId=plan,PlanName=row.PlanName,
-                DurationDays=days,PriceRial=row.AmountRial,StartsUtc=starts,EndsUtc=starts.AddDays(days),GrantedByAccountId=row.OwnerAccountId,
-                RequestId=row.Id,VerifiedPaymentIntentId=row.Id,CreatedUtc=now});
+            // The paid entitlement uses the immutable verified intent snapshot.
+            var grant=BusinessSubscription.Record(row.BusinessId,row.OwnerAccountId,row.Id,plan,
+                row.PlanName,days,row.AmountRial,now,latest,row.Id);
+            if(grant is null)return PaymentOutcome.Invalid;
+            db.BusinessSubscriptions.Add(grant);
         }
         if(!row.Settle(verified.Gateway,verified.Authority,verified.AmountRial,verified.Currency,verified.Reference,now))return PaymentOutcome.Conflict;
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}

@@ -23,7 +23,8 @@ public sealed class SmsTariffs(OperationsDbContext db,TimeProvider clock) : ISms
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(182736, 1)",ct);
         var existing=await db.SmsTariffRevisions.AsNoTracking().OrderByDescending(t=>t.Id).FirstOrDefaultAsync(ct);
         if(existing?.AmountRial==value)return View(existing);
-        var row=new SmsTariffRevision{AmountRial=value,UpdatedByAccountId=actor,CreatedUtc=clock.GetUtcNow()};
+        var row=SmsTariffRevision.Record(actor,value,clock.GetUtcNow());
+        if(row is null)return null;
         db.SmsTariffRevisions.Add(row);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return View(row);
     }

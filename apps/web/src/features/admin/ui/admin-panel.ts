@@ -1,7 +1,7 @@
 import {recurrenceUnit,recurrenceUnits,recurrenceLabel,recurrenceMaximum,validRecurrence,type RecurrenceUnit} from '../../recurrence/domain/service-recurrence';
 import { safeCsvCell } from '../csv-export';
 import { activityPlot, statusPlot } from '../application/admin-dashboard-model';
-import { adminPages, filterAdminNavigation } from '../application/admin-navigation-model';
+import { adminPages, adminNavigation, filterAdminNavigation, normalizeAdminSearch } from '../application/admin-navigation-model';
 import { Component,computed,inject,signal } from '@angular/core';
 import { ActivatedRoute,RouterLink } from '@angular/router';
 import { FormControl,ReactiveFormsModule } from '@angular/forms';
@@ -19,17 +19,29 @@ export class AdminPanel {
  private readonly route=inject(ActivatedRoute);readonly key=this.route.snapshot.data['screen'] as string;
  readonly pages=adminPages;
  readonly title=this.pages.find(p=>p.key===this.key)?.title??'پنل مدیریت';
+ readonly groupTitle=adminNavigation.find(group=>group.pages.some(page=>page.key===this.key))?.title??'پنل مدیریت';
  readonly state=signal<'loading'|'login'|'ready'|'error'>('loading');readonly busy=signal(false);readonly loaded=signal(false);readonly error=signal('');readonly notice=signal('');
  readonly businesses=signal<AdminBusiness[]>([]);readonly businessName=new FormControl('',{nonNullable:true});readonly ownerMobile=new FormControl('',{nonNullable:true});readonly province=new FormControl('',{nonNullable:true});readonly city=new FormControl('',{nonNullable:true});readonly address=new FormControl('',{nonNullable:true});
  readonly shownBusinesses=computed(()=>this.businesses().filter(r=>this.search([r.name,r.city,r.categoryName,r.ownerName,r.ownerHint].join(' '))));
  readonly financial=signal<FinancialReport|null>(null);readonly reportDays=new FormControl(30,{nonNullable:true});readonly reportPage=signal(1);
  readonly summary=signal<Summary|null>(null);readonly records=signal<Row[]>([]);readonly categories=signal<AdminCategory[]>([]);readonly fields=signal<AdminField[]>([]);
  readonly query=signal('');readonly navQuery=signal('');readonly navOpen=signal(false);readonly navGroups=computed(()=>filterAdminNavigation(this.navQuery()));
- readonly search=(text:string)=>text.includes(this.query().trim());readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
+ readonly navCount=computed(()=>this.navGroups().reduce((total,group)=>total+group.pages.length,0));
+ readonly search=(text:string)=>normalizeAdminSearch(text).includes(normalizeAdminSearch(this.query()));readonly visible=computed(()=>this.records().filter(r=>this.search(r.name+' '+r.detail+' '+r.status)));
  readonly shownCategories=computed(()=>this.categories().filter(r=>this.search(r.name)));readonly shownFields=computed(()=>this.fields().filter(r=>this.search(r.label)));
  readonly editing=signal<number|string|null>(null);readonly name=new FormControl('',{nonNullable:true});readonly parent=new FormControl('',{nonNullable:true});readonly defaultInterval=new FormControl<number|null>(null);readonly category=new FormControl('',{nonNullable:true});readonly type=new FormControl('text',{nonNullable:true});readonly required=new FormControl(false,{nonNullable:true});readonly options=new FormControl('',{nonNullable:true});readonly interval=new FormControl(30,{nonNullable:true});readonly intervalUnit=new FormControl<RecurrenceUnit>('day',{nonNullable:true});readonly recurrenceUnits=recurrenceUnits;readonly recurrenceLabel=recurrenceLabel;readonly recurrenceMaximum=recurrenceMaximum;readonly days=new FormControl<number|null>(3);
  readonly number=new Intl.NumberFormat('fa-IR');readonly status:Record<string,string>={pending:'در انتظار',accepted:'تأیید شده',rejected:'رد شده',cancelled:'لغو شده',registered:'ثبت شده',incomplete:'ناقص',customer:'مشتری',created:'درخواست جدید',rescheduled:'تغییر نوبت',due:'موعد مراجعه',recurring_due:'یادآوری دوره‌ای',unread:'خوانده نشده',read:'خوانده شده'};
  constructor(){if(this.key==='fields'){this.category.setValue(this.route.snapshot.queryParamMap.get('categoryId')??'');}void this.load();}
+ toggleMenu(search:HTMLInputElement,toggle:HTMLButtonElement){
+   const opening=!this.navOpen();this.navOpen.set(opening);if(!opening)this.navQuery.set('');
+   requestAnimationFrame(()=>{if(opening)search.focus();else toggle.focus();});
+ }
+ closeMenu(event:Event,search:HTMLInputElement,toggle:HTMLButtonElement){
+   event.preventDefault();
+   if(toggle.getClientRects().length&&this.navOpen()){this.navOpen.set(false);this.navQuery.set('');toggle.focus();}
+   else {this.navQuery.set('');search.focus();}
+ }
+ focusNavigationResult(event:Event,nav:HTMLElement){event.preventDefault();nav.querySelector<HTMLAnchorElement>('a')?.focus();}
  link(key:string){return key==='dashboard'?'/admin':'/admin/'+key;}
  date(v:string){const d=parseDay(v);return d?jalaliFormat.format(d):'—';}
  label(v:string){return this.status[v]??v;}

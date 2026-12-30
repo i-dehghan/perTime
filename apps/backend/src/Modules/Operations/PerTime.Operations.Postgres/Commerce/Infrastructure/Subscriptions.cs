@@ -47,10 +47,9 @@ public sealed class Subscriptions(OperationsDbContext db,TenantScope tenant,Time
         if(plan is null)return new(SubscriptionOutcome.NotFound);
         var now=clock.GetUtcNow();
         var latest=await db.BusinessSubscriptions.AsNoTracking().Where(s=>s.BusinessId==business&&s.EndsUtc>now).MaxAsync(s=>(DateTimeOffset?)s.EndsUtc,ct);
-        var starts=latest??now;
-        if(starts.Year>9999-10)return new(SubscriptionOutcome.Invalid);
-        var row=new BusinessSubscription{Id=Guid.NewGuid(),BusinessId=business,PlanId=plan.Id,PlanName=plan.Name,DurationDays=plan.DurationDays,PriceRial=plan.PriceRial,
-            StartsUtc=starts,EndsUtc=starts.AddDays(plan.DurationDays),GrantedByAccountId=admin,RequestId=requestId,CreatedUtc=now};
+        var row=BusinessSubscription.Record(business,admin,requestId,plan.Id,plan.Name,
+            plan.DurationDays,plan.PriceRial,now,latest);
+        if(row is null)return new(SubscriptionOutcome.Invalid);
         db.BusinessSubscriptions.Add(row);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(SubscriptionOutcome.Saved,row.Id);
     }
 

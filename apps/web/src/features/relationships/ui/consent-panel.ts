@@ -101,7 +101,9 @@ export class ConsentPanel {
       const {BrowserQRCodeReader}=await import('@zxing/browser');
       if(this.destroyed||generation!==this.generation)return;
       const controls=await new BrowserQRCodeReader().decodeFromVideoDevice(undefined,this.video.nativeElement,(result)=>{
-        if(!result||generation!==this.generation||this.busy())return;
+        if(!result||generation!==this.generation)return;
+        // Inbox refresh can temporarily hold busy; a scan only captures text.
+        // Explicit submission still waits for the current mutation/request.
         const code=result.getText().trim();this.stopInviteScan();
         if(!validInviteCode(code)){this.error.set('این QR کد دعوت عضویت پرتایم نیست.');return;}
         // Scanning alone makes no API write; submit and consent are explicit.

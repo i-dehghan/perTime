@@ -2,6 +2,21 @@ namespace PerTime.Operations;
 
 public sealed class WorkInterval
 {
+    public static WorkInterval Create(Guid business,int weekday,int ordinal,TimeOnly start,TimeOnly end)
+    {
+        if(weekday is <0 or >6||ordinal is <1 or >2)throw new ArgumentException("Invalid interval identity.");
+        var row=new WorkInterval{Id=Guid.NewGuid(),BusinessId=business,Weekday=weekday,Ordinal=ordinal};
+        if(!row.Revise(start,end))throw new ArgumentException("Invalid interval bounds.");
+        return row;
+    }
+    public bool Revise(TimeOnly start,TimeOnly end)
+    {
+        if(start>=end)return false;
+        Start=start;End=end;IsActive=true;return true;
+    }
+    public void Deactivate()=>IsActive=false;
+
+
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public int Weekday { get; internal set; }
@@ -13,6 +28,14 @@ public sealed class WorkInterval
 
 public sealed class Holiday
 {
+    public static Holiday Declare(Guid business,DateOnly date)
+    {
+        if(date.Year is <2000 or >2100)throw new ArgumentException("Invalid holiday.");
+        return new(){BusinessId=business,Date=date,IsActive=true};
+    }
+    public void SetObserved(bool observed)=>IsActive=observed;
+
+
     public bool IsActive { get; internal set; } = true;
     public Guid BusinessId { get; internal set; }
     public DateOnly Date { get; internal set; }

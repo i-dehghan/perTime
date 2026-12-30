@@ -5,14 +5,19 @@
         <span class="brand-mark"><img src="figma/logo-mark.png" width="32" height="32" alt=""></span>
         <span><strong>PerTime</strong><small>پنل مدیریت مرکزی</small></span>
       </a>
-      <button #navToggle type="button" class="menu-toggle" [attr.aria-expanded]="navOpen()" aria-controls="admin-navigation" (click)="navOpen.set(!navOpen())">
+      <button #navToggle type="button" class="menu-toggle" [attr.aria-expanded]="navOpen()" aria-controls="admin-navigation" (click)="toggleMenu(navSearch,navToggle)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         <span>منو</span>
       </button>
     </div>
-    <div class="navigation" id="admin-navigation" [class.open]="navOpen()" (keydown.escape)="navOpen.set(false);navToggle.focus()">
-      <label class="side-search"><img src="admin-icons/search.svg" alt=""><input type="search" aria-label="جستجوی منو" placeholder="جستجو در منو" [value]="navQuery()" (input)="navQuery.set($any($event.target).value)"></label>
-      <nav aria-label="منوی مدیریت">
+    <div class="navigation" id="admin-navigation" [class.open]="navOpen()" (keydown.escape)="closeMenu($event,navSearch,navToggle)">
+      <div class="search-region">
+        <div class="side-search"><img src="admin-icons/search.svg" alt=""><input #navSearch type="search" aria-label="جستجوی منو" placeholder="عنوان یا بخش" [value]="navQuery()" (input)="navQuery.set($any($event.target).value)" (keydown.enter)="focusNavigationResult($event,navList)" [attr.aria-describedby]="navQuery().trim()?'nav-match-count':null">
+          @if(navQuery()){<button type="button" class="nav-clear" aria-label="پاک کردن جستجوی منو" (click)="navQuery.set('');navSearch.focus()">×</button>}
+        </div>
+        @if(navQuery().trim()){<p id="nav-match-count" class="search-count" role="status">{{number.format(navCount())}} نتیجه در منو</p>}
+      </div>
+      <nav #navList aria-label="منوی مدیریت">
         @for(group of navGroups();track group.title){
           <section class="nav-group">
             <h2>{{group.title}}</h2>
@@ -33,7 +38,7 @@
   </aside>
   <main [attr.aria-busy]="busy()">
     <header class="page-header">
-      <div class="page-heading"><p class="breadcrumb"><span>پنل مدیریت</span><span aria-hidden="true"> / </span>{{title}}</p><h1>{{title}}</h1><p>مدیریت و مشاهده وضعیت پرتایم</p></div>
+      <div class="page-heading"><p class="breadcrumb"><span>پنل مدیریت</span><span aria-hidden="true"> / </span>{{groupTitle}}<span aria-hidden="true"> / </span>{{title}}</p><h1>{{title}}</h1><p>مدیریت و مشاهده وضعیت پرتایم</p></div>
       <div class="actions header-actions">
         @if(state()==='ready'&&loaded()){
           @if(key!=='settings' && key!=='subscriptions' && key!=='wallets' && key!=='support' && key!=='financial-report'){

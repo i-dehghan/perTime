@@ -1,5 +1,11 @@
 # Changelog
 
+## Stage 63 — Commerce and scheduling use cases, administration UX and camera acceptance
+
+- Commerce wallet ledger, entitlement snapshots, tariff revisions and sandbox checkout terminal behavior now use domain-owned transitions, and schedule changes use a typed application use case and domain-owned interval/holiday lifecycle; preserved existing transactional storage and public routes.
+- Admin grouped navigation now supports Persian/Arabic normalization, result count, group search, keyboard focus/clear, mobile menu reopen and breadcrumbs. Customer/provider inboxes distinguish loading, unavailable/retry and empty/filtered states.
+- Added real Chromium virtual-camera regression for both check-in and invitation QR, including native permission denial, stream disposal, explicit customer consent, and replay guard. Invitation scan can capture a result during an inbox refresh without issuing a write. Physical Android/iOS acceptance remains separate; no live SMS/Push/payment.
+
 ## Stage 62 — Customer business profile and membership
 
 - Discovery cards open registered public business profiles; customer requests membership explicitly and the owner approves or rejects. Existing provider invitation and QR consent stay separate.

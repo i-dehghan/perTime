@@ -59,17 +59,9 @@ public sealed class SandboxPayments(OperationsDbContext db,TenantScope tenant,Bo
             var gateway=await db.SandboxGatewayTransactions.SingleAsync(p=>p.PaymentIntentId==id,ct);await db.Entry(gateway).ReloadAsync(ct);
             if(intent.OwnerAccountId!=actor||intent.Gateway!=Gateway||intent.Authority!=gateway.Authority||intent.AmountRial!=gateway.AmountRial)
                 return PaymentOutcome.Conflict;
-            // A first terminal gateway decision wins. Failed cannot later be paid.
-            if(gateway.State!="pending"&&gateway.State!=decision)return PaymentOutcome.Conflict;
-            if(gateway.State=="pending")
-            {
-                if(intent.State!="bound")return PaymentOutcome.Conflict;
-                var now=clock.GetUtcNow();
-                gateway.State=decision;gateway.DecidedUtc=now;
-                if(decision=="paid")gateway.Reference="test-ref-"+id.ToString("N");
-                else if(!intent.Fail(now))return PaymentOutcome.Conflict;
-                await db.SaveChangesAsync(ct);
-            }
+            var pending=gateway.State=="pending";
+            if(!gateway.Decide(intent,decision,clock.GetUtcNow()))return PaymentOutcome.Conflict;
+            if(pending)await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
         // Separate server-side verifier; the paid decision is durable. A retry

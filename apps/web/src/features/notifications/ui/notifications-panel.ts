@@ -32,14 +32,13 @@ export class NotificationsPanel {
    this.realtimePending.set(false);
    if(!this.connected()){await this.load();return;}
    this.busy.set(true);
-   try{this.notices.set(await this.useCases.read(this.local(),this.role));}
+   try{this.notices.set(await this.useCases.read(this.local(),this.role));this.error.set('');}
    catch{if(!this.destroyed)this.error.set('سرویس اعلان‌ها در دسترس نیست؛ ورود خود را بررسی کنید.');}
    finally{this.busy.set(false);}
  }
  format(d:string){if(d.includes('T'))return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(d));const date=parseDay(d);return date?jalaliFormat.format(date):'—';}
  async load(){if(this.busy())return;this.busy.set(true);this.error.set('');try{
     this.local.set(await this.useCases.isLocal());
-    if(this.local())this.connected.set(true);
     this.notices.set(await this.useCases.read(this.local(),this.role));this.connected.set(true);
     if(this.local()&&this.role==='customer'){const p=await this.useCases.recurringPreferences();this.enabled.setValue(p.enabled);this.days.setValue(p.days);}
   }catch{this.error.set('سرویس اعلان‌ها در دسترس نیست؛ ورود خود را بررسی کنید.');}finally{this.busy.set(false);}}

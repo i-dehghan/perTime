@@ -35,19 +35,16 @@ public sealed class SmsWallet(OperationsDbContext db,TenantScope tenant,TimeProv
     // Call only in the same transaction holding the business row lock.
     internal async Task<WalletResult> AppendUnderLockAsync(Guid business,Guid source,string kind,long amount,Guid? receipt,Guid? settlingDelivery,CancellationToken ct)
     {
-        if(source==Guid.Empty||amount<=0)return new(WalletOutcome.Invalid);
+        if(!WalletLedger.ValidMovement(source,kind,amount,receipt))return new(WalletOutcome.Invalid);
         var replay=await db.SmsWalletEntries.AsNoTracking().SingleOrDefaultAsync(x=>x.BusinessId==business&&x.SourceId==source,ct);
-        if(replay is not null)return replay.Kind==kind&&replay.AmountRial==amount&&replay.VerifiedPaymentId==receipt?new(WalletOutcome.Saved,replay.BalanceAfterRial):new(WalletOutcome.Conflict);
+        if(replay is not null)return replay.MatchesMovement(kind,amount,receipt)?new(WalletOutcome.Saved,replay.BalanceAfterRial):new(WalletOutcome.Conflict);
         var last=await db.SmsWalletEntries.AsNoTracking().Where(x=>x.BusinessId==business).OrderByDescending(x=>x.Sequence).FirstOrDefaultAsync(ct);
-        var previous=last?.BalanceAfterRial??0;
         var reserved=await ReservedAsync(business,settlingDelivery,ct);
-        if(kind=="debit"&&(reserved>previous||amount>previous-reserved))return new(WalletOutcome.Insufficient);
-        long balance,sequence;
-        try{balance=checked(kind=="credit"?previous+amount:previous-amount);sequence=checked((last?.Sequence??0)+1);}
-        catch(OverflowException){return new(WalletOutcome.Invalid);}
-        db.SmsWalletEntries.Add(new SmsWalletEntry{Id=Guid.NewGuid(),BusinessId=business,Sequence=sequence,Kind=kind,SourceId=source,
-            VerifiedPaymentId=receipt,AmountRial=amount,BalanceAfterRial=balance,CreatedUtc=clock.GetUtcNow()});
-        return new(WalletOutcome.Saved,balance);
+        var append=WalletLedger.Append(business,source,kind,amount,receipt,last,reserved,clock.GetUtcNow());
+        if(append.Outcome==LedgerAppendOutcome.Insufficient)return new(WalletOutcome.Insufficient);
+        if(append.Entry is not { } entry)return new(WalletOutcome.Invalid);
+        db.SmsWalletEntries.Add(entry);
+        return new(WalletOutcome.Saved,entry.BalanceAfterRial);
     }
     internal Task<long> ReservedAsync(Guid business,Guid? exclude,CancellationToken ct) =>
         db.SmsDeliveries.AsNoTracking().Where(s=>s.BusinessId==business&&(s.State=="sending"||s.State=="unknown")&&s.Id!=exclude).SumAsync(s=>s.ChargeRial,ct);

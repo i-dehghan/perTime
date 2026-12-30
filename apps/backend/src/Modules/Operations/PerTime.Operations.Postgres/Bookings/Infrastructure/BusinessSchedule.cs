@@ -39,14 +39,14 @@ public sealed class BusinessSchedule(OperationsDbContext db,TenantScope tenant,T
         foreach(var old in existing)
         {
             var updated=proposed.SingleOrDefault(i=>i.Day==old.Weekday&&i.Ordinal==old.Ordinal);
-            if(updated.Ordinal==0)old.IsActive=false;
-            else{old.Start=updated.Start;old.End=updated.End;old.IsActive=true;}
+            if(updated.Ordinal==0)old.Deactivate();
+            else if(!old.Revise(updated.Start,updated.End))return BookingOutcome.Invalid;
         }
         foreach(var p in proposed.Where(p=>!existing.Any(i=>i.Weekday==p.Day&&i.Ordinal==p.Ordinal)))
-            db.WorkIntervals.Add(new WorkInterval{Id=Guid.NewGuid(),BusinessId=business,Weekday=p.Day,Ordinal=p.Ordinal,Start=p.Start,End=p.End,IsActive=true});
+            db.WorkIntervals.Add(WorkInterval.Create(business,p.Day,p.Ordinal,p.Start,p.End));
         var oldHolidays=await db.Holidays.Where(h=>h.BusinessId==business).ToListAsync(ct);
-        foreach(var h in oldHolidays)h.IsActive=schedule.Holidays.Contains(h.Date);
-        foreach(var day in schedule.Holidays.Where(d=>!oldHolidays.Any(h=>h.Date==d)))db.Holidays.Add(new Holiday{BusinessId=business,Date=day,IsActive=true});
+        foreach(var h in oldHolidays)h.SetObserved(schedule.Holidays.Contains(h.Date));
+        foreach(var day in schedule.Holidays.Where(d=>!oldHolidays.Any(h=>h.Date==d)))db.Holidays.Add(Holiday.Declare(business,day));
         if(schedule.SlotMinutes is int configured)await db.Businesses.Where(b=>b.Id==business).ExecuteUpdateAsync(set=>set.SetProperty(b=>b.BookingSlotMinutes,configured),ct);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return BookingOutcome.Saved;
     }

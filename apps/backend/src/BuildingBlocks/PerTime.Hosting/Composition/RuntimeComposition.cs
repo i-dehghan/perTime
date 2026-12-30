@@ -31,6 +31,8 @@ public static class RuntimeComposition
         services.AddScoped<AdministrationQueries>();
         services.AddScoped<CatalogCommands>();
         services.AddScoped<SubscriptionUseCases>();
+        services.AddScoped<WalletUseCases>();
+        services.AddScoped<ScheduleUseCases>();
         services.AddScoped<AppointmentReminderUseCases>();
         services.AddScoped<RecentCustomerBookingQuery>();
         // The application command publishes only a committed change. Tests/tools may

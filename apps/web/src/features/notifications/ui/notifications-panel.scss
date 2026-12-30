@@ -36,3 +36,6 @@ article.unread .notice-avatar{color:#08736f}
 .notice-controls{align-items:stretch}
 .notice-controls button{min-inline-size:min(100%,126px);line-height:1.6}
 @media(max-width:360px){article{gap:8px;padding:10px}.notice-avatar{inline-size:34px;block-size:34px}.read-action{min-inline-size:54px}}
+
+.show-all{display:flex!important;margin:12px auto 0}
+.notice-controls button:focus-visible{outline:2px solid #148c90;outline-offset:3px}

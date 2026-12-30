@@ -66,6 +66,38 @@ internal static class ContextAggregateChecks
         Check(payment.Settle("fixture","a1",5000,"IRR","ref",now)&&!payment.Fail(now),"Verified settled intent cannot be failed");
         Check(payment.Settle("fixture","a1",5000,"IRR","ref",now)&&!payment.Settle("fixture","a1",5000,"IRR","other",now),"Verification reference replay only");
         var failed=new PaymentIntent{Gateway="fixture",AmountRial=5000};Check(failed.Bind("a")&&failed.Fail(now)&&!failed.Settle("fixture","a",5000,"IRR","ref",now),"Failed intent never settles");
+        var source=Guid.NewGuid();
+        var credit=WalletLedger.Append(business,source,"credit",1000,source,null,0,now);
+        Check(credit.Entry is {Sequence:1,BalanceAfterRial:1000}&&credit.Entry.MatchesMovement("credit",1000,source),"Wallet domain produces immutable verified-credit append");
+        Check(WalletLedger.Append(business,Guid.NewGuid(),"credit",100,null,credit.Entry,0,now).Outcome==LedgerAppendOutcome.Invalid,"Wallet rejects unverified credit shape");
+        Check(WalletLedger.Append(business,Guid.NewGuid(),"debit",501,null,credit.Entry,500,now).Outcome==LedgerAppendOutcome.Insufficient,"Durable holds cannot be spent");
+        var debit=WalletLedger.Append(business,Guid.NewGuid(),"debit",500,null,credit.Entry,500,now);
+        Check(debit.Entry is {Sequence:2,BalanceAfterRial:500}&&credit.Entry!.BalanceAfterRial==1000,"Append keeps prior ledger entry immutable");
+        Check(WalletLedger.Append(other,Guid.NewGuid(),"debit",1,null,credit.Entry,0,now).Outcome==LedgerAppendOutcome.Invalid,"Foreign stream head rejected");
+        var huge=Guid.NewGuid();var max=WalletLedger.Append(business,huge,"credit",long.MaxValue,huge,null,0,now);
+        var overflow=Guid.NewGuid();Check(WalletLedger.Append(business,overflow,"credit",1,overflow,max.Entry,0,now).Outcome==LedgerAppendOutcome.Invalid,"Overflow does not create ledger entry");
+        var request=Guid.NewGuid();var grant=BusinessSubscription.Record(business,actor,request,Guid.NewGuid(),"plan",30,5000,now,now.AddDays(10),request);
+        Check(grant is not null&&grant.StartsUtc==now.AddDays(10)&&grant.EndsUtc==now.AddDays(40)&&grant.VerifiedPaymentIntentId==request,"Paid entitlement snapshots verified intent and extends existing expiry");
+        Check(BusinessSubscription.Record(business,actor,request,Guid.NewGuid(),"plan",30,0,now,null,request) is null,"Unpaid intent cannot create paid grant");
+        Check(SmsTariffRevision.Record(actor,0,now) is null&&SmsTariffRevision.Record(actor,42,now)?.AmountRial==42,"Tariff revision amount invariant");
+        var intent=new PaymentIntent{Id=request,Gateway="fixture",AmountRial=5000};intent.Bind("authority");
+        var sandbox=new SandboxGatewayTransaction{PaymentIntentId=request,Authority="authority",AmountRial=5000};
+        Check(sandbox.Decide(intent,"failed",now)&&intent.State=="failed"&&sandbox.State=="failed"&&sandbox.Decide(intent,"failed",now)&&!sandbox.Decide(intent,"paid",now)&&sandbox.Reference is null,"Sandbox first terminal decision wins and failed intent remains unpaid");
+
+        var interval=WorkInterval.Create(business,1,1,new(9,0),new(10,0));
+        Check(!interval.Revise(new(10,0),new(9,0))&&interval.Start==new TimeOnly(9,0),"Interval bounds reject mutation");
+        interval.Deactivate();Check(!interval.IsActive&&interval.Revise(new(11,0),new(12,0))&&interval.IsActive,"Schedule interval reactivation uses aggregate");
+        var holiday=Holiday.Declare(business,date);holiday.SetObserved(false);Check(!holiday.IsActive,"Holiday preserves identity on deactivation");
+        var scheduleFake=new ScheduleFake();var scheduleUseCase=new ScheduleUseCases(scheduleFake);
+        var work=new WorkSchedule(Enumerable.Repeat(new ScheduleDay(true,"09:00","10:00",false,"",""),7).ToArray(),[]);
+        Check(await scheduleUseCase.SaveAsync(actor,business,work with {SlotMinutes=241},default)==BookingOutcome.Invalid&&scheduleFake.Writes==0,"Invalid slot length does not call persistence");
+        Check(await scheduleUseCase.SaveAsync(actor,business,work,default)==BookingOutcome.Saved&&scheduleFake.Writes==1,"Valid schedule sends exact operation to adapter");
+        var checkoutFake=new CheckoutFake();var checkout=new SandboxCheckoutUseCases(checkoutFake);
+        Check((await checkout.InitiateAsync(actor,business,request,"wallet","-1",null,default)).Outcome==PaymentOutcome.Invalid&&checkoutFake.Writes==0,"Invalid purchase amount rejected before port");
+        Check((await checkout.InitiateAsync(actor,business,request,"wallet","5000",null,default)).Outcome==PaymentOutcome.Saved&&checkoutFake.Writes==1,"Valid checkout delegates to gated port");
+        Check(await checkout.DecideAsync(actor,request,"unknown",default)==PaymentOutcome.Invalid&&checkoutFake.Writes==1,"Invalid sandbox decision rejected before port");
+        Check(await checkout.DecideAsync(actor,request,"paid",default)==PaymentOutcome.Saved&&checkoutFake.Writes==2,"Sandbox use case delegates allowed decision");
+        Check(!WalletUseCases.TryTariff("1.0",out _)&&!WalletUseCases.TryTariff("-2",out _)&&WalletUseCases.TryTariff("42",out var tariff)&&tariff==42,"Tariff command validation");
         var sms=new SmsDelivery{State="unknown"};
         Check(!sms.Accept(0,now)&&sms.State=="unknown"&&sms.Accept(123,now,10)&&sms.State=="accepted"&&sms.LastStatusCode==10&&!sms.Accept(124,now),"SMS proof and acknowledgement idempotency");
 
@@ -84,6 +116,19 @@ internal static class ContextAggregateChecks
     }
     private static void Throws(Action action,string name){try{action();}catch(ArgumentException){return;}throw new Exception(name);}
     private static void Check(bool value,string name){if(!value)throw new Exception(name);}
+    private sealed class ScheduleFake:IBusinessSchedule
+    {
+        public int Writes;
+        public Task<WorkSchedule?> ReadAsync(Guid actor,Guid business,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<BookingOutcome> SaveAsync(Guid actor,Guid business,WorkSchedule schedule,CancellationToken ct){Writes++;return Task.FromResult(BookingOutcome.Saved);}
+    }
+    private sealed class CheckoutFake:ISandboxPayments
+    {
+        public int Writes;
+        public Task<PaymentResult> InitiateAsync(Guid actor,Guid business,Guid request,string? purpose,string? amount,Guid? plan,CancellationToken ct){Writes++;return Task.FromResult(new PaymentResult(PaymentOutcome.Saved));}
+        public Task<SandboxCheckout?> CheckoutAsync(Guid actor,Guid id,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<PaymentOutcome> DecideAsync(Guid actor,Guid id,string? decision,CancellationToken ct){Writes++;return Task.FromResult(PaymentOutcome.Saved);}
+    }
     private sealed class ConsentFake:ICustomerConsent
     {
         public int Writes;public Guid Actor;

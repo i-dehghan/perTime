@@ -15,6 +15,7 @@ public static class DatabaseComposition
         {
             services.AddScoped<SandboxPayments>();
             services.AddScoped<ISandboxPayments>(sp => sp.GetRequiredService<SandboxPayments>());
+            services.AddScoped<SandboxCheckoutUseCases>();
         }
         return sandboxPayments;
     }

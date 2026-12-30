@@ -246,3 +246,11 @@ form>button,form>.actions>button,.table-wrap td>button.secondary{min-height:44px
 .table-wrap tbody tr:nth-child(even) td:first-child{background:#14213a}
 .table-wrap tbody tr:hover td:first-child{background:#1b2b48}
 @media(max-width:760px){.table-wrap th:first-child,.table-wrap tbody td:first-child{position:static;border-inline-end:0}}
+
+.search-region{display:grid;gap:6px;min-width:0}
+.side-search input::-webkit-search-cancel-button{display:none}
+.nav-clear{flex:none;display:grid;place-items:center;min-height:44px;min-width:44px;margin-inline-end:-9px;color:var(--text);background:transparent;border:0;border-radius:8px;font-size:21px;line-height:1}
+.nav-clear:hover{background:#283954}
+.search-count{color:var(--muted);font-size:11px;padding-inline:9px}
+.page-heading .breadcrumb{flex-wrap:wrap}
+@media(max-width:360px){.sidebar nav{grid-template-columns:minmax(0,1fr)}.nav-group a{font-size:13px}}

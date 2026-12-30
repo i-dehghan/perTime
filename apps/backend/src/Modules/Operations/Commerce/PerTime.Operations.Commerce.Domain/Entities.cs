@@ -67,6 +67,19 @@ public sealed class PaymentIntent
 /// <summary>Isolated sandbox provider receipt. No real merchant or bank account.</summary>
 public sealed class SandboxGatewayTransaction
 {
+    public bool Decide(PaymentIntent intent,string decision,DateTimeOffset now)
+    {
+        if(decision is not ("paid" or "failed")||intent.Id!=PaymentIntentId||
+           intent.Authority!=Authority||intent.AmountRial!=AmountRial)return false;
+        if(State!="pending")return State==decision;
+        if(intent.State!="bound")return false;
+        if(decision=="failed"&&!intent.Fail(now))return false;
+        State=decision;DecidedUtc=now;
+        if(decision=="paid")Reference="test-ref-"+PaymentIntentId.ToString("N");
+        return true;
+    }
+
+
     public Guid PaymentIntentId { get; internal set; }
     public string Authority { get; internal set; } = "";
     public string? Reference { get; internal set; }
@@ -78,6 +91,19 @@ public sealed class SandboxGatewayTransaction
 
 public sealed class BusinessSubscription
 {
+    // Plan snapshot is immutable once granted; the caller must first lock the business.
+    public static BusinessSubscription? Record(Guid business,Guid actor,Guid request,Guid plan,
+        string name,int days,long price,DateTimeOffset now,DateTimeOffset? currentEnd,Guid? verifiedIntent=null)
+    {
+        var starts=currentEnd??now;
+        if(days is <1 or >3650||price<0||starts.Year>9989||name is null||
+           verifiedIntent.HasValue&&(verifiedIntent!=request||price<=0))return null;
+        return new(){Id=Guid.NewGuid(),BusinessId=business,PlanId=plan,PlanName=name,DurationDays=days,
+            PriceRial=price,StartsUtc=starts,EndsUtc=starts.AddDays(days),GrantedByAccountId=actor,
+            RequestId=request,VerifiedPaymentIntentId=verifiedIntent,CreatedUtc=now};
+    }
+
+
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public Guid PlanId { get; internal set; }
@@ -106,6 +132,10 @@ public sealed class VerifiedWalletPayment
 
 public sealed class SmsWalletEntry
 {
+    public bool MatchesMovement(string kind,long amount,Guid? receipt) =>
+        Kind==kind&&AmountRial==amount&&VerifiedPaymentId==receipt;
+
+
     public Guid Id { get; internal set; }
     public Guid BusinessId { get; internal set; }
     public long Sequence { get; internal set; }
@@ -120,6 +150,10 @@ public sealed class SmsWalletEntry
 /// <summary>Append-only administrator-approved single-message price revisions.</summary>
 public sealed class SmsTariffRevision
 {
+    public static SmsTariffRevision? Record(Guid actor,long amount,DateTimeOffset now) =>
+        amount<=0?null:new(){AmountRial=amount,UpdatedByAccountId=actor,CreatedUtc=now};
+
+
     public long Id { get; internal set; }
     public long AmountRial { get; internal set; }
     public Guid UpdatedByAccountId { get; internal set; }

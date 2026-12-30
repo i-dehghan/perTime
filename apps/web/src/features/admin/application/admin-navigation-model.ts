@@ -25,8 +25,18 @@ const groups: readonly { title:string; pages:readonly AdminPage[] }[] = [
 
 export const adminNavigation = groups;
 export const adminPages = groups.flatMap(group => [...group.pages]);
+// ZWNJ, Arabic keyboard variants and diacritics should not hide Persian labels.
+export function normalizeAdminSearch(value:string):string {
+  return value.normalize('NFKC').toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک')
+    .replace(/[ً-ٰٟـ]/g,'').replace(/[‌‍\s]+/g,' ').trim();
+}
+
 export function filterAdminNavigation(query: string) {
-  const term = query.trim();
-  return groups.map(group => ({title:group.title,pages:group.pages.filter(page=>page.title.includes(term))}))
+  const tokens=normalizeAdminSearch(query).split(' ').filter(Boolean);
+  if(!tokens.length)return groups;
+  const matches=(value:string)=>tokens.every(token=>normalizeAdminSearch(value).includes(token));
+  const direct=groups.map(group=>({title:group.title,pages:group.pages.filter(page=>matches(page.title+' '+page.key))}))
     .filter(group=>group.pages.length>0);
+  // A direct page match is preferred; group matches support capability discovery.
+  return direct.length?direct:groups.filter(group=>matches(group.title));
 }

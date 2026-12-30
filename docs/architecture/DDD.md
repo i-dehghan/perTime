@@ -116,3 +116,8 @@ commercial payment proof, and durable SMS acknowledgement all preserve their exi
 transactional consistency and replay protection. Shared PG storage remains intentional.
 Context assemblies are not independent services, and legacy local-only adapter and
 atomic SQL paths are not passed off as fully decomposed rich aggregates.
+
+
+## Stage 63: domain-owned money and work schedule
+
+See [DDD Stage 63](DDD-STAGE63.md) for the actual wallet append, verified entitlement, sandbox terminal decision, SMS tariff and work-interval/holiday behavior now enforced through the existing transaction adapters and typed application use cases. No migration or cross-context coupling added.

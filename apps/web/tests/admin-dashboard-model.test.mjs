@@ -46,3 +46,10 @@ test('grouped admin navigation retains every route exactly once and search filte
   assert.deepEqual(filterAdminNavigation('  مالی  ').map(g=>g.pages.map(p=>p.key)),[['financial-report']]);
   assert.deepEqual(filterAdminNavigation('no matches'),[]);
 });
+
+test('admin search tolerates Persian keyboard variants and grouped capability names',()=>{
+ assert.deepEqual(filterAdminNavigation('كسب و كارها').map(g=>g.pages.map(p=>p.key)),[['businesses']]);
+ assert.deepEqual(filterAdminNavigation('مدیریت کسب و کار').map(g=>g.pages.map(p=>p.key)),[['users','businesses','categories','services','fields']]);
+ assert.deepEqual(filterAdminNavigation('گزارش پيامك').map(g=>g.pages.map(p=>p.key)),[['financial-report']]);
+ assert.deepEqual(filterAdminNavigation('financial-report').map(g=>g.pages.map(p=>p.key)),[['financial-report']]);
+});
