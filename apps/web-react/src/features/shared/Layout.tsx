@@ -1,4 +1,4 @@
-import { useState, Suspense, type ReactNode } from "react";
+import { useState, useEffect, useRef, Suspense, type ReactNode } from "react";
 import {
   NavLink,
   Link,
@@ -20,8 +20,9 @@ import {
   Layers,
   Ticket,
   Wallet,
-  BarChart3,
   Menu,
+  Search,
+  X,
   ChevronLeft,
   ScanLine,
   ClipboardList,
@@ -34,28 +35,47 @@ import { useSession } from "../auth/Session";
 import { useApi } from "../../lib/query";
 import { fa } from "../../lib/locale";
 import { Avatar, ErrorBox, NavRow, Button, Loading } from "./ui";
-export const adminNav = [
-  ["", "داشبورد", Home],
-  ["users", "مشتریان", Users],
-  ["businesses", "کسب‌وکارها", Store],
-  ["categories", "دسته‌بندی‌ها", Layers],
-  ["services", "خدمات", ClipboardList],
-  ["fields", "فیلدهای اختصاصی", Settings],
-  ["visits", "مراجعات", BookOpen],
-  ["bookings", "نوبت‌ها", Calendar],
-  ["notifications", "اعلان‌ها", Bell],
-  ["settings", "تنظیمات یادآوری", Settings],
-  ["subscriptions", "اشتراک و پلن‌ها", Ticket],
-  ["wallets", "کیف پول پیامکی", Wallet],
-  ["financial-report", "گزارش مالی و پیامک", BarChart3],
-  ["support", "پشتیبانی", HelpCircle],
-] as const;
+import { adminPages, filterAdminNavigation } from "../admin/navigation-model";
 export function Layout() {
   const { role, account, logout } = useSession(),
     navigate = useNavigate();
   const [error, setError] = useState<unknown>(null),
     [busy, setBusy] = useState(false),
     [menu, setMenu] = useState(false);
+  const [query, setQuery] = useState("");
+  const [compact, setCompact] = useState(
+    () => window.matchMedia("(max-width: 850px)").matches,
+  );
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuSearch = useRef<HTMLInputElement>(null);
+  const menuPanel = useRef<HTMLElement>(null);
+  const location = useLocation();
+  const closeMenu = () => {
+    setMenu(false);
+    setQuery("");
+    requestAnimationFrame(() => menuButton.current?.focus());
+  };
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 850px)");
+    const change = () => {
+      setCompact(media.matches);
+      setMenu(false);
+    };
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    if (menu && compact) menuSearch.current?.focus();
+  }, [menu, compact]);
+  useEffect(() => {
+    setMenu(false);
+    setQuery("");
+  }, [location.pathname]);
+  const currentPage = adminPages.find(
+    (page) =>
+      location.pathname.replace(/\/$/, "") ===
+      "/admin" + (page.path ? "/" + page.path : ""),
+  );
   const unread = useApi<{ count: number }>(
     role,
     `/${role}/notifications/unread-count`,
@@ -74,8 +94,59 @@ export function Layout() {
   if (role === "admin")
     return (
       <div className="admin-shell">
-        <aside className={menu ? "open" : ""}>
-          <Brand />
+        {menu && compact && (
+          <button
+            className="admin-menu-backdrop"
+            aria-label="بستن منو"
+            tabIndex={-1}
+            onClick={closeMenu}
+          />
+        )}
+        <aside
+          id="admin-navigation"
+          ref={menuPanel}
+          className={menu ? "open" : ""}
+          role={menu && compact ? "dialog" : undefined}
+          aria-modal={menu && compact ? true : undefined}
+          aria-label="ناوبری مدیریت"
+          onKeyDown={(event) => {
+            if (!menu || !compact) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeMenu();
+            }
+            if (event.key !== "Tab") return;
+            const controls = Array.from(
+              menuPanel.current?.querySelectorAll<HTMLElement>(
+                "button:not(:disabled), input, a[href]",
+              ) ?? [],
+            ).filter((element) => element.getClientRects().length > 0);
+            const first = controls[0],
+              last = controls.at(-1);
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }}
+        >
+          <div className="admin-sidebar-brand">
+            <Link to="/admin" onClick={closeMenu}>
+              <Brand />
+            </Link>
+            {compact && (
+              <button
+                className="icon-btn"
+                type="button"
+                aria-label="بستن ناوبری"
+                onClick={closeMenu}
+              >
+                <X size={20} />
+              </button>
+            )}
+          </div>
           <div className="admin-who">
             <Avatar name={account.displayName} />
             <div>
@@ -83,34 +154,82 @@ export function Layout() {
               <small>مدیریت پرتایم</small>
             </div>
           </div>
-          <nav>
-            {adminNav.map(([path, label, Icon]) => (
-              <NavLink
-                end={path === ""}
-                onClick={() => setMenu(false)}
-                key={path}
-                to={"/admin" + (path ? "/" + path : "")}
+          <div className="admin-nav-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              ref={menuSearch}
+              type="search"
+              aria-label="جستجوی منو"
+              placeholder="جستجو در منو"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {query && (
+              <button
+                className="icon-btn"
+                type="button"
+                aria-label="پاک کردن جستجو"
+                onClick={() => {
+                  setQuery("");
+                  menuSearch.current?.focus();
+                }}
               >
-                <Icon size={19} />
-                {label}
-              </NavLink>
+                <X size={15} />
+              </button>
+            )}
+          </div>
+          <nav aria-label="منوی مدیریت">
+            {filterAdminNavigation(query).map((group) => (
+              <section
+                key={group.title}
+                className="admin-nav-group"
+                aria-label={group.title}
+              >
+                <h2>{group.title}</h2>
+                {group.pages.map(({ path, label, Icon }) => (
+                  <NavLink
+                    end={path === ""}
+                    onClick={() => {
+                      if (compact) closeMenu();
+                      else setQuery("");
+                    }}
+                    key={path}
+                    to={"/admin" + (path ? "/" + path : "")}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    {label}
+                  </NavLink>
+                ))}
+              </section>
             ))}
+            {!filterAdminNavigation(query).length && (
+              <p className="admin-nav-empty" role="status">
+                نتیجه‌ای یافت نشد.
+              </p>
+            )}
           </nav>
           <Button className="logout" busy={busy} onClick={() => void signOut()}>
             <LogOut size={18} />
             خروج از حساب
           </Button>
         </aside>
-        <div className="admin-main">
+        <div className="admin-main" inert={menu && compact}>
           <header>
             <button
               className="icon-btn menu-toggle"
-              onClick={() => setMenu(!menu)}
+              ref={menuButton}
+              type="button"
+              aria-expanded={menu}
+              aria-controls="admin-navigation"
+              onClick={() => setMenu(true)}
               aria-label="منو"
             >
               <Menu />
             </button>
-            <span>پنل مدیریت مرکزی</span>
+            <div className="admin-header-context">
+              <small>پنل مدیریت مرکزی</small>
+              <strong>{currentPage?.label ?? "مدیریت پرتایم"}</strong>
+            </div>
             <Avatar name={account.displayName} />
           </header>
           {error !== null && <ErrorBox error={error} />}

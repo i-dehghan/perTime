@@ -34,7 +34,7 @@ final class AdminReports
         // Explicit projection; never expose tokens, passwords, phone numbers, private visit notes, or payment credentials.
         $query = match ($kind) {
             'users' => DB::table('accounts as a')->select('a.id', 'a.display_name as name', 'a.mobile', 'a.active', 'a.created_at as date'),
-            'services' => DB::table('services as s')->join('businesses as b', 'b.id', '=', 's.business_id')->select('s.id', 's.name', 'b.name as detail', 's.recurrence_days as status', 's.created_at as date'),
+            'services' => DB::table('services as s')->join('businesses as b', 'b.id', '=', 's.business_id')->join('categories as c', 'c.id', '=', 's.category_id')->select('s.id', 's.name', 'b.name as detail', 's.recurrence_days as status', 's.recurrence_unit as recurrenceUnit', 's.active', 'b.active as businessActive', 'c.active as categoryActive', 's.category_id', 'b.category_id as currentCategoryId', 's.created_at as date'),
             'visits' => DB::table('visits as v')->join('services as s', 's.id', '=', 'v.service_id')->join('businesses as b', 'b.id', '=', 'v.business_id')->select('v.id', 's.name', 'b.name as detail', 'v.provider_due as status', 'v.visited_on as date'),
             'bookings' => DB::table('bookings as q')->join('services as s', 's.id', '=', 'q.service_id')->join('businesses as b', 'b.id', '=', 'q.business_id')->select('q.id', 's.name', 'b.name as detail', 'q.status', 'q.date'),
             'notifications' => DB::table('notifications as n')->select('n.id', 'n.title as name', 'n.kind as detail', 'n.read_at', 'n.created_at as date'),
@@ -52,6 +52,10 @@ final class AdminReports
             if ($kind === 'notifications') {
                 $row->status = $row->read_at ? 'read' : 'unread';
                 unset($row->read_at);
+            }
+            if ($kind === 'services') {
+                $row->editable = (bool) $row->active && (bool) $row->businessActive && (bool) $row->categoryActive && (int) $row->category_id === (int) $row->currentCategoryId;
+                unset($row->active, $row->businessActive, $row->categoryActive, $row->category_id, $row->currentCategoryId);
             }
             $row->id = (string) $row->id;
             $row->status = (string) $row->status;

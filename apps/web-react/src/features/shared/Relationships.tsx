@@ -331,6 +331,7 @@ export function CheckIn() {
   async function process() {
     setBusy(true);
     setError(null);
+    setReceipt(null);
     try {
       if (panel === "customer")
         setGrant(await operations.post<Grant>(panel, base + "/issue", {}));

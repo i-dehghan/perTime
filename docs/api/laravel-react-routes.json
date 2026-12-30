@@ -269,6 +269,16 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/v1/operations/admin/services/{id}",
+    "handler": "App\\Modules\\Admin\\AdminController@reviseService",
+    "middleware": [
+      "api",
+      "api.security",
+      "panel:admin"
+    ]
+  },
+  {
     "method": "GET|HEAD",
     "path": "/api/v1/operations/admin/sms-tariff",
     "handler": "App\\Modules\\Commercial\\CommercialController@tariff",

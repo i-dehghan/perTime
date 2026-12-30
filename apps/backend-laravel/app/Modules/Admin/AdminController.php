@@ -60,6 +60,13 @@ final class AdminController
         return ['id' => $this->catalog->saveBusiness($data, $id)];
     }
 
+    public function reviseService(Request $r, int $id)
+    {
+        $data = $r->validate(['name' => 'required|string|max:120', 'intervalDays' => 'required|integer|between:1,3650', 'recurrenceUnit' => 'sometimes|in:hour,day,month,year']);
+
+        return ['id' => $this->catalog->reviseService($id, $data)];
+    }
+
     public function reminderDefault()
     {
         return ['days' => (int) (DB::table('platform_settings')->where('key', 'reminder_default')->value('value') ?? 3)];

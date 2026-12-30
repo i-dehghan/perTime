@@ -72,7 +72,8 @@ export function CodeScanner({ onCode }: { onCode: (value: string) => void }) {
   onCodeRef.current = onCode;
   useEffect(() => {
     if (!active || !video.current) return;
-    let disposed = false;
+    let disposed = false,
+      decoded = false;
     const el = video.current;
     const stop = () => {
       controls.current?.stop();
@@ -87,18 +88,20 @@ export function CodeScanner({ onCode }: { onCode: (value: string) => void }) {
           undefined,
           el,
           (result) => {
-            if (result && !disposed) {
+            if (result && !disposed && !decoded) {
+              decoded = true;
               onCodeRef.current(result.getText());
               setActive(false);
               stop();
             }
           },
         );
-        if (disposed) c.stop();
+        if (disposed || decoded) c.stop();
         else controls.current = c;
       })
       .catch(() => {
         if (!disposed) {
+          stop();
           setError(new Error("دوربین در دسترس نیست؛ کد را دستی وارد کنید."));
           setActive(false);
         }

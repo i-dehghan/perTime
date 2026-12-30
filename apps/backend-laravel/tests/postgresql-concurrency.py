@@ -326,6 +326,31 @@ try:
     assert request(f"/operations/customer/businesses/{b}/booking-options", role="customer",cookie=cookie4)[0] == 404
     print("PASS: real PostgreSQL cross-direction invitation/request race preserves one pending consent")
 
+    # Central administrator uses the same business/service lock order as provider retirement.
+    password = secrets.token_hex(18)
+    subprocess.run(["php", "artisan", "pertime:admin", "pg-parity-admin"], cwd=ROOT, env=env,
+        input=password+"\n"+password+"\n", text=True, check=True, stdout=subprocess.DEVNULL)
+    status, _, headers = request("/identity/admin/login","POST",
+        {"username":"pg-parity-admin","password":password},"admin")
+    assert status == 200
+    admin_cookie = next(c.split(";",1)[0] for c in headers.get_all("Set-Cookie") if c.startswith("pertime_admin="))
+    admin_path = f"/operations/admin/services/{sb}"
+    prior = sql(f"SELECT business_id||':'||category_id||':'||coalesce(duration_minutes::text,'NULL') FROM services WHERE id={sb};")
+    revision = {"name":"بازدید دوره‌ای","intervalDays":3,"recurrenceUnit":"month"}
+    assert request(admin_path,"POST",revision,"provider",provider_cookie)[0] == 403
+    assert request(admin_path,"POST",revision,"admin",admin_cookie)[0] == 200
+    listed = request("/operations/admin/services",role="admin",cookie=admin_cookie)[1]
+    assert any(x["id"]==sb and x["editable"] and x["recurrenceUnit"]=="month" and x["status"]=="3" for x in listed)
+    race_result = race(
+        lambda: request(admin_path,"POST",dict(revision,intervalDays=4),"admin",admin_cookie),
+        lambda: request(f"/operations/provider/businesses/{b}/services/{sb}/active","POST",{"isActive":False},"provider",provider_cookie),
+    )
+    assert tuple(r[0] for r in race_result) in ((200,204),(409,204))
+    assert sql(f"SELECT active FROM services WHERE id={sb};") == "f"
+    assert sql(f"SELECT business_id||':'||category_id||':'||coalesce(duration_minutes::text,'NULL') FROM services WHERE id={sb};")==prior
+    assert request(admin_path,"POST",revision,"admin",admin_cookie)[0]==409
+    print("PASS: real PostgreSQL administrator recurrence revision and provider retirement serialization")
+
 finally:
     os.killpg(server.pid, signal.SIGTERM)
     server.wait(timeout=10)

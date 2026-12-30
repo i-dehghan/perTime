@@ -10,6 +10,7 @@ Route::prefix('v1/operations/admin')->middleware(['api.security', 'panel:admin']
     foreach (['users', 'services', 'visits', 'bookings', 'notifications'] as $kind) {
         Route::get($kind, fn (Request $r, AdminController $c) => $c->records($r, $kind));
     }
+    Route::post('services/{id}', [AdminController::class, 'reviseService'])->whereNumber('id');
     Route::get('businesses', [AdminController::class, 'businesses']);
     Route::post('businesses/{id?}', [AdminController::class, 'saveBusiness']);
     Route::get('categories', [AdminController::class, 'categories']);

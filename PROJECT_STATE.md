@@ -1,5 +1,13 @@
 # Project state
 
+## Stage 63-LR — Admin service and navigation parity, real virtual camera regression
+
+- Verified actual remote base `10f826a68d065e92a16a4e1a0ada0106ae8d18fa`, exact reference tree `6501faaa8ab3305768a64259d5d8235566e16d06`; compared .NET/Angular Stage62 tree, approved customer/provider design PDF references and dark admin direction.
+- Four capability groups, fourteen admin destinations, Persian/Arabic/ZWNJ-normalized search and group discovery, mobile dialog with Escape/focus restoration, active route and explicit filtered/empty states. Actual admin service edit matches .NET service recurrence/name semantics: role-guarded route, bounded unit and value, current business/activity/active state, duplicate names/history and business-before-service transaction lock. No duration, category, ownership, booking or history rewrite and no schema/migration change.
+- Real gallery QR pixel-to-Y4M video, actual Chromium media stream and ZXing decoder for both check-in and invitation; no write on scan, explicit submission and independent consent, track cleanup and replay denial. Fixed duplicate callbacks and stale successful receipt after a rejected check-in. Temp QR video deleted. Added existing CI lane coverage.
+- Actual final PHP 36/36 tests / 864 assertions, Pint dirty pass; 11/11 native PostgreSQL 17.12 actual concurrent HTTP scenarios with admin edit vs provider retirement. Final React 32/32 (10 files); combined and all three independent panel TypeScript/Vite builds passed. Real isolated combined role acceptance before final QR UI guard; final actual visual admin/role acceptance (all 14 admin routes at 320px, 320/390/1280, menu/focus/search, actual recurrence mutation/re-read/restoration), final independent virtual camera suite passed both roles. No private customer data or external providers. Git diff whitespace and JS syntax checks passed.
+- See [visual/contract evidence](design/figma-mapping/LARAVEL-REACT-STAGE63.md) and [physical-device acceptance](docs/deployment/DEVICE_ACCEPTANCE_FA.md). Actual physical phones, full Figma frame sign-off and operational SMS/Push/payment/Production remain gated. Exact hosted CI pending publication.
+
 ## Stage 62-LR — Public business profile and directional customer membership
 
 - Base `5468dbcc01694924d3fbaa29898d5dea1ec359fd` (previous all eight hosted quality gates green). Matching the .NET Stage 62 direction and route contract on Laravel/React. Explore card cover opens authenticated discovery profile, fixed public metadata projection plus own membership status/direction. No nonmember photo, address, precise location, service catalog, booking, visit or preference exposure. Existing member detail and reservation routes remain independently consent-gated.

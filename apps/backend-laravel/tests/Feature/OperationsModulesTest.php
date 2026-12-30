@@ -55,6 +55,34 @@ final class OperationsModulesTest extends TestCase
         return '/api/v1/operations/'.$path;
     }
 
+    public function test_admin_service_recurrence_parity_preserves_history_and_scope(): void
+    {
+        $id = $this->service;
+        $path = $this->op('admin/services/'.$id);
+        $before = DB::table('services')->where('id', $id)->first();
+        $revision = ['name' => $before->name, 'intervalDays' => 3, 'recurrenceUnit' => 'month'];
+        $this->login('provider', '09000005001');
+        $this->postJson($path, $revision)->assertForbidden();
+        $this->login('admin');
+        $this->postJson($path, $revision)->assertOk()->assertJsonPath('id', (string) $id);
+        $after = DB::table('services')->where('id', $id)->first();
+        $this->assertSame('month', $after->recurrence_unit);
+        $this->assertSame(3, (int) $after->recurrence_days);
+        foreach (['business_id', 'category_id', 'active', 'duration_minutes'] as $field) {
+            $this->assertSame($before->$field, $after->$field);
+        }
+        $this->getJson($this->op('admin/services'))->assertOk()->assertJsonFragment(['id' => (string) $id, 'recurrenceUnit' => 'month', 'editable' => true]);
+        $this->postJson($path, ['name' => $before->name, 'intervalDays' => 121, 'recurrenceUnit' => 'month'])->assertUnprocessable();
+        $this->postJson($path, ['name' => $before->name, 'intervalDays' => 4])->assertUnprocessable();
+        DB::table('bookings')->insert(['business_id' => $this->business, 'customer_id' => $this->customer, 'service_id' => $id,
+            'date' => now('Asia/Tehran')->subDays(30)->toDateString(), 'start_time' => '09:00', 'end_time' => '10:00', 'status' => 'cancelled', 'created_at' => now(), 'updated_at' => now()]);
+        $this->postJson($path, array_replace($revision, ['name' => 'نام متفاوت آزمایشی']))->assertConflict();
+        $this->assertSame($before->name, DB::table('services')->where('id', $id)->value('name'));
+        DB::table('services')->where('id', $id)->update(['active' => false]);
+        $this->postJson($path, $revision)->assertConflict();
+        $this->postJson($this->op('admin/services/999999'), $revision)->assertNotFound();
+    }
+
     public function test_admin_catalog_visit_field_snapshots_and_recurring_reminders(): void
     {
         $this->login('admin');

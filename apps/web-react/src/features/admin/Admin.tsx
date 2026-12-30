@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Children, useState, type FormEvent, type ReactNode } from "react";
+import { normalizeNavigation } from "./navigation-model";
 import { useApi, useWrite } from "../../lib/query";
 import { id, type Category, type Business, type Role } from "../../lib/api";
 import { fa, jalali, statusLabel, validMobile, mobile } from "../../lib/locale";
@@ -18,6 +19,8 @@ interface Row {
   detail: string;
   status: string;
   date?: string;
+  recurrenceUnit?: "hour" | "day" | "month" | "year";
+  editable?: boolean;
 }
 function Table({
   headers,
@@ -27,7 +30,12 @@ function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="table-wrap">
+    <div
+      className="table-wrap"
+      role="region"
+      aria-label="جدول اطلاعات"
+      tabIndex={0}
+    >
       <table>
         <thead>
           <tr>
@@ -36,7 +44,17 @@ function Table({
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody>
+          {Children.count(children) ? (
+            children
+          ) : (
+            <tr>
+              <td className="table-empty" colSpan={headers.length}>
+                موردی برای نمایش وجود ندارد.
+              </td>
+            </tr>
+          )}
+        </tbody>
       </table>
     </div>
   );
@@ -117,7 +135,11 @@ export function AdminCategories() {
         {(rows) => (
           <Table headers={["عنوان", "والد", "دوره پیش‌فرض", "عملیات"]}>
             {rows
-              .filter((c) => c.name.includes(search))
+              .filter((c) =>
+                normalizeNavigation(c.name).includes(
+                  normalizeNavigation(search),
+                ),
+              )
               .map((c) => (
                 <tr key={c.id}>
                   <td>{c.name}</td>
@@ -241,7 +263,9 @@ export function AdminBusinesses() {
           >
             {rows
               .filter((b) =>
-                [b.name, b.ownerName, b.city].join(" ").includes(search),
+                normalizeNavigation(
+                  [b.name, b.ownerName, b.city, b.categoryName].join(" "),
+                ).includes(normalizeNavigation(search)),
               )
               .map((b) => (
                 <tr key={b.id}>
@@ -291,6 +315,7 @@ export function AdminFields() {
     cats = useApi<Category[]>("admin", "/admin/categories"),
     write = useWrite("admin"),
     [editing, setEditing] = useState(""),
+    [search, setSearch] = useState(""),
     [draft, setDraft] = useState({
       label: "",
       categoryId: "",
@@ -398,39 +423,59 @@ export function AdminFields() {
         </form>
         {write.isError && <ErrorBox error={write.error} />}
       </section>
+      <SearchField value={search} onChange={setSearch} />
       <QueryState query={q}>
         {(rows) => (
           <Table headers={["عنوان", "دسته‌بندی", "نوع", "الزامی", "عملیات"]}>
-            {rows.map((f) => (
-              <tr key={f.id}>
-                <td>{f.label}</td>
-                <td>
-                  {cats.data?.find((c) => c.id === f.categoryId)?.name || "—"}
-                </td>
-                <td>
-                  {{ text: "متن", number: "عدد", select: "انتخابی" }[f.type] ||
-                    f.type}
-                </td>
-                <td>{f.required ? "بله" : "خیر"}</td>
-                <td>
-                  <button
-                    className="secondary small"
-                    onClick={() => {
-                      setEditing(f.id);
-                      setDraft({ ...f, options: f.options?.join("،") || "" });
-                    }}
-                  >
-                    ویرایش
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {rows
+              .filter((f) =>
+                normalizeNavigation(
+                  [
+                    f.label,
+                    cats.data?.find((c) => c.id === f.categoryId)?.name,
+                  ].join(" "),
+                ).includes(normalizeNavigation(search)),
+              )
+              .map((f) => (
+                <tr key={f.id}>
+                  <td>{f.label}</td>
+                  <td>
+                    {cats.data?.find((c) => c.id === f.categoryId)?.name || "—"}
+                  </td>
+                  <td>
+                    {{ text: "متن", number: "عدد", select: "انتخابی" }[
+                      f.type
+                    ] || f.type}
+                  </td>
+                  <td>{f.required ? "بله" : "خیر"}</td>
+                  <td>
+                    <button
+                      className="secondary small"
+                      onClick={() => {
+                        setEditing(f.id);
+                        setDraft({ ...f, options: f.options?.join("،") || "" });
+                      }}
+                    >
+                      ویرایش
+                    </button>
+                  </td>
+                </tr>
+              ))}
           </Table>
         )}
       </QueryState>
     </>
   );
 }
+const unitLabels = {
+  hour: "ساعت",
+  day: "روز",
+  month: "ماه",
+  year: "سال",
+} as const;
+type Unit = keyof typeof unitLabels;
+const maxInterval = (unit: Unit) =>
+  unit === "year" ? 10 : unit === "month" ? 120 : 3650;
 export function AdminRecords({
   screen,
   title,
@@ -439,25 +484,146 @@ export function AdminRecords({
   title: string;
 }) {
   const q = useApi<Row[]>("admin", "/admin/records/" + screen),
-    [search, setSearch] = useState("");
+    write = useWrite("admin"),
+    [search, setSearch] = useState(""),
+    [editing, setEditing] = useState<Row | null>(null),
+    [name, setName] = useState(""),
+    [unit, setUnit] = useState<Unit>("day"),
+    [interval, setInterval] = useState("30");
+  const services = screen === "services";
   return (
     <>
       <Heading title={title} />
+      {services && editing && (
+        <section className="card">
+          <h2>ویرایش خدمت</h2>
+          <p className="muted">{editing.detail}</p>
+          <form
+            className="admin-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              write.mutate(
+                {
+                  path: "/admin/services/" + id(editing.id),
+                  body: {
+                    name: name.trim(),
+                    intervalDays: Number(interval),
+                    recurrenceUnit: unit,
+                  },
+                },
+                { onSuccess: () => setEditing(null) },
+              );
+            }}
+          >
+            <Field label="نام خدمت">
+              <input
+                required
+                maxLength={120}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </Field>
+            <Field label="واحد تناوب">
+              <select
+                value={unit}
+                onChange={(event) => {
+                  const next = event.target.value as Unit;
+                  setUnit(next);
+                  setInterval(
+                    String(Math.min(Number(interval) || 1, maxInterval(next))),
+                  );
+                }}
+              >
+                {Object.entries(unitLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="مقدار تناوب">
+              <input
+                required
+                type="number"
+                min={1}
+                max={maxInterval(unit)}
+                value={interval}
+                onChange={(event) => setInterval(event.target.value)}
+              />
+            </Field>
+            <Button
+              type="submit"
+              busy={write.isPending}
+              disabled={!name.trim()}
+            >
+              ذخیره
+            </Button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={write.isPending}
+              onClick={() => {
+                setEditing(null);
+                write.reset();
+              }}
+            >
+              انصراف
+            </button>
+          </form>
+          {write.isError && <ErrorBox error={write.error} />}
+        </section>
+      )}
       <SearchField value={search} onChange={setSearch} />
       <QueryState query={q}>
         {(rows) =>
           rows.length ? (
-            <Table headers={["عنوان", "جزئیات", "وضعیت", "تاریخ"]}>
+            <Table
+              headers={[
+                "عنوان",
+                "جزئیات",
+                services ? "تناوب" : "وضعیت",
+                "تاریخ",
+                ...(services ? ["عملیات"] : []),
+              ]}
+            >
               {rows
-                .filter((r) => `${r.name} ${r.detail}`.includes(search))
+                .filter((r) =>
+                  normalizeNavigation(`${r.name} ${r.detail}`).includes(
+                    normalizeNavigation(search),
+                  ),
+                )
                 .map((r) => (
                   <tr key={r.id}>
                     <td>{r.name}</td>
                     <td>{r.detail}</td>
                     <td>
-                      <Badge>{statusLabel(r.status)}</Badge>
+                      <Badge>
+                        {services
+                          ? `${fa(r.status)} ${unitLabels[r.recurrenceUnit ?? "day"]}`
+                          : statusLabel(r.status)}
+                      </Badge>
                     </td>
                     <td>{r.date ? jalali(r.date) : "—"}</td>
+                    {services && (
+                      <td>
+                        {r.editable ? (
+                          <button
+                            className="secondary small"
+                            onClick={() => {
+                              write.reset();
+                              setEditing(r);
+                              setName(r.name);
+                              setUnit(r.recurrenceUnit ?? "day");
+                              setInterval(String(r.status));
+                            }}
+                          >
+                            ویرایش
+                          </button>
+                        ) : (
+                          <span className="muted">غیرفعال یا تاریخی</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
             </Table>

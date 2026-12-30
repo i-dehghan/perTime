@@ -184,6 +184,110 @@ try {
   await page.getByText("مشاهده اعداد نمودار").click();
   for (const width of [320, 390, 1280])
     await geometry(width, "/admin", ".dashboard-metric", "admin");
+  const nav = page.getByRole("navigation", { name: "منوی مدیریت" });
+  assert.equal(await nav.locator(".admin-nav-group").count(), 4);
+  assert.equal(await nav.getByRole("link").count(), 14);
+  const search = page.getByLabel("جستجوی منو");
+  await search.fill("كيف پول");
+  assert.equal(await nav.getByRole("link").count(), 1);
+  assert.equal(await nav.getByRole("link").innerText(), "کیف پول پیامکی");
+  await search.fill("ناموجود آزمایشی");
+  await visible(page.getByText("نتیجه‌ای یافت نشد."));
+  await page.getByRole("button", { name: "پاک کردن جستجو" }).click();
+  assert.equal(await nav.getByRole("link").count(), 14);
+  await page.setViewportSize({ width: 320, height: 844 });
+  const toggle = page.getByRole("button", { name: "منو" });
+  await toggle.click();
+  const dialog = page.getByRole("dialog", { name: "ناوبری مدیریت" });
+  await visible(dialog);
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute("aria-label") === "جستجوی منو",
+  );
+  await page.screenshot({ path: `${output}/admin-nav-320.png` });
+  await search.fill("فیلد");
+  await nav.getByRole("link", { name: "فیلدهای اختصاصی" }).click();
+  await page.waitForURL("**/#/admin/fields");
+  await visible(
+    page.getByRole("heading", { name: "فیلدهای اختصاصی", exact: true }),
+  );
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  await toggle.click();
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute("aria-label") === "منو",
+  );
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  await page.getByLabel("جستجو", { exact: true }).fill("ناموجود آزمایشی");
+  await visible(page.getByText("موردی برای نمایش وجود ندارد."));
+  await geometry(320, "/admin/fields", ".admin-form", "admin-fields");
+  for (const [path, title] of [
+    ["users", "مشتریان"],
+    ["businesses", "کسب‌وکارها"],
+    ["categories", "دسته‌بندی‌ها"],
+    ["services", "خدمات"],
+    ["visits", "مراجعات"],
+    ["bookings", "نوبت‌ها"],
+    ["notifications", "اعلان‌ها"],
+    ["settings", "تنظیمات یادآوری"],
+    ["subscriptions", "اشتراک و پلن‌ها"],
+    ["wallets", "کیف پول پیامکی"],
+    ["financial-report", "گزارش مالی و پیامک"],
+    ["support", "پشتیبانی"],
+  ]) {
+    await go("/admin/" + path);
+    await visible(page.locator("main h1").first());
+    assert.equal(
+      await page.locator(".admin-header-context strong").innerText(),
+      title,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      path + " 320px overflow",
+    );
+  }
+  await go("/admin/services");
+  const services = await api("admin", "/admin/services");
+  const service = services.find((s) => s.editable);
+  assert.ok(service, "Expected a current synthetic service");
+  const row = page
+    .locator("tbody tr")
+    .filter({ hasText: service.name })
+    .filter({ hasText: service.detail })
+    .first();
+  await row.getByRole("button", { name: "ویرایش" }).click();
+  const oldInterval = Number(service.status);
+  const oldUnit = service.recurrenceUnit;
+  await page.getByLabel("واحد تناوب").selectOption("month");
+  await page.getByLabel("مقدار تناوب").fill("3");
+  let saved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/admin/services/" + service.id) &&
+      r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "ذخیره" }).click();
+  assert.equal((await saved).status(), 200);
+  let reread = (await api("admin", "/admin/services")).find(
+    (s) => s.id === service.id,
+  );
+  assert.equal(reread.recurrenceUnit, "month");
+  assert.equal(Number(reread.status), 3);
+  await row.getByRole("button", { name: "ویرایش" }).click();
+  await page.getByLabel("واحد تناوب").selectOption(oldUnit);
+  await page.getByLabel("مقدار تناوب").fill(String(oldInterval));
+  saved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/admin/services/" + service.id) &&
+      r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "ذخیره" }).click();
+  assert.equal((await saved).status(), 200);
+  reread = (await api("admin", "/admin/services")).find(
+    (s) => s.id === service.id,
+  );
+  assert.equal(reread.recurrenceUnit, oldUnit);
+  assert.equal(Number(reread.status), oldInterval);
   await go("/customer/profile");
   await visible(page.getByRole("button", { name: "خروج از حساب" }));
   await page.getByRole("button", { name: "خروج از حساب" }).click();

@@ -4,6 +4,7 @@ namespace App\Modules\Admin;
 
 use App\Modules\Catalog\ActivityCatalog;
 use App\Modules\Identity\Mobile;
+use App\Modules\Visits\Domain\ServiceRecurrence;
 use App\Support\Actor;
 use App\Support\Pagination;
 use Illuminate\Http\Request;
@@ -12,6 +13,28 @@ use Illuminate\Validation\ValidationException;
 
 final class CatalogAdministration
 {
+    /** Administrator can revise catalog details, without changing scope, status or history. */
+    public function reviseService(int $id, array $input): string
+    {
+        return DB::transaction(function () use ($id, $input) {
+            $businessId = DB::table('services')->where('id', $id)->value('business_id') ?? abort(404);
+            // Same lock order as provider catalog and booking commands.
+            $business = DB::table('businesses')->where('id', $businessId)->lockForUpdate()->first() ?? abort(404);
+            $service = DB::table('services')->where('id', $id)->where('business_id', $businessId)->lockForUpdate()->first() ?? abort(404);
+            abort_unless((bool) $business->active && ActivityCatalog::canOffer($business, $service), 409, 'The service is not offered in the current activity.');
+            $name = trim($input['name']);
+            abort_if($name === '', 422);
+            abort_if($name !== $service->name && DB::table('bookings')->where('business_id', $businessId)->where('service_id', $id)->exists(), 409, 'Booking history prevents renaming the service.');
+            abort_if(DB::table('services')->where(['business_id' => $businessId, 'category_id' => $service->category_id, 'name' => $name])->where('id', '<>', $id)->exists(), 409, 'Duplicate service name in this activity.');
+            abort_if(! isset($input['recurrenceUnit']) && $service->recurrence_unit !== 'day' && (int) $service->recurrence_days !== (int) $input['intervalDays'], 422);
+            $unit = $input['recurrenceUnit'] ?? $service->recurrence_unit;
+            abort_unless(ServiceRecurrence::valid((int) $input['intervalDays'], $unit), 422);
+            DB::table('services')->where('id', $id)->update(['name' => $name, 'recurrence_days' => $input['intervalDays'], 'recurrence_unit' => $unit, 'updated_at' => now()]);
+
+            return (string) $id;
+        }, 3);
+    }
+
     private function categoryDto(object $c): array
     {
         return ['id' => (string) $c->id, 'name' => $c->name, 'parentId' => $c->parent_id === null ? null : (string) $c->parent_id,
