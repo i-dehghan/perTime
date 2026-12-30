@@ -2,6 +2,8 @@
 
 ## Stage 63-LR — Admin service and navigation parity, camera acceptance
 
+- Update the locked email validator to patched 4.0.7 for newly reported Composer advisories; no unrelated dependency updates.
+
 - Four administrator capability groups, searchable Persian/Arabic labels and routes, mobile keyboard/focus-managed drawer, explicit filtered/empty states, and existing API-derived dashboard.
 - Added administrator editing of service name and exact recurrence unit/count with scope, active category, history and concurrency validation matching the .NET reference; no database migration or changes to duration/booking history.
 - Fixed duplicate QR decode callbacks and stale check-in receipt on rejection. Added actual virtual camera tests for check-in and invitation, explicit submission and consent, stopped capture and replay refusal. Physical-device and real-provider gates remain separate.

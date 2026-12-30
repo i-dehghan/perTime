@@ -1,5 +1,10 @@
 # Project state
 
+## Stage 63-LR security verification follow-up
+
+- Exact initial published Stage63-LR `cbe6d2c9dea91ce798a14a9d51ae76a6b111cae0` tree `b8b365dd69aa48826714f6f3430112265d41594a`: all three independent panel jobs and four of five Laravel workflow jobs (including complete actual browser/virtual camera, PostgreSQL, frontend and secret scan) passed. SQLite job stopped at Composer Audit on two newly reported high advisories affecting `egulias/email-validator<=4.0.5`: GHSA-gqww-hx7q-rvqm and GHSA-8fc8-4g95-gg3h.
+- Targeted compatible lock update to 4.0.7 only; official Packagist metadata confirmed fixed range. No composer.json, application code, audit exceptions or unrelated package changes. Actual composer validate and locked install succeeded, `composer audit --locked` returned zero advisories, PHP 36/36 / 864 assertions passed. Strict metadata validation's existing exact Web Push pin warning remains unchanged. Exact fresh hosted CI pending.
+
 ## Stage 63-LR — Admin service and navigation parity, real virtual camera regression
 
 - Verified actual remote base `10f826a68d065e92a16a4e1a0ada0106ae8d18fa`, exact reference tree `6501faaa8ab3305768a64259d5d8235566e16d06`; compared .NET/Angular Stage62 tree, approved customer/provider design PDF references and dark admin direction.
