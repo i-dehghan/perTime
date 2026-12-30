@@ -85,9 +85,9 @@ export class CheckInPanel {
     const generation=++this.generation;
     this.error.set('');this.scanning.set(true);this.receipt.set(null);
     try{
-      const {BrowserQRCodeReader}=await import('@zxing/browser');
+      const {RelationshipQrReader}=await import('../infrastructure/relationship-qr-reader');
       if(this.destroyed||generation!==this.generation)return;
-      const reader=new BrowserQRCodeReader();
+      const reader=new RelationshipQrReader();
       const controls=await reader.decodeFromVideoDevice(undefined,this.video.nativeElement,(result)=>{
         if(!result||generation!==this.generation||this.busy())return;
         this.token.set(result.getText());this.stopScan();void this.redeem();

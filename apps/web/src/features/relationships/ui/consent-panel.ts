@@ -98,9 +98,9 @@ export class ConsentPanel {
     const generation=++this.generation;
     this.error.set('');this.notice.set('');this.scanningInvite.set(true);this.inviteToken.set('');
     try{
-      const {BrowserQRCodeReader}=await import('@zxing/browser');
+      const {RelationshipQrReader}=await import('../infrastructure/relationship-qr-reader');
       if(this.destroyed||generation!==this.generation)return;
-      const controls=await new BrowserQRCodeReader().decodeFromVideoDevice(undefined,this.video.nativeElement,(result)=>{
+      const controls=await new RelationshipQrReader().decodeFromVideoDevice(undefined,this.video.nativeElement,(result)=>{
         if(!result||generation!==this.generation)return;
         // Inbox refresh can temporarily hold busy; a scan only captures text.
         // Explicit submission still waits for the current mutation/request.

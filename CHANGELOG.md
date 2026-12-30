@@ -1,5 +1,9 @@
 # Changelog
 
+## Stage 63 — QR detector reliability hotfix
+
+- Fixed actual ZXing finder-pattern failures: primary perspective-aware scan now retries its checksum-validated aligned QR decoder on the same frame after ordinary decoding failure. Both check-in and invitation preserve native capture and explicit server-side authorization/consent. The exact existing library resolution is explicit; deterministic frame and real camera rejection coverage added.
+
 ## Stage 63 — Commerce and scheduling use cases, administration UX and camera acceptance
 
 - Commerce wallet ledger, entitlement snapshots, tariff revisions and sandbox checkout terminal behavior now use domain-owned transitions, and schedule changes use a typed application use case and domain-owned interval/holiday lifecycle; preserved existing transactional storage and public routes.

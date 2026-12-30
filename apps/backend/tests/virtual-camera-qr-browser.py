@@ -5,6 +5,8 @@ Synthetic loopback SQLite only; opaque codes are never printed or retained.
 """
 import argparse
 import base64
+import hashlib
+import subprocess
 import re
 import tempfile
 from pathlib import Path
@@ -241,3 +243,43 @@ with tempfile.TemporaryDirectory(prefix="pertime-camera-") as tmp, sync_playwrig
     expect(card).to_contain_text("تأیید شده")
     ctx.close();browser.close()
     print("Virtual camera membership: real decode, no write on scan, explicit registration and consent passed.")
+
+
+    # A deterministic valid-shaped image reproduces the pinned ZXing detector
+    # failure in the unit corpus. Its payload is deliberately NOT issued by the
+    # server: this exercises recovery on actual video, without manufacturing
+    # a successful grant or bypassing the authoritative invitation API.
+    opaque = base64.urlsafe_b64encode(hashlib.sha256(b"qr-synthetic-3").digest()).decode().rstrip("=")
+    unissued = "pertime:invite:v1:" + opaque
+    web = Path(__file__).resolve().parents[2] / "web"
+    encoded = subprocess.check_output(
+        ["node", "-e", "require('qrcode').toDataURL(require('fs').readFileSync(0,'utf8'),{width:280,margin:2,errorCorrectionLevel:'M'}).then(x=>process.stdout.write(x))"],
+        cwd=web, input=unissued, text=True)
+    browser = pw.chromium.launch(executable_path=args.chromium,args=common)
+    ctx,page=new_page(browser)
+    page.set_content('<img id="synthetic-aligned" src="'+encoded+'">')
+    camera_file(path/"detector-edge.y4m",page,page.locator("#synthetic-aligned"))
+    ctx.close();browser.close()
+    del encoded
+    browser=launch_camera(pw,path/"detector-edge.y4m")
+    ctx,page=new_page(browser)
+    login(page,"customer","09000001955")
+    page.goto(base+"/#/customer/relationships")
+    panel=page.locator("pertime-consent-panel")
+    submit=panel.get_by_role("button",name="ثبت درخواست با کد دعوت")
+    expect(submit).to_be_disabled()
+    scan=panel.get_by_role("button",name="اسکن دعوت QR")
+    expect(scan).to_be_enabled()
+    before=panel.locator("article.request-card").count()
+    posts=[]
+    page.on("request",lambda r:posts.append(r.url) if r.method=="POST" else None)
+    scan.click()
+    expect(submit).to_be_enabled(timeout=45000)
+    assert panel.get_by_label("کد دعوت کسب‌وکار").input_value()==unissued
+    assert_capture_stopped(page)
+    assert not posts,"Reading an unissued image must not write an API record"
+    submit.click()
+    expect(panel.get_by_role("alert")).to_contain_text("کد دعوت نامعتبر")
+    expect(panel.locator("article.request-card")).to_have_count(before)
+    ctx.close();browser.close()
+    print("Virtual camera detector edge: aligned decode, stopped capture, explicit submission and rejection of unissued code passed.")
