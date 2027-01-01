@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../PerTime.Hosting/PerTime.Hosting.csproj" />
     <ProjectReference Include="../PerTime.Presentation.Http/PerTime.Presentation.Http.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

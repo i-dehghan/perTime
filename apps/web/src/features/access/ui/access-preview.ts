@@ -92,6 +92,7 @@ export class AccessPreview {
       const mode = await this.identity.accessMode();
       if (this.destroyRef.destroyed) return;
       this.mode.set(mode);
+      if(mode.centralSso && this.route.snapshot.queryParamMap.get("sso")==="denied") this.error.set("حساب مرکزی به این پنل دسترسی ندارد.");
       if (mode.independentSessions) {
         try {
           const me = await this.identity.me(this.role);
@@ -103,6 +104,10 @@ export class AccessPreview {
     } catch {
       this.error.set('ارتباط با سرویس ورود برقرار نشد. دوباره تلاش کنید.');
     } finally { this.modeLoading.set(false); }
+  }
+
+  protected centralSignIn(): void {
+    if(this.mode()?.centralSso) window.location.assign("/api/v1/identity/sso/start/"+this.role);
   }
 
   protected async adminSignIn(event: SubmitEvent): Promise<void> {

@@ -15,12 +15,27 @@ public static class LocalWorkspaceHost
         if (acceptanceMode && new[]{"Kavenegar:ReminderEnabled","Kavenegar:ReconciliationEnabled","WebPush:Enabled"}.Any(flag=>builder.Configuration.GetValue<bool>(flag)))
             throw new InvalidOperationException("SQLite acceptance requires external reminder and reconciliation disabled.");
         if (!acceptanceMode) builder.WebHost.UseUrls("http://127.0.0.1:5080");
+        #if LOCAL_ACCEPTANCE
+        WorkspaceCentralSso? central=null;
+        if(builder.Configuration.GetValue<bool>("LocalSso:Enabled"))
+        {
+            if(!acceptanceMode || builder.Configuration.GetValue<bool>("Kavenegar:OtpEnabled") || builder.Configuration.GetValue<bool>("LocalAcceptance:TestOtpEnabled") || string.IsNullOrWhiteSpace(builder.Configuration["LocalAcceptance:StateDirectory"]))
+                throw new InvalidOperationException("Central SSO requires an explicit isolated SQLite state directory and local OTP disabled.");
+            central=new WorkspaceCentralSso(builder.Configuration);
+            builder.Services.AddSingleton(central);
+            builder.Services.AddSingleton<ILocalRealtimeSessionValidator>(central);
+            builder.Logging.AddFilter("Microsoft.AspNetCore",LogLevel.Warning);
+        }
+#endif
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerTime");
         // Preserve the original local database when upgrading; fresh installs use the workspace path.
         var existing = Path.Combine(root,"demo","pertime-demo.db");
         var folder = acceptanceMode ? (builder.Configuration["LocalAcceptance:StateDirectory"] ?? Path.Combine(root,"Acceptance","sqlite")) : Path.Combine(root,"workspace");
         Directory.CreateDirectory(folder);
         var databasePath = !acceptanceMode && File.Exists(existing) ? existing : Path.Combine(folder,"pertime.db");
+        #if LOCAL_ACCEPTANCE
+        if(central is not null && File.Exists(databasePath))throw new InvalidOperationException("Central SSO presentation requires a fresh dedicated fixture database.");
+#endif
         builder.Services.AddDbContext<WorkspaceDb>(o => o.UseSqlite(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = databasePath }.ToString()));
         builder.Services.AddScoped<ILocalBookingOperations,WorkspaceBookingStore>();
         builder.Services.AddScoped<ILocalBookingChangePublisher,WorkspaceBookingChangePublisher>();
@@ -34,6 +49,9 @@ public static class LocalWorkspaceHost
             o.ExpireTimeSpan = TimeSpan.FromHours(local?24:4); o.SlidingExpiration = false;
             o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
             o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
+#if LOCAL_ACCEPTANCE
+            if(central is not null) o.Events.OnValidatePrincipal=async c=>{if(c.Principal is null || !await central.IsValid(c.Principal,c.HttpContext.RequestAborted))c.RejectPrincipal();};
+#endif
         }
 #if LOCAL_ACCEPTANCE
         if(acceptanceMode)
@@ -42,6 +60,7 @@ public static class LocalWorkspaceHost
                 .AddPolicyScheme(WorkspaceIdentity.SessionSelector,null,o=>o.ForwardDefaultSelector=WorkspaceIdentity.SelectScheme);
             foreach(var role in WorkspaceIdentity.Roles.Append("invalid"))
                 auth.AddCookie(WorkspaceIdentity.Scheme(role),o=>ConfigureCookie(o,WorkspaceIdentity.CookieName(role),true));
+            if(central is not null)auth.AddOpenIdConnect(WorkspaceCentralSso.Scheme,central.Configure);
             var live=builder.Configuration.GetValue<bool>("Kavenegar:OtpEnabled");
             var fixture=builder.Configuration.GetValue<bool>("LocalAcceptance:TestOtpEnabled");
             if(live&&fixture)throw new InvalidOperationException("Real and fixture OTP cannot coexist.");

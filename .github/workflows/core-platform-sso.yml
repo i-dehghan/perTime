@@ -1,0 +1,47 @@
+name: CorePlatform SSO acceptance
+on:
+  push:
+    branches: [feature/core-platform-sso]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cross-product-sso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pertime
+      - uses: actions/checkout@v4
+        with:
+          repository: i-dehghan/IAM
+          ref: fdcd0224b56b64bd13d8b6f57ad7e69699343b9e
+          path: IAM
+      - uses: actions/checkout@v4
+        with:
+          repository: i-dehghan/CorePlatform
+          ref: de4abaa6e1c157de78bf49aee2aa768153fe696f
+          path: CorePlatform
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: pertime/global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - working-directory: IAM
+        run: npm ci && npm run build
+      - working-directory: CorePlatform
+        run: npm ci && npm run build && npm run build:portal && npx playwright-core install --with-deps chromium
+      - working-directory: pertime
+        run: dotnet restore --locked-mode && dotnet build apps/backend/src/Hosts/PerTime.Api --no-restore -m:1
+      - working-directory: pertime/apps/web
+        run: npm ci && npm run build
+      - working-directory: pertime
+        run: |
+          cert_dir=$(mktemp -d)
+          trap 'rm -f "$cert_dir/cert.pem" "$cert_dir/key.pem"; rmdir "$cert_dir"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost" -keyout "$cert_dir/key.pem" -out "$cert_dir/cert.pem" >/dev/null 2>&1
+          export ASPNETCORE_Kestrel__Certificates__Default__Path="$cert_dir/cert.pem"
+          export ASPNETCORE_Kestrel__Certificates__Default__KeyPath="$cert_dir/key.pem"
+          node scripts/core-platform-sso.mjs ../IAM ../CorePlatform --verify

@@ -922,3 +922,25 @@ Archive-based patch. Existing provider screens use business-scoped customer and 
 - Actual source architecture check, unchanged mapped route inventory, target compilation for six changed Domain/Application projects plus Commerce prerequisites, PostgreSQL, HTTP, Hosting, SQLite workspace, API Host and both check projects succeeded after rebuilding stale cached Commerce assemblies. Existing AdminCatalog unused parameter warning only in PostgreSQL target; no new warning/error. Actual pure checks and compiled DI architecture (33 scoped ports and new resolved use cases) passed; native PostgreSQL 17.12 full Operations suite completed exit 0 including migration replay, consent, QR rotation/expiry/replay, capacity concurrent single notice, reminder/SMS/wallet/subscription/schedule and tenant regression. HTTPS Authentication and independent Sandbox test completed exit 0, including wrong purpose, bounded inbox pages and first-read idempotency; used fake provider only. Initial disposable local database with role named `pertime` and implicit search path encountered existing history resolution collision on repeated migration (`accounts already exists`); fresh separate test role with explicit `Search Path=public` completed all checks. No change to migration history or existing databases. Full solution-wide locked hosted CI remains gate.
 - Angular model tests 88/88 independently UTC and Asia/Tehran; combined production build exit 0 with existing CommonJS warnings; all three independent panel builds were previously verified at the identical frontend tree in Stage 63. Actual new isolated SQLite host and exact Angular build native camera check-in receipt/replay, cancellation/navigation, native permission denial/manual path and genuine membership no write on scan, explicit submission and consent passed. Deterministic detector-edge real video accepted the format but explicitly rejected the unissued code by the actual server; both real role inboxes at 320/390 passed. Full isolated camera/inbox harness exit 0. No physical hardware, actual SMS/Push/payment or production deployment.
 - Next: normal expected-head commit/push and hosted Foundation/Release, then resume approved Imbria/CorePlatform work; physical-device acceptance and actual external providers remain gated. No claim of all-frame pixel-perfect design or an independently deployed PerTime microservice migration.
+
+## Stage 65 — CorePlatform / Imbria SSO presentation branch
+
+Separate `feature/core-platform-sso` from verified Stage 64
+`c0d29dc3d9dedd6035946cdefa3582ca0991ea08`; existing branches unchanged.
+Opt-in Development SQLite acceptance only; actual Imbria OIDC Code+PKCE,
+confidential client, explicit synthetic-subject mapping, central role permission,
+bounded server-only token store and live validation including realtime sends.
+Local OTP/password issuance disabled in this mode. Angular login preserves each
+panel and existing appearance, offering central sign-in. No migration, live
+provider, real data or deployment. Independent synthetic runner provisions the
+pinned IAM and CorePlatform Notification service and portal with separate clients.
+Angular combined build, exact IAM and CorePlatform builds, .NET host build and
+static architecture checks passed locally. Full cross-product browser acceptance
+and hosted CI are tracked separately; no physical-device claim.
+- Real Chromium acceptance with exact independent Imbria 0.26 and CorePlatform
+  Notification/portal passed: one central password entry, same-tenant PerTime
+  customer/provider/admin sign-in without another password, independent local
+  accounts and cookies, active central ACL revocation, per-panel logout with
+  CorePlatform still authorized, invalid and replayed callback denied,
+  unbound centrally granted account denied and local OTP/register/admin paths absent.
+  Disposable SQLite and in-memory identity/service stores; no external send.

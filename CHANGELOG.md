@@ -515,3 +515,7 @@ Base e8013ed plus local 20A (owner Angular build passed). Existing admin categor
 - Extracted typed application contracts from legacy backend services, moved production read queries behind adapters, and shared booking transition rules across PostgreSQL and local SQLite.
 - Separated Angular routed feature workflows from HTTP infrastructure; preserved the three panel entrypoints and existing UI/API contracts.
 - Added source dependency, scoped DI, domain transition and pure use-case verification. No schema or dependency changes.
+
+### Stage 65 — separate central-login presentation branch
+- Added opt-in isolated PerTime/Imbria SSO via a separate confidential OIDC client, explicit local fixture bindings, panel-specific grants, server-only bounded session checks and safe central sign-in UI.
+- Added a reproducible local CorePlatform/PerTime presentation and acceptance runner, with a branch-specific CI workflow. Existing local/default authentication and release deployment are unchanged.

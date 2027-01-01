@@ -105,7 +105,13 @@ internal static class WorkspaceIdentity
         var group=app.MapGroup("/api/v1/identity");
         var live=app.Configuration.GetValue<bool>("Kavenegar:OtpEnabled");
         var fixture=app.Configuration.GetValue<bool>("LocalAcceptance:TestOtpEnabled");
-        group.MapGet("/access-mode",()=>Results.Ok(new{testAuthentication=fixture,adminPasswordEnabled=true,independentSessions=true}));
+        var central=app.Services.GetService<PerTime.Api.WorkspaceCentralSso>();
+        group.MapGet("/access-mode",()=>central is null
+            ? Results.Ok(new{testAuthentication=fixture,adminPasswordEnabled=true,independentSessions=true})
+            : Results.Ok(new{testAuthentication=false,adminPasswordEnabled=false,independentSessions=true,centralSso=true}));
+        if(central is not null) central.Map(group);
+        if(central is null)
+        {
         var requestRoute=group.MapPost("/otp/request",async Task<IResult> (MobileInput input,Challenges challenges,HttpContext context,CancellationToken ct)=>{
             if(!IranianMobileNumber.TryParse(input.Mobile,out var mobile)||input.Role is not ("customer" or "provider"))return Results.BadRequest();
             if(!PerTime.Api.AccountAuthentication.MatchesPanel(context,input.Role))return Results.StatusCode(403);
@@ -148,8 +154,10 @@ internal static class WorkspaceIdentity
             var account=await db.Database.SqlQuery<AccountRow>($"SELECT Id,Mobile,DisplayName FROM LocalAcceptanceAccounts WHERE Mobile={"+989000009999"}").SingleOrDefaultAsync(ct);
             return account is null?Results.Unauthorized():await SignIn(context,account,"admin");
         });
+        }
         group.MapGet("/me",(ClaimsPrincipal user)=>Results.Ok(new {accountId=Owner(user),role=user.FindFirstValue(ClaimTypes.Role),displayName=user.FindFirstValue(ClaimTypes.Name),maskedMobile=MaskedMobile(user)})).RequireAuthorization();
         group.MapPost("/logout",async(HttpContext ctx)=>{
+            central?.Remove(ctx.User);
             var role=ctx.User.FindFirstValue(ClaimTypes.Role);
             if(role is "customer" or "provider")
                 ctx.RequestServices.GetRequiredService<PerTime.Api.BookingRealtimeBus>().CloseLocal(ctx.Request.Cookies[CookieName(role)]);

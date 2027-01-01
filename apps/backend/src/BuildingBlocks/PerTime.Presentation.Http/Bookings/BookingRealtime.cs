@@ -8,6 +8,13 @@ using Microsoft.AspNetCore.Authentication;
 
 namespace PerTime.Api;
 
+// Optional adapter for a centrally authenticated isolated workspace.
+public interface ILocalRealtimeSessionValidator
+{
+    Task<bool> IsValid(ClaimsPrincipal principal,CancellationToken ct);
+}
+
+
 /// <summary>Ephemeral, bounded invalidation fanout. Durable booking/membership rows and notices are
 /// the source of truth; clients fetch them over their ordinary authorized endpoints.</summary>
 public sealed class BookingRealtimeBus : IBookingChangePublisher
@@ -137,7 +144,8 @@ public static class BookingRealtimeEndpoints
             // additionally closes just this cookie's subscriptions.
             async Task<bool> IsValid()
             {
-                if(local)return !sub.Closed&&localExpiry>DateTimeOffset.UtcNow;
+                if(local)return !sub.Closed&&localExpiry>DateTimeOffset.UtcNow &&
+                    (http.RequestServices.GetService<ILocalRealtimeSessionValidator>() is not { } validator || await validator.IsValid(http.User,stop.Token));
                 await using var scope=http.RequestServices.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
                 var sessions=scope.ServiceProvider.GetRequiredService<IAccountSessions>();
                 var current=await sessions.ValidateAsync(token,stop.Token);

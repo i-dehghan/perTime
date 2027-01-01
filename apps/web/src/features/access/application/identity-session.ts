@@ -2,7 +2,7 @@ import { isolatedOtpAutofill } from '../domain/otp-autofill';
 export type AccountRole='customer'|'provider'|'admin';
 export interface AccountIdentity { accountId:string; role:AccountRole; displayName?:string; maskedMobile?:string }
 export interface OtpRequest { challengeId:string; resendSeconds:number; expiresSeconds:number; testCode?:unknown }
-export interface AccessMode { testAuthentication:boolean; adminPasswordEnabled:boolean; independentSessions?:boolean }
+export interface AccessMode { testAuthentication:boolean; adminPasswordEnabled:boolean; independentSessions?:boolean; centralSso?:boolean }
 export interface Challenge {mobile:string;role:AccountRole;challengeId:string;resendAt:number;displayName?:string;testAuthentication:boolean}
 export interface IdentityPort {
  accessMode():Promise<AccessMode>;

@@ -10,7 +10,9 @@ var migrateOperations = args is ["--migrate-operations"];
 var bootstrapAdmin=args is ["--bootstrap-initial-admin"];
 var builder = WebApplication.CreateBuilder(migrateIdentity || migrateOperations || bootstrapAdmin ? [] : args);
 if (await DatabaseCommands.TryRunAsync(builder, migrateIdentity, migrateOperations, bootstrapAdmin)) return;
-LocalSmsSettings.Load(builder);
+if(!builder.Configuration.GetValue<bool>("LocalSso:Enabled")) LocalSmsSettings.Load(builder);
+if(builder.Configuration.GetValue<bool>("LocalSso:Enabled") && (!builder.Environment.IsDevelopment() || !builder.Configuration.GetValue<bool>("LocalAcceptance:Enabled") || builder.Configuration["LocalAcceptance:Provider"]!="SQLite"))
+    throw new InvalidOperationException("Central SSO is an isolated SQLite acceptance profile only.");
 SandboxAuthentication? localAcceptanceAuthentication=null;
 if(builder.Configuration.GetValue<bool>("LocalAcceptance:Enabled"))
 {

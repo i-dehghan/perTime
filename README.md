@@ -373,3 +373,7 @@ OSM data is open; the community tile servers are capacity-limited, best-effort,
 and not a guaranteed free production hosting service. Before high-volume or
 commercial rollout, review the [OSMF Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/)
 and choose a compliant hosted OSM-derived service or self-hosted tiles if needed.
+
+### Central SSO presentation
+The independent `feature/core-platform-sso` branch supports a local CorePlatform
+portal → Imbria → PerTime sign-in walkthrough. See the [Persian runbook](docs/deployment/CORE_PLATFORM_SSO_FA.md).

@@ -6,6 +6,13 @@
       <section class="card"><img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt=""><p role="status">در حال بررسی ورود…</p></section>
     } @else if (!mode()) {
       <section class="card"><p role="alert">{{error()}}</p><button class="primary" type="button" (click)="loadMode()">تلاش مجدد</button></section>
+    } @else if (mode()?.centralSso) {
+      <section class="card">
+        <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
+        <header><h1>ورود یکپارچه به پرتایم</h1><p>با حساب سازمانی خود در Imbria وارد شوید.</p></header>
+        <button class="primary" type="button" (click)="centralSignIn()">ورود با حساب مرکزی</button>
+        @if (error()) { <p role="alert">{{error()}}</p> }
+      </section>
     } @else if (role === 'admin' && mode()?.adminPasswordEnabled) {
       <form class="card" (submit)="adminSignIn($event)">
         <img class="mark" [src]="assets + 'logo-mark.png'" width="56" height="56" alt="">
